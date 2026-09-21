@@ -133,7 +133,7 @@ These are public values (anon key, not service role). Never commit `.env`. The s
 
 ## Versioning & changelog
 
-- **Semver tags on releases.** Tag the release commit `vMAJOR.MINOR.PATCH` (`git tag -a v1.4.0 -m "<theme>"` then `git push origin --tags`). MINOR = new user-facing features, PATCH = fixes, MAJOR = breaking changes. Tags exist through `v1.9.0` (all of `v1.4.1`–`v1.9.0` were cut in one catch-up batch on Jul 15, 2026) — every release since (`1.9.1`–`1.15.0`, current) has shipped without a tag; catch up the tagging when convenient, don't skip it going forward.
+- **Semver tags on releases.** Tag the release commit `vMAJOR.MINOR.PATCH` (`git tag -a v1.4.0 -m "<theme>"` then `git push origin --tags`). MINOR = new user-facing features, PATCH = fixes, MAJOR = breaking changes. Tags exist through `v1.9.0` (all of `v1.4.1`–`v1.9.0` were cut in one catch-up batch on Jul 15, 2026) — every release since (`1.9.1`–`1.18.0`, current) has shipped without a tag; catch up the tagging when convenient, don't skip it going forward.
 - **Bump the version in two places to match the tag:** `version` in `package.json` and `APP_META.VERSION` in `src/config/app.config.ts` (the latter renders next to the brand name in the top-left of `AppLayout`).
 - **Update `public/changelog.md`** (the single source of truth). Add a newest-first block: `## X.Y.Z — Mon D, YYYY`, a one-line `*theme*`, then `### New` / `### Improved` / `### Fixed` bullets written for end users (no refactors, tests, CI, or docs). Bullets use the form `- **Title** — description`. Never mention super-admin or platform-admin actions (Platform console, org provisioning, org-module toggles, etc.) — there is no public super-admin or platform-admin role, so those changes have no customer-facing angle and don't belong in this file at all.
 - **Regenerate the JSON:** `deno run --allow-read --allow-write scripts/changelog-to-json.ts` rewrites `public/changelog.json` from the markdown — never hand-edit the JSON.
@@ -168,11 +168,25 @@ src/
     chat/          # ChatPanel, MessageBubble (per-show-date threads)
     common/        # IconTooltip — shared tooltip-wrapped-icon-button helper
     consent/       # CookieConsentBanner (bottom-fixed GDPR banner), CookieConsentDialog (per-category toggles)
-    dashboard/     # Role-specific dashboards (ArtistDashboard, …)
-                   #   + firstRun/ (DashboardWelcome, DashboardWelcomeCollapsed, DashboardSetupRail,
-                   #   SamplePreview, useDashboardFirstRun, useArtistOnboardingStatus — the "dashboard
-                   #   first run" onboarding + sample-data preview shown until a workspace has real
-                   #   bookings, gated per role/module)
+    dashboard/     # ArtistDashboard — the artist-only dashboard. Non-artist roles no longer land
+                   #   here: DashboardPage (ROUTES.DASHBOARD, path /today) branches artists to
+                   #   ArtistDashboard and everyone else to today/'s TodayContainer instead. The old
+                   #   dashboard/firstRun/ v1 onboarding (shipped in v1.15.0) was deleted in the
+                   #   Aug 2026 "Get running v3" rework (see today/ and getRunning/ below); its
+                   #   metrics hook src/hooks/useFirstRunMetrics.ts is now orphaned dead code
+                   #   (zero production imports) — a cleanup candidate, not yet removed
+    today/         # TodayContainer (data wrapper) + TodayPage (presentational board) — the
+                   #   day-to-day board admins/producers land on: AtRiskDateCard, CancelledUntoldCard,
+                   #   BouncedAsksBanner, DoneForYouFeed (the booking engine's overnight actions with
+                   #   one-click undo), TodayHeader/TodayEmpty, feedRowText.ts/joinNames.ts (pure copy
+                   #   helpers). Backed by src/data/autopilot.ts + useAutopilotToday
+    getRunning/    # HowThisOrgWorks — read-only "how this org works" summary shown once setup is
+                   #   complete (also mirrored into Settings via ?tab=get-running) + panels/ (shared
+                   #   step bodies: Team/Eligibility/Ladder/People) + v3/ (GetRunningBoardV3,
+                   #   WizardShell, stepRegistryV3, board/ — HeroCard/PhaseRow/PhaseIconRail/
+                   #   StillShutCard, steps/) — the "Get running" guided setup walkthrough at
+                   #   ROUTES.GET_RUNNING: one board, 3 phases, up to 16 steps, replacing the old v1
+                   #   TaskPanel/PhaseCard board (deleted in the same rework)
     demo/          # Sales Demo Mode UI (visible only inside an `is_demo` org): DemoBar
                    #   (top bar: scene selector, sim clock, reset/wipe, outbox, sandbox-link
                    #   dialog), DemoBadge (sidebar "DEMO" pill), DemoOutbox (captured-send
@@ -206,8 +220,20 @@ src/
                    #   MapStep/RangeStep/ResolveStep/ReviewStep — bulk hire-order import wizard);
                    #   setup/ (SetupRail, CountersignStep, LetterheadStep, TermsStep,
                    #   ProducerWaitingCard — the guided hire-orders setup checklist)
-    settings/      # AirtableSyncTab (schema-driven mapping + catalog linking), OrganizationTab,
-                   #   CastsCitiesTab, ProductionOwnershipTab, DocumentationTab (+ MarkdownDoc,
+    settings/      # AirtableSyncTab (thin orchestrator) + airtable/ (StatusHeader, ConsoleTabs,
+                   #   ReadOnlyBanner, SetupWizard, OverviewTab, MappingTab, CatalogTab, ActivityTab,
+                   #   AttentionPanel, console.ts — the "Sources" console: schema-driven Airtable
+                   #   mapping/catalog linking plus Google Sheet import status, each source tagged
+                   #   by origin), OrganizationTab,
+                   #   castsCoverage/ (CastsCoverageTab — Coverage/Ownership segmented control;
+                   #   CoveragePanel, OwnershipPanel — absorbed the former standalone
+                   #   ProductionOwnershipTab, TierCell, coverageMatrix.ts; replaced CastsCitiesTab,
+                   #   which no longer exists — src/lib/settingsTabs.ts LEGACY_TAB_REDIRECTS maps
+                   #   the old "casts-cities"/"production-ownership" ?tab= values to "casts-coverage"),
+                   #   skills/SkillsTab (Settings → Skills: CRUD over the skill catalog —
+                   #   create/rename/archive/restore/delete, gated by the manage_skills capability,
+                   #   shows "required by" usage counts),
+                   #   DocumentationTab (+ MarkdownDoc,
                    #   SystemMapCanvas, SystemMapReference — Settings → Documentation → System Map),
                    #   hireOrders/HireOrdersTab (Letterhead, Numbering, OrderDefaults,
                    #   TermsVariants, Countersign cards; Settings > Hire orders, admin-only)
@@ -236,7 +262,7 @@ src/
                    #   + trust/ (TrustDataTab, OrgDataCard, VisibilityMatrix, RetentionCard,
                    #   YourDataCard, DocumentsCard — Settings → Trust & data, the in-app half of
                    #   the Trust Center; renders src/lib/trust/facts.ts scoped to the active org)
-    setup/         # Shared module-onboarding-rail chrome used by dashboard/bookings/hire-orders setup
+    setup/         # Shared module-onboarding-rail chrome used by the bookings/hire-orders setup
                    #   checklists: SetupChecklistSheet, SetupStepRow, setupRailMode.ts (banner →
                    #   collapsed bar → button → hidden), useModuleOnboardingRail, useRailDismissed
     layout/        # AppLayout (sidebar + topbar shell), NotificationsList (notification bell popover)
@@ -244,6 +270,15 @@ src/
                    #   atoms.tsx (token-only miniature atoms) and illustrations/<Page>Mini.tsx
                    #   (four illustration nodes per route, barreled by illustrations/index.ts ART).
                    #   Copy lives in src/lib/minis. See the New page checklist.
+    help/          # HelpPage (ROUTES.HELP, /help) support: HelpRoleTabs, HelpFilters,
+                   #   HelpStageSection, HelpGlossary, HelpFooterCards — renders the bilingual
+                   #   src/lib/help/items.ts content with a search, role filter, and glossary
+    skills/        # SkillPicker — shared multi-select chip picker over the skill catalog, with
+                   #   optional inline "new skill" create (useInlineSkillCreate); used by
+                   #   required-skills editors, the direct-book filter, and the tier-open picker
+    auth/          # PasswordSetupForm — shared password create/change form (mode="setup" for
+                   #   AcceptInvitePage, mode="change" for ProfilePage), paired with the
+                   #   usePasswordStatus hook (["auth","has-password"])
     ui/            # shadcn primitives — DO NOT edit by hand, regenerate via shadcn
   config/
     app.config.ts  # ROUTE_FEATURES (entitlement-gated routes), route constants (ROUTES), BOOKING_ENGINE_DEFAULTS, CHAT_ARCHIVE_DAYS
@@ -251,20 +286,35 @@ src/
                    #   that take the Supabase client as a parameter. Hooks are thin wrappers.
                    #   Domains: account, admin, artistImport, artists, airtableKey, airtableMapping,
                    #   airtableSchema, airtableSettings, airtableSync, authLinks (requestLoginLink,
-                   #   magic-link login), blockedDates (artist self-declared blocked dates,
-                   #   explicitly active-org-scoped), bookings, capabilities (org capability rows
-                   #   backing src/lib/capabilities.ts), casts, chats, cities, customFields,
+                   #   magic-link login), autopilot (the Today board's reads: at-risk facts, bounced
+                   #   asks, cancelled-untold, the done-for-you feed), blockedDates (artist
+                   #   self-declared blocked dates, explicitly active-org-scoped), bookings,
+                   #   capabilities (org capability rows backing src/lib/capabilities.ts),
+                   #   castProductionFees (per cast x production hire-order fee override, sits above
+                   #   the org default in generate-hire-orders' fee resolution), casts, chats, cities,
+                   #   customFields,
+                   #   datesSource (the org's chosen dates-import source: Airtable, Google Sheet, or
+                   #   manual),
                    #   demo (sales Demo Mode: resetDemoOrg/wipeDemoOrg/createDemoOrg + demo-ops
                    #   invocation, demo_captured_sends outbox, demo_state sim clock/scene,
                    #   demo_sandbox_links — the leave-behind read-only link — createSandboxLink/
                    #   revokeSandboxLink/fetchSandboxLinks plus fetchSandboxSnapshot which reads
                    #   the public sandbox-view function),
                    #   eligibility (show/date required-skill union), emailTemplates, entitlements,
-                   #   hireOrders, invitations, members, notificationPreferences, notifications, orgs,
+                   #   hireOrders, invitations, members, notificationPreferences, notifications,
+                   #   orgAdmins (fetchOrgAdminNames via the list_org_admin_names RPC; never throws,
+                   #   degrades to []), orgs,
                    #   platform, platformUsers (cross-org user directory + membership/artist-link/
                    #   manage-user actions backing Platform → Users), profiles, remoteSheet, settings,
-                   #   settingsAudit (settings change-audit log), shows, showDates, showAssignments
-                   #   (production ownership, explicitly active-org-scoped), skills, systemMap.
+                   #   settingsAudit (settings change-audit log),
+                   #   sheetImport (the org's saved published-Google-Sheet CSV import config: url +
+                   #   column map; a settings layer over remoteSheet.ts/artistImport/parseSheet.ts),
+                   #   shows, showDates, showAssignments
+                   #   (production ownership, explicitly active-org-scoped), skills,
+                   #   slots (a production's named slot rows, edited via ShowFormDialog's slot
+                   #   repeater), systemMap, tierLadder (tier/cast-priority ladder ordering),
+                   #   trustStats (head-count stats — bookings/artists/productions — for Settings →
+                   #   Trust & data's top tiles).
                    #   Test with supabaseFake.ts (never vi.mock the client).
   features/
     auth/          # AuthContext (org-aware: currentOrg/orgs/switchOrg, isSuperAdmin),
@@ -273,7 +323,10 @@ src/
                    #   super-admins bypass org gate and suspended-org check),
                    #   PlatformRoute (super-admin-only gate for /platform, no org required),
                    #   orgRoles.ts (multi-org role utilities),
-                   #   resetPassword.ts (pure hash-parse / redirect-safety / schema helpers)
+                   #   resetPassword.ts (pure hash-parse / redirect-safety / schema helpers),
+                   #   HomeLanding (ROUTES.HOME, /) — decides once per login where a signed-in
+                   #   non-artist lands: ROUTES.GET_RUNNING if setup is incomplete, else
+                   #   ROUTES.DASHBOARD (the Today board)
     consent/       # ConsentContext, ConsentProvider, useConsent hook — localStorage-backed GDPR consent state
                    #   (key: showflow.consent.v1; categories: analytics, sessionReplay, errorTracking)
                    #   ConsentProvider wraps the routing tree (inside BrowserRouter, outside AuthProvider/EditorProvider).
@@ -286,7 +339,10 @@ src/
                    #   editor_table_permissions). EditorProvider wraps the whole app.
                    #   Read-only hook for page components: useEditorConfig().
     i18n/          # VocabularyBridge (feeds the active org's workspace-type vocabulary from
-                   #   orgKind.ts to i18next as interpolation defaultVariables) + vocabulary.ts
+                   #   orgKind.ts to i18next as interpolation defaultVariables) + vocabulary.ts.
+                   #   useVocabulary (src/hooks/useVocabulary.ts) is the counterpart for copy
+                   #   modules that bypass i18next (Help, glossary, minis) — returns
+                   #   VOCABULARY[kind][lang], paired with interpolateVocabulary
   hooks/           # Domain hooks (useMyArtist, useEligibleArtists, useChatParticipant,
                    #   useArtistEligibleDates, useSettingsWarnings,
                    #   useSkills/useArtistSkills, useNotifications/useMarkNotificationRead/
@@ -304,7 +360,19 @@ src/
                    #   download-url actions, terms, useDatesReadyForHireOrder), useHireOrderSetup
                    #   (hire-orders-setup-rail readiness), useOrderBlockers (issuing blockers),
                    #   useMyBlockedDatesCount, usePlatformUsers (Platform → Users query/mutations),
-                   #   useSettingsAudit, useOrgKind (active org's workspace type + vocabulary))
+                   #   useSettingsAudit, useOrgKind (active org's workspace type + vocabulary),
+                   #   useVocabulary (see features/i18n above),
+                   #   useAutopilotToday (composes autopilot.ts + bookings.ts into the Today
+                   #   board's TodayModel via the pure src/lib/autopilot/today.ts),
+                   #   useGetRunning/useGetRunningV3 (compose the v1/v3 Get-running board data),
+                   #   useGetRunningNavVisible (sidebar "Get running" item visibility),
+                   #   useNeedsYouCount (sidebar "Dates" badge, shared derivation with the Dates page),
+                   #   useTierLadder, useDerivedDraft (generic "editable view of server data"
+                   #   pattern), useEntitlements (thin wrapper over src/lib/entitlements.ts),
+                   #   useShowSlots (a production's named slots for ShowFormDialog),
+                   #   useCastProductionFees, usePasswordStatus (["auth","has-password"]),
+                   #   useAirtableConsole/useAirtableDatesReady (the latter deliberately lighter,
+                   #   for high-traffic Shows & Bookings), useOrgAdminNames, useSheetImport)
                    #   + UI hooks (use-mobile, use-toast)
   integrations/
     supabase/
@@ -325,7 +393,15 @@ src/
                    #   index.ts MINIS registry, resolveMiniRole; illustrations live in
                    #   src/components/minis. See the New page checklist)
   pages/           # One file per route, default-exported
-                   #   Key pages: DashboardPage, ShowsBookingsPage (ROUTES.BOOKINGS),
+                   #   Key pages: DashboardPage (ROUTES.DASHBOARD, path /today) — branches artists to
+                   #   ArtistDashboard, everyone else to today/'s TodayContainer; ROUTES.HOME (/)
+                   #   itself renders features/auth/HomeLanding, not a page here, deciding whether a
+                   #   non-artist lands on Get running or Today,
+                   #   GetRunningPage (ROUTES.GET_RUNNING, /get-running) — renders getRunning/v3's
+                   #   GetRunningBoardV3, the guided setup walkthrough,
+                   #   HelpPage (ROUTES.HELP, /help) — the role-aware Help center over
+                   #   src/lib/help/items.ts, rendered via components/help/,
+                   #   ShowsBookingsPage (ROUTES.BOOKINGS),
                    #   ProductionsPage (ROUTES.PRODUCTIONS) — admin+producer catalog CRUD + drag-reorder,
                    #   ArtistsPage (admin+producer), AvailabilityPage (artist),
                    #   AdminPage, SettingsPage, ChatsListPage
