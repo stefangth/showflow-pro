@@ -228,17 +228,10 @@ export async function fetchPlatformOrgStats(client: SupabaseClient<Database>): P
 /** Provision a new org + seed catalog + invite first admin (super-admin only). Returns org_id.
  *  `features`, when passed, selects which module entitlements the new org starts with and is
  *  forwarded as `entitlements` in the request body for the edge function to seed. */
-export interface ProvisionArgs {
-  name: string; slug: string; adminEmail: string; role?: AppRole; appOrigin: string;
-  features?: Partial<Record<FeatureKey, boolean>>; orgKind?: OrgKind;
-}
-
-/** Provision an org and report which best-effort defaults (entitlements, booking flow,
- *  workspace-type settings) the edge function could not seed. The org exists either way. */
-export async function provisionOrgWithWarnings(
+export async function provisionOrg(
   client: SupabaseClient<Database>,
-  args: ProvisionArgs,
-): Promise<{ orgId: string; warnings: string[] }> {
+  args: { name: string; slug: string; adminEmail: string; role?: AppRole; appOrigin: string; features?: Partial<Record<FeatureKey, boolean>>; orgKind?: OrgKind },
+): Promise<string> {
   const { data, error } = await client.functions.invoke("provision-org", {
     body: {
       name: args.name,
@@ -251,17 +244,10 @@ export async function provisionOrgWithWarnings(
     },
   });
   if (error) throw error;
-  const payload = data as { error?: string; org_id?: string; warnings?: unknown };
+  const payload = data as { error?: string; org_id?: string };
   if (payload?.error) throw new Error(payload.error);
   if (!payload?.org_id) throw new Error("Org was not created");
-  const warnings = Array.isArray(payload.warnings)
-    ? payload.warnings.filter((w): w is string => typeof w === "string")
-    : [];
-  return { orgId: payload.org_id, warnings };
-}
-
-export async function provisionOrg(client: SupabaseClient<Database>, args: ProvisionArgs): Promise<string> {
-  return (await provisionOrgWithWarnings(client, args)).orgId;
+  return payload.org_id;
 }
 
 /** Suspend / reactivate an org (super-admin only via organizations RLS). */

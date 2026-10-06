@@ -5,7 +5,7 @@ import { z } from "zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { provisionOrgWithWarnings } from "@/data/platform";
+import { provisionOrg } from "@/data/platform";
 import { slugify } from "./platformFormat";
 import { FEATURE_KEYS, FEATURE_REGISTRY, type FeatureKey } from "@/lib/entitlements";
 import { OrgKindSelect } from "@/components/settings/OrgKindSelect";
@@ -42,7 +42,7 @@ export function NewOrgDialog() {
 
   const mutation = useMutation({
     mutationFn: (v: FormValues) =>
-      provisionOrgWithWarnings(supabase, {
+      provisionOrg(supabase, {
         name: v.name,
         slug: v.slug,
         adminEmail: v.adminEmail,
@@ -51,13 +51,9 @@ export function NewOrgDialog() {
         features: v.features as Record<FeatureKey, boolean>,
         orgKind: v.orgKind,
       }),
-    onSuccess: ({ warnings }) => {
+    onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["platform"] });
-      if (warnings.length > 0) {
-        toast.warning(`Organization created, but some defaults could not be applied (${warnings.join(", ")}). Check the organization's settings.`);
-      } else {
-        toast.success("Organization created and first admin invited");
-      }
+      toast.success("Organization created and first admin invited");
       form.reset();
       setOpen(false);
     },
@@ -104,7 +100,7 @@ export function NewOrgDialog() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="new-org-kind">Workspace type</Label>
-            <OrgKindSelect id="new-org-kind" value={form.watch("orgKind")} onChange={(k) => form.setValue("orgKind", k)} includeLocked />
+            <OrgKindSelect id="new-org-kind" value={form.watch("orgKind")} onChange={(k) => form.setValue("orgKind", k)} />
           </div>
           <div className="space-y-3 border border-border rounded-control p-4">
             <p className="text-sm font-medium">Modules</p>

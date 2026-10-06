@@ -62,17 +62,6 @@ import enGetRunningV3 from './locales/en/getRunningV3.json';
 import deGetRunningV3 from './locales/de/getRunningV3.json';
 import enToday from './locales/en/today.json';
 import deToday from './locales/de/today.json';
-import { MODULE_I18N } from '@/modules/i18n';
-
-/** Each module namespace's catalog for one language. Pure: takes the registry as input. */
-export function composeModuleCatalogs<
-  R extends Record<string, { en: Record<string, unknown>; de: Record<string, unknown> }>,
-  L extends 'en' | 'de',
->(registry: R, lang: L) {
-  return Object.fromEntries(
-    Object.entries(registry).map(([ns, catalogs]) => [ns, catalogs[lang]]),
-  ) as { [N in keyof R]: R[N][L] };
-}
 
 export const resources = {
   en: {
@@ -86,7 +75,6 @@ export const resources = {
     hireOrdersPages: enHireOrdersPages, showsDetail: enShowsDetail, chats: enChats, profile: enProfile,
     onboarding: enOnboarding, flowCopy: enFlowCopy, bookingCopy: enBookingCopy,
     getRunning: enGetRunning, getRunningV3: enGetRunningV3, today: enToday,
-    ...composeModuleCatalogs(MODULE_I18N, 'en'),
   },
   de: {
     common: deCommon, help: deHelp, dashboard: deDashboard, bookings: deBookings, availability: deAvailability,
@@ -99,7 +87,6 @@ export const resources = {
     hireOrdersPages: deHireOrdersPages, showsDetail: deShowsDetail, chats: deChats, profile: deProfile,
     onboarding: deOnboarding, flowCopy: deFlowCopy, bookingCopy: deBookingCopy,
     getRunning: deGetRunning, getRunningV3: deGetRunningV3, today: deToday,
-    ...composeModuleCatalogs(MODULE_I18N, 'de'),
   },
 } as const;
 
@@ -117,7 +104,6 @@ i18n.use(initReactI18next).init({
     'settingsRolesRights', 'settingsEditor',
     'auth', 'admin', 'artists', 'productions', 'hireOrdersPages', 'showsDetail', 'chats', 'profile',
     'onboarding', 'flowCopy', 'bookingCopy', 'getRunning', 'getRunningV3', 'today',
-    ...Object.keys(MODULE_I18N),
   ],
   defaultNS: 'common',
   returnEmptyString: false,

@@ -1700,24 +1700,6 @@ export type Database = {
           },
         ]
       }
-      org_kinds: {
-        Row: {
-          kind: string
-          seeds_starter_catalog: boolean
-          switchable_by_org_admin: boolean
-        }
-        Insert: {
-          kind: string
-          seeds_starter_catalog: boolean
-          switchable_by_org_admin: boolean
-        }
-        Update: {
-          kind?: string
-          seeds_starter_catalog?: boolean
-          switchable_by_org_admin?: boolean
-        }
-        Relationships: []
-      }
       org_member_removals: {
         Row: {
           display_name: string | null
@@ -1825,15 +1807,7 @@ export type Database = {
           status?: string
           updated_at?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "organizations_org_kind_fkey"
-            columns: ["org_kind"]
-            isOneToOne: false
-            referencedRelation: "org_kinds"
-            referencedColumns: ["kind"]
-          },
-        ]
+        Relationships: []
       }
       platform_admins: {
         Row: {
@@ -2983,23 +2957,6 @@ export type Database = {
       [_ in never]: never
     }
   }
-  werkbank: {
-    Tables: {
-      [_ in never]: never
-    }
-    Views: {
-      [_ in never]: never
-    }
-    Functions: {
-      [_ in never]: never
-    }
-    Enums: {
-      [_ in never]: never
-    }
-    CompositeTypes: {
-      [_ in never]: never
-    }
-  }
 }
 
 type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
@@ -3138,9 +3095,6 @@ export const Constants = {
       ],
       show_status: ["active", "archived", "draft"],
     },
-  },
-  werkbank: {
-    Enums: {},
   },
 } as const
 

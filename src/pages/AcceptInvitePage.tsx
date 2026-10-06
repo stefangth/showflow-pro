@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { isLang, DEFAULT_LANGUAGE } from '@/i18n/config';
 import { AlertTriangle, CheckCircle2, KeyRound, Mail } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -19,8 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
-import { BrandMark } from '@/components/brand/BrandMark';
-import { BRAND_HINT_KEY } from '@/hooks/useBrand';
+import { StageMark } from '@/components/brand/StageMark';
 import { usePasswordStatus } from '@/hooks/usePasswordStatus';
 import { PasswordSetupForm } from '@/components/auth/PasswordSetupForm';
 
@@ -334,10 +332,7 @@ export default function AcceptInvitePage() {
     window.sessionStorage,
   ));
   const { user, loading, orgs, memberships, switchOrg, refreshOrgs, signOut } = useAuth();
-  const { t, i18n } = useTranslation('auth');
-  // The invite page also renders outside LanguageProvider in tests and during auth hand-offs,
-  // so read the live i18next language (the provider keeps it in sync) instead of the context.
-  const lang = isLang(i18n.language) ? i18n.language : DEFAULT_LANGUAGE;
+  const { t } = useTranslation('auth');
   const navigate = useNavigate();
   const [error, setError] = useState<AcceptInviteError | null>(null);
   const [joined, setJoined] = useState<JoinedState | null>(null);
@@ -420,16 +415,7 @@ export default function AcceptInvitePage() {
     setExchangePending(true);
     setExchangeError(null);
     try {
-      const { actionUrl, brand } = await exchangeInvitation(supabase, { token, appOrigin: window.location.origin });
-      // Pre-auth brand hint for the post-redirect screens (useBrand reads it). Best effort:
-      // storage can be blocked, and that must never stop the sign-in redirect.
-      if (brand) {
-        try {
-          window.sessionStorage.setItem(BRAND_HINT_KEY, brand);
-        } catch {
-          // Without the hint the next screens fall back to the hostname brand.
-        }
-      }
+      const { actionUrl } = await exchangeInvitation(supabase, { token, appOrigin: window.location.origin });
       window.location.assign(actionUrl);
     } catch (error) {
       const kind = error instanceof InvitationExchangeError ? error.kind : 'unknown';
@@ -446,7 +432,7 @@ export default function AcceptInvitePage() {
       <div className="flex min-h-screen items-center justify-center bg-background p-4">
         <Card className="w-full max-w-md">
           <CardHeader className="text-center space-y-3">
-            <div className="mx-auto"><BrandMark variant="tile" size={52} /></div>
+            <div className="mx-auto"><StageMark variant="tile" size={52} /></div>
             <CardTitle className="font-display text-2xl font-semibold tracking-tight">{t('acceptInvite.unauth.title')}</CardTitle>
             <CardDescription>{t('acceptInvite.unauth.description')}</CardDescription>
           </CardHeader>
@@ -482,7 +468,7 @@ export default function AcceptInvitePage() {
         <div className="flex min-h-screen items-center justify-center bg-background p-4">
           <Card className="w-full max-w-md">
             <CardHeader className="text-center space-y-3">
-              <div className="mx-auto"><BrandMark variant="tile" size={52} /></div>
+              <div className="mx-auto"><StageMark variant="tile" size={52} /></div>
               <CardTitle className="font-display text-2xl font-semibold tracking-tight">
                 {t('acceptInvite.differentAccount.title')}
               </CardTitle>
@@ -532,7 +518,7 @@ export default function AcceptInvitePage() {
       <div className="flex min-h-screen items-center justify-center bg-background p-4">
         <Card className="w-full max-w-md">
           <CardHeader className="text-center space-y-3">
-            <div className="mx-auto"><BrandMark variant="tile" size={52} /></div>
+            <div className="mx-auto"><StageMark variant="tile" size={52} /></div>
             <div aria-label={t('acceptInvite.success.invitationAccepted')} className="mx-auto flex h-8 w-8 items-center justify-center rounded-full bg-success/10 text-success">
               <CheckCircle2 aria-hidden="true" className="h-5 w-5" />
             </div>
@@ -555,8 +541,8 @@ export default function AcceptInvitePage() {
               // a fragment missing its subject. A label-plus-caption pairing (the same
               // shape PersonRow uses for the same registry) needs no shared subject.
               <div className="rounded-control border border-border bg-well-tint p-3 text-left space-y-1">
-                <p className="text-sm font-medium text-foreground">{t('acceptInvite.success.yourRole', { role: roleLabel(role, joinedKind, lang) })}</p>
-                <p className="text-sm text-muted-foreground">{roleDescription(role, joinedKind, lang)}</p>
+                <p className="text-sm font-medium text-foreground">{t('acceptInvite.success.yourRole', { role: roleLabel(role, joinedKind) })}</p>
+                <p className="text-sm text-muted-foreground">{roleDescription(role, joinedKind)}</p>
               </div>
             )}
             {!joined.artistLinked && (
@@ -614,7 +600,7 @@ export default function AcceptInvitePage() {
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center space-y-3">
-          <div className="mx-auto"><BrandMark variant="tile" size={52} /></div>
+          <div className="mx-auto"><StageMark variant="tile" size={52} /></div>
           <CardTitle className="font-display text-2xl font-semibold tracking-tight">{t('acceptInvite.pending.title')}</CardTitle>
           <CardDescription>
             {error ? t('acceptInvite.pending.errorDescription') : t('acceptInvite.pending.joiningDescription')}

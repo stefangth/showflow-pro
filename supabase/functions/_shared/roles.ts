@@ -4,9 +4,7 @@
 // fails CI on drift. Do not hand-edit the block — edit the source and regenerate.
 // `AppRole` mirrors the frontend enum type so the block can stay byte-identical.
 type AppRole = 'admin' | 'producer' | 'artist';
-import { VOCABULARY, ORG_KIND_DEFS, DEFAULT_ORG_KIND, roleLabelsFollowUiLanguage, resolveOrgKind, type OrgKind, type OrgKindLang } from './orgKind.ts';
-import { resolveOrgLocale, type ServerLocale } from './orgLocale.ts';
-import type { TypedClient } from './deps.ts';
+import { VOCABULARY, DEFAULT_ORG_KIND, type OrgKind } from './orgKind.ts';
 
 // >>> ROLE LABELS MIRROR (keep byte-identical with the twin file) >>>
 /**
@@ -24,20 +22,11 @@ export const ROLE_LABELS: Record<AppRole, string> = {
   artist: 'Artist',
 };
 
-/** Language a kind renders its role copy in: the UI language when the kind opts in,
- *  English otherwise (today's behaviour for production and staffing). */
-const roleCopyLang = (kind: OrgKind, lang: OrgKindLang): OrgKindLang =>
-  roleLabelsFollowUiLanguage(kind) ? lang : 'en';
-
 /** Display label for a role. Tolerant of unknown strings (falls back to the raw value).
- *  The producer and artist labels follow the workspace type (VOCABULARY[kind][lang]);
- *  the table language is the UI language only for kinds that opt in, English otherwise. */
-export const roleLabel = (role: string, kind: OrgKind = DEFAULT_ORG_KIND, lang: OrgKindLang = 'en'): string => {
-  const vocab = VOCABULARY[kind][roleCopyLang(kind, lang)];
-  if (role === 'producer') return vocab.roleProducer;
-  if (role === 'artist') return vocab.roleArtist;
-  return ROLE_LABELS[role as keyof typeof ROLE_LABELS] ?? role;
-};
+ *  The producer label follows the workspace type (VOCABULARY[kind].en.roleProducer);
+ *  labels are English-only by convention. */
+export const roleLabel = (role: string, kind: OrgKind = DEFAULT_ORG_KIND): string =>
+  role === 'producer' ? VOCABULARY[kind].en.roleProducer : (ROLE_LABELS[role as keyof typeof ROLE_LABELS] ?? role);
 
 /**
  * One-sentence explanation of what each role can do, shown wherever someone needs to
@@ -81,13 +70,10 @@ const ROLE_DESCRIPTION_TEMPLATES: Record<AppRole, string> = {
   artist: 'Gets booked for {{productions}} and sees every confirmed engagement.',
 };
 
-/** Resolve a role description in the org's workspace vocabulary. A kind that sets
- *  `roleDescriptions` supplies full sentences per language; core kinds do not, so they
- *  resolve the English templates below. A bare `{{name}}` substitution keeps this file
- *  importing nothing beyond the org kind registry, so it stays a clean block mirror. */
-function resolveRoleDescription(role: string, kind: OrgKind, lang: OrgKindLang = 'en'): string {
-  const own = ORG_KIND_DEFS[kind].roleDescriptions;
-  if (own) return (own[roleCopyLang(kind, lang)] as Record<string, string>)[role] ?? '';
+/** Resolve a role description in the org's workspace vocabulary. English-only by
+ *  convention (like roleLabel). A bare `{{name}}` substitution keeps this file importing
+ *  nothing beyond VOCABULARY, so it stays a clean block mirror. */
+function resolveRoleDescription(role: string, kind: OrgKind): string {
   const template = ROLE_DESCRIPTION_TEMPLATES[role as keyof typeof ROLE_DESCRIPTION_TEMPLATES];
   if (!template) return '';
   const vocab = VOCABULARY[kind].en as Record<string, string>;
@@ -107,34 +93,7 @@ export const ROLE_DESCRIPTIONS: Record<AppRole, string> = {
  *  Tolerant of unknown strings (falls back to an empty string), mirroring roleLabel's
  *  fallback semantics so a future enum value that hasn't been added to the registry yet
  *  degrades to "no second sentence" rather than an undefined-riddled render. */
-export function roleDescription(role: string, kind: OrgKind = DEFAULT_ORG_KIND, lang: OrgKindLang = 'en'): string {
-  return resolveRoleDescription(role, kind, lang);
+export function roleDescription(role: string, kind: OrgKind = DEFAULT_ORG_KIND): string {
+  return resolveRoleDescription(role, kind);
 }
 // <<< ROLE LABELS MIRROR <<<
-
-/** Role label for an invitation email. A kind whose role labels follow the UI language
- *  renders in the org's locale; production and staffing keep today's English label. */
-export function inviteRoleLabel(role: string, kind: OrgKind, locale: ServerLocale): string {
-  return roleLabelsFollowUiLanguage(kind) ? roleLabel(role, kind, locale) : roleLabel(role);
-}
-
-/** Role label for an invitation email, resolved from the org. The kind is read first and
- *  the org language only when that kind follows the UI language, so production and staffing
- *  invitations never touch app_settings. A failed locale read degrades to English instead
- *  of aborting the email. */
-export async function resolveInviteRoleLabel(
-  admin: TypedClient,
-  orgId: string | null,
-  role: string,
-): Promise<string> {
-  const kind = await resolveOrgKind(admin, orgId);
-  let locale: ServerLocale = "en";
-  if (roleLabelsFollowUiLanguage(kind)) {
-    try {
-      locale = await resolveOrgLocale(admin, orgId);
-    } catch {
-      locale = "en";
-    }
-  }
-  return inviteRoleLabel(role, kind, locale);
-}

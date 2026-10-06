@@ -15,7 +15,6 @@ import "@/i18n";
 import { CookieConsentBanner } from "@/components/consent/CookieConsentBanner";
 import { AnalyticsBridge } from "@/features/analytics/AnalyticsBridge";
 import { AnalyticsIdentityBridge } from "@/features/analytics/AnalyticsIdentityBridge";
-import BrandDocument from "@/features/brand/BrandDocument";
 import { AppErrorBoundary } from "@/features/analytics/AppErrorBoundary";
 import { ProtectedRoute, PlatformRoute } from "@/features/auth/ProtectedRoute";
 import HomeLanding from "@/features/auth/HomeLanding";
@@ -45,8 +44,6 @@ import HireOrderEditPage from "./pages/HireOrderEditPage";
 import SandboxViewerPage from "./pages/SandboxViewerPage";
 import GetRunningPage from "./pages/GetRunningPage";
 import NotFound from "./pages/NotFound";
-import { MODULE_UIS } from "@/modules/ui";
-import { SuspendedPage } from "@/components/layout/SuspendedPage";
 
 // DEV-ONLY visual harness for the Show Date Cockpit (see DevCockpitHarness.tsx).
 // `import.meta.env.DEV` is statically false in production builds, so both the
@@ -74,7 +71,6 @@ const App = () => (
         <AppErrorBoundary>
           <AuthProvider>
             <AnalyticsIdentityBridge />
-            <BrandDocument />
             <EditorProvider>
             <DemoProvider>
           <Routes>
@@ -131,9 +127,6 @@ const App = () => (
                 </ProtectedRoute>
               }
             />
-            {MODULE_UIS.flatMap((m) => m.routes).map((r) => (
-              <Route key={r.path} path={r.path} element={<ProtectedRoute requiredRoles={r.requiredRoles}><AppLayout><SuspendedPage Page={r.Page} /></AppLayout></ProtectedRoute>} />
-            ))}
             <Route path={ROUTES.CHATS} element={<ProtectedRoute><AppLayout><ChatsListPage /></AppLayout></ProtectedRoute>} />
             <Route path={ROUTES.HELP} element={<ProtectedRoute><AppLayout><HelpPage /></AppLayout></ProtectedRoute>} />
             <Route path={ROUTES.PROFILE} element={<ProtectedRoute><AppLayout><ProfilePage /></AppLayout></ProtectedRoute>} />

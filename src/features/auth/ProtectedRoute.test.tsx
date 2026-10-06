@@ -35,16 +35,6 @@ vi.mock("@/components/layout/AppLayout", () => ({
     React.createElement("div", { "data-testid": "app-layout" }, children),
 }));
 
-// MODULE_ROUTE_KINDS is built from MODULE_UIS when ProtectedRoute loads, so the manifest
-// mock is hoisted above that import. Core ships no module routes.
-vi.mock("@/modules/ui", () => ({
-  MODULE_UIS: [{
-    navItems: [],
-    dashboards: {},
-    routes: [{ path: "/module-page", kinds: ["test_kind"], requiredRoles: [], Page: () => null }],
-  }],
-}));
-
 import { useAuth } from "./AuthContext";
 import { useEditorConfig } from "../editor/EditorContext";
 import { useEntitlements } from "@/hooks/useEntitlements";
@@ -339,69 +329,6 @@ describe("ProtectedRoute", () => {
       renderProtected();
 
       expect(screen.queryByText("Hire orders is not enabled")).toBeNull();
-      expect(screen.getByText("Protected Content")).toBeTruthy();
-    });
-  });
-
-  describe("kind gate", () => {
-    const TEST_KIND_ORG = { ...ACTIVE_ORG, org_kind: "test_kind" as never };
-    const member = (currentOrg: typeof ACTIVE_ORG, over: { roles?: string[]; isSuperAdmin?: boolean } = {}) =>
-      vi.mocked(useAuth).mockReturnValue(partialMock<ReturnType<typeof useAuth>>({
-        user: partialMock<User>({ id: "user-1" }),
-        loading: false,
-        roles: (over.roles ?? ["producer"]) as never,
-        isSuperAdmin: over.isSuperAdmin ?? false,
-        currentOrg,
-      }));
-
-    it("redirects a kind that does not own the route to /today", () => {
-      member(TEST_KIND_ORG);
-      renderProtected({ path: "/dates" });
-      expect(screen.getByText("Dashboard")).toBeTruthy();
-      expect(screen.queryByText("Protected Content")).toBeNull();
-    });
-
-    it("redirects a super-admin too, who is not exempt", () => {
-      member(TEST_KIND_ORG, { roles: [], isSuperAdmin: true });
-      renderProtected({ path: "/dates" });
-      expect(screen.getByText("Dashboard")).toBeTruthy();
-      expect(screen.queryByText("Protected Content")).toBeNull();
-    });
-
-    it("redirects a dynamic route of another kind", () => {
-      member(TEST_KIND_ORG);
-      renderProtected({ path: "/contracts/abc" });
-      expect(screen.getByText("Dashboard")).toBeTruthy();
-    });
-
-    it("renders children for a production org at a production route", () => {
-      member(ACTIVE_ORG);
-      renderProtected({ path: "/dates" });
-      expect(screen.getByText("Protected Content")).toBeTruthy();
-    });
-
-    it("renders children for a staffing org at a production route", () => {
-      member({ ...ACTIVE_ORG, org_kind: "staffing" as never });
-      renderProtected({ path: "/dates" });
-      expect(screen.getByText("Protected Content")).toBeTruthy();
-    });
-
-    it("redirects a production org away from a module route owned by another kind", () => {
-      member(ACTIVE_ORG);
-      renderProtected({ path: "/module-page" });
-      expect(screen.getByText("Dashboard")).toBeTruthy();
-      expect(screen.queryByText("Protected Content")).toBeNull();
-    });
-
-    it("renders a module route for the kind that owns it", () => {
-      member(TEST_KIND_ORG);
-      renderProtected({ path: "/module-page" });
-      expect(screen.getByText("Protected Content")).toBeTruthy();
-    });
-
-    it("lets any kind through a kind-neutral route", () => {
-      member(TEST_KIND_ORG);
-      renderProtected({ path: "/protected" });
       expect(screen.getByText("Protected Content")).toBeTruthy();
     });
   });
