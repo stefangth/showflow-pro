@@ -1,10 +1,17 @@
 # ADR-0013: Werkbank Digital is built as a removable module inside Showflow
 
-**Status:** Accepted
+**Status:** Withdrawn (2026-10-07)
 **Date:** 2026-10-06
 **Deciders:** Owner (brainstorming session, 2026-10-06)
 
-**Implementing specs:** [`2026-10-06-werkbank-fundament-design.md`](../superpowers/specs/2026-10-06-werkbank-fundament-design.md) (Teil 1). Later parts get their own specs.
+> **Withdrawn on 2026-10-07.** The owner moved Werkbank Digital into its own repository
+> (`stefangth/werkbank-digital`, a fork of this codebase with full history) and its own
+> Supabase project. Teil 1, merged as PR #386, was reverted here in full. The migrations
+> `20261006120000` to `20261006150000` stay as history because production recorded their
+> versions; `20261007120000_revert_werkbank_fundament.sql` undoes them. The spec and plan
+> referenced below live on in the fork. The text below is kept as the record of the decision.
+
+**Implementing specs:** `2026-10-06-werkbank-fundament-design.md` (Teil 1, now only in the werkbank-digital repository).
 
 ## Context
 

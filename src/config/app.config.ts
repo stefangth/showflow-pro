@@ -5,7 +5,7 @@
 
 import type { FeatureKey } from '@/lib/entitlements';
 import type { HireOrderTermsSetting } from '@/lib/hireOrders/terms';
-import { VOCABULARY, ORG_KIND_DEFS, DEFAULT_ORG_KIND, roleLabelsFollowUiLanguage, type OrgKind, type OrgKindLang } from '@/lib/orgKind';
+import { VOCABULARY, DEFAULT_ORG_KIND, type OrgKind } from '@/lib/orgKind';
 
 /**
  * Routes owned by a gated (entitlement-controlled) module. Checked by
@@ -35,47 +35,6 @@ function matchesRoutePattern(pattern: string, pathname: string): boolean {
   return patternSegs.every((seg, i) =>
     seg.startsWith(':') ? pathSegs[i].length > 0 : seg === pathSegs[i],
   );
-}
-
-/**
- * Routes owned by specific workspace kinds. ProtectedRoute redirects an org whose kind
- * is not listed to the dashboard (super-admins included). Same pattern syntax as
- * ROUTE_FEATURES. Core production routes only; routes a module adds carry their own
- * `kinds` in the module UI manifest (src/modules/ui.ts), which ProtectedRoute merges in
- * (kept out of this file so the config never imports the manifest, which module pages
- * import back).
- */
-export const ROUTE_KINDS: Record<string, readonly OrgKind[]> = {
-  '/get-running': ['production', 'staffing'],
-  '/dates': ['production', 'staffing'],
-  '/contracts': ['production', 'staffing'],
-  '/contracts/:id': ['production', 'staffing'],
-  '/contracts/:id/edit': ['production', 'staffing'],
-  '/settings/contracts/template': ['production', 'staffing'],
-  '/availability': ['production', 'staffing'],
-  '/chats': ['production', 'staffing'],
-  '/productions': ['production', 'staffing'],
-  '/artists': ['production', 'staffing'],
-  '/help': ['production', 'staffing'],
-};
-
-/**
- * Pure lookup: which kinds (if any) a pathname is restricted to. Matches like
- * requiredFeatureForPath. `extra` carries the module route kinds (from the module UI
- * manifest) and is required so a caller cannot forget it and fail open; pass `{}` only
- * where no module routes exist. Module entries win over core entries for the same path.
- */
-export function requiredKindsForPath(
-  pathname: string,
-  extra: Record<string, readonly OrgKind[]>,
-): readonly OrgKind[] | undefined {
-  const table = { ...ROUTE_KINDS, ...extra };
-  const exact = table[pathname];
-  if (exact) return exact;
-  for (const [pattern, kinds] of Object.entries(table)) {
-    if (pattern.includes(':') && matchesRoutePattern(pattern, pathname)) return kinds;
-  }
-  return undefined;
 }
 
 /**
@@ -217,20 +176,11 @@ export const ROLE_LABELS: Record<AppRole, string> = {
   artist: 'Artist',
 };
 
-/** Language a kind renders its role copy in: the UI language when the kind opts in,
- *  English otherwise (today's behaviour for production and staffing). */
-const roleCopyLang = (kind: OrgKind, lang: OrgKindLang): OrgKindLang =>
-  roleLabelsFollowUiLanguage(kind) ? lang : 'en';
-
 /** Display label for a role. Tolerant of unknown strings (falls back to the raw value).
- *  The producer and artist labels follow the workspace type (VOCABULARY[kind][lang]);
- *  the table language is the UI language only for kinds that opt in, English otherwise. */
-export const roleLabel = (role: string, kind: OrgKind = DEFAULT_ORG_KIND, lang: OrgKindLang = 'en'): string => {
-  const vocab = VOCABULARY[kind][roleCopyLang(kind, lang)];
-  if (role === 'producer') return vocab.roleProducer;
-  if (role === 'artist') return vocab.roleArtist;
-  return ROLE_LABELS[role as keyof typeof ROLE_LABELS] ?? role;
-};
+ *  The producer label follows the workspace type (VOCABULARY[kind].en.roleProducer);
+ *  labels are English-only by convention. */
+export const roleLabel = (role: string, kind: OrgKind = DEFAULT_ORG_KIND): string =>
+  role === 'producer' ? VOCABULARY[kind].en.roleProducer : (ROLE_LABELS[role as keyof typeof ROLE_LABELS] ?? role);
 
 /**
  * One-sentence explanation of what each role can do, shown wherever someone needs to
@@ -274,13 +224,10 @@ const ROLE_DESCRIPTION_TEMPLATES: Record<AppRole, string> = {
   artist: 'Gets booked for {{productions}} and sees every confirmed engagement.',
 };
 
-/** Resolve a role description in the org's workspace vocabulary. A kind that sets
- *  `roleDescriptions` supplies full sentences per language; core kinds do not, so they
- *  resolve the English templates below. A bare `{{name}}` substitution keeps this file
- *  importing nothing beyond the org kind registry, so it stays a clean block mirror. */
-function resolveRoleDescription(role: string, kind: OrgKind, lang: OrgKindLang = 'en'): string {
-  const own = ORG_KIND_DEFS[kind].roleDescriptions;
-  if (own) return (own[roleCopyLang(kind, lang)] as Record<string, string>)[role] ?? '';
+/** Resolve a role description in the org's workspace vocabulary. English-only by
+ *  convention (like roleLabel). A bare `{{name}}` substitution keeps this file importing
+ *  nothing beyond VOCABULARY, so it stays a clean block mirror. */
+function resolveRoleDescription(role: string, kind: OrgKind): string {
   const template = ROLE_DESCRIPTION_TEMPLATES[role as keyof typeof ROLE_DESCRIPTION_TEMPLATES];
   if (!template) return '';
   const vocab = VOCABULARY[kind].en as Record<string, string>;
@@ -300,8 +247,8 @@ export const ROLE_DESCRIPTIONS: Record<AppRole, string> = {
  *  Tolerant of unknown strings (falls back to an empty string), mirroring roleLabel's
  *  fallback semantics so a future enum value that hasn't been added to the registry yet
  *  degrades to "no second sentence" rather than an undefined-riddled render. */
-export function roleDescription(role: string, kind: OrgKind = DEFAULT_ORG_KIND, lang: OrgKindLang = 'en'): string {
-  return resolveRoleDescription(role, kind, lang);
+export function roleDescription(role: string, kind: OrgKind = DEFAULT_ORG_KIND): string {
+  return resolveRoleDescription(role, kind);
 }
 // <<< ROLE LABELS MIRROR <<<
 

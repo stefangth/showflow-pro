@@ -12,7 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { IconTooltip } from '@/components/common/IconTooltip';
 import { Settings, LogOut, Bell, ChevronLeft, ChevronRight, Menu, EyeOff, User, Lock, Check, Languages } from 'lucide-react';
-import { NAV_ITEMS, visibleNavItems, groupNavBySections, isHiddenForViewAs, type NavItem } from '@/components/layout/navItems';
+import { NAV_ITEMS, visibleNavItems, groupNavBySections, isHiddenForViewAs, type NavLabelKey } from '@/components/layout/navItems';
 import { useTranslation } from 'react-i18next';
 import { useLanguage } from '@/features/i18n/LanguageContext';
 import { VocabularyBridge } from '@/features/i18n/VocabularyBridge';
@@ -22,7 +22,8 @@ import { cn } from '@/lib/utils';
 import { useSettingsWarnings } from '@/hooks/useSettingsWarnings';
 import { useEditorConfig } from '@/features/editor/EditorContext';
 import { EditorToolbar, EditorModeToggle, EditorPageBadge } from '@/features/editor/EditorToolbar';
-import { BrandMark, BrandName } from '@/components/brand/BrandMark';
+import { StageMark } from '@/components/brand/StageMark';
+import { BrandWordmark } from '@/components/brand/BrandWordmark';
 import { OrgSwitcher } from '@/components/layout/OrgSwitcher';
 import { Eyebrow } from '@/components/ui/eyebrow';
 import { NotificationsList } from '@/components/layout/NotificationsList';
@@ -36,7 +37,6 @@ import { useNotifications } from '@/hooks/useNotifications';
 import { useNavCounts } from '@/hooks/useNavCounts';
 import { useMyProfile } from '@/hooks/useMyProfile';
 import { useEntitlements, useFeature } from '@/hooks/useEntitlements';
-import { useOrgKind } from '@/hooks/useOrgKind';
 import { useGetRunningNavVisible } from '@/hooks/useGetRunningNavVisible';
 import { toast } from 'sonner';
 import type { AppRole } from '@/types';
@@ -46,7 +46,7 @@ interface AppLayoutProps {
 }
 
 const ROUTE_TO_LABEL: Record<string, string> = Object.fromEntries(NAV_ITEMS.map((i) => [i.to, i.label]));
-const ROUTE_TO_LABELKEY: Record<string, NavItem['labelKey']> = Object.fromEntries(NAV_ITEMS.map((i) => [i.to, i.labelKey]));
+const ROUTE_TO_LABELKEY: Record<string, NavLabelKey | undefined> = Object.fromEntries(NAV_ITEMS.map((i) => [i.to, i.labelKey]));
 const SECTION_KEY = { workspace: 'nav.workspace', catalog: 'nav.catalog', system: 'nav.system' } as const;
 
 // Last-known `language_packages` entitlement, cached so the force-English guard below has an
@@ -67,7 +67,6 @@ function writeLangPackCache(enabled: boolean): void {
 export default function AppLayout({ children }: AppLayoutProps) {
   const { user, signOut, roles, hasRole, viewAsRole, viewAsUser, isSuperAdmin, currentOrg } = useAuth();
   const { isEditorMode } = useEditorConfig();
-  const orgKind = useOrgKind();
   const { t } = useTranslation('common');
   const { lang, setLang } = useLanguage();
   const navigate = useNavigate();
@@ -134,15 +133,15 @@ export default function AppLayout({ children }: AppLayoutProps) {
   // per-person localStorage dismissal that every other static nav-visibility rule has
   // no notion of.
   const navItemsForViewer = getRunningNavVisible ? NAV_ITEMS : NAV_ITEMS.filter((i) => i.to !== ROUTES.GET_RUNNING);
-  const filteredNav = visibleNavItems(navItemsForViewer, { isEditorMode, isRealAdmin, isSuperAdmin, hasRole: (r) => hasRole(r as AppRole), enabledFeatures: features, entitlementsLoading, impersonating: isImpersonating({ isSuperAdmin, roles, viewAsRole, viewAsUser }), orgKind });
+  const filteredNav = visibleNavItems(navItemsForViewer, { isEditorMode, isRealAdmin, isSuperAdmin, hasRole: (r) => hasRole(r as AppRole), enabledFeatures: features, entitlementsLoading, impersonating: isImpersonating({ isSuperAdmin, roles, viewAsRole, viewAsUser }) });
   const navGroups = groupNavBySections(filteredNav);
 
   const sidebarContent = (
     <div className="flex flex-col h-full">
       {/* Logo */}
       <div className="flex items-center gap-2.5 px-3.5 py-4 border-b-[0.5px] border-sidebar-border">
-        <BrandMark variant="mark" size={32} className="shrink-0" />
-        {!collapsed && <BrandName className="flex-1" />}
+        <StageMark variant="mark" size={32} className="shrink-0" />
+        {!collapsed && <BrandWordmark className="flex-1" />}
       </div>
 
       {/* Org switcher */}
@@ -176,7 +175,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
                     </span>
                     {!collapsed && (
                       <span className="flex flex-1 items-center gap-2 min-w-0">
-                        <span className="truncate">{item.labelKey ? t(item.labelKey, { defaultValue: item.label }) : item.label}</span>
+                        <span className="truncate">{item.labelKey ? t(item.labelKey) : item.label}</span>
                         <Lock className="ml-auto h-3 w-3 shrink-0" />
                       </span>
                     )}
@@ -216,7 +215,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
                   </span>
                   {!collapsed && (
                     <span className="flex items-center gap-2 flex-1 min-w-0">
-                      <span className="truncate">{item.labelKey ? t(item.labelKey, { defaultValue: item.label }) : item.label}</span>
+                      <span className="truncate">{item.labelKey ? t(item.labelKey) : item.label}</span>
                       {badgeCount > 0 && (
                         <span className="ml-auto shrink-0 rounded-full bg-sidebar-accent px-1.5 py-px text-eyebrow font-semibold tabular-nums text-sidebar-accent-foreground">
                           {badgeCount}
@@ -388,8 +387,8 @@ export default function AppLayout({ children }: AppLayoutProps) {
             <Menu className="h-5 w-5" />
           </button>
           <div className="lg:hidden flex items-center gap-2">
-            <BrandMark variant="mark" size={24} />
-            <BrandName />
+            <StageMark variant="mark" size={24} />
+            <BrandWordmark />
           </div>
 
           {/* Breadcrumb — current page path (desktop) */}
@@ -408,7 +407,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
                   <>
                     <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50" aria-hidden="true" />
                     <span aria-current="page" className="truncate font-medium text-foreground">
-                      {ROUTE_TO_LABELKEY[location.pathname] ? t(ROUTE_TO_LABELKEY[location.pathname]!, { defaultValue: ROUTE_TO_LABEL[location.pathname] }) : ROUTE_TO_LABEL[location.pathname]}
+                      {ROUTE_TO_LABELKEY[location.pathname] ? t(ROUTE_TO_LABELKEY[location.pathname]!) : ROUTE_TO_LABEL[location.pathname]}
                     </span>
                   </>
                 )}
