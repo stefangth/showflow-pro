@@ -6,7 +6,7 @@
 
 ## Current date
 
-2026-08-10
+2026-10-19
 
 ---
 
@@ -16,13 +16,13 @@
 |--------|---------|
 | `main` | Production — never push directly; PRs merge straight to `main` |
 | `dev` | Exists on remote but stale/unused — recent PRs target `main` directly, not `dev` |
-| `claude/adoring-knuth-u8uskn` | Current Claude Code session (scheduled docs-sync task) |
+| `claude/adoring-knuth-r0fqre` | Current Claude Code session (scheduled docs-sync task) |
 
 ---
 
 ## In progress
 
-_(nothing active — this session's only task is the CLAUDE.md/memory.md sync below)_
+_(nothing active. This session's only task is the CLAUDE.md/memory.md sync below. Werkbank Digital now lives in its own repository, see ADR-0013.)_
 
 ---
 
@@ -92,6 +92,8 @@ Edge functions additionally use `SUPABASE_SERVICE_ROLE_KEY` (set in Supabase das
 
 | Date | Change |
 |------|--------|
+| 2026-10-19 | Updated `CLAUDE.md` and `memory.md` in a scheduled audit. Fixed: untagged-release range (`1.9.1`–`1.18.0`), the architecture tree (new `getRunning/`, `help/`, `skills/`, `today/` component dirs; `GetRunningPage`, `HelpPage`), and the edge function list (`exchange-invitation`, `org-purge-removed-user`, `import-sheet-dates`, `notify-cast`). Current app version: `1.18.0` |
+| 2026-10-06 to 07 | Werkbank Digital (trade-business back office) was built as a removable module (ADR-0013, PR #386), then withdrawn the next day: the owner moved it to its own repository and Supabase project, and #386 was reverted in full (#387). Migrations `20261006120000` to `20261006150000` stay as history because production recorded them; `20261007120000_revert_werkbank_fundament.sql` undoes them. Nothing werkbank-specific remains in this codebase's docs or code. |
 | 2026-09-15 | Workspace type (`org_kind`) feature complete across PR 1 to PR 3 (#373 plus the PR 3 branch `claude/pr-3-plan-k27wnp`). An org is Live production or Staffing agency (Settings, Organization); the whole UI, transactional emails, and hire-order PDFs render that workspace's vocabulary via `src/lib/orgKind.ts` + `VocabularyBridge`. PR 3 shipped the client-presentation and server halves: kind-aware `roleDescription` (accept-invite + People pane), cockpit cast-group titles, the calendar standby pill and SlotsStep rail + stored slot names, page-mini illustration nouns (`ArtEntry`/`resolveArt`), a workspace-type help explainer (`A3.18`), and `resolveEmailCopy`/`resolveHireOrderCopy` vocabulary threading through `send-transactional-email` and `generate-hire-orders`. Standby is kept for both types (reworded, not hidden); the orphaned dashboard `SAMPLE_PREVIEW` fixture was deleted. Production orgs render byte-identically except an owner-approved "hire order" to "contract" wording alignment. Current app version: `1.18.0`. |
 | 2026-08-10 | Updated `CLAUDE.md` and `memory.md` — a scheduled audit found ~275 commits and a dozen releases (`1.8.0`→`1.15.0`) of drift since the last sync. Fixed: `src/components/`, `src/data/`, `src/hooks/`, `src/pages/` architecture-tree lists (11 new component subdirs, 9 new data domains, 14 new hooks, 8 new pages); edge functions section (added `send-login-link`, `email-health-watcher`, `platform-list-users`, `platform-manage-user`, flagged `documenso-webhook` as retained-but-dark); Key files table (`platformUsers.ts`, `authLinks.ts`); the dev-server port (was documented as 5173, actually 8080); the versioning section's tag range (accurate as of the 2026-07-06 sync, since stale: verified against the unshallowed remote that `v1.4.1`–`v1.9.0` were batch-tagged on 2026-07-15, so only `v1.9.1`–`v1.15.0` are actually untagged today); the "producer" role's UI relabel to "Production Team"; a pointer from the Booking workflow section to the `booking_flow` entitlement gate; the pre-push `verify:fast` hook; and replaced the stale `FEATURES`-flag table in this file with a pointer to the current entitlements + capabilities registries. Current app version: `1.15.0` |
 | 2026-08-09 | Magic-link login: "email me a sign-in link" on the login page, `send-login-link` edge function (existence-hiding, throttled via `auth_link_throttle`/`claim_login_link_slot`), `/auth/callback` landing route, `src/data/authLinks.ts`; existing-user invites now mint a magic link instead of bouncing through password reset (culminates in #238) |
