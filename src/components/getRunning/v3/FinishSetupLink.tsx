@@ -2,6 +2,8 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { ROUTES } from "@/config/app.config";
+import { useAuth } from "@/features/auth/AuthContext";
+import { isDemoOrg } from "@/features/demo/demoAccess";
 import { useGetRunningV3 } from "@/hooks/useGetRunningV3";
 import { visibleSteps, type GetRunningModelV3, type GetRunningStepKey } from "@/lib/getRunning/steps";
 
@@ -44,8 +46,11 @@ export function pickFinishStep(model: GetRunningModelV3, candidates: GetRunningS
  */
 export function FinishSetupLink({ steps }: { steps: GetRunningStepKey[] }) {
   const { t } = useTranslation("getRunningV3");
+  const { currentOrg } = useAuth();
   const { model, isLoading } = useGetRunningV3();
 
+  // A demo org never shows onboarding prompts.
+  if (isDemoOrg(currentOrg)) return null;
   if (isLoading || !model) return null;
 
   const stepKey = pickFinishStep(model, steps);
