@@ -101,16 +101,26 @@ test("3. scene 3: Artist accepts puts Yasmin first in the feed, once", async () 
   await expect(feedRows().filter({ hasText: "Yasmin Aydın" })).toHaveCount(1);
 });
 
-test("4. scene 3: Run clock to 17:00 lapses two holds", async () => {
+/** The at-risk card's line for one artist whose offer lapsed (today.json `atRisk.lapsed_one`). */
+const lapsedLine = (name: string) =>
+  today.atRisk.lapsed_one.replace("{{time}}", "17:00").replace("{{names}}", name);
+
+test("4. scene 3: Run clock to 17:00 lapses two unanswered offers", async () => {
   await runCue("run_clock_to_1700");
-  await expect(page.getByText("Hold lapsed at 17:00")).toHaveCount(2, { timeout: 15_000 });
+  // One lapsed offer per card, so the singular line, once on each of the two new cards.
+  await expect(page.getByText(lapsedLine("Elisa Brandt"))).toHaveCount(1, { timeout: 15_000 });
+  await expect(page.getByText(lapsedLine("Marco Reinsdorf"))).toHaveCount(1);
+  await expect(page.getByText(today.atRisk.lapsed_one.split(".")[0].replace("{{time}}", "17:00"))).toHaveCount(2);
   await expect(h1()).toHaveText(headline(5), { timeout: 15_000 });
   await expect(demoBar()).toContainText("17:00");
 });
 
 test("5. scene 3: Drop notifications opens the bell", async () => {
   await runCue("drop_notifications");
+  // EN notification text, as run_demo_cue('drop_notifications') writes it
+  // (migration 20261130232806_demo_offers_lapse; pinned in demo_cue_results.test.sql).
   await expect(page.getByText("Deadline today").first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Two offers lapsed at 17:00.").first()).toBeVisible();
 });
 
 test("6. scene 4 shows the artist side with dates", async () => {

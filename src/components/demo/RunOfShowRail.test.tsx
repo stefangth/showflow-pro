@@ -100,7 +100,7 @@ describe("RunOfShowRail", () => {
       </MemoryRouter>,
       { authOverrides: { currentOrg: DEMO_ORG } },
     );
-    expect(screen.getByText("Two holds expire at 17:00")).toBeInTheDocument();
+    expect(screen.getByText("Two offers run out at 17:00")).toBeInTheDocument();
     expect(screen.queryByText(/Vormerkungen laufen/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Artist accepts/i }));
     expect(toast.success).toHaveBeenCalledWith("Done: Artist accepts");

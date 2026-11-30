@@ -33,6 +33,17 @@ describe('SEASON_HANDOVER', () => {
     ]);
   });
 
+  // Owner decision 2026-12-01: accepted holds never expire in the product, only
+  // unanswered offers do. Scene 3 must not claim otherwise.
+  it('scene 3 tells the truth: unanswered offers run out, not holds', () => {
+    const scene = SEASON_HANDOVER.find((s) => s.id === 'holds-expire');
+    expect(scene?.title.en).toBe('Two offers run out at 17:00');
+    expect(scene?.say.en).toContain('never answered');
+    expect(scene?.say.en).toContain('offers run out at 17:00');
+    expect(scene?.say.en).not.toMatch(/\bholds?\b/i);
+    expect(scene?.say.de).not.toMatch(/Vormerkung/);
+  });
+
   it('scene 5 (hire-order) carries the fill + issue cue sequence', () => {
     const scene = SEASON_HANDOVER.find((s) => s.id === 'hire-order');
     expect(scene?.cues).toEqual(['fill_date', 'issue_hire_order']);
@@ -49,7 +60,7 @@ describe('SEASON_HANDOVER', () => {
 
   it('say-lines name no seed entity the cues do not pin', () => {
     for (const s of SEASON_HANDOVER) {
-      for (const name of ['Anna', 'Faust', 'Der Sturm', 'Hamlet']) {
+      for (const name of ['Anna', 'Faust', 'Der Sturm', 'Hamlet', 'Elisa', 'Marco']) {
         expect(s.say.en).not.toContain(name);
         expect(s.say.de).not.toContain(name);
       }

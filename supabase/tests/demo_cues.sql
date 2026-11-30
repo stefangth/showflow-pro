@@ -1,5 +1,5 @@
 begin;
-select plan(32);
+select plan(34);
 
 -- Scene + sim-clock columns (Phase 2) exist on demo_state.
 select has_column('public', 'demo_state', 'sim_now', 'demo_state.sim_now exists');
@@ -32,8 +32,8 @@ select throws_ok(
   'run_demo_cue refuses non-demo org'
 );
 
--- Set up a demo org and seed it (the scene-03 story: 1 suggested, 2 holds due
--- today 17:00, one date at 1-of-3 confirmed main, one main_cast_slots=3 show).
+-- Set up a demo org and seed it (the scene-03 story: Yasmin's offer to accept,
+-- two unanswered offers that lapse at 17:00, one date at 2-of-3 confirmed main).
 insert into public.organizations (id, name, slug, status, is_demo)
 values ('5eedc0e0-0000-0000-0000-0000000000c0', 'Cue Co', 'cue-co', 'active', true)
 on conflict (id) do update set is_demo = true;
@@ -58,7 +58,7 @@ select is(
 );
 select is(
   (select count(*)::int from public.bookings where org_id = '5eedc0e0-0000-0000-0000-0000000000c0' and status = 'soft_booked'),
-  4, 'artist_accepts_offer: soft_booked count grows to 4 (3 holds + 1 promoted)'
+  2, 'artist_accepts_offer: soft_booked count grows to 2 (Lena''s hold + 1 promoted)'
 );
 
 -- Idempotent: the target is no longer suggested, so a second click changes
@@ -74,28 +74,41 @@ select is(
 );
 select is(
   (select count(*)::int from public.bookings where org_id = '5eedc0e0-0000-0000-0000-0000000000c0' and status = 'soft_booked'),
-  4, 'artist_accepts_offer idempotent: soft_booked count unchanged at 4'
+  2, 'artist_accepts_offer idempotent: soft_booked count unchanged at 2'
 );
 
--- run_clock_to_1700: the two seeded holds (offer_expires_at = today 17:00,
--- status soft_booked) expire to cancelled. The freshly-promoted booking from
--- artist_accepts_offer keeps its later offer_expires_at (tomorrow 23:00 Berlin),
--- so the predicate below only counts rows due by today 17:00 Berlin.
+-- run_clock_to_1700: the two staged unanswered offers (cue_targets.lapse_offers,
+-- status suggested) lapse exactly the way the hourly expire_soft_bookings()
+-- sweep lapses an offer: status cancelled, cancellation_reason 'offer_expired',
+-- cancelled_at stamped. Accepted holds never expire, so Lena's hold and the
+-- offer Yasmin just accepted stay soft_booked.
+create temp table cue_lapse_targets as
+select jsonb_array_elements_text(cue_targets->'lapse_offers')::uuid as id
+from public.demo_state where org_id = '5eedc0e0-0000-0000-0000-0000000000c0';
+
 select lives_ok(
   $$ select public.run_demo_cue('5eedc0e0-0000-0000-0000-0000000000c0', 'run_clock_to_1700', null) $$,
   'run_clock_to_1700 runs'
 );
 select is(
-  (select count(*)::int from public.bookings b join public.show_dates d on d.id = b.show_date_id
-    where d.org_id = '5eedc0e0-0000-0000-0000-0000000000c0' and b.status = 'soft_booked'
-      and b.offer_expires_at is not null
-      and b.offer_expires_at <= (((now() at time zone 'Europe/Berlin')::date + time '17:00') at time zone 'Europe/Berlin')),
-  0, 'run_clock_to_1700: expired holds no longer soft_booked'
+  (select count(*)::int from public.bookings
+    where id in (select id from cue_lapse_targets)
+      and status = 'cancelled' and cancellation_reason = 'offer_expired' and cancelled_at is not null),
+  2, 'run_clock_to_1700: both lapse targets are cancelled as offer_expired, like the sweep'
 );
 select is(
   (select count(*)::int from public.bookings where org_id = '5eedc0e0-0000-0000-0000-0000000000c0'
-    and status = 'cancelled' and cancellation_reason = 'Offer expired'),
-  2, 'run_clock_to_1700: exactly the 2 seeded holds are cancelled as expired'
+    and status = 'cancelled' and cancellation_reason = 'offer_expired'),
+  2, 'run_clock_to_1700: nothing but the 2 targets is lapsed'
+);
+select is(
+  (select count(*)::int from public.bookings b join public.artists a on a.id = b.artist_id
+    where b.org_id = '5eedc0e0-0000-0000-0000-0000000000c0' and a.name = 'Lena Hoffmann' and b.status = 'soft_booked'),
+  1, 'run_clock_to_1700: Lena''s accepted hold is untouched (holds never expire)'
+);
+select is(
+  (select count(*)::int from public.bookings where org_id = '5eedc0e0-0000-0000-0000-0000000000c0' and status = 'soft_booked'),
+  2, 'run_clock_to_1700: both soft_booked rows survive'
 );
 
 -- Idempotent: already-cancelled rows are untouched, no error, no double-apply.
@@ -105,8 +118,8 @@ select lives_ok(
 );
 select is(
   (select count(*)::int from public.bookings where org_id = '5eedc0e0-0000-0000-0000-0000000000c0'
-    and status = 'cancelled' and cancellation_reason = 'Offer expired'),
-  2, 'run_clock_to_1700 idempotent: still exactly 2 expired-cancelled'
+    and status = 'cancelled' and cancellation_reason = 'offer_expired'),
+  2, 'run_clock_to_1700 idempotent: still exactly 2 lapsed offers'
 );
 
 -- drop_notifications: inserts 3 unread notifications of type demo_cue for the

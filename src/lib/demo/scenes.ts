@@ -66,12 +66,12 @@ export const SEASON_HANDOVER: Scene[] = [
   },
   {
     id: 'holds-expire',
-    title: { en: 'Two holds expire at 17:00', de: 'Zwei Vormerkungen laufen um 17:00 Uhr ab' },
+    title: { en: 'Two offers run out at 17:00', de: 'Zwei Anfragen laufen um 17:00 Uhr ab' },
     route: ROUTES.DASHBOARD,
     persona: 'producer',
     say: {
-      en: 'Yasmin was asked last night. Watch her say yes. Then two holds run out at 17:00. Nobody chases them, the dates come straight back to you. And the notifications land in your bell.',
-      de: 'Yasmin wurde gestern Abend gefragt. Schau zu, wie sie zusagt. Dann laufen zwei Vormerkungen um 17:00 Uhr ab. Niemand jagt ihnen hinterher, die Termine kommen direkt zu dir zurück. Und die Benachrichtigungen landen in deiner Glocke.',
+      en: 'Yasmin was asked last night. Watch her say yes. Two other artists never answered, and their offers run out at 17:00. Nobody chases them, the dates come straight back to you. And the notifications land in your bell.',
+      de: 'Yasmin wurde gestern Abend gefragt. Schau zu, wie sie zusagt. Zwei andere haben nie geantwortet, und ihre Anfragen laufen um 17:00 Uhr ab. Niemand jagt ihnen hinterher, die Termine kommen direkt zu dir zurück. Und die Benachrichtigungen landen in deiner Glocke.',
     },
     cues: ['artist_accepts_offer', 'run_clock_to_1700', 'drop_notifications'],
     estMin: 4,

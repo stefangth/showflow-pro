@@ -1,5 +1,5 @@
 begin;
-select plan(53);
+select plan(58);
 
 -- Fresh demo org + a real auth user as the actor (artists.user_id FKs auth.users).
 insert into auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -31,8 +31,11 @@ create function pg_temp.fingerprint(p_org uuid) returns text language sql as $$
     (select count(*) from public.cast_city_priority where org_id = p_org),
     (select count(*) from public.bookings b join public.artists a on a.id = b.artist_id
        where b.org_id = p_org and b.status = 'suggested' and a.name = 'Yasmin Aydın'),
-    (select count(*) from public.bookings where org_id = p_org and status = 'soft_booked'
-       and offer_expires_at = ((now() at time zone 'Europe/Berlin')::date + time '17:00') at time zone 'Europe/Berlin'),
+    (select count(*) from public.bookings b join public.demo_state ds on ds.org_id = p_org
+       where b.org_id = p_org and b.status = 'suggested'
+         and b.id in (select jsonb_array_elements_text(ds.cue_targets->'lapse_offers')::uuid)
+         and b.offer_expires_at = (ds.cue_targets->>'lapse_deadline')::timestamptz),
+    (select count(*) from public.bookings where org_id = p_org and status = 'soft_booked'),
     (select count(*) from public.artists where org_id = p_org and name = 'Lena Hoffmann' and user_id = '22222222-2222-2222-2222-222222222222'),
     (select count(*) from public.notifications where org_id = p_org and type = 'demo_cue')
   )
@@ -114,22 +117,42 @@ select is(
       and d.date = (now() at time zone 'Europe/Berlin')::date + 3 and b.offer_tier = 1
       and b.offer_expires_at = ((now() at time zone 'Europe/Berlin')::date + 1 + time '23:00') at time zone 'Europe/Berlin'),
   1, 'Yasmin''s offer is on today+3, tier 1, expiring tomorrow 23:00 Berlin');
+-- Scene 3: two unanswered OFFERS (not holds: accepted holds never expire in
+-- the product) from Elisa and Marco, asked yesterday 19:00, staged in
+-- cue_targets for the 17:00 cue.
+create temp table lapse_targets as
+select jsonb_array_elements_text(cue_targets->'lapse_offers')::uuid as id
+from public.demo_state where org_id = '5eedf011-0000-0000-0000-0000000000f0';
+create temp table lapse_deadline as
+select (cue_targets->>'lapse_deadline')::timestamptz as at
+from public.demo_state where org_id = '5eedf011-0000-0000-0000-0000000000f0';
+
 select is(
-  (select count(*)::int from public.bookings
-    where org_id = '5eedf011-0000-0000-0000-0000000000f0' and status = 'soft_booked'
-      and offer_expires_at = ((now() at time zone 'Europe/Berlin')::date + time '17:00') at time zone 'Europe/Berlin'),
-  2, 'exactly 2 soft_booked holds expire today 17:00 Berlin');
+  (select count(*)::int from public.bookings b
+    where b.id in (select id from lapse_targets) and b.org_id = '5eedf011-0000-0000-0000-0000000000f0'
+      and b.status = 'suggested' and b.offer_tier = 1
+      and b.offered_at = ((now() at time zone 'Europe/Berlin')::date - 1 + time '19:00') at time zone 'Europe/Berlin'
+      and b.offer_expires_at = (select at from lapse_deadline)),
+  2, 'cue_targets.lapse_offers: 2 suggested tier-1 offers, asked yesterday 19:00, due at lapse_deadline');
 select is(
-  (select count(*)::int from public.bookings
-    where org_id = '5eedf011-0000-0000-0000-0000000000f0' and status = 'soft_booked'
-      and offer_expires_at is not null and offer_expires_at <= ((now() at time zone 'Europe/Berlin')::date + interval '17 hours')),
-  2, 'those 2 are the only soft_booked rows the 17:00 cue can hit');
-select is(
-  (select array_agg(d.date - (now() at time zone 'Europe/Berlin')::date order by d.date)
+  (select array_agg(a.name || '@' || (d.date - (now() at time zone 'Europe/Berlin')::date) order by d.date)
      from public.bookings b join public.show_dates d on d.id = b.show_date_id
-    where b.org_id = '5eedf011-0000-0000-0000-0000000000f0' and b.status = 'soft_booked'
-      and b.offer_expires_at = ((now() at time zone 'Europe/Berlin')::date + time '17:00') at time zone 'Europe/Berlin'),
-  array[9, 25], 'the holds sit on today+9 and today+25');
+     join public.artists a on a.id = b.artist_id
+    where b.id in (select id from lapse_targets)),
+  array['Elisa Brandt@9', 'Marco Reinsdorf@25'], 'the lapsing offers are Elisa on today+9 and Marco on today+25');
+select is(
+  (select to_char((select at from lapse_deadline) at time zone 'Europe/Berlin', 'HH24:MI')),
+  '17:00', 'the lapse deadline is 17:00 Berlin');
+select cmp_ok(
+  (select extract(epoch from ((select at from lapse_deadline) - now())) / 3600),
+  '>', 24::numeric, 'the lapse deadline is more than 24 hours after seeding (no expires-soon flag at the opening frame)');
+select cmp_ok(
+  (select extract(epoch from ((select at from lapse_deadline) - now())) / 3600),
+  '<', 50::numeric, 'the lapse deadline is the first such 17:00 (about 48 hours away at most, DST included)');
+select is(
+  (select count(*)::int from public.bookings
+    where org_id = '5eedf011-0000-0000-0000-0000000000f0' and status = 'soft_booked'),
+  1, 'the only soft_booked row is Lena''s own hold');
 
 -- today+12: 2 of 3 main confirmed, understudy confirmed.
 select is(
@@ -231,11 +254,11 @@ select is(
      from public.demo_state where org_id = '5eedf011-0000-0000-0000-0000000000f0'),
   true, 'cue_targets are rewritten after a re-seed');
 
--- Lapse the 17:00 holds on the re-seeded org: both hold dates fall below
+-- Lapse the two 17:00 offers on the re-seeded org: both dates fall below
 -- required and join the at-risk list.
 select public.run_demo_cue('5eedf011-0000-0000-0000-0000000000f0', 'run_clock_to_1700', null);
 select is(pg_temp.at_risk_days('5eedf011-0000-0000-0000-0000000000f0'), array[3, 9, 12, 25, 30],
-  'after run_clock_to_1700 the hold dates (today+9, today+25) are at risk too: 5 dates');
+  'after run_clock_to_1700 the lapsed-offer dates (today+9, today+25) are at risk too: 5 dates');
 
 -- Small volume still stages every cue target.
 insert into public.organizations (id, name, slug, status, is_demo)
@@ -247,10 +270,11 @@ select is(
      from public.show_dates where org_id = '5eedf011-0000-0000-0000-0000000000f1'),
   '8/0/12', 'small volume: 12 dates, 8 partial, 0 open');
 select is(
-  (select count(*)::int from public.bookings
-    where org_id = '5eedf011-0000-0000-0000-0000000000f1' and status = 'soft_booked'
-      and offer_expires_at = ((now() at time zone 'Europe/Berlin')::date + time '17:00') at time zone 'Europe/Berlin'),
-  2, 'small volume: 2 holds expire today 17:00 Berlin');
+  (select count(*)::int from public.bookings b
+    where b.org_id = '5eedf011-0000-0000-0000-0000000000f1' and b.status = 'suggested'
+      and b.id in (select jsonb_array_elements_text(cue_targets->'lapse_offers')::uuid
+                     from public.demo_state where org_id = '5eedf011-0000-0000-0000-0000000000f1')),
+  2, 'small volume: 2 staged offers lapse at the 17:00 cue');
 
 select isnt(current_setting('showflow.demo_seeding', true), 'on',
   'the demo_seeding flag is cleared after seeding');
@@ -266,7 +290,7 @@ select is(
 -- today+12 date to fully_filled and must queue exactly one dispatch.
 select public.run_demo_cue('5eedf011-0000-0000-0000-0000000000f0', 'fill_date', null);
 select is(pg_temp.at_risk_days('5eedf011-0000-0000-0000-0000000000f0'), array[3, 9, 25, 30],
-  'after fill_date the fill target (today+12) leaves the at-risk list (the lapsed holds remain)');
+  'after fill_date the fill target (today+12) leaves the at-risk list (the lapsed offers remain)');
 select is(
   (select count(*)::int from net.http_request_queue
     where url like '%generate-hire-orders' and convert_from(body, 'utf8') like '%5eedf011-0000-0000-0000-0000000000f0%'),
@@ -320,6 +344,16 @@ select is(
      where b.id = (select (cue_targets->>'artist_accepts_offer')::uuid
                      from public.demo_state where org_id = '5eedf011-0000-0000-0000-0000000000f0')),
   'suggested', 'expire_soft_bookings right after seeding leaves the accept target suggested');
+select is(
+  (select count(*)::int from public.bookings
+    where org_id = '5eedf011-0000-0000-0000-0000000000f0' and status = 'cancelled' and cancellation_reason = 'offer_expired'),
+  0, 'expire_soft_bookings right after seeding cancels nothing: no staged offer is due');
+select is(
+  (select count(*)::int from public.bookings b
+    where b.status = 'suggested'
+      and b.id in (select jsonb_array_elements_text(cue_targets->'lapse_offers')::uuid
+                     from public.demo_state where org_id = '5eedf011-0000-0000-0000-0000000000f0')),
+  2, 'the two lapse targets survive the real sweep until the cue');
 select is(
   (select seeded_on from public.demo_state where org_id = '5eedf011-0000-0000-0000-0000000000f0'),
   (now() at time zone 'Europe/Berlin')::date, 'seeded dates use the Berlin day');
