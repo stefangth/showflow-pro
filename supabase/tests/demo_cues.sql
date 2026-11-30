@@ -1,5 +1,5 @@
 begin;
-select plan(30);
+select plan(32);
 
 -- Scene + sim-clock columns (Phase 2) exist on demo_state.
 select has_column('public', 'demo_state', 'sim_now', 'demo_state.sim_now exists');
@@ -141,9 +141,30 @@ create temp table cue_fill_target as
 select (cue_targets->>'fill_date')::uuid as id from public.demo_state
 where org_id = '5eedc0e0-0000-0000-0000-0000000000c0';
 
-select lives_ok(
-  $$ select public.run_demo_cue('5eedc0e0-0000-0000-0000-0000000000c0', 'fill_date', null) $$,
-  'fill_date runs'
+-- How many confirmed bookings the seed already staged on the target date.
+create temp table cue_fill_before as
+select count(*)::int as n from public.bookings
+where show_date_id = (select id from cue_fill_target) and status = 'confirmed';
+
+select is(
+  public.run_demo_cue('5eedc0e0-0000-0000-0000-0000000000c0', 'fill_date', null),
+  jsonb_build_object('affected', 4 - (select n from cue_fill_before)),
+  'fill_date: affected = bookings confirmed by the cue (slots 3 main + 1 understudy, minus already filled)'
+);
+-- The Today board's Done-for-you feed reads suggested -> confirmed audit rows,
+-- so the cue must go through an offer: one such row per newly filled booking.
+select is(
+  (select count(*)::int from public.booking_audit_log l
+    join public.bookings b on b.id = l.booking_id
+    where b.show_date_id = (select id from cue_fill_target)
+      and l.old_status = 'suggested' and l.new_status = 'confirmed'),
+  4 - (select n from cue_fill_before), 'fill_date: one suggested -> confirmed audit row per new booking'
+);
+select is(
+  (select count(*)::int from public.bookings
+    where show_date_id = (select id from cue_fill_target)
+      and status = 'confirmed' and offered_at is not null and offer_tier is not null),
+  4 - (select n from cue_fill_before), 'fill_date: new bookings carry the offer tier and offered_at'
 );
 select is(
   (select status::text from public.show_dates where id = (select id from cue_fill_target)),
@@ -162,9 +183,9 @@ select is(
 
 -- Idempotent: the date is already fully_filled, so a second run is a no-op
 -- (no error, no overshoot past main_cast_slots).
-select lives_ok(
-  $$ select public.run_demo_cue('5eedc0e0-0000-0000-0000-0000000000c0', 'fill_date', null) $$,
-  'fill_date idempotent'
+select is(
+  public.run_demo_cue('5eedc0e0-0000-0000-0000-0000000000c0', 'fill_date', null),
+  '{"affected":0}'::jsonb, 'fill_date idempotent: second click affects 0'
 );
 select is(
   (select count(*)::int from public.bookings where show_date_id = (select id from cue_fill_target)
