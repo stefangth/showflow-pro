@@ -1,5 +1,5 @@
 begin;
-select plan(47);
+select plan(50);
 
 -- Fresh demo org + a real auth user as the actor (artists.user_id FKs auth.users).
 insert into auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -7,6 +7,10 @@ values ('22222222-2222-2222-2222-222222222222', 'authenticated', 'authenticated'
 
 insert into public.organizations (id, name, slug, status, is_demo)
 values ('5eedf011-0000-0000-0000-0000000000f0', 'Season Co', 'season-co', 'active', true);
+
+-- The rep is an org admin (as createSeededDemoOrg / provisioning leave them).
+insert into public.org_memberships (org_id, user_id, role)
+values ('5eedf011-0000-0000-0000-0000000000f0', '22222222-2222-2222-2222-222222222222', 'admin');
 
 -- hire_orders ON before seeding, as flag_and_seed does: without the guard each
 -- of the 16 fully_filled dates would queue a generate-hire-orders dispatch.
@@ -283,6 +287,25 @@ select ok(
 select ok(
   not has_function_privilege('authenticated', 'public.seed_demo_org(uuid,text,uuid)', 'execute'),
   'authenticated cannot execute seed_demo_org');
+
+-- The rep also holds the artist role so the client-side "view as artist"
+-- persona can open /availability (ProtectedRoute checks real roles).
+select is(
+  (select array_agg(role::text order by role::text) from public.org_memberships
+    where org_id = '5eedf011-0000-0000-0000-0000000000f0' and user_id = '22222222-2222-2222-2222-222222222222'),
+  array['admin','artist'],
+  'after seeding the actor holds both admin and artist memberships');
+
+select public.wipe_demo_org('5eedf011-0000-0000-0000-0000000000f0');
+select is(
+  (select count(*)::int from public.org_memberships
+    where org_id = '5eedf011-0000-0000-0000-0000000000f0' and user_id = '22222222-2222-2222-2222-222222222222' and role = 'admin'),
+  1, 'wipe never removes the rep''s admin membership');
+select public.seed_demo_org('5eedf011-0000-0000-0000-0000000000f0', 'full', '22222222-2222-2222-2222-222222222222');
+select is(
+  (select count(*)::int from public.org_memberships
+    where org_id = '5eedf011-0000-0000-0000-0000000000f0' and user_id = '22222222-2222-2222-2222-222222222222'),
+  2, 're-seeding does not duplicate the actor''s memberships');
 
 select * from finish();
 rollback;
