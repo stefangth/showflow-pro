@@ -264,6 +264,7 @@ Decisions:
 1. **Lapsed-hold line on Today: yes, as a real feature.** An at-risk card whose date lost a hold with `cancellation_reason = 'Offer expired'` since `previousBusinessDay(now)` shows `t('today:atRisk.lapsed', { time, names })` ("Hold lapsed at {{time}}. {{names}} did not confirm."). Owned by B3.
 2. **Notifications cue: keep it, and the bell opens by itself** in demo orgs only. Owned by B4 (unchanged).
 3. **Fill goes through a yes.** `fill_date` inserts each new booking as `suggested`, then updates it to `confirmed` in the same function, so the audit trigger records `suggested -> confirmed` and the feed shows "Booked Anna Weber onto Faust". Owned by new Task B5.
+1b. **Revised by the owner 2026-12-01 after the final review.** Accepted holds (`soft_booked`) never expire in the real product. Only unanswered offers (`suggested`) are cancelled by the hourly sweep (`expire_soft_bookings`, reason `offer_expired`). So scene 3 now stages two unanswered offers rather than two holds, and the cue lapses them exactly like the sweep does. The Today line becomes "Offer lapsed at 17:00. <names> did not answer.", which is now a real feature for every customer.
 4. **Arrival highlight everywhere.** Slide in, a 3 second accent wash, and a "Just now" label on any new Today feed row or at-risk card, for every user, not only demos. Respects `prefers-reduced-motion`. Owned by B3.
 
 ### Task B1: Re-script the season for /today
