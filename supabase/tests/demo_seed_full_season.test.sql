@@ -1,5 +1,5 @@
 begin;
-select plan(40);
+select plan(47);
 
 -- Fresh demo org + a real auth user as the actor (artists.user_id FKs auth.users).
 insert into auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -34,6 +34,26 @@ create function pg_temp.fingerprint(p_org uuid) returns text language sql as $$
   )
 $$;
 
+
+-- SQL mirror of the Today board's at-risk rule. fetchTierAttention
+-- (src/data/bookings.ts) reads open tiers (closed_at is null) on dates that are
+-- upcoming and not cancelled; computeTierAttention (src/lib/bookingCockpit.ts)
+-- compares filled = suggested + soft_booked + confirmed bookings whose
+-- offer_tier equals the tier against required = main + understudy slots.
+-- Returns the day offsets (date - today) of the at-risk dates, soonest first.
+create function pg_temp.at_risk_days(p_org uuid) returns int[] language sql as $$
+  select coalesce(array_agg(d.date - current_date order by d.date), '{}')
+  from public.show_date_offer_tiers t
+  join public.show_dates d on d.id = t.show_date_id
+  join public.shows s on s.id = d.show_id
+  where t.org_id = p_org and t.closed_at is null
+    and d.date >= current_date and d.status <> 'cancelled'
+    and (select count(*) from public.bookings b
+          where b.show_date_id = d.id and b.offer_tier = t.tier
+            and b.status in ('suggested', 'soft_booked', 'confirmed'))
+        < s.main_cast_slots + coalesce(s.understudy_slots, 0)
+$$;
+
 -- Fingerprint taken now, compared after the wipe + re-seed below.
 create temp table first_seed as
 select pg_temp.fingerprint('5eedf011-0000-0000-0000-0000000000f0') as fp;
@@ -43,9 +63,9 @@ select is((select count(*)::int from public.show_dates where org_id = '5eedf011-
 select is((select count(*)::int from public.show_dates where org_id = '5eedf011-0000-0000-0000-0000000000f0' and status = 'fully_filled'),
   16, '16 fully_filled');
 select is((select count(*)::int from public.show_dates where org_id = '5eedf011-0000-0000-0000-0000000000f0' and status = 'partially_filled'),
-  5, '5 partially_filled');
+  8, '8 partially_filled (5 staged + 3 with offers out)');
 select is((select count(*)::int from public.show_dates where org_id = '5eedf011-0000-0000-0000-0000000000f0' and status = 'open'),
-  3, '3 open');
+  0, '0 open: every non-full date has a booking or an offer');
 select is((select count(*)::int from public.shows where org_id = '5eedf011-0000-0000-0000-0000000000f0' and main_cast_slots = 3 and understudy_slots = 1),
   6, 'every show has 3 main + 1 understudy slots');
 select is(
@@ -155,6 +175,31 @@ select is(
     where a.org_id = '5eedf011-0000-0000-0000-0000000000f0' and a.name = 'Lena Hoffmann' and bd.date > current_date),
   1, 'Lena has one future blocked date');
 
+-- Story counts (what /today shows). At risk by the Today rule: Yasmin's date,
+-- the fill target, Lena's offer date; nothing else.
+select is(pg_temp.at_risk_days('5eedf011-0000-0000-0000-0000000000f0'), array[3, 12, 30],
+  'at risk before any cue: today+3 (Yasmin), today+12 (fill target), today+30 (Lena offer)');
+select is(
+  (select count(*)::int from public.bookings b join public.show_date_offer_tiers t on t.show_date_id = b.show_date_id
+    where b.org_id = '5eedf011-0000-0000-0000-0000000000f0' and b.offer_tier is null),
+  0, 'every seeded booking on a tiered date carries an offer_tier');
+select is(
+  (select count(*)::int from public.bookings b
+    where b.org_id = '5eedf011-0000-0000-0000-0000000000f0' and b.status = 'suggested'
+      and b.offer_expires_at = (current_date + 2 + time '23:00') at time zone 'Europe/Berlin'
+      and b.offered_at = (current_date - 1 + time '19:00') at time zone 'Europe/Berlin'),
+  1 + 2 + 12, 'top-up offers: 1 + 2 on the hold dates, 4 each on the 3 offer dates');
+select is(
+  (select count(*)::int from public.bookings b join public.artists a on a.id = b.artist_id
+    where b.org_id = '5eedf011-0000-0000-0000-0000000000f0' and a.name = 'Lena Hoffmann'
+      and b.offered_at = (current_date - 1 + time '19:00') at time zone 'Europe/Berlin'),
+  0, 'no top-up offer is given to Lena (her one offer and one hold are the staged ones)');
+select is(
+  (select count(*)::int from public.show_dates d
+    where d.org_id = '5eedf011-0000-0000-0000-0000000000f0' and d.status = 'fully_filled'
+      and exists (select 1 from public.show_date_offer_tiers t where t.show_date_id = d.id)),
+  0, 'the 16 filled dates carry no tier row, so they are never at risk');
+
 -- Notifications: none of the cue messages are seeded.
 select is(
   (select count(*)::int from public.notifications where org_id = '5eedf011-0000-0000-0000-0000000000f0' and type = 'demo_cue'),
@@ -182,6 +227,12 @@ select is(
      from public.demo_state where org_id = '5eedf011-0000-0000-0000-0000000000f0'),
   true, 'cue_targets are rewritten after a re-seed');
 
+-- Lapse the 17:00 holds on the re-seeded org: both hold dates fall below
+-- required and join the at-risk list.
+select public.run_demo_cue('5eedf011-0000-0000-0000-0000000000f0', 'run_clock_to_1700', null);
+select is(pg_temp.at_risk_days('5eedf011-0000-0000-0000-0000000000f0'), array[3, 9, 12, 25, 30],
+  'after run_clock_to_1700 the hold dates (today+9, today+25) are at risk too: 5 dates');
+
 -- Small volume still stages every cue target.
 insert into public.organizations (id, name, slug, status, is_demo)
 values ('5eedf011-0000-0000-0000-0000000000f1', 'Season Small', 'season-small', 'active', true);
@@ -190,7 +241,7 @@ select is(
   (select count(*) filter (where status = 'partially_filled')::text || '/' || count(*) filter (where status = 'open')::text
      || '/' || count(*)::text
      from public.show_dates where org_id = '5eedf011-0000-0000-0000-0000000000f1'),
-  '5/3/12', 'small volume: 12 dates, 5 partial, 3 open');
+  '8/0/12', 'small volume: 12 dates, 8 partial, 0 open');
 select is(
   (select count(*)::int from public.bookings
     where org_id = '5eedf011-0000-0000-0000-0000000000f1' and status = 'soft_booked'
@@ -210,6 +261,8 @@ select is(
 -- Outside the seed the trigger still dispatches: the fill_date cue moves the
 -- today+12 date to fully_filled and must queue exactly one dispatch.
 select public.run_demo_cue('5eedf011-0000-0000-0000-0000000000f0', 'fill_date', null);
+select is(pg_temp.at_risk_days('5eedf011-0000-0000-0000-0000000000f0'), array[3, 9, 25, 30],
+  'after fill_date the fill target (today+12) leaves the at-risk list (the lapsed holds remain)');
 select is(
   (select count(*)::int from net.http_request_queue
     where url like '%generate-hire-orders' and convert_from(body, 'utf8') like '%5eedf011-0000-0000-0000-0000000000f0%'),
