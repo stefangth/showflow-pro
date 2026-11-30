@@ -492,3 +492,27 @@ Deno.test("demo-ops: cue issue_hire_order surfaces a readiness failure as an err
   const body = await res.json() as { error: string };
   assertEquals(body.error, "missing_letterhead");
 });
+
+Deno.test("demo-ops: cue issue_hire_order returns the order number and the artist display name", async () => {
+  const { deps } = adminDeps({
+    isDemo: true,
+    tables: {
+      hire_orders: [
+        // The post-issue lookup reads the issued order by id.
+        { when: { id: "ho1" }, data: { order_no: "HO-2026-0042", artist_id: "artist-1" }, error: null },
+        // The linked-draft search (org + status) falls back here.
+        { data: [{ id: "ho1", artist_id: "artist-1" }], error: null },
+      ],
+      artists: { data: { name: "Mara Lindqvist" }, error: null },
+    },
+    emailResult: { data: { issued: ["ho1"], failed: [] }, error: null },
+  });
+  const res = await handle(authedReq({ action: "cue", org_id: "o1", cue_id: "issue_hire_order" }), deps);
+  assertEquals(res.status, 200);
+  const body = await res.json() as Record<string, unknown>;
+  assertEquals(body.affected, 1);
+  assertEquals(body.order_no, "HO-2026-0042");
+  assertEquals(body.recipient_name, "Mara Lindqvist");
+  // The display name only: the artist's email address never rides along.
+  assertEquals(Object.values(body).some((v) => typeof v === "string" && v.includes("@")), false);
+});

@@ -328,7 +328,31 @@ async function issueHireOrderCue(deps: Deps, req: Request, orgId: string): Promi
 
   const result = data as IssueOrdersResult | null;
   if (result?.issued?.includes(orderId)) {
-    return json({ ok: true, affected: 1, order_id: orderId });
+    // The rail's success toast names the order and who it went to ("Sent HO-... to
+    // Mara."). Best-effort: a failed lookup still reports the issue, just without
+    // the names. The artist's display name only, never their email address.
+    const { data: orderRow } = await deps.admin
+      .from("hire_orders")
+      .select("order_no, artist_id")
+      .eq("id", orderId)
+      .maybeSingle();
+    const order = orderRow as { order_no?: string | null; artist_id?: string | null } | null;
+    let recipientName: string | null = null;
+    if (order?.artist_id) {
+      const { data: artistRow } = await deps.admin
+        .from("artists")
+        .select("name")
+        .eq("id", order.artist_id)
+        .maybeSingle();
+      recipientName = (artistRow as { name?: string | null } | null)?.name ?? null;
+    }
+    return json({
+      ok: true,
+      affected: 1,
+      order_id: orderId,
+      order_no: order?.order_no ?? null,
+      recipient_name: recipientName,
+    });
   }
   const issues = result?.failed?.find((f) => f.order_id === orderId)?.issues;
   return json({ error: issues?.join(",") ?? "issue_failed" }, 500);
