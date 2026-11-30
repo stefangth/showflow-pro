@@ -9,6 +9,7 @@ import type { DemoStateRow } from "@/data/demo";
 import type { AuthContextType } from "@/features/auth/AuthContext";
 
 import i18n from "@/i18n";
+import { DEMO_OPEN_NOTIFICATIONS_EVENT, DEMO_SHOW_LATEST_SEND_EVENT } from "@/lib/demo/events";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
@@ -103,6 +104,46 @@ describe("RunOfShowRail", () => {
     expect(screen.queryByText(/Vormerkungen laufen/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Artist accepts/i }));
     expect(toast.success).toHaveBeenCalledWith("Done: Artist accepts");
+  });
+
+  it("asks the bell to open when drop notifications lands rows", () => {
+    const listener = vi.fn();
+    window.addEventListener(DEMO_OPEN_NOTIFICATIONS_EVENT, listener);
+    runCueMutate.mockImplementation((_args, opts) => opts?.onSuccess?.({ affected: 3 }));
+    renderRail();
+    fireEvent.click(screen.getByRole("button", { name: /Drop notifications/i }));
+    expect(listener).toHaveBeenCalledTimes(1);
+    window.removeEventListener(DEMO_OPEN_NOTIFICATIONS_EVENT, listener);
+  });
+
+  it("does not open the bell when drop notifications changed nothing", () => {
+    const listener = vi.fn();
+    window.addEventListener(DEMO_OPEN_NOTIFICATIONS_EVENT, listener);
+    runCueMutate.mockImplementation((_args, opts) => opts?.onSuccess?.({ affected: 0, reason: "already_done" }));
+    renderRail();
+    fireEvent.click(screen.getByRole("button", { name: /Drop notifications/i }));
+    expect(listener).not.toHaveBeenCalled();
+    window.removeEventListener(DEMO_OPEN_NOTIFICATIONS_EVENT, listener);
+  });
+
+  it("issue cue success toasts the order and offers Show the email", () => {
+    demoStateRow = { ...demoStateRow!, current_scene_id: "hire-order" };
+    runCueMutate.mockImplementation((_args, opts) =>
+      opts?.onSuccess?.({ affected: 1, orderNo: "HO-2026-0042", recipientName: "Mara Lindqvist" }),
+    );
+    renderRail();
+    fireEvent.click(screen.getByRole("button", { name: /Issue contract/i }));
+
+    expect(toast.success).toHaveBeenCalledWith(
+      "Sent HO-2026-0042 to Mara Lindqvist.",
+      expect.objectContaining({ action: expect.objectContaining({ label: "Show the email" }) }),
+    );
+    const listener = vi.fn();
+    window.addEventListener(DEMO_SHOW_LATEST_SEND_EVENT, listener);
+    const opts = vi.mocked(toast.success).mock.calls[0][1] as unknown as { action: { onClick: () => void } };
+    opts.action.onClick();
+    expect(listener).toHaveBeenCalledTimes(1);
+    window.removeEventListener(DEMO_SHOW_LATEST_SEND_EVENT, listener);
   });
 
   it("renders nothing outside a demo org", () => {

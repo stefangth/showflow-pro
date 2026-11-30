@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { NavLink, Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
@@ -38,6 +38,7 @@ import { useNavCounts } from '@/hooks/useNavCounts';
 import { useMyProfile } from '@/hooks/useMyProfile';
 import { useEntitlements, useFeature } from '@/hooks/useEntitlements';
 import { isDemoOrg } from '@/features/demo/demoAccess';
+import { DEMO_OPEN_NOTIFICATIONS_EVENT } from '@/lib/demo/events';
 import { useGetRunningNavVisible } from '@/hooks/useGetRunningNavVisible';
 import { toast } from 'sonner';
 import type { AppRole } from '@/types';
@@ -108,6 +109,22 @@ export default function AppLayout({ children }: AppLayoutProps) {
     const stored = loadStoredLang();
     if (stored && i18n.language !== stored) void i18n.changeLanguage(stored);
   }, [languagePacksEnabled, entitlementsLoading]);
+
+  // Demo cue "Drop notifications" opens the bell so the prospect sees the rows land.
+  // Demo orgs only: a stray dispatch can never pop the bell on a real customer org.
+  // A self-opened bell skips Radix's auto-focus: a focus ring on "Mark all read" would read
+  // as a prompt to the prospect watching. A click-opened bell still focuses as usual.
+  const inDemoOrg = isDemoOrg(currentOrg);
+  const notifOpenedByDemo = useRef(false);
+  useEffect(() => {
+    if (!inDemoOrg) return;
+    const open = () => {
+      notifOpenedByDemo.current = true;
+      setNotifOpen(true);
+    };
+    window.addEventListener(DEMO_OPEN_NOTIFICATIONS_EVENT, open);
+    return () => window.removeEventListener(DEMO_OPEN_NOTIFICATIONS_EVENT, open);
+  }, [inDemoOrg]);
 
   const isRealAdmin = roles.includes('admin');
   const unreadCount = notifications.filter(n => !n.read).length;
@@ -425,7 +442,13 @@ export default function AppLayout({ children }: AppLayoutProps) {
             <ThemeToggle />
 
             {/* Notification bell — wired to NotificationsList popover */}
-            <Popover open={notifOpen} onOpenChange={setNotifOpen}>
+            <Popover
+              open={notifOpen}
+              onOpenChange={(next) => {
+                if (!next) notifOpenedByDemo.current = false;
+                setNotifOpen(next);
+              }}
+            >
               <Tooltip>
                 <TooltipTrigger asChild>
                   <PopoverTrigger asChild>
@@ -443,6 +466,11 @@ export default function AppLayout({ children }: AppLayoutProps) {
                 align="end"
                 sideOffset={8}
                 className="w-80 p-0"
+                onOpenAutoFocus={(e) => {
+                  if (!notifOpenedByDemo.current) return;
+                  notifOpenedByDemo.current = false;
+                  e.preventDefault();
+                }}
               >
                 <NotificationsList onNavigate={() => setNotifOpen(false)} />
               </PopoverContent>

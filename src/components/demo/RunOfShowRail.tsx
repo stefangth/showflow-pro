@@ -17,7 +17,11 @@ import { useDemo } from "@/features/demo/DemoContext";
 import { useResetDemo, useRunCue } from "@/hooks/useDemo";
 import { useRuntimeLang } from "@/features/i18n/useRuntimeLang";
 import { CUE_PREREQ, cueLabel, sceneSay, sceneTitle, type CueId } from "@/lib/demo/scenes";
+import { DEMO_OPEN_NOTIFICATIONS_EVENT, DEMO_SHOW_LATEST_SEND_EVENT } from "@/lib/demo/events";
 import { cn } from "@/lib/utils";
+
+/** How long the "Sent ... Show the email" toast stays up (sonner's default is 4s). */
+const ISSUE_TOAST_MS = 12_000;
 
 /** The docked "run of show" rail (design option 1a, right dock): the rep's teleprompter
  *  for the season-handover script. Self-gates on `isDemoOrg && !isBarHidden && canOperate`,
@@ -103,6 +107,25 @@ export function RunOfShowRail() {
           const cue = cueLabel(cueId, lang);
           if (result.affected > 0) {
             setDoneCues((prev) => new Set(prev).add(cueId));
+            if (cueId === "issue_hire_order") {
+              // Make the send visible: name the order and the artist, and offer the
+              // captured email itself (DemoOutbox listens for the event).
+              const message =
+                result.orderNo && result.recipientName
+                  ? t("cue.issued", { orderNo: result.orderNo, name: result.recipientName })
+                  : t("cue.issuedFallback");
+              toast.success(message, {
+                // A rep is mid-sentence when this lands: keep the action reachable.
+                duration: ISSUE_TOAST_MS,
+                action: {
+                  label: t("cue.showEmail"),
+                  onClick: () => window.dispatchEvent(new CustomEvent(DEMO_SHOW_LATEST_SEND_EVENT)),
+                },
+              });
+              return;
+            }
+            // The bell opens itself so the prospect sees the rows land, not just a badge.
+            if (cueId === "drop_notifications") window.dispatchEvent(new CustomEvent(DEMO_OPEN_NOTIFICATIONS_EVENT));
             toast.success(t("cue.done", { cue }));
             return;
           }

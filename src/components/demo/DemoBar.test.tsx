@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { fireEvent, within } from '@testing-library/react';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { render, screen } from '@/test/renderWithProviders';
 import { DemoBadge } from '@/components/demo/DemoBadge';
 import { DemoBar } from '@/components/demo/DemoBar';
 import { DemoOutbox } from '@/components/demo/DemoOutbox';
 import type { CapturedSend } from '@/data/demo';
+import { DEMO_SHOW_LATEST_SEND_EVENT } from '@/lib/demo/events';
 
 // renderWithProviders supplies a DemoProvider whose currentOrg.is_demo is controllable
 // via the `authOverrides` option (a test-only AuthContext.Provider mounted underneath it).
@@ -40,13 +41,14 @@ describe('DemoBadge', () => {
 const resetMutate = vi.fn();
 const updateDemoStateMutate = vi.fn();
 let capturedSends: CapturedSend[] = [];
+const refetchSends = vi.fn(async () => ({ data: capturedSends }));
 let demoStateData: { current_scene_id: string | null; sim_now: string | null; seeded_on?: string } | undefined;
 vi.mock('@/hooks/useDemo', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/hooks/useDemo')>();
   return {
     ...actual,
     useResetDemo: () => ({ mutate: resetMutate, isPending: false }),
-    useCapturedSends: () => ({ data: capturedSends, isLoading: false }),
+    useCapturedSends: () => ({ data: capturedSends, isLoading: false, refetch: refetchSends }),
     useDemoState: () => ({ data: demoStateData }),
     useUpdateDemoState: () => ({ mutate: updateDemoStateMutate, isPending: false }),
   };
@@ -220,7 +222,64 @@ describe('DemoBar', () => {
   });
 });
 
+const SEND: CapturedSend = {
+  id: 'c9',
+  org_id: 'o',
+  kind: 'pdf',
+  to_label: 'mara@demo.invalid',
+  subject: 'Your contract HO-2026-0042',
+  preview_html: '<p>Hello Mara</p><script>window.parent.hacked = true</script>',
+  storage_path: null,
+  created_at: '2026-11-30T09:59:00.000Z',
+};
+
 describe('DemoOutbox', () => {
+  beforeEach(() => {
+    try { sessionStorage.clear(); } catch { /* storage unavailable */ }
+    refetchSends.mockClear();
+  });
+
+  it('outbox count shows 1 after a send arrives and clears when opened', () => {
+    capturedSends = [];
+    const { rerender } = render(<DemoOutbox />, { authOverrides: { currentOrg: DEMO_ORG } });
+    const button = () => screen.getByRole('button', { name: /outbox/i });
+    expect(within(button()).queryByText('1')).not.toBeInTheDocument();
+
+    capturedSends = [SEND];
+    rerender(<DemoOutbox />);
+    expect(within(button()).getByText('1')).toBeInTheDocument();
+
+    fireEvent.click(button());
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(within(button()).queryByText('1')).not.toBeInTheDocument();
+  });
+
+  it('outbox row opens its preview in a sandboxed iframe', () => {
+    capturedSends = [SEND];
+    render(<DemoOutbox />, { authOverrides: { currentOrg: DEMO_ORG } });
+
+    fireEvent.click(screen.getByRole('button', { name: /outbox/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Your contract HO-2026-0042/ }));
+
+    const frame = screen.getByTitle('Your contract HO-2026-0042');
+    expect(frame.tagName).toBe('IFRAME');
+    // Empty sandbox: no scripts, no same origin. Captured HTML can never run in the app.
+    expect(frame.getAttribute('sandbox')).toBe('');
+    expect(frame.getAttribute('srcdoc')).toContain('Hello Mara');
+  });
+
+  it('opens the newest captured email when the rail asks for it', async () => {
+    capturedSends = [SEND, { ...SEND, id: 'c1', subject: 'Older', created_at: '2026-11-30T08:00:00.000Z' }];
+    render(<DemoOutbox />, { authOverrides: { currentOrg: DEMO_ORG } });
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent(DEMO_SHOW_LATEST_SEND_EVENT));
+    });
+
+    await waitFor(() => expect(screen.getByTitle('Your contract HO-2026-0042')).toBeInTheDocument());
+    expect(refetchSends).toHaveBeenCalled();
+  });
+
   it('lists captured sends after opening the dialog', async () => {
     capturedSends = [
       {

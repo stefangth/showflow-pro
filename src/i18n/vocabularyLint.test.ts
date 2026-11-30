@@ -24,6 +24,8 @@ const ALLOW: Record<string, string> = {
     "example Airtable table name, a proper noun in the customer's base",
   "settingsTrust.orgDataCard.outsideReachNote":
     "names the shows and show_dates DB tables, machine identifiers",
+  "demo.cue.showEmail":
+    "\"Show\" is the verb (Show the email), not the catalog noun; owner-approved B0 copy",
 };
 
 // Key-path prefixes exempt from the scan: copy that legitimately names both vocabularies

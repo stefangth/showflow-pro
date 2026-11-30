@@ -113,8 +113,9 @@ vi.mock("react-router-dom", async (orig) => ({
 }));
 
 import AppLayout, { LANG_PACK_CACHE_KEY } from "./AppLayout";
+import { DEMO_OPEN_NOTIFICATIONS_EVENT } from "@/lib/demo/events";
 
-function mockAuth() {
+function mockAuth(isDemo = false) {
   vi.mocked(useAuth).mockReturnValue(
     partialMock<ReturnType<typeof useAuth>>({
       user: partialMock<User>({ id: "u1", email: "admin@example.com" }),
@@ -123,7 +124,7 @@ function mockAuth() {
       viewAsRole: null,
       viewAsUser: null,
       isSuperAdmin: false,
-      currentOrg: { id: "o1", name: "Acme Shows", slug: "acme", status: "active", is_demo: false, org_kind: "production", org_kind_set_at: null },
+      currentOrg: { id: "o1", name: "Acme Shows", slug: "acme", status: "active", is_demo: isDemo, org_kind: "production", org_kind_set_at: null },
       orgs: [],
       switchOrg: vi.fn(),
       signOut: vi.fn(),
@@ -141,6 +142,26 @@ describe("AppLayout notification bell", () => {
 
     fireEvent.click(screen.getByText("notification stub"));
 
+    expect(screen.queryByText("notification stub")).not.toBeInTheDocument();
+  });
+});
+
+describe("AppLayout demo bell", () => {
+  it("bell opens on the demo event in a demo org and ignores it otherwise", () => {
+    mockAuth(true);
+    const { unmount } = renderWithProviders(<AppLayout>page content</AppLayout>);
+    expect(screen.queryByText("notification stub")).not.toBeInTheDocument();
+    act(() => {
+      window.dispatchEvent(new CustomEvent(DEMO_OPEN_NOTIFICATIONS_EVENT));
+    });
+    expect(screen.getByText("notification stub")).toBeInTheDocument();
+    unmount();
+
+    mockAuth(false);
+    renderWithProviders(<AppLayout>page content</AppLayout>);
+    act(() => {
+      window.dispatchEvent(new CustomEvent(DEMO_OPEN_NOTIFICATIONS_EVENT));
+    });
     expect(screen.queryByText("notification stub")).not.toBeInTheDocument();
   });
 });
