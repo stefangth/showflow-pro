@@ -1,5 +1,5 @@
 import { useParams } from "react-router-dom";
-import { useTranslation } from "react-i18next";
+import i18n from "@/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { XCircle } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -7,7 +7,6 @@ import { Badge } from "@/components/ui/badge";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Token } from "@/components/ui/token";
 import type { Tone } from "@/components/ui/tones";
-import { HireOrderStatusBadge } from "@/components/hireOrders/HireOrderStatusBadge";
 import { bookingStatusDisplayLabel } from "@/lib/bookings";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -64,6 +63,15 @@ const BOOKING_STATUS_TONE: Record<string, Tone> = {
   cancelled: "neutral",
 };
 
+/** Hire order status to tone, mirroring HireOrderStatusBadge. Labels reuse its hireOrdersPages keys. */
+const ORDER_STATUS_TONE: Record<string, Tone> = {
+  draft: "neutral",
+  ready: "accent",
+  issued: "waiting",
+  countersigned: "confirmed",
+  void: "neutral",
+};
+
 function TopBar() {
   return (
     <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-border">
@@ -87,7 +95,10 @@ function StatCard({ label, value }: { label: string; value: string }) {
 
 export default function SandboxViewerPage() {
   const { token } = useParams<{ token: string }>();
-  const { t } = useTranslation("bookings");
+  // The sandbox is a public page outside AppLayout and is English only. Pin every
+  // translated label to English so a German browser never shows a mixed-language page.
+  const t = i18n.getFixedT("en", "bookings");
+  const tOrders = i18n.getFixedT("en", "hireOrdersPages");
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["sandbox", token],
@@ -233,7 +244,11 @@ export default function SandboxViewerPage() {
                     <div key={`${order.orderNo}-${i}`} className="flex items-center gap-2 text-sm">
                       <Token>{order.orderNo}</Token>
                       {order.showLabel && <span>{order.showLabel}</span>}
-                      <HireOrderStatusBadge status={order.status} />
+                      <StatusPill tone={ORDER_STATUS_TONE[order.status] ?? "neutral"}>
+                        {ORDER_STATUS_TONE[order.status]
+                          ? tOrders(`statusBadge.${order.status}` as "statusBadge.draft")
+                          : bookingStatusDisplayLabel(order.status)}
+                      </StatusPill>
                     </div>
                   ))}
                 </div>

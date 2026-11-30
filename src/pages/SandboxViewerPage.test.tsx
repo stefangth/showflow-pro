@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { screen, waitFor } from "@testing-library/react";
+import i18n from "@/i18n";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import SandboxViewerPage from "./SandboxViewerPage";
 import type { SandboxSnapshot } from "@/data/demo";
@@ -53,6 +54,10 @@ const renderAt = (token: string) =>
       </Routes>
     </MemoryRouter>,
   );
+
+afterEach(async () => {
+  await i18n.changeLanguage("en");
+});
 
 beforeEach(() => {
   fetchSandboxSnapshotMock.mockReset();
@@ -117,6 +122,21 @@ describe("SandboxViewerPage", () => {
     expect(screen.getByText(/Booked: 3/)).toBeInTheDocument();
     expect(screen.getByText("HO-2026-0001")).toBeInTheDocument();
     expect(screen.getByText("Draft")).toBeInTheDocument();
+    expect(screen.getByText("Countersigned")).toBeInTheDocument();
+  });
+
+  it("renders every status label in English under a German browser", async () => {
+    await i18n.changeLanguage("de");
+    fetchSandboxSnapshotMock.mockResolvedValue({ ok: true, snapshot: RAW_SNAPSHOT });
+    renderAt("tok-de");
+
+    await waitFor(() => expect(screen.getByText("Aurora Live")).toBeInTheDocument());
+    expect(screen.getByText("Partially Filled")).toBeInTheDocument();
+    expect(screen.getByText("Fully Filled")).toBeInTheDocument();
+    expect(screen.getByText("Open")).toBeInTheDocument();
+    expect(screen.getByText(/Said yes, waiting on you/)).toBeInTheDocument();
+    expect(screen.getByText("Draft")).toBeInTheDocument();
+    expect(screen.getByText("Awaiting countersign")).toBeInTheDocument();
     expect(screen.getByText("Countersigned")).toBeInTheDocument();
   });
 });
