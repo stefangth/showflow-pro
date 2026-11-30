@@ -1,5 +1,5 @@
 begin;
-select plan(36);
+select plan(40);
 
 -- Fresh demo org + a real auth user as the actor (artists.user_id FKs auth.users).
 insert into auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -7,6 +7,11 @@ values ('22222222-2222-2222-2222-222222222222', 'authenticated', 'authenticated'
 
 insert into public.organizations (id, name, slug, status, is_demo)
 values ('5eedf011-0000-0000-0000-0000000000f0', 'Season Co', 'season-co', 'active', true);
+
+-- hire_orders ON before seeding, as flag_and_seed does: without the guard each
+-- of the 16 fully_filled dates would queue a generate-hire-orders dispatch.
+insert into public.org_entitlements (org_id, feature, enabled)
+values ('5eedf011-0000-0000-0000-0000000000f0', 'hire_orders', true);
 
 select public.seed_demo_org('5eedf011-0000-0000-0000-0000000000f0', 'full', '22222222-2222-2222-2222-222222222222');
 
@@ -192,9 +197,32 @@ select is(
       and offer_expires_at = (current_date + time '17:00') at time zone 'Europe/Berlin'),
   2, 'small volume: 2 holds expire today 17:00 Berlin');
 
+select isnt(current_setting('showflow.demo_seeding', true), 'on',
+  'the demo_seeding flag is cleared after seeding');
+
+-- The guard held: the seed queued no hire-order draft dispatch (net.http_post
+-- rows stay visible in the queue inside this transaction).
 select is(
-  (select tgenabled::text from pg_trigger where tgname = 'dispatch_hire_order_drafts' and tgrelid = 'public.show_dates'::regclass),
-  'O', 'the hire-order draft trigger is re-enabled after seeding');
+  (select count(*)::int from net.http_request_queue
+    where url like '%generate-hire-orders' and convert_from(body, 'utf8') like '%5eedf011-0000-0000-0000-0000000000f0%'),
+  0, 'seeding 16 fully_filled dates queued no hire-order dispatch');
+
+-- Outside the seed the trigger still dispatches: the fill_date cue moves the
+-- today+12 date to fully_filled and must queue exactly one dispatch.
+select public.run_demo_cue('5eedf011-0000-0000-0000-0000000000f0', 'fill_date', null);
+select is(
+  (select count(*)::int from net.http_request_queue
+    where url like '%generate-hire-orders' and convert_from(body, 'utf8') like '%5eedf011-0000-0000-0000-0000000000f0%'),
+  1, 'a date filling outside the seed still queues a hire-order dispatch');
+
+-- The guard is scoped to the seed: the function carries it, and unset (as in
+-- every normal session) the condition is false, so drafting is not suppressed.
+select ok(
+  pg_get_functiondef('public.dispatch_hire_order_drafts'::regproc) like '%showflow.demo_seeding%',
+  'dispatch_hire_order_drafts carries the demo_seeding guard');
+select ok(
+  coalesce(current_setting('showflow.demo_seeding', true), '') <> 'on',
+  'with the setting unset the guard condition is false, drafting is not suppressed');
 
 select ok(
   has_function_privilege('service_role', 'public.seed_demo_org(uuid,text,uuid)', 'execute'),

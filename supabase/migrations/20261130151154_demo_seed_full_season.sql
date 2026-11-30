@@ -17,9 +17,38 @@
 --
 -- The dispatch_hire_order_drafts trigger fires an async edge call whenever a date
 -- reaches fully_filled and the org has hire_orders on (flag_and_seed enables it
--- before seeding). Seeding 16 filled dates would queue 16 draft runs, so the
--- trigger is disabled for the duration of this (transactional) function and
--- re-enabled before it returns. The later fill_date cue still fires it for real.
+-- before seeding). Seeding 16 filled dates would queue 16 draft runs. Rather than
+-- ALTER TABLE ... DISABLE TRIGGER (a lock that stalls every tenant's show_dates
+-- writes), the trigger function skips when the transaction-local setting
+-- showflow.demo_seeding is 'on'. The seed sets it at the start and clears it before
+-- returning; set_config(..., true) is transaction-local, so it cannot leak to other
+-- sessions. The later fill_date cue still fires the trigger for real.
+-- Body copied from 20260809140000_functions_base_url_env_resolver.sql plus the guard.
+create or replace function public.dispatch_hire_order_drafts()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if current_setting('showflow.demo_seeding', true) = 'on' then
+    return null;
+  end if;
+  if new.status <> 'fully_filled' or old.status = 'fully_filled' then
+    return null;
+  end if;
+  if not public.is_feature_enabled(new.org_id, 'hire_orders') then
+    return null;
+  end if;
+  perform net.http_post(
+    url := private.functions_base_url() || '/functions/v1/generate-hire-orders',
+    headers := jsonb_build_object('Content-Type','application/json','X-Cron-Secret', private.cron_secret()),
+    body := jsonb_build_object('action','draft','org_id', new.org_id,'show_date_id', new.id,'notify', true),
+    timeout_milliseconds := 30000
+  );
+  return null;
+end;
+$$;
 
 alter table public.demo_state
   add column if not exists seeded_on date not null default current_date,
@@ -131,7 +160,7 @@ begin
   end loop;
 
   -- See the header: no async hire-order drafts during the seed.
-  alter table public.show_dates disable trigger dispatch_hire_order_drafts;
+  perform set_config('showflow.demo_seeding', 'on', true);
 
   for i in 1..v_show_count loop
     for j in 0..3 loop
@@ -223,7 +252,7 @@ begin
     end loop;
   end loop;
 
-  alter table public.show_dates enable trigger dispatch_hire_order_drafts;
+  perform set_config('showflow.demo_seeding', 'off', true);
 
   -- Hire orders: one of each of draft / issued / countersigned. Left UNLINKED
   -- (artist_id/show_date_id null) to skip the active-artist-date dedup and the
