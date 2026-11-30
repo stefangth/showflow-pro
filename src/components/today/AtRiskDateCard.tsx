@@ -124,9 +124,13 @@ export function AtRiskDateCard({
       <DateRail dateKey={item.date} daysOut={item.daysOut} tone="amber" />
       <div className={cn("flex min-w-0 flex-1 items-start gap-4 p-5", arriving && "arrive-wash")}>
         <div className="min-w-0 flex-1">
-          <div className="mb-1 flex items-center gap-2">
+          <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
             <Eyebrow tone="waiting">{t("atRisk.badge", { count: item.placesEmpty })}</Eyebrow>
-            {justNow && <StatusPill tone="accent">{t("feed.justNow")}</StatusPill>}
+            {justNow && (
+              <span className="shrink-0 whitespace-nowrap">
+                <StatusPill tone="accent">{t("feed.justNow")}</StatusPill>
+              </span>
+            )}
           </div>
           <p className="m-0 text-title-sm font-semibold tracking-[-0.2px]">
             {item.title} · {item.where}
@@ -134,8 +138,8 @@ export function AtRiskDateCard({
           {item.lapsedHolds && (
             // Why the date is short: someone's hold ran out. Risk tone, because
             // the place it held is open again and the date is now at risk.
-            <p className={cn("m-0 mt-1 flex items-center gap-2 text-control font-medium", TONES.risk.fg)}>
-              <StatusDot tone="risk" />
+            <p className={cn("m-0 mt-1 flex items-start gap-2 text-control font-medium", TONES.risk.fg)}>
+              <StatusDot tone="risk" className="mt-1.5" />
               <span>
                 {t("atRisk.lapsed", {
                   count: item.lapsedHolds.names.length,

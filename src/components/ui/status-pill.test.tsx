@@ -10,6 +10,13 @@ describe('TONES', () => {
     expect(TONES.risk.bg).toContain('--red-100');
     expect(TONES.waiting.bg).not.toEqual(TONES.risk.bg);
   });
+
+  // The accent scale is fixed across modes, so an accent-50 fill under the
+  // mode-flipping accent-text went light-on-light in dark mode. The pill uses
+  // the mode-aware accent wash token instead (same #F4F1FF in light mode).
+  it('gives the accent tone a background that flips with the mode', () => {
+    expect(TONES.accent.bg).toBe('bg-accent-tint');
+  });
 });
 
 describe('StatusPill', () => {

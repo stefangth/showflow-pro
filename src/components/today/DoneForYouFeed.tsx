@@ -90,12 +90,17 @@ export function DoneForYouFeed({
             >
               <Icon className="h-[11px] w-[11px]" />
             </span>
-            <p className="m-0 flex-1 text-control leading-[19px]">{feedRowText(t, row, { producerConfirmation, canBook })}</p>
-            {fresh.has(row.id) && (
-              <span className="shrink-0">
-                <StatusPill tone="accent">{t("feed.justNow")}</StatusPill>
-              </span>
-            )}
+            <p className="m-0 flex-1 text-control leading-[19px]">
+              {feedRowText(t, row, { producerConfirmation, canBook })}
+              {/* Inline at the end of the sentence rather than its own flex
+                  column, so on a narrow screen it wraps under the text instead
+                  of squeezing the sentence into a sliver. */}
+              {fresh.has(row.id) && (
+                <span className="ml-2 inline-block whitespace-nowrap align-middle">
+                  <StatusPill tone="accent">{t("feed.justNow")}</StatusPill>
+                </span>
+              )}
+            </p>
             <span className="shrink-0 text-caption tabular-nums text-[var(--text-faint)]">{row.at}</span>
             <button
               type="button"
