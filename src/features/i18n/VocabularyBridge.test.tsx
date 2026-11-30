@@ -35,7 +35,7 @@ function Harness({ initialKind }: { initialKind: Organization["org_kind"] }) {
     orgs: [],
     currentOrg,
     isSuperAdmin: false,
-    switchOrg: () => {},
+    switchOrg: async () => {},
     refreshOrgs: async () => {},
     loading: false,
     signIn: async () => {},

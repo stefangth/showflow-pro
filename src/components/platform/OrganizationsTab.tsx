@@ -69,7 +69,7 @@ export function OrganizationsTab() {
   const reseed = useResetDemo();
   const wipe = useWipeDemoOrg();
 
-  const enter = (orgId: string) => { switchOrg(orgId); navigate(ROUTES.DASHBOARD); };
+  const enter = async (orgId: string) => { await switchOrg(orgId); navigate(ROUTES.DASHBOARD); };
 
   if (isLoading) return <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[var(--row-h)] w-full" />)}</div>;
   if (isError) return <Alert variant="destructive"><AlertDescription>{(error as Error).message}</AlertDescription></Alert>;

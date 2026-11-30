@@ -30,8 +30,11 @@ export interface AuthContextType {
   currentOrg: Organization | null;
   /** True if the signed-in user is a platform (super) admin. */
   isSuperAdmin: boolean;
-  /** Switch the active org; persists the choice and refetches org-scoped data. */
-  switchOrg: (orgId: string) => void;
+  /**
+   * Switch the active org; persists the choice and refetches org-scoped data. Resolves once
+   * the org is selectable: an org this client has not seen yet (just created) is loaded first.
+   */
+  switchOrg: (orgId: string) => Promise<void>;
   /** Re-fetch memberships/orgs for the signed-in user (e.g. after an org rename). */
   refreshOrgs: () => Promise<void>;
   loading: boolean;
@@ -109,7 +112,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // away by toggling a flag at the right moment. See computeAuthReady.
   const loading = !computeAuthReady(bootstrapped, user?.id ?? null, identityUserId);
 
-  const switchOrg = (orgId: string) => {
+  const switchOrg = async (orgId: string) => {
+    // currentOrg is derived from `orgs`, and falls back to orgs[0] for an id it does not
+    // contain. An org created after identity loaded (a fresh demo org entered from the
+    // platform console) is not in the cached list, so selecting it would silently keep
+    // the previous org. Load it first.
+    if (!orgs.some((o) => o.id === orgId)) await refreshOrgs();
     setCurrentOrgId(orgId);
     localStorage.setItem('showflow.currentOrg', orgId);
     // An impersonated user is an identity inside the org being LEFT: their roles are

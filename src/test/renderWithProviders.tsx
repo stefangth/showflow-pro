@@ -39,7 +39,7 @@ function defaultAuthValue(): AuthContextType {
     orgs: [],
     currentOrg: null,
     isSuperAdmin: false,
-    switchOrg: () => {},
+    switchOrg: async () => {},
     refreshOrgs: async () => {},
     loading: false,
     signIn: async () => {},

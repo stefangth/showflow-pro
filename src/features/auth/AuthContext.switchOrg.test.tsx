@@ -28,9 +28,13 @@ vi.mock("@/data/orgs", () => ({
     { org_id: "org-2", role: "admin", organizations: { id: "org-2", name: "Beta", slug: "beta", status: "active" } },
   ]),
 }));
+const platform = vi.hoisted(() => ({
+  isSuperAdmin: false,
+  allOrgs: [] as { id: string; name: string; slug: string; status: string }[],
+}));
 vi.mock("@/data/platform", () => ({
-  fetchIsSuperAdmin: vi.fn(async () => false),
-  fetchAllOrgs: vi.fn(async () => []),
+  fetchIsSuperAdmin: vi.fn(async () => platform.isSuperAdmin),
+  fetchAllOrgs: vi.fn(async () => platform.allOrgs),
 }));
 
 import { AuthProvider, useAuth } from "./AuthContext";
@@ -55,6 +59,8 @@ async function renderAuth() {
 
 beforeEach(() => {
   localStorage.setItem("showflow.currentOrg", "org-1");
+  platform.isSuperAdmin = false;
+  platform.allOrgs = [];
 });
 
 describe("switchOrg", () => {
@@ -63,7 +69,7 @@ describe("switchOrg", () => {
     act(() => ctx.setViewAsUser({ id: "u-9", email: "someone@acme.test", roles: ["producer"] }));
     expect(ctx.viewAsUser).not.toBeNull();
 
-    act(() => ctx.switchOrg("org-2"));
+    await act(async () => { await ctx.switchOrg("org-2"); });
 
     await waitFor(() => expect(ctx.currentOrg?.id).toBe("org-2"));
     expect(ctx.viewAsUser).toBeNull();
@@ -72,9 +78,22 @@ describe("switchOrg", () => {
   it("still records the newly active org", async () => {
     await renderAuth();
 
-    act(() => ctx.switchOrg("org-2"));
+    await act(async () => { await ctx.switchOrg("org-2"); });
 
     await waitFor(() => expect(ctx.currentOrg?.id).toBe("org-2"));
     expect(localStorage.getItem("showflow.currentOrg")).toBe("org-2");
+  });
+
+  it("enters an org created after identity loaded, instead of falling back to the first org", async () => {
+    const org = (id: string, name: string) => ({ id, name, slug: id, status: "active" });
+    platform.isSuperAdmin = true;
+    platform.allOrgs = [org("org-1", "Acme")];
+    await renderAuth();
+
+    // A demo org is created while the console is open: the cached list has never seen it.
+    platform.allOrgs = [org("org-1", "Acme"), org("org-3", "Fresh demo")];
+    await act(async () => { await ctx.switchOrg("org-3"); });
+
+    expect(ctx.currentOrg?.id).toBe("org-3");
   });
 });
