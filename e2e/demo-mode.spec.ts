@@ -114,35 +114,24 @@ test("5. scene 3: Drop notifications opens the bell", async () => {
 });
 
 test("6. scene 4 shows the artist side with dates", async () => {
-  // KNOWN PRODUCT BUG (see task-C1 report): for an org admin who is not a platform admin,
-  // ProtectedRoute checks the REAL roles, so view-as "artist" is bounced from /availability
-  // back to /today. test.fail() keeps the suite green while the assertions stay unweakened;
-  // when the product is fixed this test starts passing and Playwright flags it: delete the
-  // test.fail() line then.
-  test.fail();
   await page.keyboard.press("Escape");
   await goToScene(4);
   await expect(page).toHaveURL(/\/availability/);
   // Persona is the artist, linked to a roster profile: not the unlinked empty state.
   await expect(page.getByText(artists.unlinked.body.split(".")[0], { exact: false })).toHaveCount(0);
-  await expect(page.getByText(/Hamlet/i).first()).toBeVisible({ timeout: 15_000 });
+  // Lena's staged hold and offer sit on Die Zauberflöte dates.
+  await expect(page.getByText(/Die Zauberflöte/i).first()).toBeVisible({ timeout: 15_000 });
 });
 
-test("7a. scene 5: Issue before Fill the date is refused", async () => {
-  // KNOWN PRODUCT BUG (see task-C1 report): the seed already contains a fully_filled date,
-  // so demo-ops drafts and sends synchronously instead of answering needs_prior_cue. Remove
-  // test.fail() once the cue is refused until Fill the date has run.
-  test.fail();
+test("7. scene 5: Issue is refused until Fill the date has run, then drafts and sends", async () => {
   await goToScene(5);
   await expect(page).toHaveURL(/\/today$/);
   await expect(h1()).toHaveText(headline(5), { timeout: 15_000 });
+
+  // Issue first: refused with an info toast that names the prior cue.
   await runCue("issue_hire_order");
   await expect(toast().filter({ hasText: cue("fill_date") })).toBeVisible();
-});
 
-test("7b. scene 5: Fill the date drafts a contract, Issue sends it", async () => {
-  await goToScene(5);
-  await expect(page).toHaveURL(/\/today$/);
   await runCue("fill_date");
   // Without reload: the async draft lands and the headline drops by one.
   await expect(h1()).toHaveText(headline(4), { timeout: 15_000 });
@@ -150,9 +139,8 @@ test("7b. scene 5: Fill the date drafts a contract, Issue sends it", async () =>
 
   await runCue("issue_hire_order");
   await expect(toast().filter({ hasText: /Sent/ }).first()).toBeVisible({ timeout: 20_000 });
-  // The outbox chip carries a count of unseen sends (exactly 1 once 7a passes; 7a's
-  // refusal bug currently leaves an extra send behind, so only require a count here).
-  await expect(demoBar().getByRole("button", { name: new RegExp(demo.outbox.open) })).toContainText(/\d/);
+  // Exactly one send reached the outbox.
+  await expect(demoBar().getByRole("button", { name: new RegExp(demo.outbox.open) })).toContainText(/1 new send/);
   await toast().getByRole("button", { name: demo.cue.openEmail }).first().click();
   await expect(page.locator('iframe[sandbox=""]')).toBeVisible({ timeout: 15_000 });
   await page.keyboard.press("Escape");
