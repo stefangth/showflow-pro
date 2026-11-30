@@ -10,9 +10,12 @@ export const REALTIME_INVALIDATIONS: Array<{ table: string; keys: unknown[][] }>
   // when a booking confirm/cancel flips a date's fully_filled status.
   // ['tier-ladder'] keeps the Offers cockpit's per-tier headcounts (useTierLadderCounts)
   // fresh — an offer/booking/response changes who still matches a tier.
-  { table: 'bookings',                   keys: [['bookings'], ['hire-orders'], ['tier-ladder']] },
-  { table: 'show_dates',                 keys: [['show-dates'], ['dashboard-upcoming-dates'], ['artist-eligible-dates'], ['hire-orders'], ['eligibility']] },
-  { table: 'hire_orders',                keys: [['hire-orders']] },
+  // ['autopilot'] keeps the Today board (useAutopilotToday) live: its "said yes" rows come
+  // from bookings + booking_audit_log, its "drafted" rows from hire_orders, and its at-risk
+  // cards from show_dates.
+  { table: 'bookings',                   keys: [['bookings'], ['hire-orders'], ['tier-ladder'], ['autopilot']] },
+  { table: 'show_dates',                 keys: [['show-dates'], ['dashboard-upcoming-dates'], ['artist-eligible-dates'], ['hire-orders'], ['eligibility'], ['autopilot']] },
+  { table: 'hire_orders',                keys: [['hire-orders'], ['autopilot']] },
   { table: 'show_date_cast_eligibility', keys: [['show-date-cast-eligibility'], ['eligible-artists'], ['artist-eligible-dates']] },
   { table: 'show_cast_eligibility',      keys: [['cast-eligibility'], ['eligible-artists'], ['artist-eligible-dates'], ['eligibility']] },
   // Booking-setup ladder-coverage query (['eligibility','ladder-coverage',org], the setup
@@ -38,7 +41,7 @@ export const REALTIME_INVALIDATIONS: Array<{ table: string; keys: unknown[][] }>
   { table: 'profiles',                   keys: [['chat-author-profiles']] },
   { table: 'chat_messages',              keys: [['chat-messages']] },
   { table: 'chats',                      keys: [['chat'], ['my-chats']] },
-  { table: 'booking_audit_log',          keys: [['admin-audit']] },
+  { table: 'booking_audit_log',          keys: [['admin-audit'], ['autopilot']] },
   // blocked_dates and show_date_required_skills both feed fetchTierLadderCounts'
   // waterfall (blocked exclusion, required-skill match). Both were added to the
   // supabase_realtime publication in 20260812190100, so cross-client refresh for
