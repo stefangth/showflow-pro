@@ -140,7 +140,12 @@ test("7. scene 5: Issue is refused until Fill the date has run, then drafts and 
   await runCue("issue_hire_order");
   await expect(toast().filter({ hasText: /Sent/ }).first()).toBeVisible({ timeout: 20_000 });
   // Exactly one send reached the outbox.
-  await expect(demoBar().getByRole("button", { name: new RegExp(demo.outbox.open) })).toContainText(/1 new send/);
+  // The exact sr-only text, so "11 new sends" cannot satisfy it.
+  await expect(
+    demoBar()
+      .getByRole("button", { name: new RegExp(demo.outbox.open) })
+      .locator(".sr-only"),
+  ).toHaveText(demo.outbox.newCount_one.replace("{{count}}", "1"));
   await toast().getByRole("button", { name: demo.cue.openEmail }).first().click();
   await expect(page.locator('iframe[sandbox=""]')).toBeVisible({ timeout: 15_000 });
   await page.keyboard.press("Escape");

@@ -22,7 +22,27 @@ export async function createSeededDemoOrg(): Promise<SeededDemoOrg> {
   const adminPassword = "E2eDemoAdmin!1";
 
   const user = await createConfirmedUser(adminEmail, adminPassword);
+  let orgId = "";
+  try {
+    return await buildSeededDemoOrg(admin, stamp, adminEmail, adminPassword, user.id, (id) => {
+      orgId = id;
+    });
+  } catch (e) {
+    // Partial setup must not leak a user or org when a later step fails.
+    await cleanupSeededDemoOrg({ orgId, adminEmail, adminPassword, adminUserId: user.id });
+    throw e;
+  }
+}
 
+async function buildSeededDemoOrg(
+  admin: ReturnType<typeof adminClient>,
+  stamp: string,
+  adminEmail: string,
+  adminPassword: string,
+  userId: string,
+  onOrgCreated: (orgId: string) => void,
+): Promise<SeededDemoOrg> {
+  const user = { id: userId };
   const { data: org, error: orgErr } = await admin
     .from("organizations")
     .insert({ name: `E2E Demo ${stamp}`, slug: `e2e-demo-${stamp}` })
@@ -30,6 +50,7 @@ export async function createSeededDemoOrg(): Promise<SeededDemoOrg> {
     .single();
   if (orgErr || !org) throw new Error(`createSeededDemoOrg: org insert failed: ${orgErr?.message}`);
   const orgId = (org as { id: string }).id;
+  onOrgCreated(orgId);
 
   const { error: flagErr } = await admin.from("organizations").update({ is_demo: true }).eq("id", orgId);
   if (flagErr) throw new Error(`createSeededDemoOrg: is_demo flag failed: ${flagErr.message}`);
@@ -72,7 +93,7 @@ export async function cleanupSeededDemoOrg(seed: SeededDemoOrg | undefined): Pro
   try {
     const url = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;
     const anon = process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY;
-    if (url && anon) {
+    if (url && anon && seed.orgId) {
       await admin.from("platform_admins").upsert({ user_id: seed.adminUserId });
       const userClient = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
       const { error: signErr } = await userClient.auth.signInWithPassword({

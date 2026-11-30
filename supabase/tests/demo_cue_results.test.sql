@@ -29,7 +29,7 @@ select is(
   '{"affected":0}'::jsonb, 'run_clock_to_1700 second click affects 0');
 select is(
   (select sim_now from public.demo_state where org_id = '5eedc0e0-0000-0000-0000-0000000000d0'),
-  (current_date + time '17:00') at time zone 'Europe/Berlin',
+  ((now() at time zone 'Europe/Berlin')::date + time '17:00') at time zone 'Europe/Berlin',
   'sim_now is 17:00 Berlin today');
 
 -- drop_notifications: replace, never duplicate; language follows p_lang.

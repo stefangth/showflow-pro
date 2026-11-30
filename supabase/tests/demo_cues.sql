@@ -79,7 +79,8 @@ select is(
 
 -- run_clock_to_1700: the two seeded holds (offer_expires_at = today 17:00,
 -- status soft_booked) expire to cancelled. The freshly-promoted booking from
--- artist_accepts_offer has no offer_expires_at, so it is untouched.
+-- artist_accepts_offer keeps its later offer_expires_at (tomorrow 23:00 Berlin),
+-- so the predicate below only counts rows due by today 17:00 Berlin.
 select lives_ok(
   $$ select public.run_demo_cue('5eedc0e0-0000-0000-0000-0000000000c0', 'run_clock_to_1700', null) $$,
   'run_clock_to_1700 runs'
@@ -87,7 +88,8 @@ select lives_ok(
 select is(
   (select count(*)::int from public.bookings b join public.show_dates d on d.id = b.show_date_id
     where d.org_id = '5eedc0e0-0000-0000-0000-0000000000c0' and b.status = 'soft_booked'
-      and b.offer_expires_at is not null and b.offer_expires_at <= now()),
+      and b.offer_expires_at is not null
+      and b.offer_expires_at <= (((now() at time zone 'Europe/Berlin')::date + time '17:00') at time zone 'Europe/Berlin')),
   0, 'run_clock_to_1700: expired holds no longer soft_booked'
 );
 select is(

@@ -1,5 +1,5 @@
 begin;
-select plan(50);
+select plan(53);
 
 -- Fresh demo org + a real auth user as the actor (artists.user_id FKs auth.users).
 insert into auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -32,7 +32,7 @@ create function pg_temp.fingerprint(p_org uuid) returns text language sql as $$
     (select count(*) from public.bookings b join public.artists a on a.id = b.artist_id
        where b.org_id = p_org and b.status = 'suggested' and a.name = 'Yasmin Aydın'),
     (select count(*) from public.bookings where org_id = p_org and status = 'soft_booked'
-       and offer_expires_at = (current_date + time '17:00') at time zone 'Europe/Berlin'),
+       and offer_expires_at = ((now() at time zone 'Europe/Berlin')::date + time '17:00') at time zone 'Europe/Berlin'),
     (select count(*) from public.artists where org_id = p_org and name = 'Lena Hoffmann' and user_id = '22222222-2222-2222-2222-222222222222'),
     (select count(*) from public.notifications where org_id = p_org and type = 'demo_cue')
   )
@@ -46,12 +46,12 @@ $$;
 -- offer_tier equals the tier against required = main + understudy slots.
 -- Returns the day offsets (date - today) of the at-risk dates, soonest first.
 create function pg_temp.at_risk_days(p_org uuid) returns int[] language sql as $$
-  select coalesce(array_agg(d.date - current_date order by d.date), '{}')
+  select coalesce(array_agg(d.date - (now() at time zone 'Europe/Berlin')::date order by d.date), '{}')
   from public.show_date_offer_tiers t
   join public.show_dates d on d.id = t.show_date_id
   join public.shows s on s.id = d.show_id
   where t.org_id = p_org and t.closed_at is null
-    and d.date >= current_date and d.status <> 'cancelled'
+    and d.date >= (now() at time zone 'Europe/Berlin')::date and d.status <> 'cancelled'
     and (select count(*) from public.bookings b
           where b.show_date_id = d.id and b.offer_tier = t.tier
             and b.status in ('suggested', 'soft_booked', 'confirmed'))
@@ -74,7 +74,7 @@ select is((select count(*)::int from public.shows where org_id = '5eedf011-0000-
   6, 'every show has 3 main + 1 understudy slots');
 select is(
   (select count(*)::int from public.show_dates where org_id = '5eedf011-0000-0000-0000-0000000000f0'
-    and date between current_date and current_date + 70),
+    and date between (now() at time zone 'Europe/Berlin')::date and (now() at time zone 'Europe/Berlin')::date + 70),
   24, 'all 24 dates fall in the next 70 days');
 
 -- Coverage: ladder + eligibility.
@@ -111,35 +111,35 @@ select is(
   (select count(*)::int from public.bookings b join public.show_dates d on d.id = b.show_date_id
     join public.artists a on a.id = b.artist_id
     where b.org_id = '5eedf011-0000-0000-0000-0000000000f0' and a.name = 'Yasmin Aydın' and b.status = 'suggested'
-      and d.date = current_date + 3 and b.offer_tier = 1
-      and b.offer_expires_at = (current_date + time '23:00') at time zone 'Europe/Berlin'),
-  1, 'Yasmin''s offer is on today+3, tier 1, expiring 23:00 Berlin');
+      and d.date = (now() at time zone 'Europe/Berlin')::date + 3 and b.offer_tier = 1
+      and b.offer_expires_at = ((now() at time zone 'Europe/Berlin')::date + 1 + time '23:00') at time zone 'Europe/Berlin'),
+  1, 'Yasmin''s offer is on today+3, tier 1, expiring tomorrow 23:00 Berlin');
 select is(
   (select count(*)::int from public.bookings
     where org_id = '5eedf011-0000-0000-0000-0000000000f0' and status = 'soft_booked'
-      and offer_expires_at = (current_date + time '17:00') at time zone 'Europe/Berlin'),
+      and offer_expires_at = ((now() at time zone 'Europe/Berlin')::date + time '17:00') at time zone 'Europe/Berlin'),
   2, 'exactly 2 soft_booked holds expire today 17:00 Berlin');
 select is(
   (select count(*)::int from public.bookings
     where org_id = '5eedf011-0000-0000-0000-0000000000f0' and status = 'soft_booked'
-      and offer_expires_at is not null and offer_expires_at <= (current_date + interval '17 hours')),
+      and offer_expires_at is not null and offer_expires_at <= ((now() at time zone 'Europe/Berlin')::date + interval '17 hours')),
   2, 'those 2 are the only soft_booked rows the 17:00 cue can hit');
 select is(
-  (select array_agg(d.date - current_date order by d.date)
+  (select array_agg(d.date - (now() at time zone 'Europe/Berlin')::date order by d.date)
      from public.bookings b join public.show_dates d on d.id = b.show_date_id
     where b.org_id = '5eedf011-0000-0000-0000-0000000000f0' and b.status = 'soft_booked'
-      and b.offer_expires_at = (current_date + time '17:00') at time zone 'Europe/Berlin'),
+      and b.offer_expires_at = ((now() at time zone 'Europe/Berlin')::date + time '17:00') at time zone 'Europe/Berlin'),
   array[9, 25], 'the holds sit on today+9 and today+25');
 
 -- today+12: 2 of 3 main confirmed, understudy confirmed.
 select is(
   (select count(*)::int from public.bookings b join public.show_dates d on d.id = b.show_date_id
-    where d.org_id = '5eedf011-0000-0000-0000-0000000000f0' and d.date = current_date + 12
+    where d.org_id = '5eedf011-0000-0000-0000-0000000000f0' and d.date = (now() at time zone 'Europe/Berlin')::date + 12
       and b.status = 'confirmed' and not b.is_understudy),
   2, 'today+12 has 2 confirmed main');
 select is(
   (select count(*)::int from public.bookings b join public.show_dates d on d.id = b.show_date_id
-    where d.org_id = '5eedf011-0000-0000-0000-0000000000f0' and d.date = current_date + 12
+    where d.org_id = '5eedf011-0000-0000-0000-0000000000f0' and d.date = (now() at time zone 'Europe/Berlin')::date + 12
       and b.status = 'confirmed' and b.is_understudy),
   1, 'today+12 has its understudy confirmed');
 
@@ -154,7 +154,7 @@ select is(
     where b.id = (select (cue_targets->>'artist_accepts_offer')::uuid from public.demo_state where org_id = '5eedf011-0000-0000-0000-0000000000f0')),
   'suggested', 'the accept target is still suggested');
 select is(
-  (select d.date - current_date from public.show_dates d
+  (select d.date - (now() at time zone 'Europe/Berlin')::date from public.show_dates d
     where d.id = (select (cue_targets->>'fill_date')::uuid from public.demo_state where org_id = '5eedf011-0000-0000-0000-0000000000f0')),
   12, 'cue_targets.fill_date is the today+12 date');
 select is(
@@ -176,7 +176,7 @@ select is(
   1, 'Lena holds one soft_booked hold');
 select is(
   (select count(*)::int from public.blocked_dates bd join public.artists a on a.id = bd.artist_id
-    where a.org_id = '5eedf011-0000-0000-0000-0000000000f0' and a.name = 'Lena Hoffmann' and bd.date > current_date),
+    where a.org_id = '5eedf011-0000-0000-0000-0000000000f0' and a.name = 'Lena Hoffmann' and bd.date > (now() at time zone 'Europe/Berlin')::date),
   1, 'Lena has one future blocked date');
 
 -- Story counts (what /today shows). At risk by the Today rule: Yasmin's date,
@@ -190,13 +190,13 @@ select is(
 select is(
   (select count(*)::int from public.bookings b
     where b.org_id = '5eedf011-0000-0000-0000-0000000000f0' and b.status = 'suggested'
-      and b.offer_expires_at = (current_date + 2 + time '23:00') at time zone 'Europe/Berlin'
-      and b.offered_at = (current_date - 1 + time '19:00') at time zone 'Europe/Berlin'),
+      and b.offer_expires_at = ((now() at time zone 'Europe/Berlin')::date + 2 + time '23:00') at time zone 'Europe/Berlin'
+      and b.offered_at = ((now() at time zone 'Europe/Berlin')::date - 1 + time '19:00') at time zone 'Europe/Berlin'),
   1 + 2 + 12, 'top-up offers: 1 + 2 on the hold dates, 4 each on the 3 offer dates');
 select is(
   (select count(*)::int from public.bookings b join public.artists a on a.id = b.artist_id
     where b.org_id = '5eedf011-0000-0000-0000-0000000000f0' and a.name = 'Lena Hoffmann'
-      and b.offered_at = (current_date - 1 + time '19:00') at time zone 'Europe/Berlin'),
+      and b.offered_at = ((now() at time zone 'Europe/Berlin')::date - 1 + time '19:00') at time zone 'Europe/Berlin'),
   0, 'no top-up offer is given to Lena (her one offer and one hold are the staged ones)');
 select is(
   (select count(*)::int from public.show_dates d
@@ -216,7 +216,7 @@ select is(
 -- demo_state + settings.
 select is(
   (select seeded_on from public.demo_state where org_id = '5eedf011-0000-0000-0000-0000000000f0'),
-  current_date, 'demo_state.seeded_on = current_date');
+  (now() at time zone 'Europe/Berlin')::date, 'demo_state.seeded_on is the Berlin day');
 select is(
   (select value->>'mode' from public.app_settings where org_id = '5eedf011-0000-0000-0000-0000000000f0' and key = 'hire_order_countersign'),
   'manual', 'seed writes the countersign setting row');
@@ -249,7 +249,7 @@ select is(
 select is(
   (select count(*)::int from public.bookings
     where org_id = '5eedf011-0000-0000-0000-0000000000f1' and status = 'soft_booked'
-      and offer_expires_at = (current_date + time '17:00') at time zone 'Europe/Berlin'),
+      and offer_expires_at = ((now() at time zone 'Europe/Berlin')::date + time '17:00') at time zone 'Europe/Berlin'),
   2, 'small volume: 2 holds expire today 17:00 Berlin');
 
 select isnt(current_setting('showflow.demo_seeding', true), 'on',
@@ -306,6 +306,23 @@ select is(
   (select count(*)::int from public.org_memberships
     where org_id = '5eedf011-0000-0000-0000-0000000000f0' and user_id = '22222222-2222-2222-2222-222222222222'),
   2, 're-seeding does not duplicate the actor''s memberships');
+
+-- Time safety: the accept target must survive the hourly expiry sweep.
+select cmp_ok(
+  (select extract(epoch from (b.offer_expires_at - now())) / 3600
+     from public.bookings b
+     where b.id = (select (cue_targets->>'artist_accepts_offer')::uuid
+                     from public.demo_state where org_id = '5eedf011-0000-0000-0000-0000000000f0')),
+  '>', 20::numeric, 'the accept target offer expires more than 20 hours after seeding');
+select public.expire_soft_bookings();
+select is(
+  (select b.status::text from public.bookings b
+     where b.id = (select (cue_targets->>'artist_accepts_offer')::uuid
+                     from public.demo_state where org_id = '5eedf011-0000-0000-0000-0000000000f0')),
+  'suggested', 'expire_soft_bookings right after seeding leaves the accept target suggested');
+select is(
+  (select seeded_on from public.demo_state where org_id = '5eedf011-0000-0000-0000-0000000000f0'),
+  (now() at time zone 'Europe/Berlin')::date, 'seeded dates use the Berlin day');
 
 select * from finish();
 rollback;
