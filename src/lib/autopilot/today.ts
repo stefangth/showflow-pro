@@ -171,7 +171,8 @@ export interface CancelledUntoldInput {
 
 /**
  * The raw done-for-you feed row the data layer produces. `at` is the
- * already-formatted display timestamp ("07:02" | "Sun 19:00"); `actedAt` and
+ * already-formatted display timestamp ("07:02" | "Sun 19:00") of the row's
+ * LATEST member, matching the newest-first sort on `latestAt`; `actedAt` and
  * `emailedAt` are the ISO instants `feedAffordance` reasons about.
  */
 export interface FeedInput extends FeedRowDetail {

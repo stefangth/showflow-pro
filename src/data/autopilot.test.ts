@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { format } from "date-fns";
+import { dfLocale } from "@/lib/dates";
 import { createFakeSupabase } from "@/test/supabaseFake";
 import { asSupabase } from "@/test/castHelpers";
 import {
@@ -385,6 +387,9 @@ describe("fetchAutopilotFeed", () => {
       bookingIds: ["off1", "off2"],
     });
     expect(ask?.at).toMatch(AT_TIME);
+    // The feed is ordered by each row's latest member, so the time it shows is
+    // that latest member too; otherwise the time column reads out of order.
+    expect(ask?.at).toBe(format(new Date("2026-07-14T07:02:00Z"), "EEE HH:mm", { locale: dfLocale() }));
 
     const book = result.find((r) => r.kind === "book");
     expect(book).toMatchObject({
