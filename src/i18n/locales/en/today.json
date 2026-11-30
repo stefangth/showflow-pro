@@ -38,8 +38,8 @@
     "adminNeededNote": "You cannot book on this {{showDate}}. Open it to see where it stands.",
     "doThis": "Do this",
     "openDate": "Open the {{showDate}}",
-    "lapsed_one": "Hold lapsed at {{time}}. {{names}} did not confirm.",
-    "lapsed_other": "Hold lapsed at {{time}}. {{names}} did not confirm."
+    "lapsed_one": "Offer lapsed at {{time}}. {{names}} did not answer.",
+    "lapsed_other": "Offers lapsed at {{time}}. {{names}} did not answer."
   },
   "cancelled": {
     "badge": "Cancelled · {{cast}} not told",

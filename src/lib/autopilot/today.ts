@@ -28,12 +28,12 @@ export interface AtRiskDate {
    *  see `AtRiskDateFacts.nextTierNumber`. Null when there is nothing left
    *  to open (mirrors `hasUnopenedTier` being false). */
   nextTierNumber: number | null;
-  /** Holds on this date that lapsed since the feed's lookback without the
-   *  artist confirming: the usual reason a date has just turned at risk. `at`
-   *  is the hold's own deadline in Berlin `HH:mm` (the latest one when several
-   *  lapsed), not when the expiry sweep happened to cancel it. Null when none
-   *  lapsed. See `fetchLapsedHolds` in `src/data/autopilot.ts`. */
-  lapsedHolds: { names: string[]; at: string } | null;
+  /** Offers on this date that lapsed unanswered since the feed's lookback:
+   *  the usual reason a date has just turned at risk. `at` is the offer's own
+   *  deadline in Berlin `HH:mm` (the latest one when several lapsed), not when
+   *  the expiry sweep happened to cancel it. Null when none lapsed. See
+   *  `fetchLapsedOffers` in `src/data/autopilot.ts`. */
+  lapsedOffers: { names: string[]; at: string } | null;
 }
 
 export interface CancelledUntoldDate {
@@ -199,9 +199,9 @@ export interface FeedInput extends FeedRowDetail {
   waitingCount: number;
 }
 
-/** A date's lapsed holds as `fetchLapsedHolds` returns them; `computeToday`
- *  maps them onto the matching at-risk date (`AtRiskDate.lapsedHolds`). */
-export interface LapsedHoldsInput {
+/** A date's lapsed offers as `fetchLapsedOffers` returns them; `computeToday`
+ *  maps them onto the matching at-risk date (`AtRiskDate.lapsedOffers`). */
+export interface LapsedOffersInput {
   showDateId: string;
   names: string[];
   at: string; // Berlin "HH:mm"
@@ -221,8 +221,8 @@ export interface TodayInput {
   cancelledUntold: CancelledUntoldInput[];
   bounced: BouncedAsk[];
   feed: FeedInput[];
-  /** Lapsed holds per date, see `LapsedHoldsInput`. */
-  lapsedHolds: LapsedHoldsInput[];
+  /** Lapsed offers per date, see `LapsedOffersInput`. */
+  lapsedOffers: LapsedOffersInput[];
   flow: BookingFlow;
   times: FlowTimes;
   fillingOnTheirOwn: number;
@@ -341,7 +341,7 @@ export function canUndoFeedRow(
 export function computeToday(input: TodayInput, now: Date): TodayModel {
   const todayKey = berlinDayKey(now.toISOString());
   const factsByDate = new Map(input.atRiskFacts.map((f) => [f.showDateId, f]));
-  const lapsedByDate = new Map(input.lapsedHolds.map((l) => [l.showDateId, l]));
+  const lapsedByDate = new Map(input.lapsedOffers.map((l) => [l.showDateId, l]));
 
   const atRiskItems: AtRiskDate[] = [];
   const seenDates = new Set<string>();
@@ -365,7 +365,7 @@ export function computeToday(input: TodayInput, now: Date): TodayModel {
       rosterCount: facts.rosterCount,
       rosterFreeCount: facts.rosterFreeCount,
       nextTierNumber: facts.nextTierNumber,
-      lapsedHolds: lapsed && lapsed.names.length > 0 ? { names: lapsed.names, at: lapsed.at } : null,
+      lapsedOffers: lapsed && lapsed.names.length > 0 ? { names: lapsed.names, at: lapsed.at } : null,
     });
   }
 

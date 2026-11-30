@@ -18,7 +18,7 @@ function anAtRisk(overrides: Partial<AtRiskDate> = {}): AtRiskDate {
     rosterCount: 14,
     rosterFreeCount: 9,
     nextTierNumber: 2,
-    lapsedHolds: null,
+    lapsedOffers: null,
     ...overrides,
   };
 }

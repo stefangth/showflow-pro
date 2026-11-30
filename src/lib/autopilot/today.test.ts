@@ -218,7 +218,7 @@ function buildInput(overrides: Partial<TodayInput>): TodayInput {
     feed: [],
     flow: BOOKING_FLOW_DEFAULTS,
     times: TIMES,
-    lapsedHolds: [],
+    lapsedOffers: [],
     fillingOnTheirOwn: 0,
     bookedOvernight: 0,
     ...overrides,
@@ -432,34 +432,34 @@ describe("canUndoFeedRow", () => {
   });
 });
 
-// A hold that lapsed since the feed's lookback is the reason a date turned at
-// risk, so the card has to say so instead of leaving the producer to guess.
-describe("computeToday: lapsed holds", () => {
-  it("maps lapsed holds onto the at-risk date", () => {
+// An offer that lapsed unanswered since the feed's lookback is the reason a date
+// turned at risk, so the card has to say so instead of leaving the producer to guess.
+describe("computeToday: lapsed offers", () => {
+  it("maps lapsed offers onto the at-risk date", () => {
     const model = computeToday(
       buildInput({
         tierAttention: [attentionBase],
         atRiskFacts: [factsBase],
-        lapsedHolds: [{ showDateId: attentionBase.showDateId, names: ["Anna K.", "Ben O."], at: "17:00" }],
+        lapsedOffers: [{ showDateId: attentionBase.showDateId, names: ["Anna K.", "Ben O."], at: "17:00" }],
       }),
       NOW,
     );
     expect(model.items[0]).toMatchObject({
       kind: "at_risk",
-      lapsedHolds: { names: ["Anna K.", "Ben O."], at: "17:00" },
+      lapsedOffers: { names: ["Anna K.", "Ben O."], at: "17:00" },
     });
   });
 
-  it("is null for an at-risk date with no lapsed hold", () => {
+  it("is null for an at-risk date with no lapsed offer", () => {
     const model = computeToday(
       buildInput({
         tierAttention: [attentionBase],
         atRiskFacts: [factsBase],
-        lapsedHolds: [{ showDateId: "some-other-date", names: ["Anna K."], at: "17:00" }],
+        lapsedOffers: [{ showDateId: "some-other-date", names: ["Anna K."], at: "17:00" }],
       }),
       NOW,
     );
-    expect(model.items[0]).toMatchObject({ kind: "at_risk", lapsedHolds: null });
+    expect(model.items[0]).toMatchObject({ kind: "at_risk", lapsedOffers: null });
   });
 });
 

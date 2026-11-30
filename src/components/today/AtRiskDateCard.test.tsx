@@ -19,7 +19,7 @@ function anAtRisk(overrides: Partial<AtRiskDate> = {}): AtRiskDate {
     rosterCount: 14,
     rosterFreeCount: 9,
     nextTierNumber: 2,
-    lapsedHolds: null,
+    lapsedOffers: null,
     ...overrides,
   };
 }
@@ -100,11 +100,11 @@ describe("AtRiskDateCard: exhausted", () => {
   });
 });
 
-describe("AtRiskDateCard: lapsed holds", () => {
+describe("AtRiskDateCard: lapsed offers", () => {
   it("shows the lapsed line under the title, in the risk tone", () => {
     render(
       <AtRiskDateCard
-        item={anAtRisk({ lapsedHolds: { names: ["Anna K.", "Ben O."], at: "17:00" } })}
+        item={anAtRisk({ lapsedOffers: { names: ["Anna K.", "Ben O."], at: "17:00" } })}
         askTimeLabel="19:00"
         canAsk
         canBook
@@ -112,15 +112,29 @@ describe("AtRiskDateCard: lapsed holds", () => {
         onOpenDate={vi.fn()}
       />,
     );
-    const line = screen.getByText("Hold lapsed at 17:00. Anna K. and Ben O. did not confirm.");
+    const line = screen.getByText("Offers lapsed at 17:00. Anna K. and Ben O. did not answer.");
     expect(line.closest("p")?.className).toContain(TONES.risk.fg);
+  });
+
+  it("uses the singular for one artist", () => {
+    render(
+      <AtRiskDateCard
+        item={anAtRisk({ lapsedOffers: { names: ["Anna K."], at: "17:00" } })}
+        askTimeLabel="19:00"
+        canAsk
+        canBook
+        onOpenNextCast={vi.fn()}
+        onOpenDate={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Offer lapsed at 17:00. Anna K. did not answer.")).toBeInTheDocument();
   });
 
   it("shows no lapsed line when nothing lapsed", () => {
     render(
       <AtRiskDateCard item={anAtRisk()} askTimeLabel="19:00" canAsk canBook onOpenNextCast={vi.fn()} onOpenDate={vi.fn()} />,
     );
-    expect(screen.queryByText(/Hold lapsed/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/lapsed at/)).not.toBeInTheDocument();
   });
 });
 

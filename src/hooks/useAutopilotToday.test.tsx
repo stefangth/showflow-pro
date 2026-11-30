@@ -22,7 +22,7 @@ vi.mock("@/data/autopilot", () => ({
   fetchCancelledUntoldDates: vi.fn(async () => []),
   fetchBouncedAsks: vi.fn(async () => []),
   fetchAtRiskDateFacts: vi.fn(async () => []),
-  fetchLapsedHolds: vi.fn(async () => []),
+  fetchLapsedOffers: vi.fn(async () => []),
   fetchAutopilotFeed: vi.fn(async () => feedRef.value),
 }));
 

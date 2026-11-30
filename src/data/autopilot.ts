@@ -30,7 +30,7 @@ import {
   type CancelledUntoldInput,
   type FeedInput,
   type FeedKind,
-  type LapsedHoldsInput,
+  type LapsedOffersInput,
 } from "@/lib/autopilot/today";
 
 /** "12 Sep" — day + short month, no year (the board never spans a year boundary). */
@@ -488,22 +488,24 @@ async function fetchUnaskedEligibleCount(
 }
 
 /**
- * Holds on the given dates that lapsed since `args.since` (the same lookback
- * the feed uses) without the artist confirming: bookings the expiry sweep
- * cancelled with `cancellation_reason = 'Offer expired'`. One entry per date,
- * in first-seen order, naming every artist whose hold lapsed.
+ * Offers on the given dates that lapsed unanswered since `args.since` (the
+ * same lookback the feed uses). The hourly `expire-offers` cron runs
+ * `expire_soft_bookings()`, which cancels only `suggested` offers past their
+ * deadline, with `cancellation_reason = 'offer_expired'`. Accepted holds
+ * (`soft_booked`) never expire, so they never show up here. One entry per
+ * date, in first-seen order, naming every artist whose offer lapsed.
  *
- * `at` is the hold's DEADLINE (`offer_expires_at`), formatted Europe/Berlin
- * `HH:mm`, never `cancelled_at`: the hourly `expire-offers` sweep (or a demo
- * cue) cancels the row whenever it runs, but the hold lapsed at its deadline,
- * and that is the time the producer recognises. When several holds on one date
- * lapsed, the latest deadline wins. A row with no deadline on record falls
- * back to `cancelled_at`, so the line never shows a blank time.
+ * `at` is the offer's DEADLINE (`offer_expires_at`), formatted Europe/Berlin
+ * `HH:mm`, never `cancelled_at`: the hourly sweep (or a demo cue) cancels the
+ * row whenever it runs, but the offer lapsed at its deadline, and that is the
+ * time the producer recognises. When several offers on one date lapsed, the
+ * latest deadline wins. A row with no deadline on record falls back to
+ * `cancelled_at`, so the line never shows a blank time.
  */
-export async function fetchLapsedHolds(
+export async function fetchLapsedOffers(
   client: SupabaseClient<Database>,
   args: { orgId: string | null; showDateIds: string[]; since: string },
-): Promise<LapsedHoldsInput[]> {
+): Promise<LapsedOffersInput[]> {
   if (!args.orgId || args.showDateIds.length === 0) return [];
 
   interface LapsedRow {
@@ -518,7 +520,7 @@ export async function fetchLapsedHolds(
     .eq("org_id", args.orgId)
     .in("show_date_id", args.showDateIds)
     .eq("status", "cancelled")
-    .eq("cancellation_reason", "Offer expired")
+    .eq("cancellation_reason", "offer_expired")
     .gte("cancelled_at", args.since);
   if (error) throw error;
 
@@ -534,7 +536,7 @@ export async function fetchLapsedHolds(
     byDate.set(r.show_date_id, entry);
   }
 
-  const result: LapsedHoldsInput[] = [];
+  const result: LapsedOffersInput[] = [];
   for (const [showDateId, entry] of byDate) {
     if (entry.names.length === 0 || entry.latest === null) continue;
     result.push({ showDateId, names: entry.names, at: formatBerlinTime(entry.latest) });

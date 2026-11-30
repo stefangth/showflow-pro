@@ -135,16 +135,16 @@ export function AtRiskDateCard({
           <p className="m-0 text-title-sm font-semibold tracking-[-0.2px]">
             {item.title} · {item.where}
           </p>
-          {item.lapsedHolds && (
-            // Why the date is short: someone's hold ran out. Risk tone, because
-            // the place it held is open again and the date is now at risk.
+          {item.lapsedOffers && (
+            // Why the date is short: an offer ran out unanswered. Risk tone,
+            // because that place is open again and the date is now at risk.
             <p className={cn("m-0 mt-1 flex items-start gap-2 text-control font-medium", TONES.risk.fg)}>
               <StatusDot tone="risk" className="mt-1.5" />
               <span>
                 {t("atRisk.lapsed", {
-                  count: item.lapsedHolds.names.length,
-                  time: item.lapsedHolds.at,
-                  names: joinNames(item.lapsedHolds.names, i18n.language),
+                  count: item.lapsedOffers.names.length,
+                  time: item.lapsedOffers.at,
+                  names: joinNames(item.lapsedOffers.names, i18n.language),
                 })}
               </span>
             </p>

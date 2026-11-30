@@ -54,8 +54,8 @@
     "adminNeededNote_staffing": "Du kannst für diese Schicht nicht buchen. Öffne sie, um zu sehen, wie es steht.",
     "doThis": "Das machen",
     "openDate": "{{ShowDate}} öffnen",
-    "lapsed_one": "Option um {{time}} verfallen. {{names}} hat nicht bestätigt.",
-    "lapsed_other": "Optionen um {{time}} verfallen. {{names}} haben nicht bestätigt."
+    "lapsed_one": "Anfrage um {{time}} verfallen. {{names}} hat nicht geantwortet.",
+    "lapsed_other": "Anfragen um {{time}} verfallen. {{names}} haben nicht geantwortet."
   },
   "cancelled": {
     "badge": "Abgesagt · {{Cast}} nicht informiert",

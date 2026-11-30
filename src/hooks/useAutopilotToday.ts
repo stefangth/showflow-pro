@@ -13,7 +13,7 @@ import {
   fetchAutopilotFeed,
   fetchBouncedAsks,
   fetchCancelledUntoldDates,
-  fetchLapsedHolds,
+  fetchLapsedOffers,
 } from "@/data/autopilot";
 import { computeToday, type TodayModel } from "@/lib/autopilot/today";
 
@@ -125,9 +125,9 @@ export function useAutopilotToday(options?: UseAutopilotTodayOptions): UseAutopi
       const atRiskShowDateIds = Array.from(
         new Set(computeTierAttention(tierAttentionRows, now).map((a) => a.showDateId)),
       );
-      const [atRiskFacts, lapsedHolds] = await Promise.all([
+      const [atRiskFacts, lapsedOffers] = await Promise.all([
         fetchAtRiskDateFacts(supabase, { orgId, showDateIds: atRiskShowDateIds }),
-        fetchLapsedHolds(supabase, { orgId, showDateIds: atRiskShowDateIds, since }),
+        fetchLapsedOffers(supabase, { orgId, showDateIds: atRiskShowDateIds, since }),
       ]);
 
       const distinctOpenTierDates = new Set(tierAttentionRows.map((r) => r.showDateId));
@@ -143,7 +143,7 @@ export function useAutopilotToday(options?: UseAutopilotTodayOptions): UseAutopi
           cancelledUntold,
           bounced,
           feed,
-          lapsedHolds,
+          lapsedOffers,
           flow,
           times,
           fillingOnTheirOwn,
