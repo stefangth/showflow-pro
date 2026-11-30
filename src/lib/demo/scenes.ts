@@ -126,6 +126,9 @@ export const SEASON_HANDOVER: Scene[] = [
   },
 ];
 
+/** Cues that only work after another cue ran: the toast names the prior one. */
+export const CUE_PREREQ: Partial<Record<CueId, CueId>> = { issue_hire_order: 'fill_date' };
+
 /**
  * Rep-facing labels for the cue buttons, bilingual like the rest of the run-of-show
  * copy (spec §6E). Wired into `src/i18n/copyLint.test.ts` alongside the scene titles

@@ -1,0 +1,7 @@
+{
+  "cue": {
+    "done": "Done: {{cue}}",
+    "alreadyDone": "{{cue}} already ran. Reset the demo to run it again.",
+    "needsPrior": "Run \"{{prior}}\" first, then {{cue}}."
+  }
+}

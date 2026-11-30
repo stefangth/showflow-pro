@@ -1,3 +1,4 @@
+import type { Lang } from "@/i18n/config";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -83,7 +84,7 @@ export function useUpdateDemoState() {
 export function useRunCue() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (args: { orgId: string; cueId: string }) => runCue(supabase, args),
+    mutationFn: (args: { orgId: string; cueId: string; lang: Lang }) => runCue(supabase, args),
     onSuccess: () => invalidateEverything(qc),
     // The error toast is deliberately owned by the caller (RunOfShowRail), not here: it
     // must be suppressed for a cue that settles after a reseed already wiped its data, and

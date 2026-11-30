@@ -214,11 +214,21 @@ describe("runCue", () => {
     const fake = createFakeSupabase({
       "fn:demo-ops": { data: { ok: true }, error: null },
     });
-    await runCue(fake as never, { orgId: "o1", cueId: "cue-1" });
+    await runCue(fake as never, { orgId: "o1", cueId: "cue-1", lang: "de" });
     expect(fake.calls).toContainEqual({
       table: "fn:demo-ops",
       method: "invoke",
-      args: [{ action: "cue", org_id: "o1", cue_id: "cue-1" }],
+      args: [{ action: "cue", org_id: "o1", cue_id: "cue-1", lang: "de" }],
+    });
+  });
+
+  it("runCue resolves the affected count", async () => {
+    const fake = createFakeSupabase({
+      "fn:demo-ops": { data: { ok: true, affected: 0, reason: "already_done" }, error: null },
+    });
+    await expect(runCue(fake as never, { orgId: "o1", cueId: "fill_date", lang: "en" })).resolves.toEqual({
+      affected: 0,
+      reason: "already_done",
     });
   });
 
@@ -226,7 +236,7 @@ describe("runCue", () => {
     const fake = createFakeSupabase({
       "fn:demo-ops": { data: { error: "no_cue" }, error: null },
     });
-    await expect(runCue(fake as never, { orgId: "o1", cueId: "bad" })).rejects.toThrow("no_cue");
+    await expect(runCue(fake as never, { orgId: "o1", cueId: "bad", lang: "en" })).rejects.toThrow("no_cue");
   });
 });
 

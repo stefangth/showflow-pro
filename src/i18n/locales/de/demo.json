@@ -1,0 +1,7 @@
+{
+  "cue": {
+    "done": "Erledigt: {{cue}}",
+    "alreadyDone": "{{cue}} lief schon. Setz die Demo zurück, um es nochmal auszuführen.",
+    "needsPrior": "Führ erst \"{{prior}}\" aus, dann {{cue}}."
+  }
+}

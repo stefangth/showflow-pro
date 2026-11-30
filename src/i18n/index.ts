@@ -62,6 +62,8 @@ import enGetRunningV3 from './locales/en/getRunningV3.json';
 import deGetRunningV3 from './locales/de/getRunningV3.json';
 import enToday from './locales/en/today.json';
 import deToday from './locales/de/today.json';
+import enDemo from './locales/en/demo.json';
+import deDemo from './locales/de/demo.json';
 
 export const resources = {
   en: {
@@ -74,7 +76,7 @@ export const resources = {
     auth: enAuth, admin: enAdmin, artists: enArtists, productions: enProductions,
     hireOrdersPages: enHireOrdersPages, showsDetail: enShowsDetail, chats: enChats, profile: enProfile,
     onboarding: enOnboarding, flowCopy: enFlowCopy, bookingCopy: enBookingCopy,
-    getRunning: enGetRunning, getRunningV3: enGetRunningV3, today: enToday,
+    getRunning: enGetRunning, getRunningV3: enGetRunningV3, today: enToday, demo: enDemo,
   },
   de: {
     common: deCommon, help: deHelp, dashboard: deDashboard, bookings: deBookings, availability: deAvailability,
@@ -86,7 +88,7 @@ export const resources = {
     auth: deAuth, admin: deAdmin, artists: deArtists, productions: deProductions,
     hireOrdersPages: deHireOrdersPages, showsDetail: deShowsDetail, chats: deChats, profile: deProfile,
     onboarding: deOnboarding, flowCopy: deFlowCopy, bookingCopy: deBookingCopy,
-    getRunning: deGetRunning, getRunningV3: deGetRunningV3, today: deToday,
+    getRunning: deGetRunning, getRunningV3: deGetRunningV3, today: deToday, demo: deDemo,
   },
 } as const;
 
@@ -103,7 +105,7 @@ i18n.use(initReactI18next).init({
     'settingsAirtable', 'settingsBookingFlow', 'settingsHireOrders', 'settingsEmailTemplates',
     'settingsRolesRights', 'settingsEditor',
     'auth', 'admin', 'artists', 'productions', 'hireOrdersPages', 'showsDetail', 'chats', 'profile',
-    'onboarding', 'flowCopy', 'bookingCopy', 'getRunning', 'getRunningV3', 'today',
+    'onboarding', 'flowCopy', 'bookingCopy', 'getRunning', 'getRunningV3', 'today', 'demo',
   ],
   defaultNS: 'common',
   returnEmptyString: false,

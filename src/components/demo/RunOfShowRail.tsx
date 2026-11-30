@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Check, CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
@@ -16,7 +17,7 @@ import { useAuth } from "@/features/auth/AuthContext";
 import { useDemo } from "@/features/demo/DemoContext";
 import { useResetDemo, useRunCue } from "@/hooks/useDemo";
 import { useRuntimeLang } from "@/features/i18n/useRuntimeLang";
-import { cueLabel, sceneSay, sceneTitle, type CueId } from "@/lib/demo/scenes";
+import { CUE_PREREQ, cueLabel, sceneSay, sceneTitle, type CueId } from "@/lib/demo/scenes";
 import { cn } from "@/lib/utils";
 
 /** The docked "run of show" rail (design option 1a, right dock): the rep's teleprompter
@@ -32,6 +33,7 @@ export function RunOfShowRail() {
   const { currentOrg, roles, isSuperAdmin } = useAuth();
   const canOperate = isSuperAdmin || roles.includes("admin");
   const lang = useRuntimeLang();
+  const { t } = useTranslation("demo");
   const navigate = useNavigate();
   const resetMut = useResetDemo();
   // Cues are fired from the rail directly (rather than through DemoContext's fire-and-forget
@@ -96,14 +98,25 @@ export function RunOfShowRail() {
     // for wiped data and must be dropped (see reseedGen).
     const gen = reseedGen.current;
     cueMut.mutate(
-      { orgId: currentOrg.id, cueId },
+      { orgId: currentOrg.id, cueId, lang },
       {
         // The rail owns both toasts (useRunCue no longer toasts) so they can be gen-guarded:
         // a cue that settles after a reseed wiped its data paints nothing and stays silent.
-        onSuccess: () => {
+        onSuccess: (result) => {
           if (reseedGen.current !== gen) return;
-          setDoneCues((prev) => new Set(prev).add(cueId));
-          toast.success(`Cue done: ${cueLabel(cueId, lang)}`);
+          const cue = cueLabel(cueId, lang);
+          if (result.affected > 0) {
+            setDoneCues((prev) => new Set(prev).add(cueId));
+            toast.success(t("cue.done", { cue }));
+            return;
+          }
+          // A cue that changed nothing is not "done": say why, and leave no checkmark.
+          const prereq = CUE_PREREQ[cueId];
+          if (result.reason === "needs_prior_cue" && prereq) {
+            toast.info(t("cue.needsPrior", { cue, prior: cueLabel(prereq, lang) }));
+          } else {
+            toast.info(t("cue.alreadyDone", { cue }));
+          }
         },
         onError: (e: Error) => {
           if (reseedGen.current !== gen) return;

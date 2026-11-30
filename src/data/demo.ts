@@ -16,11 +16,18 @@ export interface CapturedSend {
 async function invokeDemoOps(
   client: SupabaseClient<Database>,
   body: Record<string, unknown>,
-): Promise<{ org_id?: string; ok?: boolean; token?: string; expires_at?: string }> {
+): Promise<{
+  org_id?: string;
+  ok?: boolean;
+  token?: string;
+  expires_at?: string;
+  affected?: number;
+  reason?: CueResult["reason"];
+}> {
   const { data, error } = await client.functions.invoke("demo-ops", { body });
   if (error) throw error;
   const payload = data as
-    | { error?: string; org_id?: string; ok?: boolean; token?: string; expires_at?: string }
+    | { error?: string; org_id?: string; ok?: boolean; token?: string; expires_at?: string; affected?: number; reason?: CueResult["reason"] }
     | null;
   if (payload?.error) throw new Error(payload.error);
   return payload ?? {};
@@ -134,9 +141,24 @@ export async function updateDemoState(
   if (error) throw error;
 }
 
+/** What a cue reported: rows it changed, and why it changed none. */
+export interface CueResult {
+  affected: number;
+  reason?: "already_done" | "needs_prior_cue";
+}
+
 /** Fire a scripted demo cue (advances the current scene, may mutate domain data). */
-export function runCue(client: SupabaseClient<Database>, args: { orgId: string; cueId: string }) {
-  return invokeDemoOps(client, { action: "cue", org_id: args.orgId, cue_id: args.cueId });
+export async function runCue(
+  client: SupabaseClient<Database>,
+  args: { orgId: string; cueId: string; lang: "en" | "de" },
+): Promise<CueResult> {
+  const res = await invokeDemoOps(client, {
+    action: "cue",
+    org_id: args.orgId,
+    cue_id: args.cueId,
+    lang: args.lang,
+  });
+  return { affected: res.affected ?? 0, ...(res.reason ? { reason: res.reason } : {}) };
 }
 
 export interface SandboxLink {

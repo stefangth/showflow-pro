@@ -10,7 +10,7 @@ import type { AuthContextType } from "@/features/auth/AuthContext";
 
 import i18n from "@/i18n";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 // RunOfShowRail (like DemoBar) reads demo_state through DemoContext, which binds the real
 // useDemoState/useUpdateDemoState/useRunCue/useResetDemo hooks (src/hooks/useDemo.ts) to the
@@ -60,6 +60,7 @@ describe("RunOfShowRail", () => {
     resetMutate.mockClear();
     vi.mocked(toast.success).mockClear();
     vi.mocked(toast.error).mockClear();
+    vi.mocked(toast.info).mockClear();
     // Scene 03 ("holds-expire"): three cues, next scene is "artists-side".
     demoStateRow = {
       org_id: "o1",
@@ -89,7 +90,7 @@ describe("RunOfShowRail", () => {
       }, [loaded]);
       return null;
     }
-    runCueMutate.mockImplementation((_args, opts) => opts?.onSuccess?.());
+    runCueMutate.mockImplementation((_args, opts) => opts?.onSuccess?.({ affected: 1 }));
     render(
       <MemoryRouter>
         <ForceEnglish />
@@ -100,7 +101,7 @@ describe("RunOfShowRail", () => {
     expect(screen.getByText("Two holds expire at 17:00")).toBeInTheDocument();
     expect(screen.queryByText(/Vormerkungen laufen/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Artist accepts/i }));
-    expect(toast.success).toHaveBeenCalledWith("Cue done: Artist accepts");
+    expect(toast.success).toHaveBeenCalledWith("Done: Artist accepts");
   });
 
   it("renders nothing outside a demo org", () => {
@@ -134,7 +135,7 @@ describe("RunOfShowRail", () => {
     renderRail();
     fireEvent.click(screen.getByText("Artist accepts"));
     expect(runCueMutate).toHaveBeenCalledWith(
-      { orgId: "o1", cueId: "artist_accepts_offer" },
+      { orgId: "o1", cueId: "artist_accepts_offer", lang: "en" },
       expect.any(Object),
     );
   });
@@ -151,10 +152,31 @@ describe("RunOfShowRail", () => {
 
   it("surfaces a success toast and marks the cue done when the cue resolves", () => {
     // Drive the mutation's onSuccess so the rail's success affordance runs.
-    runCueMutate.mockImplementation((_args, opts) => opts?.onSuccess?.());
+    runCueMutate.mockImplementation((_args, opts) => opts?.onSuccess?.({ affected: 1 }));
     renderRail();
     fireEvent.click(screen.getByRole("button", { name: /Artist accepts/i }));
-    expect(toast.success).toHaveBeenCalledWith("Cue done: Artist accepts");
+    expect(toast.success).toHaveBeenCalledWith("Done: Artist accepts");
+  });
+
+  it("shows an info toast and no checkmark when a cue changed nothing", () => {
+    runCueMutate.mockImplementation((_args, opts) => {
+      opts?.onSuccess?.({ affected: 0, reason: "already_done" });
+      opts?.onSettled?.();
+    });
+    renderRail();
+    fireEvent.click(screen.getByRole("button", { name: /Artist accepts/i }));
+    expect(toast.info).toHaveBeenCalledWith("Artist accepts already ran. Reset the demo to run it again.");
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /Artist accepts/i }).querySelector("svg")).toBeNull();
+  });
+
+  it("names the prior cue when issue_hire_order runs first", () => {
+    demoStateRow = { ...demoStateRow!, current_scene_id: "hire-order" };
+    runCueMutate.mockImplementation((_args, opts) => opts?.onSuccess?.({ affected: 0, reason: "needs_prior_cue" }));
+    renderRail();
+    fireEvent.click(screen.getByRole("button", { name: /Issue contract/i }));
+    expect(toast.info).toHaveBeenCalledWith('Run "Fill the date" first, then Issue contract.');
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("marks the cue failed (retryable) and toasts the error when it rejects", () => {
