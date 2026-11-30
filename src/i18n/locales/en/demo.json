@@ -3,5 +3,16 @@
     "done": "Done: {{cue}}",
     "alreadyDone": "{{cue}} already ran. Reset the demo to run it again.",
     "needsPrior": "Run \"{{prior}}\" first, then {{cue}}."
+  },
+  "stale": {
+    "message": "Demo dates start {{date}}. Reset to move them to today.",
+    "reset": "Reset"
+  },
+  "reset": {
+    "title": "Reset the demo?",
+    "body": "This wipes the demo data and seeds a fresh season starting today. The script goes back to scene 1. Sandbox links you already shared keep working.",
+    "confirm": "Reset",
+    "pending": "Resetting",
+    "cancel": "Cancel"
   }
 }

@@ -69,6 +69,7 @@ describe("RunOfShowRail", () => {
       sim_now: null,
       current_scene_id: "holds-expire",
       script_id: null,
+      seeded_on: "2026-08-17",
       updated_at: "2026-08-17T00:00:00.000Z",
     };
   });
@@ -252,6 +253,7 @@ describe("RunOfShowRail", () => {
       sim_now: null,
       current_scene_id: "leave-sandbox",
       script_id: null,
+      seeded_on: "2026-08-17",
       updated_at: "2026-08-17T00:00:00.000Z",
     };
     renderRail();

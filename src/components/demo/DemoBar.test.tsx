@@ -1,11 +1,10 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, within } from '@testing-library/react';
 import { render, screen } from '@/test/renderWithProviders';
 import { DemoBadge } from '@/components/demo/DemoBadge';
 import { DemoBar } from '@/components/demo/DemoBar';
 import { DemoOutbox } from '@/components/demo/DemoOutbox';
 import type { CapturedSend } from '@/data/demo';
-import { formatTimestampLocal } from '@/lib/dates';
 
 // renderWithProviders supplies a DemoProvider whose currentOrg.is_demo is controllable
 // via the `authOverrides` option (a test-only AuthContext.Provider mounted underneath it).
@@ -41,7 +40,7 @@ describe('DemoBadge', () => {
 const resetMutate = vi.fn();
 const updateDemoStateMutate = vi.fn();
 let capturedSends: CapturedSend[] = [];
-let demoStateData: { current_scene_id: string | null; sim_now: string | null } | undefined;
+let demoStateData: { current_scene_id: string | null; sim_now: string | null; seeded_on?: string } | undefined;
 vi.mock('@/hooks/useDemo', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/hooks/useDemo')>();
   return {
@@ -59,6 +58,12 @@ describe('DemoBar', () => {
   beforeEach(() => {
     demoStateData = undefined;
     updateDemoStateMutate.mockClear();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-30T10:00:00.000Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('shows the demo mode indicator inside a demo org', () => {
@@ -125,28 +130,64 @@ describe('DemoBar', () => {
     });
   });
 
-  it('clicking +10m advances the sim clock', () => {
+  it('has no advance clock buttons', () => {
     render(<DemoBar />, { authOverrides: { currentOrg: DEMO_ORG } });
 
-    fireEvent.click(screen.getByRole('button', { name: '+10m' }));
-
-    expect(updateDemoStateMutate).toHaveBeenCalledWith({
-      orgId: 'o',
-      patch: { sim_now: expect.any(String) },
-    });
+    expect(screen.queryByRole('button', { name: '+10m' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '+1d' })).not.toBeInTheDocument();
   });
 
-  it('displays the current sim clock value', () => {
-    demoStateData = { current_scene_id: null, sim_now: '2026-08-17T17:00:00.000Z' };
+  it('shows the sim clock in Berlin time when sim_now is set', () => {
+    // 15:00 UTC in late November is 16:00 in Berlin.
+    demoStateData = { current_scene_id: null, sim_now: '2026-11-30T15:00:00.000Z' };
     render(<DemoBar />, { authOverrides: { currentOrg: DEMO_ORG } });
 
-    expect(screen.getByText(formatTimestampLocal('2026-08-17T17:00:00.000Z'))).toBeInTheDocument();
+    expect(screen.getByText('16:00')).toBeInTheDocument();
   });
 
-  it('shows a dash-like placeholder when the sim clock has not been touched', () => {
+  it('hides the sim clock when it has not been set', () => {
     render(<DemoBar />, { authOverrides: { currentOrg: DEMO_ORG } });
 
-    expect(screen.getByText('now')).toBeInTheDocument();
+    expect(screen.queryByText('now')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^\d{2}:\d{2}$/)).not.toBeInTheDocument();
+  });
+
+  it('shows the stale warning when the seed is 3 days old', () => {
+    demoStateData = { current_scene_id: null, sim_now: null, seeded_on: '2026-11-27' };
+    render(<DemoBar />, { authOverrides: { currentOrg: DEMO_ORG } });
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Demo dates start 27/11/2026. Reset to move them to today.');
+  });
+
+  it('does not show the stale warning when the seed is recent', () => {
+    demoStateData = { current_scene_id: null, sim_now: null, seeded_on: '2026-11-29' };
+    render(<DemoBar />, { authOverrides: { currentOrg: DEMO_ORG } });
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('the stale warning Reset opens the same confirm dialog', () => {
+    resetMutate.mockClear();
+    demoStateData = { current_scene_id: null, sim_now: null, seeded_on: '2026-11-27' };
+    render(<DemoBar />, { authOverrides: { currentOrg: DEMO_ORG } });
+
+    fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Reset' }));
+    const dialog = screen.getByRole('alertdialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reset' }));
+
+    expect(resetMutate).toHaveBeenCalledTimes(1);
+  });
+
+  it('the Reset dialog says dates move to today and what is kept', () => {
+    render(<DemoBar />, { authOverrides: { currentOrg: DEMO_ORG } });
+
+    fireEvent.click(screen.getByRole('button', { name: /reset/i }));
+    const dialog = screen.getByRole('alertdialog');
+
+    expect(dialog).toHaveTextContent('seeds a fresh season starting today');
+    expect(dialog).toHaveTextContent('The script goes back to scene 1.');
+    expect(dialog).toHaveTextContent('Sandbox links you already shared keep working.');
   });
 
   it('hide button calls hideBar and unmounts the bar', () => {

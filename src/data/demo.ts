@@ -110,6 +110,8 @@ export interface DemoStateRow {
   sim_now: string | null;
   current_scene_id: string | null;
   script_id: string | null;
+  /** Berlin calendar day the demo data was last seeded (`YYYY-MM-DD`). */
+  seeded_on: string;
   updated_at: string;
 }
 

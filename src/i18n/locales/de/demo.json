@@ -3,5 +3,16 @@
     "done": "Erledigt: {{cue}}",
     "alreadyDone": "{{cue}} lief schon. Setz die Demo zurück, um es nochmal auszuführen.",
     "needsPrior": "Führ erst \"{{prior}}\" aus, dann {{cue}}."
+  },
+  "stale": {
+    "message": "Die Demo-Termine beginnen am {{date}}. Setz die Demo zurück, um sie auf heute zu verschieben.",
+    "reset": "Zurücksetzen"
+  },
+  "reset": {
+    "title": "Demo zurücksetzen?",
+    "body": "Das löscht die Demo-Daten und legt eine frische Saison an, die heute beginnt. Das Skript springt zurück auf Szene 1. Sandbox-Links, die Du schon geteilt hast, funktionieren weiter.",
+    "confirm": "Zurücksetzen",
+    "pending": "Setze zurück",
+    "cancel": "Abbrechen"
   }
 }

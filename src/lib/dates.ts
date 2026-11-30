@@ -157,6 +157,16 @@ export function berlinDateKey(date: Date): string {
   }).format(date);
 }
 
+/** Wall-clock time of an ISO timestamp in Europe/Berlin as `HH:mm`. */
+export function formatBerlinTime(input: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Berlin",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(input));
+}
+
 /**
  * Shared "dimmed but interactive" class for a past-date row/card/cell.
  * Deliberately opacity-only — never combine with `pointer-events-none` — so
