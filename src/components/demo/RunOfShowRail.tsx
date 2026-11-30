@@ -15,7 +15,7 @@ import {
 import { useAuth } from "@/features/auth/AuthContext";
 import { useDemo } from "@/features/demo/DemoContext";
 import { useResetDemo, useRunCue } from "@/hooks/useDemo";
-import { useLanguage } from "@/features/i18n/LanguageContext";
+import { useRuntimeLang } from "@/features/i18n/useRuntimeLang";
 import { cueLabel, sceneSay, sceneTitle, type CueId } from "@/lib/demo/scenes";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +31,7 @@ export function RunOfShowRail() {
     useDemo();
   const { currentOrg, roles, isSuperAdmin } = useAuth();
   const canOperate = isSuperAdmin || roles.includes("admin");
-  const { lang } = useLanguage();
+  const lang = useRuntimeLang();
   const navigate = useNavigate();
   const resetMut = useResetDemo();
   // Cues are fired from the rail directly (rather than through DemoContext's fire-and-forget

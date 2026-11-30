@@ -7,6 +7,19 @@ import { RunOfShowRail } from "@/components/demo/RunOfShowRail";
 import type { DemoStateRow } from "@/data/demo";
 import type { AuthContextType } from "@/features/auth/AuthContext";
 
+import i18n from "@/i18n";
+
+// The stored preference (useLanguage) can disagree with the i18next runtime: AppLayout forces
+// the runtime to English without touching the preference. Let tests pin the preference.
+let storedPreference: "en" | "de" | null = null;
+vi.mock("@/features/i18n/LanguageContext", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/i18n/LanguageContext")>();
+  return {
+    ...actual,
+    useLanguage: () => (storedPreference ? { lang: storedPreference, setLang: vi.fn() } : actual.useLanguage()),
+  };
+});
+
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 // RunOfShowRail (like DemoBar) reads demo_state through DemoContext, which binds the real
@@ -58,6 +71,32 @@ describe("RunOfShowRail", () => {
       script_id: null,
       updated_at: "2026-08-17T00:00:00.000Z",
     };
+  });
+
+  it("renders English scene titles when the runtime is English even if the stored preference is German", async () => {
+    storedPreference = "de";
+    await i18n.changeLanguage("en");
+    try {
+      renderRail();
+      expect(screen.getByText("Two holds expire at 17:00")).toBeInTheDocument();
+      expect(screen.queryByText(/Vormerkungen laufen/)).not.toBeInTheDocument();
+    } finally {
+      storedPreference = null;
+    }
+  });
+
+  it("renders German titles when the runtime is German even if the stored preference is English", async () => {
+    storedPreference = "en";
+    localStorage.setItem("showflow.lang.v1", "de"); // so LanguageProvider keeps the runtime German
+    await i18n.changeLanguage("de");
+    try {
+      renderRail();
+      expect(screen.getByText("Zwei Vormerkungen laufen um 17:00 Uhr ab")).toBeInTheDocument();
+    } finally {
+      storedPreference = null;
+      localStorage.removeItem("showflow.lang.v1");
+      await i18n.changeLanguage("en");
+    }
   });
 
   it("renders nothing outside a demo org", () => {
