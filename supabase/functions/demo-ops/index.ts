@@ -24,6 +24,7 @@
 import { preflight, json } from "../_shared/http.ts";
 import { requireOrgRole, requireSuperAdmin } from "../_shared/auth.ts";
 import { realDeps, type Deps } from "../_shared/deps.ts";
+import type { RunDemoCueArgs, RunDemoCueResult } from "../_shared/rows.ts";
 
 type Action = "reset" | "wipe" | "flag_and_seed" | "cue" | "link_create" | "link_revoke";
 
@@ -32,6 +33,8 @@ type Body = {
   org_id?: string;
   volume?: "small" | "full";
   cue_id?: string;
+  /** cue only: language of any rows the cue writes (drop_notifications). Default "en". */
+  lang?: string;
   token?: string;
   /** reset only: also clear scene position / sim clock / prospect label (new-prospect restart). */
   reset_state?: boolean;
@@ -184,15 +187,24 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   // (Task 2); issue_hire_order is a separate action on generate-hire-orders.
   if (body.action === "cue") {
     const cueId = body.cue_id;
+    const lang = body.lang ?? "en";
+    if (lang !== "en" && lang !== "de") return json({ error: "bad_request" }, 400);
     if (cueId === "issue_hire_order") return issueHireOrderCue(deps, req, orgId);
     if (!cueId || !DB_CUES.includes(cueId)) return json({ error: "unknown_cue" }, 400);
-    const { error } = await deps.admin.rpc("run_demo_cue", {
+    // run_demo_cue's generated args/return predate the 4-arg jsonb version: cast at the call.
+    const rpc = deps.admin.rpc as unknown as (
+      fn: string,
+      args: RunDemoCueArgs,
+    ) => Promise<{ data: RunDemoCueResult | null; error: { message: string } | null }>;
+    const { data, error } = await rpc.call(deps.admin, "run_demo_cue", {
       p_org: orgId,
       p_cue: cueId,
       p_actor: gate.userId ?? undefined,
+      p_lang: lang,
     });
     if (error) return json({ error: error.message }, 500);
-    return json({ ok: true });
+    const affected = data?.affected ?? 0;
+    return json(affected > 0 ? { ok: true, affected } : { ok: true, affected: 0, reason: "already_done" });
   }
 
   if (body.action === "link_create") {
@@ -304,7 +316,7 @@ async function issueHireOrderCue(deps: Deps, req: Request, orgId: string): Promi
   if (!orderId) {
     // Nothing issuable yet (fill_date hasn't run for this org) -- a no-op, not a
     // hard failure: a demo shouldn't crash when a rep clicks a cue out of order.
-    return json({ ok: true, issued: false, reason: "no_issuable_draft" });
+    return json({ ok: true, affected: 0, reason: "needs_prior_cue" });
   }
 
   const { data, error } = await deps.invokeFunction(
@@ -316,7 +328,7 @@ async function issueHireOrderCue(deps: Deps, req: Request, orgId: string): Promi
 
   const result = data as IssueOrdersResult | null;
   if (result?.issued?.includes(orderId)) {
-    return json({ ok: true, issued: true, order_id: orderId });
+    return json({ ok: true, affected: 1, order_id: orderId });
   }
   const issues = result?.failed?.find((f) => f.order_id === orderId)?.issues;
   return json({ error: issues?.join(",") ?? "issue_failed" }, 500);

@@ -276,7 +276,46 @@ Deno.test("demo-ops: cue drop_notifications on a demo org calls run_demo_cue wit
 
   const cueCall = calls.find((c) => c.table === "rpc:run_demo_cue");
   assertEquals(cueCall !== undefined, true);
-  assertEquals(cueCall?.args[0], { p_org: "o1", p_cue: "drop_notifications", p_actor: "u1" });
+  assertEquals(cueCall?.args[0], { p_org: "o1", p_cue: "drop_notifications", p_actor: "u1", p_lang: "en" });
+});
+
+Deno.test("demo-ops: cue returns affected count from the rpc", async () => {
+  const { deps, calls } = adminDeps({
+    isDemo: true,
+    rpcs: { run_demo_cue: { data: { affected: 2 }, error: null } },
+  });
+  const res = await handle(authedReq({ action: "cue", org_id: "o1", cue_id: "run_clock_to_1700", lang: "de" }), deps);
+  assertEquals(res.status, 200);
+  assertEquals(await res.json(), { ok: true, affected: 2 });
+  const cueCall = calls.find((c) => c.table === "rpc:run_demo_cue");
+  assertEquals(cueCall?.args[0], { p_org: "o1", p_cue: "run_clock_to_1700", p_actor: "u1", p_lang: "de" });
+});
+
+Deno.test("demo-ops: cue with zero affected reports already_done", async () => {
+  const { deps } = adminDeps({
+    isDemo: true,
+    rpcs: { run_demo_cue: { data: { affected: 0 }, error: null } },
+  });
+  const res = await handle(authedReq({ action: "cue", org_id: "o1", cue_id: "fill_date" }), deps);
+  assertEquals(await res.json(), { ok: true, affected: 0, reason: "already_done" });
+});
+
+Deno.test("demo-ops: cue rejects an unsupported lang", async () => {
+  const { deps } = adminDeps({ isDemo: true });
+  const res = await handle(authedReq({ action: "cue", org_id: "o1", cue_id: "fill_date", lang: "fr" }), deps);
+  assertEquals(res.status, 400);
+});
+
+Deno.test("demo-ops: issue_hire_order without a draft returns needs_prior_cue", async () => {
+  const { deps } = adminDeps({
+    isDemo: true,
+    tables: { hire_orders: { data: [], error: null }, show_dates: { data: null, error: null } },
+  });
+  const res = await handle(authedReq({ action: "cue", org_id: "o1", cue_id: "issue_hire_order" }), deps);
+  assertEquals(res.status, 200);
+  const body = await res.json() as { affected: number; reason: string };
+  assertEquals(body.affected, 0);
+  assertEquals(body.reason, "needs_prior_cue");
 });
 
 Deno.test("demo-ops: cue refuses a non-demo org", async () => {
@@ -308,9 +347,9 @@ Deno.test("demo-ops: cue issue_hire_order issues an existing linked draft with a
   });
   const res = await handle(authedReq({ action: "cue", org_id: "o1", cue_id: "issue_hire_order" }), deps);
   assertEquals(res.status, 200);
-  const body = await res.json() as { ok: boolean; issued: boolean; order_id: string };
+  const body = await res.json() as { ok: boolean; affected: number; order_id: string };
   assertEquals(body.ok, true);
-  assertEquals(body.issued, true);
+  assertEquals(body.affected, 1);
   assertEquals(body.order_id, "ho1");
 
   // No draft call needed — a linked draft already existed.
@@ -344,9 +383,9 @@ Deno.test("demo-ops: cue issue_hire_order drafts synchronously when no linked dr
   // The fake client's read of hire_orders never changes after the (faked) draft
   // invoke, so the re-query still finds nothing — a correct, honest reflection of
   // "drafted, but nothing came back yet" rather than a fabricated success.
-  const body = await res.json() as { ok: boolean; issued: boolean };
+  const body = await res.json() as { ok: boolean; affected: number };
   assertEquals(body.ok, true);
-  assertEquals(body.issued, false);
+  assertEquals(body.affected, 0);
   assertEquals(invokeCalls.some((c) => c.name === "generate-hire-orders" && (c.body as { action?: string }).action === "issue"), false);
 });
 
@@ -360,10 +399,10 @@ Deno.test("demo-ops: cue issue_hire_order is a no-op when nothing is fully_fille
   });
   const res = await handle(authedReq({ action: "cue", org_id: "o1", cue_id: "issue_hire_order" }), deps);
   assertEquals(res.status, 200);
-  const body = await res.json() as { ok: boolean; issued: boolean; reason: string };
+  const body = await res.json() as { ok: boolean; affected: number; reason: string };
   assertEquals(body.ok, true);
-  assertEquals(body.issued, false);
-  assertEquals(body.reason, "no_issuable_draft");
+  assertEquals(body.affected, 0);
+  assertEquals(body.reason, "needs_prior_cue");
   assertEquals(invokeCalls.some((c) => c.name === "generate-hire-orders"), false);
 });
 
