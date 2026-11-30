@@ -1,6 +1,7 @@
 import { Navigate } from 'react-router-dom';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/features/auth/AuthContext';
+import { isDemoOrg } from '@/features/demo/demoAccess';
 import { useGetRunning } from '@/hooks/useGetRunning';
 import { ROUTES } from '@/config/app.config';
 
@@ -26,7 +27,7 @@ import { ROUTES } from '@/config/app.config';
  * - Otherwise → the dashboard (Today).
  */
 export default function HomeLanding() {
-  const { user, loading, hasRole } = useAuth();
+  const { user, loading, hasRole, currentOrg } = useAuth();
   const { model } = useGetRunning();
 
   if (loading) return <LandingFallback />;
@@ -34,6 +35,11 @@ export default function HomeLanding() {
 
   const isArtistOnly = hasRole('artist') && !hasRole('producer') && !hasRole('admin');
   if (isArtistOnly) return <Navigate to={ROUTES.DASHBOARD} replace />;
+
+  // A demo org always opens on Today: its setup board is never complete, and a
+  // prospect must see the product, not an onboarding checklist. Checked before the
+  // model wait so a demo org never blocks on the Get running reads.
+  if (isDemoOrg(currentOrg)) return <Navigate to={ROUTES.DASHBOARD} replace />;
 
   // Wait for the board model before deciding, so a slow first read can't skip the
   // landing and drop the user on the (still-empty) dashboard. `model` is null only

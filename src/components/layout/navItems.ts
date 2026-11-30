@@ -73,6 +73,8 @@ export function visibleNavItems(
     enabledFeatures: Set<string>;
     entitlementsLoading: boolean;
     impersonating?: boolean;
+    /** Active org is a sales demo org: the Get running onboarding item is hidden. */
+    isDemoOrg?: boolean;
   },
 ): VisibleNavItem[] {
   // Entitlement no longer HIDES an item, it LOCKS it: a member who cannot use a
@@ -93,11 +95,15 @@ export function visibleNavItems(
       && !ctx.enabledFeatures.has(item.feature),
   });
 
+  // Demo orgs never show the Get running item (their board is never complete).
+  const demoHidden = (item: NavItem) => !!ctx.isDemoOrg && item.to === ROUTES.GET_RUNNING;
+
   if (ctx.isEditorMode && ctx.isRealAdmin) {
-    return items.filter((i) => !i.superAdmin || ctx.isSuperAdmin).map(lock);
+    return items.filter((i) => (!i.superAdmin || ctx.isSuperAdmin) && !demoHidden(i)).map(lock);
   }
   return items
     .filter((item) => {
+      if (demoHidden(item)) return false;
       if (item.superAdmin) return ctx.isSuperAdmin;
       if (!item.roles) return true;
       return item.roles.some((r) => ctx.hasRole(r));

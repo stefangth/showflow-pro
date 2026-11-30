@@ -37,6 +37,7 @@ import { useNotifications } from '@/hooks/useNotifications';
 import { useNavCounts } from '@/hooks/useNavCounts';
 import { useMyProfile } from '@/hooks/useMyProfile';
 import { useEntitlements, useFeature } from '@/hooks/useEntitlements';
+import { isDemoOrg } from '@/features/demo/demoAccess';
 import { useGetRunningNavVisible } from '@/hooks/useGetRunningNavVisible';
 import { toast } from 'sonner';
 import type { AppRole } from '@/types';
@@ -133,7 +134,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
   // per-person localStorage dismissal that every other static nav-visibility rule has
   // no notion of.
   const navItemsForViewer = getRunningNavVisible ? NAV_ITEMS : NAV_ITEMS.filter((i) => i.to !== ROUTES.GET_RUNNING);
-  const filteredNav = visibleNavItems(navItemsForViewer, { isEditorMode, isRealAdmin, isSuperAdmin, hasRole: (r) => hasRole(r as AppRole), enabledFeatures: features, entitlementsLoading, impersonating: isImpersonating({ isSuperAdmin, roles, viewAsRole, viewAsUser }) });
+  const filteredNav = visibleNavItems(navItemsForViewer, { isEditorMode, isRealAdmin, isSuperAdmin, hasRole: (r) => hasRole(r as AppRole), enabledFeatures: features, entitlementsLoading, impersonating: isImpersonating({ isSuperAdmin, roles, viewAsRole, viewAsUser }), isDemoOrg: isDemoOrg(currentOrg) });
   const navGroups = groupNavBySections(filteredNav);
 
   const sidebarContent = (
