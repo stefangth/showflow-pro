@@ -47,7 +47,7 @@ export const SEASON_HANDOVER: Scene[] = [
     persona: 'admin',
     say: {
       en: 'This is your morning. A couple of things need you. Everything else Autopilot already handled overnight, and here is the list.',
-      de: 'Das ist Dein Morgen. Ein paar Dinge brauchen Dich. Alles andere hat Autopilot über Nacht schon erledigt, und hier ist die Liste.',
+      de: 'Das ist dein Morgen. Ein paar Dinge brauchen dich. Alles andere hat Autopilot über Nacht schon erledigt, und hier ist die Liste.',
     },
     cues: [],
     estMin: 2,
@@ -58,8 +58,8 @@ export const SEASON_HANDOVER: Scene[] = [
     route: ROUTES.BOOKINGS,
     persona: 'producer',
     say: {
-      en: 'This is the dates board. What needs you comes first, and every date shows how full it is. Open Hamlet to see who is asked next.',
-      de: 'Das ist das Terminboard. Was Dich braucht, steht oben, und jeder Termin zeigt, wie voll er ist. Öffne Hamlet und sieh, wer als Nächstes gefragt wird.',
+      en: 'This is the dates board. What needs you comes first, and every date shows how full it is. Open any date to see who is asked next.',
+      de: 'Das ist das Terminboard. Was dich braucht, steht oben, und jeder Termin zeigt, wie voll er ist. Öffne irgendeinen Termin und sieh, wer als Nächstes gefragt wird.',
     },
     cues: [],
     estMin: 3,
@@ -71,7 +71,7 @@ export const SEASON_HANDOVER: Scene[] = [
     persona: 'producer',
     say: {
       en: 'Yasmin was asked last night. Watch her say yes. Then two holds run out at 17:00. Nobody chases them, the dates come straight back to you. And your team already got told.',
-      de: 'Yasmin wurde gestern Abend gefragt. Schau zu, wie sie zusagt. Dann laufen zwei Vormerkungen um 17:00 Uhr ab. Niemand jagt ihnen hinterher, die Termine kommen direkt zu Dir zurück. Und Dein Team wurde schon informiert.',
+      de: 'Yasmin wurde gestern Abend gefragt. Schau zu, wie sie zusagt. Dann laufen zwei Vormerkungen um 17:00 Uhr ab. Niemand jagt ihnen hinterher, die Termine kommen direkt zu dir zurück. Und dein Team wurde schon informiert.',
     },
     cues: ['artist_accepts_offer', 'run_clock_to_1700', 'drop_notifications'],
     estMin: 4,
@@ -94,8 +94,8 @@ export const SEASON_HANDOVER: Scene[] = [
     route: ROUTES.DASHBOARD,
     persona: 'producer',
     say: {
-      en: 'Anna takes the last part in Faust. Watch the contracts draft themselves. Then send one and see exactly what she receives.',
-      de: 'Anna übernimmt die letzte Rolle in Faust. Schau zu, wie sich die Engagementverträge von selbst entwerfen. Dann schick einen ab und sieh genau, was sie bekommt.',
+      en: 'The last open part on a date gets taken. Watch the contracts draft themselves. Then send one and see exactly what the artist receives.',
+      de: 'Die letzte offene Rolle an einem Termin wird besetzt. Schau zu, wie sich die Engagementverträge von selbst entwerfen. Dann schick einen ab und sieh genau, was die Artistin bekommt.',
     },
     cues: ['fill_date', 'issue_hire_order'],
     estMin: 4,
@@ -107,7 +107,7 @@ export const SEASON_HANDOVER: Scene[] = [
     persona: 'admin',
     say: {
       en: 'This is the booking flow. How long an artist has to answer and when the daily digest goes out are settings you change here. Nothing is hardcoded.',
-      de: 'Das ist der Buchungsablauf. Wie lange eine Artistin Zeit zum Antworten hat und wann die Tagesübersicht rausgeht, stellst Du hier ein. Nichts ist fest einprogrammiert.',
+      de: 'Das ist der Buchungsablauf. Wie lange eine Artistin Zeit zum Antworten hat und wann die Tagesübersicht rausgeht, stellst du hier ein. Nichts ist fest einprogrammiert.',
     },
     cues: [],
     estMin: 2,

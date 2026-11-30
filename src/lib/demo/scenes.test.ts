@@ -46,4 +46,13 @@ describe('SEASON_HANDOVER', () => {
     expect(route('leave-sandbox')).toBe(ROUTES.DASHBOARD);
     expect(route('your-rules')).toBe(`${ROUTES.SETTINGS}?tab=booking`);
   });
+
+  it('say-lines name no seed entity the cues do not pin', () => {
+    for (const s of SEASON_HANDOVER) {
+      for (const name of ['Anna', 'Faust', 'Der Sturm', 'Hamlet']) {
+        expect(s.say.en).not.toContain(name);
+        expect(s.say.de).not.toContain(name);
+      }
+    }
+  });
 });
