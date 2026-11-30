@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { Check, CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
@@ -28,13 +27,12 @@ import { cn } from "@/lib/utils";
  *  into its "Say:" line, one button per scripted cue, and a "Next scene" advance; the footer
  *  holds the prospect-label personalization and the small/full volume toggle. */
 export function RunOfShowRail() {
-  const { isDemoOrg, isBarHidden, scenes, currentScene, prospectLabel, volume, goToScene, setProspectLabel, setVolume, setRole } =
+  const { isDemoOrg, isBarHidden, scenes, currentScene, prospectLabel, volume, goToScene, setProspectLabel, setVolume } =
     useDemo();
   const { currentOrg, roles, isSuperAdmin } = useAuth();
   const canOperate = isSuperAdmin || roles.includes("admin");
   const lang = useRuntimeLang();
   const { t } = useTranslation("demo");
-  const navigate = useNavigate();
   const resetMut = useResetDemo();
   // Cues are fired from the rail directly (rather than through DemoContext's fire-and-forget
   // runCue) so this surface can show which cue is in flight, which have succeeded, and which
@@ -74,8 +72,6 @@ export function RunOfShowRail() {
   const handleNextScene = () => {
     if (!next) return;
     goToScene(next.id);
-    setRole(next.persona);
-    navigate(next.route);
   };
 
   // Drop a cue from a Set (no-op if absent, stable identity preserved otherwise).

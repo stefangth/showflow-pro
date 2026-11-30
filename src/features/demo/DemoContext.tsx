@@ -71,7 +71,7 @@ interface DemoContextType {
 
 const DemoContext = createContext<DemoContextType | undefined>(undefined);
 
-export function DemoProvider({ children }: { children: ReactNode }) {
+export function DemoProvider({ children, navigate }: { children: ReactNode; navigate: (to: string) => void }) {
   const { currentOrg, setViewAsRole } = useAuth();
   const demo = isDemoOrg(currentOrg);
   const orgId = currentOrg?.id ?? null;
@@ -115,12 +115,20 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     );
   }, [currentOrg, resetMut, volume, demoStateLoading]);
 
+  // Picking a scene does all three things the rep needs: record it, put the rep in that
+  // scene's persona, and open its page, so cue buttons never fire at a page the prospect
+  // is not looking at. An admin scene clears the view-as role (the real view) rather than
+  // impersonating 'admin', which would strip a super-admin's god-mode.
   const goToScene = useCallback(
     (id: string) => {
       if (!currentOrg) return;
+      const scene = SEASON_HANDOVER.find((s) => s.id === id);
+      if (!scene) return;
       updateDemoState.mutate({ orgId: currentOrg.id, patch: { current_scene_id: id } });
+      setViewAsRole(scene.persona === "admin" ? null : scene.persona);
+      navigate(scene.route);
     },
-    [currentOrg, updateDemoState],
+    [currentOrg, updateDemoState, setViewAsRole, navigate],
   );
 
   const advanceClock = useCallback(
