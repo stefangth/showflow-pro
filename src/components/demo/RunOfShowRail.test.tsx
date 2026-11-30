@@ -117,7 +117,7 @@ describe("RunOfShowRail", () => {
 
   it("shows the active scene's Say talk track", () => {
     renderRail();
-    expect(screen.getByText(/Watch one artist accept, the clock run out/i)).toBeInTheDocument();
+    expect(screen.getByText(/Watch her say yes/i)).toBeInTheDocument();
   });
 
   it("shows the progress counter", () => {

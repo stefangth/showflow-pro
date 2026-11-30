@@ -122,7 +122,7 @@ describe('DemoBar', () => {
     render(<DemoBar />, { authOverrides: { currentOrg: DEMO_ORG } });
 
     fireEvent.click(screen.getByRole('combobox', { name: 'Scene' }));
-    fireEvent.click(screen.getByRole('option', { name: /build a routing for hamlet/i }));
+    fireEvent.click(screen.getByRole('option', { name: /work the dates board/i }));
 
     expect(updateDemoStateMutate).toHaveBeenCalledWith({
       orgId: 'o',

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { ROUTES } from '@/config/app.config';
 import { SEASON_HANDOVER, CUE_IDS } from './scenes';
 
 describe('SEASON_HANDOVER', () => {
@@ -35,5 +36,14 @@ describe('SEASON_HANDOVER', () => {
   it('scene 5 (hire-order) carries the fill + issue cue sequence', () => {
     const scene = SEASON_HANDOVER.find((s) => s.id === 'hire-order');
     expect(scene?.cues).toEqual(['fill_date', 'issue_hire_order']);
+  });
+
+  it('every cue scene routes to a page where its cue is visible', () => {
+    const route = (id: string) => SEASON_HANDOVER.find((s) => s.id === id)?.route;
+    expect(route('season-stands')).toBe(ROUTES.DASHBOARD);
+    expect(route('holds-expire')).toBe(ROUTES.DASHBOARD);
+    expect(route('hire-order')).toBe(ROUTES.DASHBOARD);
+    expect(route('leave-sandbox')).toBe(ROUTES.DASHBOARD);
+    expect(route('your-rules')).toBe(`${ROUTES.SETTINGS}?tab=booking`);
   });
 });
