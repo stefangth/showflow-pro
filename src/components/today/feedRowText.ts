@@ -24,7 +24,10 @@ export function feedRowText(
       // that someone is depends on the VIEWER: a producer whose org revoked
       // `confirm_bookings` cannot book, so the row names an admin instead of telling
       // them to do it. Autopilot orgs (a yes books on its own) keep booked wording.
-      if (!opts?.producerConfirmation) {
+      // A Classic yes the producer has already booked (or that went straight to
+      // confirmed) is a booking too: once every booking in the row is confirmed
+      // the row says Booked rather than asking for something already done.
+      if (!opts?.producerConfirmation || row.allConfirmed) {
         return t("feed.book", { count: row.count, names: row.names, showTitle: row.show, date: row.date });
       }
       return opts.canBook === false

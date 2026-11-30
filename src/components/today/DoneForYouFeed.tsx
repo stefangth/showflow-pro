@@ -2,6 +2,8 @@ import { useTranslation } from "react-i18next";
 import { Bell, Check, FileText, Inbox, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Eyebrow } from "@/components/ui/eyebrow";
+import { StatusPill } from "@/components/ui/status-pill";
+import { JUST_NOW_MS, useJustArrived } from "@/hooks/useJustArrived";
 import { canUndoFeedRow, type FeedKind, type FeedRow } from "@/lib/autopilot/today";
 import { feedRowText } from "./feedRowText";
 
@@ -41,6 +43,10 @@ const KIND_TINT: Record<FeedKind, { bg: string; fg: string }> = {
  * text is rendered through `feedRowText` above, from the structured values
  * `fetchAutopilotFeed` (src/data/autopilot.ts) returns via the pure
  * `computeToday` — fully localized, not baked English (finding 6).
+ *
+ * A row that appears while the board is open arrives visibly: it slides in
+ * with an accent wash for `ARRIVAL_MS` and carries a "Just now" pill for
+ * `JUST_NOW_MS` (see `useJustArrived`). Rows present on first render do not.
  */
 export function DoneForYouFeed({
   feed,
@@ -51,6 +57,9 @@ export function DoneForYouFeed({
   onAction,
 }: DoneForYouFeedProps) {
   const { t } = useTranslation("today");
+  const rowIds = feed.map((row) => row.id);
+  const moving = useJustArrived(rowIds);
+  const fresh = useJustArrived(rowIds, JUST_NOW_MS);
 
   return (
     <div className="overflow-hidden rounded-card border border-border bg-card">
@@ -66,7 +75,11 @@ export function DoneForYouFeed({
         return (
           <div
             key={row.id}
-            className="flex items-center gap-3.5 border-b border-border px-[18px] py-3 last:border-b-0"
+            data-feed-row
+            className={cn(
+              "flex items-center gap-3.5 border-b border-border px-[18px] py-3 last:border-b-0",
+              moving.has(row.id) && "arrive",
+            )}
           >
             <span
               className={cn(
@@ -78,6 +91,11 @@ export function DoneForYouFeed({
               <Icon className="h-[11px] w-[11px]" />
             </span>
             <p className="m-0 flex-1 text-control leading-[19px]">{feedRowText(t, row, { producerConfirmation, canBook })}</p>
+            {fresh.has(row.id) && (
+              <span className="shrink-0">
+                <StatusPill tone="accent">{t("feed.justNow")}</StatusPill>
+              </span>
+            )}
             <span className="shrink-0 text-caption tabular-nums text-[var(--text-faint)]">{row.at}</span>
             <button
               type="button"

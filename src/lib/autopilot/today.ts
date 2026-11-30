@@ -28,6 +28,12 @@ export interface AtRiskDate {
    *  see `AtRiskDateFacts.nextTierNumber`. Null when there is nothing left
    *  to open (mirrors `hasUnopenedTier` being false). */
   nextTierNumber: number | null;
+  /** Holds on this date that lapsed since the feed's lookback without the
+   *  artist confirming: the usual reason a date has just turned at risk. `at`
+   *  is the hold's own deadline in Berlin `HH:mm` (the latest one when several
+   *  lapsed), not when the expiry sweep happened to cancel it. Null when none
+   *  lapsed. See `fetchLapsedHolds` in `src/data/autopilot.ts`. */
+  lapsedHolds: { names: string[]; at: string } | null;
 }
 
 export interface CancelledUntoldDate {
@@ -86,6 +92,12 @@ export interface FeedRow extends FeedRowDetail {
    *  booking for the date/tier. Empty for kinds with no backing booking rows
    *  ("draft"/"notify"). */
   bookingIds: string[];
+  /** "book" rows only: true when every booking the row describes is now
+   *  `confirmed`. In Classic flow a yes is a hold until a producer books it,
+   *  but a producer can book straight away; once every one of them is booked
+   *  the row must say so rather than ask the producer to book them again.
+   *  Always false for the other kinds. */
+  allConfirmed: boolean;
 }
 
 export interface TodayModel {
@@ -170,6 +182,20 @@ export interface FeedInput extends FeedRowDetail {
   emailedAt: string | null; // ISO, or null while the carrying email is unsent
   /** The specific booking ids this row describes — see `FeedRow.bookingIds`. */
   bookingIds: string[];
+  /** See `FeedRow.allConfirmed`. */
+  allConfirmed: boolean;
+  /** "book" rows only: how many of the row's acceptances are still
+   *  `soft_booked`, i.e. waiting on a producer to book them. 0 for the other
+   *  kinds. Feeds the header's Classic "waiting on you" count. */
+  waitingCount: number;
+}
+
+/** A date's lapsed holds as `fetchLapsedHolds` returns them; `computeToday`
+ *  maps them onto the matching at-risk date (`AtRiskDate.lapsedHolds`). */
+export interface LapsedHoldsInput {
+  showDateId: string;
+  names: string[];
+  at: string; // Berlin "HH:mm"
 }
 
 /**
@@ -186,6 +212,8 @@ export interface TodayInput {
   cancelledUntold: CancelledUntoldInput[];
   bounced: BouncedAsk[];
   feed: FeedInput[];
+  /** Lapsed holds per date, see `LapsedHoldsInput`. */
+  lapsedHolds: LapsedHoldsInput[];
   flow: BookingFlow;
   times: FlowTimes;
   fillingOnTheirOwn: number;
@@ -304,6 +332,7 @@ export function canUndoFeedRow(
 export function computeToday(input: TodayInput, now: Date): TodayModel {
   const todayKey = berlinDayKey(now.toISOString());
   const factsByDate = new Map(input.atRiskFacts.map((f) => [f.showDateId, f]));
+  const lapsedByDate = new Map(input.lapsedHolds.map((l) => [l.showDateId, l]));
 
   const atRiskItems: AtRiskDate[] = [];
   const seenDates = new Set<string>();
@@ -312,6 +341,7 @@ export function computeToday(input: TodayInput, now: Date): TodayModel {
     const facts = factsByDate.get(attention.showDateId);
     if (!facts) continue; // no basis to render the card — drop it rather than guess
     seenDates.add(attention.showDateId);
+    const lapsed = lapsedByDate.get(attention.showDateId);
     atRiskItems.push({
       kind: "at_risk",
       showDateId: attention.showDateId,
@@ -326,6 +356,7 @@ export function computeToday(input: TodayInput, now: Date): TodayModel {
       rosterCount: facts.rosterCount,
       rosterFreeCount: facts.rosterFreeCount,
       nextTierNumber: facts.nextTierNumber,
+      lapsedHolds: lapsed && lapsed.names.length > 0 ? { names: lapsed.names, at: lapsed.at } : null,
     });
   }
 
@@ -353,6 +384,7 @@ export function computeToday(input: TodayInput, now: Date): TodayModel {
     at: row.at,
     affordance: feedAffordance({ emailedAt: row.emailedAt, actedAt: row.actedAt }, input.flow, input.times, now),
     bookingIds: row.bookingIds,
+    allConfirmed: row.allConfirmed,
   }));
 
   return {

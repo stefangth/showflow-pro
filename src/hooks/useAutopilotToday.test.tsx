@@ -22,6 +22,7 @@ vi.mock("@/data/autopilot", () => ({
   fetchCancelledUntoldDates: vi.fn(async () => []),
   fetchBouncedAsks: vi.fn(async () => []),
   fetchAtRiskDateFacts: vi.fn(async () => []),
+  fetchLapsedHolds: vi.fn(async () => []),
   fetchAutopilotFeed: vi.fn(async () => feedRef.value),
 }));
 
@@ -29,7 +30,7 @@ import { useAutopilotToday } from "./useAutopilotToday";
 
 const feedRef: { value: FeedInput[] } = { value: [] };
 
-function bookRow(id: string, count: number): FeedInput {
+function bookRow(id: string, count: number, waitingCount = count): FeedInput {
   return {
     id,
     kind: "book",
@@ -41,6 +42,8 @@ function bookRow(id: string, count: number): FeedInput {
     actedAt: "2026-08-17T05:02:00Z",
     emailedAt: null,
     bookingIds: [id],
+    allConfirmed: waitingCount === 0,
+    waitingCount,
   };
 }
 
@@ -59,6 +62,30 @@ describe("useAutopilotToday", () => {
   // and in Classic that number is an instruction ("waiting on you to book them").
   it("counts the artists who accepted overnight, not the dates they accepted on", async () => {
     feedRef.value = [bookRow("book:date-1", 3), bookRow("book:date-2", 2)];
+
+    const { result } = renderHookWithProviders(() => useAutopilotToday(), { authOverrides });
+
+    await waitFor(() => expect(result.current.model).toBeDefined());
+    expect(result.current.model?.bookedOvernight).toBe(5);
+  });
+
+  // Regression: in Classic the header reads "N said yes overnight and are waiting
+  // on you", so an acceptance the producer has already booked must not count.
+  it("counts only the acceptances still waiting on a producer in Classic", async () => {
+    flowRef.value = applyPreset(BOOKING_FLOW_DEFAULTS, "classic");
+    feedRef.value = [bookRow("book:date-1", 3, 1), bookRow("book:date-2", 2, 0)];
+
+    const { result } = renderHookWithProviders(() => useAutopilotToday(), { authOverrides });
+
+    await waitFor(() => expect(result.current.model).toBeDefined());
+    expect(result.current.model?.bookedOvernight).toBe(1);
+  });
+
+  // When a yes books on its own, every acceptance IS a booking, and the header
+  // says "booked N overnight".
+  it("counts every acceptance when a yes books on its own", async () => {
+    flowRef.value = applyPreset(BOOKING_FLOW_DEFAULTS, "fasttrack");
+    feedRef.value = [bookRow("book:date-1", 3, 0), bookRow("book:date-2", 2, 0)];
 
     const { result } = renderHookWithProviders(() => useAutopilotToday(), { authOverrides });
 

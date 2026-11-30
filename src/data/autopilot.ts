@@ -15,7 +15,7 @@
 import { format } from "date-fns";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { dfLocale, parseDateOnly } from "@/lib/dates";
+import { dfLocale, formatBerlinTime, parseDateOnly } from "@/lib/dates";
 import { fetchOfferTiers, fetchOpenedTiers } from "./bookings";
 import {
   fetchGateArtistIds,
@@ -30,6 +30,7 @@ import {
   type CancelledUntoldInput,
   type FeedInput,
   type FeedKind,
+  type LapsedHoldsInput,
 } from "@/lib/autopilot/today";
 
 /** "12 Sep" — day + short month, no year (the board never spans a year boundary). */
@@ -487,6 +488,61 @@ async function fetchUnaskedEligibleCount(
 }
 
 /**
+ * Holds on the given dates that lapsed since `args.since` (the same lookback
+ * the feed uses) without the artist confirming: bookings the expiry sweep
+ * cancelled with `cancellation_reason = 'Offer expired'`. One entry per date,
+ * in first-seen order, naming every artist whose hold lapsed.
+ *
+ * `at` is the hold's DEADLINE (`offer_expires_at`), formatted Europe/Berlin
+ * `HH:mm`, never `cancelled_at`: the hourly `expire-offers` sweep (or a demo
+ * cue) cancels the row whenever it runs, but the hold lapsed at its deadline,
+ * and that is the time the producer recognises. When several holds on one date
+ * lapsed, the latest deadline wins. A row with no deadline on record falls
+ * back to `cancelled_at`, so the line never shows a blank time.
+ */
+export async function fetchLapsedHolds(
+  client: SupabaseClient<Database>,
+  args: { orgId: string | null; showDateIds: string[]; since: string },
+): Promise<LapsedHoldsInput[]> {
+  if (!args.orgId || args.showDateIds.length === 0) return [];
+
+  interface LapsedRow {
+    show_date_id: string;
+    offer_expires_at: string | null;
+    cancelled_at: string | null;
+    artist: { name: string } | null;
+  }
+  const { data, error } = await client
+    .from("bookings")
+    .select("show_date_id, offer_expires_at, cancelled_at, artist:artists(name)")
+    .eq("org_id", args.orgId)
+    .in("show_date_id", args.showDateIds)
+    .eq("status", "cancelled")
+    .eq("cancellation_reason", "Offer expired")
+    .gte("cancelled_at", args.since);
+  if (error) throw error;
+
+  const byDate = new Map<string, { names: string[]; latest: string | null }>();
+  for (const r of (data ?? []) as unknown as LapsedRow[]) {
+    const entry = byDate.get(r.show_date_id) ?? { names: [], latest: null };
+    const name = r.artist?.name;
+    if (name && !entry.names.includes(name)) entry.names.push(name);
+    const deadline = r.offer_expires_at ?? r.cancelled_at;
+    if (deadline && (entry.latest === null || new Date(deadline) > new Date(entry.latest))) {
+      entry.latest = deadline;
+    }
+    byDate.set(r.show_date_id, entry);
+  }
+
+  const result: LapsedHoldsInput[] = [];
+  for (const [showDateId, entry] of byDate) {
+    if (entry.names.length === 0 || entry.latest === null) continue;
+    result.push({ showDateId, names: entry.names, at: formatBerlinTime(entry.latest) });
+  }
+  return result;
+}
+
+/**
  * The "done for you" feed since `args.since` (an ISO instant — typically the
  * previous digest run): every ask/book/draft/notify the engine did on its
  * own, one row per (show_date [, tier]) batch. `at` is pre-formatted for
@@ -560,6 +616,8 @@ export async function fetchAutopilotFeed(
       actedAt: actedTimes[0],
       emailedAt: group.find((r) => r.digest_sent_at)?.digest_sent_at ?? null,
       bookingIds,
+      allConfirmed: false,
+      waitingCount: 0,
     });
   }
 
@@ -570,7 +628,7 @@ export async function fetchAutopilotFeed(
   const { data: acceptRows, error: acceptErr } = await client
     .from("booking_audit_log")
     .select(
-      "id, created_at, booking:bookings!inner(id, show_date_id, org_id, confirmation_digest_sent_at, " +
+      "id, created_at, new_status, booking:bookings!inner(id, show_date_id, org_id, status, confirmation_digest_sent_at, " +
       "artist:artists(name), show_date:show_dates(date, show:shows(program, sub_program)))",
     )
     .eq("booking.org_id", orgId)
@@ -581,9 +639,11 @@ export async function fetchAutopilotFeed(
   interface AcceptRow {
     id: string;
     created_at: string;
+    new_status: string;
     booking: {
       id: string;
       show_date_id: string;
+      status: string;
       confirmation_digest_sent_at: string | null;
       artist: { name: string } | null;
       show_date: { date: string; show: { program: string | null; sub_program: string | null } | null } | null;
@@ -607,6 +667,15 @@ export async function fetchAutopilotFeed(
     const bookingIds = Array.from(
       new Set(group.map((r) => r.booking?.id).filter((id): id is string => !!id)),
     );
+    // The copy follows what the booking IS, not only what the flow setting
+    // implies: in Classic a yes is a hold, but a producer may already have
+    // booked it (a later soft_booked -> confirmed audit row, which this query
+    // does not select, so the booking's current status is read too), and an
+    // acceptance can go straight to confirmed (new_status). Only bookings still
+    // soft_booked are waiting on someone.
+    const isConfirmed = (r: AcceptRow) => r.new_status === "confirmed" || r.booking?.status === "confirmed";
+    const allConfirmed = group.every(isConfirmed);
+    const waitingCount = group.filter((r) => !isConfirmed(r) && r.booking?.status === "soft_booked").length;
     rows.push({
       id: `book:${showDateId}`,
       kind: "book" as FeedKind,
@@ -618,6 +687,8 @@ export async function fetchAutopilotFeed(
       actedAt: actedTimes[0],
       emailedAt: group.find((r) => r.booking?.confirmation_digest_sent_at)?.booking?.confirmation_digest_sent_at ?? null,
       bookingIds,
+      allConfirmed,
+      waitingCount,
     });
   }
 
@@ -667,6 +738,8 @@ export async function fetchAutopilotFeed(
       actedAt: actedTimes[0],
       emailedAt: null,
       bookingIds: [],
+      allConfirmed: false,
+      waitingCount: 0,
     });
   }
 
@@ -707,6 +780,8 @@ export async function fetchAutopilotFeed(
         actedAt: d.cast_notified_at,
         emailedAt: d.cast_notified_at,
         bookingIds: [],
+        allConfirmed: false,
+        waitingCount: 0,
       });
     }
   }

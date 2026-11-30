@@ -218,6 +218,7 @@ function buildInput(overrides: Partial<TodayInput>): TodayInput {
     feed: [],
     flow: BOOKING_FLOW_DEFAULTS,
     times: TIMES,
+    lapsedHolds: [],
     fillingOnTheirOwn: 0,
     bookedOvernight: 0,
     ...overrides,
@@ -376,10 +377,12 @@ describe("computeToday: feed and pass-through counts", () => {
       {
         id: "f1", kind: "ask", count: 1, names: "", show: "Hamlet, Abend", date: "20 Jul",
         at: "07:02", actedAt: "2026-07-15T06:00:00Z", emailedAt: "2026-07-15T06:01:00Z", bookingIds: [],
+        allConfirmed: false, waitingCount: 0,
       },
       {
         id: "f2", kind: "book", count: 1, names: "Ben O.", show: "Faust", date: "21 Jul",
         at: "07:05", actedAt: "2026-07-15T06:00:00Z", emailedAt: null, bookingIds: ["b1"],
+        allConfirmed: true, waitingCount: 0,
       },
     ];
     const model = computeToday(
@@ -390,12 +393,12 @@ describe("computeToday: feed and pass-through counts", () => {
       // already emailed
       {
         id: "f1", kind: "ask", count: 1, names: "", show: "Hamlet, Abend", date: "20 Jul",
-        at: "07:02", affordance: "review", bookingIds: [],
+        at: "07:02", affordance: "review", bookingIds: [], allConfirmed: false,
       },
       // not yet emailed, before digest
       {
         id: "f2", kind: "book", count: 1, names: "Ben O.", show: "Faust", date: "21 Jul",
-        at: "07:05", affordance: "undo", bookingIds: ["b1"],
+        at: "07:05", affordance: "undo", bookingIds: ["b1"], allConfirmed: true,
       },
     ]);
     expect(model.fillingOnTheirOwn).toBe(4);
@@ -426,5 +429,36 @@ describe("canUndoFeedRow", () => {
 
     expect(canUndoFeedRow("book", { canBook: false, canAsk: true })).toBe(false);
     expect(canUndoFeedRow("ask", { canBook: true, canAsk: false })).toBe(false);
+  });
+});
+
+// A hold that lapsed since the feed's lookback is the reason a date turned at
+// risk, so the card has to say so instead of leaving the producer to guess.
+describe("computeToday: lapsed holds", () => {
+  it("maps lapsed holds onto the at-risk date", () => {
+    const model = computeToday(
+      buildInput({
+        tierAttention: [attentionBase],
+        atRiskFacts: [factsBase],
+        lapsedHolds: [{ showDateId: attentionBase.showDateId, names: ["Anna K.", "Ben O."], at: "17:00" }],
+      }),
+      NOW,
+    );
+    expect(model.items[0]).toMatchObject({
+      kind: "at_risk",
+      lapsedHolds: { names: ["Anna K.", "Ben O."], at: "17:00" },
+    });
+  });
+
+  it("is null for an at-risk date with no lapsed hold", () => {
+    const model = computeToday(
+      buildInput({
+        tierAttention: [attentionBase],
+        atRiskFacts: [factsBase],
+        lapsedHolds: [{ showDateId: "some-other-date", names: ["Anna K."], at: "17:00" }],
+      }),
+      NOW,
+    );
+    expect(model.items[0]).toMatchObject({ kind: "at_risk", lapsedHolds: null });
   });
 });

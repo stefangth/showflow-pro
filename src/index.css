@@ -313,3 +313,55 @@
     -moz-osx-font-smoothing: grayscale;
   }
 }
+
+/* ── Arrival highlight ──
+   Something that appears on the Today board while someone is watching (a new
+   "done for you" row, a date that just turned at risk) arrives visibly instead
+   of silently re-rendering: it slides down into place and washes in the accent
+   colour, which holds for a beat and then fades. The class is put on and taken
+   off by `useJustArrived` (src/hooks/useJustArrived.ts), so nothing animates on
+   a first load, only on a change.
+
+   .arrive       slide + wash on one element (a feed row: transparent over its card)
+   .arrive-slide slide only (an at-risk card: the wash goes on its body instead,
+                 so the card keeps its own surface and shadow underneath)
+   .arrive-wash  wash only
+
+   The wash is `--accent-tint`, the accent wash token: opaque accent-50 on the
+   light ground, a lifted violet on the dark one, so it reads in both modes.
+   It animates the element's background towards its own resting value (no 100%
+   stop), so it works on any element that is transparent at rest.
+
+   Reduced motion keeps only the wash: a colour change, no movement. */
+@layer utilities {
+  .arrive,
+  .arrive-wash {
+    animation: arrive-wash 3000ms var(--ease-in-out);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .arrive {
+      animation:
+        arrive-slide 500ms var(--ease-out),
+        arrive-wash 3000ms var(--ease-in-out);
+    }
+
+    .arrive-slide {
+      animation: arrive-slide 500ms var(--ease-out);
+    }
+  }
+}
+
+@keyframes arrive-slide {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes arrive-wash {
+  0%,
+  35% {
+    background-color: var(--accent-tint);
+  }
+}

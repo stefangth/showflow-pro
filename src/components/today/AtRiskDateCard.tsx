@@ -1,9 +1,13 @@
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Eyebrow } from "@/components/ui/eyebrow";
+import { StatusDot } from "@/components/ui/status-dot";
+import { StatusPill } from "@/components/ui/status-pill";
+import { TONES } from "@/components/ui/tones";
 import { cn } from "@/lib/utils";
 import type { AtRiskDate } from "@/lib/autopilot/today";
 import { DateRail } from "./DateRail";
+import { joinNames } from "./joinNames";
 
 interface AtRiskDateCardProps {
   item: AtRiskDate;
@@ -22,6 +26,12 @@ interface AtRiskDateCardProps {
   canBook: boolean;
   onOpenNextCast: (item: AtRiskDate) => void;
   onOpenDate: (item: AtRiskDate) => void;
+  /** The card turned up while the board was open (`useJustArrived` in
+   *  `TodayPage`): it slides in and its body washes in the accent colour. */
+  arriving?: boolean;
+  /** Show the "Just now" pill next to the badge. Outlives `arriving`, see
+   *  `JUST_NOW_MS`. */
+  justNow?: boolean;
 }
 
 interface ResolutionOption {
@@ -64,8 +74,10 @@ export function AtRiskDateCard({
   canBook,
   onOpenNextCast,
   onOpenDate,
+  arriving = false,
+  justNow = false,
 }: AtRiskDateCardProps) {
-  const { t } = useTranslation("today");
+  const { t, i18n } = useTranslation("today");
 
   const options: ResolutionOption[] = [];
   if (canAsk && !item.exhausted && item.nextCastName) {
@@ -103,16 +115,36 @@ export function AtRiskDateCard({
   );
 
   return (
-    <div className="flex items-stretch overflow-hidden rounded-card border border-border bg-card shadow-elev3">
+    <div
+      className={cn(
+        "flex items-stretch overflow-hidden rounded-card border border-border bg-card shadow-elev3",
+        arriving && "arrive-slide",
+      )}
+    >
       <DateRail dateKey={item.date} daysOut={item.daysOut} tone="amber" />
-      <div className="flex min-w-0 flex-1 items-start gap-4 p-5">
+      <div className={cn("flex min-w-0 flex-1 items-start gap-4 p-5", arriving && "arrive-wash")}>
         <div className="min-w-0 flex-1">
-          <Eyebrow tone="waiting" className="mb-1">
-            {t("atRisk.badge", { count: item.placesEmpty })}
-          </Eyebrow>
+          <div className="mb-1 flex items-center gap-2">
+            <Eyebrow tone="waiting">{t("atRisk.badge", { count: item.placesEmpty })}</Eyebrow>
+            {justNow && <StatusPill tone="accent">{t("feed.justNow")}</StatusPill>}
+          </div>
           <p className="m-0 text-title-sm font-semibold tracking-[-0.2px]">
             {item.title} · {item.where}
           </p>
+          {item.lapsedHolds && (
+            // Why the date is short: someone's hold ran out. Risk tone, because
+            // the place it held is open again and the date is now at risk.
+            <p className={cn("m-0 mt-1 flex items-center gap-2 text-control font-medium", TONES.risk.fg)}>
+              <StatusDot tone="risk" />
+              <span>
+                {t("atRisk.lapsed", {
+                  count: item.lapsedHolds.names.length,
+                  time: item.lapsedHolds.at,
+                  names: joinNames(item.lapsedHolds.names, i18n.language),
+                })}
+              </span>
+            </p>
+          )}
           <p className="m-0 mt-2 text-sm leading-[21px]">
             {/* "a decision only you can make" is only true for a viewer who can
                 actually make it; without `confirm_bookings` the decision is an
