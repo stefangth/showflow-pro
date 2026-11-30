@@ -284,6 +284,31 @@ Decisions:
 - [ ] **Step 2: Run, implement, run.** Expected: PASS.
 - [ ] **Step 3: Commit** `refresh today when bookings or hire orders change`
 
+### Task A9: Seed history that makes Today tell the story (added 2026-11-30 after a live look)
+
+A live look at `/today` on the A1 seed (report: `.superpowers/sdd/2026-11-30-demo-mode-s-tier/live-look-today.md`) showed "8 things need a human". The cause: seeded confirmed bookings carry no `offer_tier`. `computeTierAttention` (`src/lib/bookingCockpit.ts`) counts only bookings in the open tier, so every part-filled date reads as nearly empty. The 17:00 lapse added no new cards because the hold dates were already at risk. The fill target stayed "at risk" after it was fully filled.
+
+**Files:** new migration `<ts>_demo_seed_story_counts.sql` (`create or replace` `seed_demo_org`, re-grant), `supabase/tests/demo_seed_full_season.test.sql`, `supabase/tests/demo_cues.sql`.
+
+Target, as counted by `computeTierAttention` (filled = pending + accepted in the open tier, required = main + understudy slots):
+- Every seeded booking on a date that has an offer-tier row carries `offer_tier = 1`, confirmed history included.
+- **At risk before any cue: exactly 3 dates.** These are Yasmin's date (today+3), Lena's offer date (today+30) and the fill target (today+12, 3 of 4 filled).
+- **Filling on its own:** every other non-full date has enough `suggested` tier-1 offers (distinct artists, never Lena, `offered_at` = yesterday 19:00 Berlin, `offer_expires_at` = today+2 23:00 Berlin) that pending + accepted ≥ required. This includes the two hold dates (today+9 and today+25) and the three formerly "open" dates (rename the role; they now have offers out, not zero bookings).
+- **After `run_clock_to_1700`** the two holds lapse, so those two dates fall below required and become at-risk cards. That makes 5 at-risk dates.
+- **After `fill_date`** the target reaches 4 of 4 and leaves the at-risk list.
+- The 17:00 holds stay the only `soft_booked` rows that expire at or before today 17:00 Berlin. `cue_targets` are unchanged.
+
+- [ ] **Step 1: Write failing pgTAP.**
+  - A helper query mirrors the at-risk rule in SQL (per date with an open tier: count of suggested + soft_booked + confirmed with offer_tier = that tier, compared with main_cast_slots + understudy_slots).
+  - Assert exactly 3 at-risk dates after seeding, and they are the three named ones.
+  - Assert 5 after `run_clock_to_1700`, including both hold dates.
+  - Assert the fill target is not at risk after `fill_date`.
+  - Assert every seeded booking on a tiered date has `offer_tier` set.
+- [ ] **Step 2: Run** `npx supabase test db`. Expected: FAIL.
+- [ ] **Step 3: Implement** the migration.
+- [ ] **Step 4: Run** `npx supabase test db`. Expected: PASS. Existing demo pgTAP counts may need updating; keep each assertion's intent.
+- [ ] **Step 5: Commit** `seed demo history so today shows the intended story`.
+
 ### Task B3: Highlight new feed rows and show lapsed holds
 
 **Files:** `src/components/today/DoneForYouFeed.tsx`, `src/components/today/AtRiskDateCard.tsx`, their tests; any lapsed-state input added to `src/lib/autopilot/today.ts` with a test in `today.test.ts`.
@@ -293,6 +318,7 @@ Behaviour per B0 decisions 1 and 4:
 - Arrived elements get a slide-in plus accent wash (a keyframe in `src/index.css` using existing accent tokens, disabled under `prefers-reduced-motion` except the wash) and a "Just now" `<StatusPill>` from `t('today:feed.justNow')` that stays until the next refetch replaces the row set.
 - Lapsed line: `AtRiskDate` gains `lapsedHolds: { names: string[]; at: string } | null`. `fetchAtRiskDateFacts` (or a sibling in `src/data/autopilot.ts`) reads bookings on the at-risk dates with `status = 'cancelled'`, `cancellation_reason = 'Offer expired'`, `cancelled_at >= since`, and `computeToday` maps them. `at` is formatted Europe/Berlin `HH:mm`. `AtRiskDateCard` renders `t('atRisk.lapsed', { time, names })` under the title, in the risk tone.
 - New i18n keys in `today` (EN and DE, Du-form): `feed.justNow`, `atRisk.lapsed`.
+- Feed copy follows booking status, not only the flow setting (live-look finding). In Classic flow (`producerConfirmation` true), a "book" row whose bookings are all `confirmed` uses the `feed.book` copy ("Booked X onto ..."), not `feed.bookHold` ("said yes ... Book them"). This is a real product fix: a producer who confirms directly saw "Book them" for people already booked. `FeedRow` gains `allConfirmed: boolean`, set in `fetchAutopilotFeed` from the audit rows' `new_status`. The header's "said yes overnight and waiting on you" count must also count only `soft_booked` acceptances. Read `computeToday` to see how `bookedOvernight` is derived, and fix it there if it counts confirmed ones as waiting.
 
 - [ ] **Step 1: Write failing tests:** `useJustArrived` (nothing on first render; new id returned; cleared after `ms` with fake timers); `computeToday maps lapsed holds onto the at-risk date`; `AtRiskDateCard shows the lapsed line`; `DoneForYouFeed marks a new row as just now`.
 - [ ] **Step 2: Run** `npx vitest run src/components/today src/lib/autopilot src/hooks src/data/autopilot.test.ts`. Expected: FAIL.
