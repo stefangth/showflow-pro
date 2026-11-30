@@ -140,11 +140,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshOrgs = async (): Promise<Organization[]> => {
     if (!user?.id) return orgsRef.current;
-    return loadIdentity(user.id);
+    return loadIdentity(user.id, { preserveOnError: true });
   };
 
   /** Fetch memberships + super-admin status (+ all orgs for super-admins); default the active org. */
-  const loadIdentity = async (userId: string): Promise<Organization[]> => {
+  const loadIdentity = async (
+    userId: string,
+    opts: { preserveOnError?: boolean } = {},
+  ): Promise<Organization[]> => {
     // Best-effort self-heal (once per user per session): reconcile any pending invitations
     // for this user's email BEFORE reading memberships, so an invitee who arrived via
     // recovery/plain-login (never hitting /accept-invite) still lands with membership +
@@ -161,29 +164,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let fetchedMemberships: Membership[] = [];
     let fetchedSuper = false;
     let fetchedAll: Organization[] = [];
+    let failed = false;
     try {
-      const data = await fetchMyMemberships(supabase, userId);
-      fetchedMemberships = data;
-      setMemberships(data);
-      setCurrentOrgId((prev) => prev ?? data[0]?.org_id ?? null);
+      fetchedMemberships = await fetchMyMemberships(supabase, userId);
     } catch {
-      setMemberships([]);
+      failed = true;
     }
     try {
       const su = await fetchIsSuperAdmin(supabase, userId);
-      const all = su ? await fetchAllOrgs(supabase) : [];
+      fetchedAll = su ? await fetchAllOrgs(supabase) : [];
       fetchedSuper = su;
-      fetchedAll = all;
-      setIsSuperAdmin(su);
-      setAllOrgs(all);
     } catch {
-      setIsSuperAdmin(false);
-      setAllOrgs([]);
+      failed = true;
     }
-    // The list the state above now resolves to, for callers that must not read a stale closure.
+    // A refresh of a live session must not downgrade it on a transient error: keep every
+    // piece of identity state as it is and report the list already known. Only the initial
+    // load falls back to empty (no membership / not a super-admin).
+    if (failed && opts.preserveOnError) return orgsRef.current;
+    setMemberships(fetchedMemberships);
+    if (fetchedMemberships.length > 0) {
+      setCurrentOrgId((prev) => prev ?? fetchedMemberships[0]?.org_id ?? null);
+    }
+    setIsSuperAdmin(fetchedSuper);
+    setAllOrgs(fetchedAll);
+    // The list the state above now resolves to, for callers that must not read a stale
+    // closure. Written here, not only in the sync effect, so a switchOrg continuing right
+    // after refreshOrgs already sees it and does not fetch again.
     const byId = new Map<string, Organization>();
     for (const m of fetchedMemberships) if (m.organizations) byId.set(m.organizations.id, m.organizations);
-    return effectiveOrgs(fetchedSuper, fetchedAll, Array.from(byId.values()));
+    const fresh = effectiveOrgs(fetchedSuper, fetchedAll, Array.from(byId.values()));
+    orgsRef.current = fresh;
+    return fresh;
   };
 
   /** Reset all identity + impersonation state for a signed-out session. */

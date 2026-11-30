@@ -32,11 +32,15 @@ fetchMemberships.mockImplementation(async () => [
 ]);
 const platform = vi.hoisted(() => ({
   isSuperAdmin: false,
+  failAllOrgs: false,
   allOrgs: [] as { id: string; name: string; slug: string; status: string }[],
 }));
 vi.mock("@/data/platform", () => ({
   fetchIsSuperAdmin: vi.fn(async () => platform.isSuperAdmin),
-  fetchAllOrgs: vi.fn(async () => platform.allOrgs),
+  fetchAllOrgs: vi.fn(async () => {
+    if (platform.failAllOrgs) throw new Error("boom");
+    return platform.allOrgs;
+  }),
 }));
 
 import { AuthProvider, useAuth } from "./AuthContext";
@@ -62,7 +66,9 @@ async function renderAuth() {
 beforeEach(() => {
   localStorage.setItem("showflow.currentOrg", "org-1");
   platform.isSuperAdmin = false;
+  platform.failAllOrgs = false;
   platform.allOrgs = [];
+  fetchMemberships.mockClear();
 });
 
 describe("switchOrg", () => {
@@ -119,5 +125,58 @@ describe("switchOrg", () => {
 
     expect(result).toBe(true);
     expect(fetchMemberships.mock.calls.length).toBe(before);
+  });
+
+  const org = (id: string, name: string) => ({ id, name, slug: id, status: "active" });
+
+  it("refreshOrgs keeps identity state and returns the known list when the fetch fails", async () => {
+    platform.isSuperAdmin = true;
+    platform.allOrgs = [org("org-1", "Acme"), org("org-2", "Beta")];
+    await renderAuth();
+    await waitFor(() => expect(ctx.orgs).toHaveLength(2));
+    const before = ctx.orgs;
+
+    platform.failAllOrgs = true;
+    let returned: unknown;
+    await act(async () => { returned = await ctx.refreshOrgs(); });
+
+    expect(returned).toEqual(before);
+    expect(ctx.isSuperAdmin).toBe(true);
+    expect(ctx.orgs).toEqual(before);
+    expect(ctx.memberships).toHaveLength(2);
+    expect(ctx.currentOrg?.id).toBe("org-1");
+  });
+
+  it("switchOrg returns false and keeps the super-admin in place when the refresh fails", async () => {
+    platform.isSuperAdmin = true;
+    platform.allOrgs = [org("org-1", "Acme")];
+    await renderAuth();
+
+    platform.failAllOrgs = true;
+    let result: boolean | undefined;
+    await act(async () => { result = await ctx.switchOrg("org-3"); });
+
+    expect(result).toBe(false);
+    expect(ctx.isSuperAdmin).toBe(true);
+    expect(ctx.currentOrg?.id).toBe("org-1");
+    expect(localStorage.getItem("showflow.currentOrg")).toBe("org-1");
+  });
+
+  it("switchOrg right after refreshOrgs does not refetch identity", async () => {
+    platform.isSuperAdmin = true;
+    platform.allOrgs = [org("org-1", "Acme")];
+    await renderAuth();
+
+    platform.allOrgs = [org("org-1", "Acme"), org("org-3", "Fresh")];
+    const before = fetchMemberships.mock.calls.length;
+    let result: boolean | undefined;
+    await act(async () => {
+      await ctx.refreshOrgs();
+      result = await ctx.switchOrg("org-3");
+    });
+
+    expect(result).toBe(true);
+    expect(ctx.currentOrg?.id).toBe("org-3");
+    expect(fetchMemberships.mock.calls.length - before).toBe(1);
   });
 });
