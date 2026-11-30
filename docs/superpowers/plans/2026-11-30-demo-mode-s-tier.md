@@ -251,8 +251,20 @@ Build one artifact with before and after frames for each cue, on the real `/toda
 
 Scene routes and persona after B1: 1 `/today` admin, 2 `/shows-bookings` producer, 3 `/today` producer, 4 `/availability` artist, 5 `/today` producer, 6 `/settings` booking flow pane admin, 7 `/today` admin.
 
-- [ ] **Step 1:** Build the artifact (frames are static HTML using the real tokens; no app code).
-- [ ] **Step 2:** Owner reviews. Record the decisions in this file under "B0 decisions" and adjust B1 to B4 before starting them.
+- [x] **Step 1:** Build the artifact (frames are static HTML using the real tokens; no app code). Published: https://claude.ai/artifact/KAdaBFgqeKNisZFvGf3mZX
+- [x] **Step 2:** Owner reviews. Record the decisions in this file under "B0 decisions" and adjust B1 to B4 before starting them.
+
+#### B0 decisions (owner approved all four, 2026-11-30)
+
+Found while drawing the frames, and now binding:
+- When the two holds lapse, Today turns their dates into at-risk cards on its own (tier fill drops below required). So `run_clock_to_1700` needs no "lapsed then collapse" effect. The moment is: two new at-risk cards arrive, the headline count rises, the bar's clock chip reads 17:00.
+- `fill_date` inserts bookings already `confirmed`, and the Today feed's "book" rows need `old_status = 'suggested'` in `booking_audit_log`. So today the prospect would see the drafts row but never the artist.
+
+Decisions:
+1. **Lapsed-hold line on Today: yes, as a real feature.** An at-risk card whose date lost a hold with `cancellation_reason = 'Offer expired'` since `previousBusinessDay(now)` shows `t('today:atRisk.lapsed', { time, names })` ("Hold lapsed at {{time}}. {{names}} did not confirm."). Owned by B3.
+2. **Notifications cue: keep it, and the bell opens by itself** in demo orgs only. Owned by B4 (unchanged).
+3. **Fill goes through a yes.** `fill_date` inserts each new booking as `suggested`, then updates it to `confirmed` in the same function, so the audit trigger records `suggested -> confirmed` and the feed shows "Booked Anna Weber onto Faust". Owned by new Task B5.
+4. **Arrival highlight everywhere.** Slide in, a 3 second accent wash, and a "Just now" label on any new Today feed row or at-risk card, for every user, not only demos. Respects `prefers-reduced-motion`. Owned by B3.
 
 ### Task B1: Re-script the season for /today
 
@@ -276,11 +288,29 @@ Scene routes and persona after B1: 1 `/today` admin, 2 `/shows-bookings` produce
 
 **Files:** `src/components/today/DoneForYouFeed.tsx`, `src/components/today/AtRiskDateCard.tsx`, their tests; any lapsed-state input added to `src/lib/autopilot/today.ts` with a test in `today.test.ts`.
 
-Exact behaviour per B0 decisions. Interfaces this task must pin once B0 is decided:
-- `useJustArrived(ids: string[], ms = 3000): Set<string>` in `src/hooks/useJustArrived.ts`: ids not present on the previous render are returned for `ms`. Not demo-specific; real feed rows benefit too.
-- Lapsed holds: decided in B0 whether this is a demo-only render or a real Today state for cancelled-by-expiry holds. If real, it needs `cancellation_reason = 'Offer expired'` rows since `previousBusinessDay` in the model.
+Behaviour per B0 decisions 1 and 4:
+- `useJustArrived(ids: string[], ms = 3000): Set<string>` in `src/hooks/useJustArrived.ts`: ids not present on the previous render are returned for `ms`; on the very first render nothing is "just arrived". Used by `DoneForYouFeed` (row ids) and `TodayPage` (at-risk `showDateId`s).
+- Arrived elements get a slide-in plus accent wash (a keyframe in `src/index.css` using existing accent tokens, disabled under `prefers-reduced-motion` except the wash) and a "Just now" `<StatusPill>` from `t('today:feed.justNow')` that stays until the next refetch replaces the row set.
+- Lapsed line: `AtRiskDate` gains `lapsedHolds: { names: string[]; at: string } | null`. `fetchAtRiskDateFacts` (or a sibling in `src/data/autopilot.ts`) reads bookings on the at-risk dates with `status = 'cancelled'`, `cancellation_reason = 'Offer expired'`, `cancelled_at >= since`, and `computeToday` maps them. `at` is formatted Europe/Berlin `HH:mm`. `AtRiskDateCard` renders `t('atRisk.lapsed', { time, names })` under the title, in the risk tone.
+- New i18n keys in `today` (EN and DE, Du-form): `feed.justNow`, `atRisk.lapsed`.
 
-- [ ] Steps: failing tests for highlight on new id and no highlight on first render; failing test for the lapsed state; implement; run `npx vitest run src/components/today src/lib/autopilot src/hooks`; commit `highlight new today feed rows and lapsed holds`.
+- [ ] **Step 1: Write failing tests:** `useJustArrived` (nothing on first render; new id returned; cleared after `ms` with fake timers); `computeToday maps lapsed holds onto the at-risk date`; `AtRiskDateCard shows the lapsed line`; `DoneForYouFeed marks a new row as just now`.
+- [ ] **Step 2: Run** `npx vitest run src/components/today src/lib/autopilot src/hooks src/data/autopilot.test.ts`. Expected: FAIL.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run** the same plus `npx vitest run src/i18n`. Expected: PASS.
+- [ ] **Step 5: Commit** `highlight new today rows and show lapsed holds`.
+
+### Task B5: The fill cue goes through a yes
+
+**Files:** new migration `<ts>_demo_fill_via_accept.sql`, `supabase/tests/demo_cues.sql`.
+
+- Produces: `run_demo_cue` `fill_date` branch inserts each new booking with `status = 'suggested'` and the same tier as the date's open tier, then `update ... set status = 'confirmed', confirmed_at = now()` on exactly those ids. Return shape and `affected` count unchanged (bookings confirmed). Same 4-arg signature; `create or replace`, re-grant to `service_role`.
+
+- [ ] **Step 1: Write failing pgTAP:** after `fill_date`, `booking_audit_log` holds one `suggested -> confirmed` row per inserted booking; the target date is `fully_filled`; second click still `{"affected":0}`.
+- [ ] **Step 2: Run** `npx supabase test db`. Expected: FAIL.
+- [ ] **Step 3: Implement** the migration.
+- [ ] **Step 4: Run** `npx supabase test db`. Expected: PASS.
+- [ ] **Step 5: Commit** `make the demo fill cue go through an accepted offer`.
 
 ### Task B4: Notifications and outbox make themselves seen
 
@@ -327,4 +357,4 @@ Plus: rail scene click on scene 4 navigates; Reset returns to scene 1 data with 
 
 ## Execution order and parallelism
 
-A1 first (A2, A3, A6, A8 and C1 read its seed). Then A2 to A8 are independent of each other except that A3 and A6 both touch `DemoBar`/`RunOfShowRail` tests; run those two in sequence. B0 can run in parallel with all of Phase A. B1 to B4 wait for B0 approval. C1 last.
+A1 first (A2, A3, A6, A8 and C1 read its seed). Then A2 to A8 are independent of each other except that A3 and A6 both touch `DemoBar`/`RunOfShowRail` tests; run those two in sequence. B0 can run in parallel with all of Phase A. B1 to B5 wait for B0 approval (given 2026-11-30). B5 before C1, since C1 asserts the "book" row for the fill cue. C1 last.
