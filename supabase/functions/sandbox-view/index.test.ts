@@ -111,7 +111,7 @@ Deno.test("sandbox-view: 200 returns a display-safe snapshot for a valid token",
         error: null,
       },
       hire_orders: {
-        data: [{ status: "issued", show_date_id: "sd-1" }],
+        data: [{ status: "issued", show_date_id: "sd-1", order_no: "HO-2026-0001" }],
         error: null,
       },
     },
@@ -150,6 +150,7 @@ Deno.test("sandbox-view: 200 returns a display-safe snapshot for a valid token",
   assertEquals(snapshot.hireOrders[0].status, "issued");
   assertEquals(snapshot.hireOrders[0].showLabel, "Cabaret · Berlin Run");
   assertEquals(snapshot.hireOrders[0].dateOn, "2026-07-01");
+  assertEquals(snapshot.hireOrders[0].orderNo, "HO-2026-0001");
 
   // Display-safe: the serialized snapshot must NOT contain PII/secret keys.
   const serialized = JSON.stringify(snapshot);

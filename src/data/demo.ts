@@ -201,6 +201,8 @@ export interface SandboxSnapshot {
   }>;
   bookingsByStatus: Record<string, number>;
   hireOrders: Array<{
+    /** Reference number such as HO-2026-0001. Render as a Token. */
+    orderNo: string;
     status: string;
     showLabel: string | null;
     dateOn: string | null;
