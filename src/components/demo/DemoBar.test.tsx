@@ -35,9 +35,10 @@ describe('DemoBadge', () => {
 // useCapturedSends binds the same real singleton for DemoOutbox, so it is mocked the same
 // way — seeded rows come from `capturedSends`, mutated per-test.
 // Same rationale extends to `useDemoState`/`useUpdateDemoState`: the scene selector and sim
-// clock read `demoState` (current_scene_id/sim_now) and write through `useUpdateDemoState`'s
-// mutate — mocking just those two hooks keeps DemoContext itself real (goToScene/advanceClock
-// run for real, computing the patch) while stubbing out the network-bound query/mutation.
+// clock chip read `demoState` (current_scene_id/sim_now), and the scene selector writes through
+// `useUpdateDemoState`'s mutate — mocking just those two hooks keeps DemoContext itself real
+// (goToScene runs for real, computing the patch) while stubbing out the network-bound
+// query/mutation. The clock itself only moves through the `run_clock_to_1700` cue.
 const resetMutate = vi.fn();
 const updateDemoStateMutate = vi.fn();
 let capturedSends: CapturedSend[] = [];

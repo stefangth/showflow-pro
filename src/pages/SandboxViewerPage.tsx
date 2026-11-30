@@ -6,8 +6,8 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Token } from "@/components/ui/token";
-import type { Tone } from "@/components/ui/tones";
 import { HIRE_ORDER_STATUS_TONE } from "@/components/hireOrders/hireOrderStatusTone";
+import { BOOKING_STATUS_TONE, SHOW_DATE_STATUS_TONE } from "@/components/bookings/bookingStatusTone";
 import { bookingStatusDisplayLabel } from "@/lib/bookings";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -43,25 +43,13 @@ const REASON_COPY: Record<string, { title: string; message: string }> = {
   },
 };
 
-/** Date status to tone. Labels come from the `bookings` namespace (same as Shows & Bookings). */
-const DATE_STATUS_TONE: Record<string, Tone> = {
-  fully_filled: "confirmed",
-  partially_filled: "waiting",
-  open: "neutral",
-  cancelled: "neutral",
-};
+/** Date status to label key in the `bookings` namespace (same as Shows & Bookings).
+ *  Tones come from `SHOW_DATE_STATUS_TONE`. */
 const DATE_STATUS_KEY: Record<string, string> = {
   fully_filled: "status.fullyFilled",
   partially_filled: "status.partiallyFilled",
   open: "status.open",
   cancelled: "status.cancelled",
-};
-
-const BOOKING_STATUS_TONE: Record<string, Tone> = {
-  confirmed: "confirmed",
-  soft_booked: "waiting",
-  suggested: "accent",
-  cancelled: "neutral",
 };
 
 function TopBar() {
@@ -194,7 +182,7 @@ export default function SandboxViewerPage() {
                       <TableCell>{d.showLabel}</TableCell>
                       <TableCell>{d.city ?? "N/A"}</TableCell>
                       <TableCell>
-                        <StatusPill tone={DATE_STATUS_TONE[d.status] ?? "neutral"}>
+                        <StatusPill tone={SHOW_DATE_STATUS_TONE[d.status] ?? "neutral"}>
                           {DATE_STATUS_KEY[d.status]
                             ? t(DATE_STATUS_KEY[d.status] as "status.open")
                             : bookingStatusDisplayLabel(d.status)}
