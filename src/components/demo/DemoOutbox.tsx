@@ -49,7 +49,7 @@ const isNewer = (send: CapturedSend, seenAt: string | null) =>
  *  per org.
  *
  *  A row opens the captured HTML in an `<iframe sandbox="">`: no scripts, no same origin,
- *  so captured markup can never run code in the app. The rail's "Show the email" toast
+ *  so captured markup can never run code in the app. The rail's "Open the email" toast
  *  action asks for the newest send through DEMO_SHOW_LATEST_SEND_EVENT. */
 export function DemoOutbox() {
   const { currentOrg } = useAuth();

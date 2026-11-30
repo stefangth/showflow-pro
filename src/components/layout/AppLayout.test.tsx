@@ -166,6 +166,39 @@ describe("AppLayout demo bell", () => {
   });
 });
 
+describe("AppLayout demo bell focus", () => {
+  it("a demo event on an already open bell does not skip the next click-open's focus", () => {
+    mockAuth(true);
+    renderWithProviders(<AppLayout>page content</AppLayout>);
+
+    // Open by click: Radix moves focus into the popover.
+    fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+    expect(screen.getByText("notification stub")).toHaveFocus();
+
+    // The demo event lands while the bell is already open: nothing consumes a flag here.
+    act(() => {
+      window.dispatchEvent(new CustomEvent(DEMO_OPEN_NOTIFICATIONS_EVENT));
+    });
+
+    // Close through NotificationsList's onNavigate (not Radix's onOpenChange).
+    fireEvent.click(screen.getByText("notification stub"));
+    expect(screen.queryByText("notification stub")).not.toBeInTheDocument();
+
+    // The next click-open still focuses as usual.
+    fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+    expect(screen.getByText("notification stub")).toHaveFocus();
+  });
+
+  it("a demo-opened bell does not grab focus", () => {
+    mockAuth(true);
+    renderWithProviders(<AppLayout>page content</AppLayout>);
+    act(() => {
+      window.dispatchEvent(new CustomEvent(DEMO_OPEN_NOTIFICATIONS_EVENT));
+    });
+    expect(screen.getByText("notification stub")).not.toHaveFocus();
+  });
+});
+
 describe("AppLayout account menu language", () => {
   beforeEach(() => mockEntitlements(true));
 

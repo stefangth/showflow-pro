@@ -126,7 +126,7 @@ describe("RunOfShowRail", () => {
     window.removeEventListener(DEMO_OPEN_NOTIFICATIONS_EVENT, listener);
   });
 
-  it("issue cue success toasts the order and offers Show the email", () => {
+  it("issue cue success toasts the order and offers Open the email", () => {
     demoStateRow = { ...demoStateRow!, current_scene_id: "hire-order" };
     runCueMutate.mockImplementation((_args, opts) =>
       opts?.onSuccess?.({ affected: 1, orderNo: "HO-2026-0042", recipientName: "Mara Lindqvist" }),
@@ -136,7 +136,7 @@ describe("RunOfShowRail", () => {
 
     expect(toast.success).toHaveBeenCalledWith(
       "Sent HO-2026-0042 to Mara Lindqvist.",
-      expect.objectContaining({ action: expect.objectContaining({ label: "Show the email" }) }),
+      expect.objectContaining({ action: expect.objectContaining({ label: "Open the email" }) }),
     );
     const listener = vi.fn();
     window.addEventListener(DEMO_SHOW_LATEST_SEND_EVENT, listener);

@@ -116,10 +116,22 @@ export default function AppLayout({ children }: AppLayoutProps) {
   // as a prompt to the prospect watching. A click-opened bell still focuses as usual.
   const inDemoOrg = isDemoOrg(currentOrg);
   const notifOpenedByDemo = useRef(false);
+  // Mirrors notifOpen for the window listener (which can't see fresh state). Every open and
+  // close goes through changeNotifOpen, so a close by any path also clears the demo flag:
+  // a stale flag would make the next click-open skip its auto-focus.
+  const notifOpenRef = useRef(false);
+  const changeNotifOpen = (next: boolean) => {
+    notifOpenRef.current = next;
+    if (!next) notifOpenedByDemo.current = false;
+    setNotifOpen(next);
+  };
   useEffect(() => {
     if (!inDemoOrg) return;
     const open = () => {
+      // Already open: no auto-focus event will fire to consume the flag, so don't set it.
+      if (notifOpenRef.current) return;
       notifOpenedByDemo.current = true;
+      notifOpenRef.current = true;
       setNotifOpen(true);
     };
     window.addEventListener(DEMO_OPEN_NOTIFICATIONS_EVENT, open);
@@ -444,10 +456,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
             {/* Notification bell — wired to NotificationsList popover */}
             <Popover
               open={notifOpen}
-              onOpenChange={(next) => {
-                if (!next) notifOpenedByDemo.current = false;
-                setNotifOpen(next);
-              }}
+              onOpenChange={changeNotifOpen}
             >
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -472,7 +481,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
                   e.preventDefault();
                 }}
               >
-                <NotificationsList onNavigate={() => setNotifOpen(false)} />
+                <NotificationsList onNavigate={() => changeNotifOpen(false)} />
               </PopoverContent>
             </Popover>
           </div>

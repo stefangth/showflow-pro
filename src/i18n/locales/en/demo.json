@@ -5,7 +5,7 @@
     "needsPrior": "Run \"{{prior}}\" first, then {{cue}}.",
     "issued": "Sent {{orderNo}} to {{name}}.",
     "issuedFallback": "{{HireOrder}} sent.",
-    "showEmail": "Show the email"
+    "openEmail": "Open the email"
   },
   "stale": {
     "message": "Demo dates start {{date}}. Reset to move them to today.",

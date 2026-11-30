@@ -20,7 +20,7 @@ import { CUE_PREREQ, cueLabel, sceneSay, sceneTitle, type CueId } from "@/lib/de
 import { DEMO_OPEN_NOTIFICATIONS_EVENT, DEMO_SHOW_LATEST_SEND_EVENT } from "@/lib/demo/events";
 import { cn } from "@/lib/utils";
 
-/** How long the "Sent ... Show the email" toast stays up (sonner's default is 4s). */
+/** How long the "Sent ... Open the email" toast stays up (sonner's default is 4s). */
 const ISSUE_TOAST_MS = 12_000;
 
 /** The docked "run of show" rail (design option 1a, right dock): the rep's teleprompter
@@ -118,7 +118,7 @@ export function RunOfShowRail() {
                 // A rep is mid-sentence when this lands: keep the action reachable.
                 duration: ISSUE_TOAST_MS,
                 action: {
-                  label: t("cue.showEmail"),
+                  label: t("cue.openEmail"),
                   onClick: () => window.dispatchEvent(new CustomEvent(DEMO_SHOW_LATEST_SEND_EVENT)),
                 },
               });

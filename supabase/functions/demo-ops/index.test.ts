@@ -503,7 +503,9 @@ Deno.test("demo-ops: cue issue_hire_order returns the order number and the artis
         // The linked-draft search (org + status) falls back here.
         { data: [{ id: "ho1", artist_id: "artist-1" }], error: null },
       ],
-      artists: { data: { name: "Mara Lindqvist" }, error: null },
+      // The fake returns the whole fixture whatever the select, so the email is here to
+      // make the no-email assertion below bite if the code ever leaks the artist row.
+      artists: { data: { name: "Mara Lindqvist", email: "mara@demo.invalid" }, error: null },
     },
     emailResult: { data: { issued: ["ho1"], failed: [] }, error: null },
   });
@@ -513,6 +515,7 @@ Deno.test("demo-ops: cue issue_hire_order returns the order number and the artis
   assertEquals(body.affected, 1);
   assertEquals(body.order_no, "HO-2026-0042");
   assertEquals(body.recipient_name, "Mara Lindqvist");
+  assertEquals(Object.keys(body).sort(), ["affected", "ok", "order_id", "order_no", "recipient_name"]);
   // The display name only: the artist's email address never rides along.
   assertEquals(Object.values(body).some((v) => typeof v === "string" && v.includes("@")), false);
 });

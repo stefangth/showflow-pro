@@ -5,7 +5,7 @@
     "needsPrior": "Führ erst \"{{prior}}\" aus, dann {{cue}}.",
     "issued": "{{orderNo}} an {{name}} geschickt.",
     "issuedFallback": "{{HireOrder}} verschickt.",
-    "showEmail": "Zeig die E-Mail"
+    "openEmail": "Öffne die E-Mail"
   },
   "stale": {
     "message": "Die Demo-Termine beginnen am {{date}}. Setz die Demo zurück, um sie auf heute zu verschieben.",
