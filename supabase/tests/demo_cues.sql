@@ -39,6 +39,15 @@ values ('5eedc0e0-0000-0000-0000-0000000000c0', 'Cue Co', 'cue-co', 'active', tr
 on conflict (id) do update set is_demo = true;
 select public.seed_demo_org('5eedc0e0-0000-0000-0000-0000000000c0', 'full', null);
 
+-- The full-season seed also stages a suggested offer for Lena Hoffmann (the
+-- linked artist). The artist_accepts_offer cue still selects the earliest
+-- suggested row by created_at, which ties inside one seed transaction, so drop
+-- Lena's offer here to keep the cue under test deterministic. The cue itself
+-- moves to demo_state.cue_targets in a later task.
+delete from public.bookings b using public.artists a
+ where a.id = b.artist_id and a.org_id = '5eedc0e0-0000-0000-0000-0000000000c0'
+   and a.name = 'Lena Hoffmann' and b.status = 'suggested';
+
 -- artist_accepts_offer: promotes the one seeded 'suggested' booking to
 -- soft_booked. Count of soft_booked must not decrease; suggested reaches 0.
 select lives_ok(
@@ -51,7 +60,7 @@ select is(
 );
 select is(
   (select count(*)::int from public.bookings where org_id = '5eedc0e0-0000-0000-0000-0000000000c0' and status = 'soft_booked'),
-  3, 'artist_accepts_offer: soft_booked count grows to 3 (2 holds + 1 promoted)'
+  4, 'artist_accepts_offer: soft_booked count grows to 4 (3 holds + 1 promoted)'
 );
 
 -- Idempotent: running again with nothing left 'suggested' is a no-op.
@@ -65,7 +74,7 @@ select is(
 );
 select is(
   (select count(*)::int from public.bookings where org_id = '5eedc0e0-0000-0000-0000-0000000000c0' and status = 'soft_booked'),
-  3, 'artist_accepts_offer idempotent: soft_booked count unchanged at 3'
+  4, 'artist_accepts_offer idempotent: soft_booked count unchanged at 4'
 );
 
 -- run_clock_to_1700: the two seeded holds (offer_expires_at = today 17:00,

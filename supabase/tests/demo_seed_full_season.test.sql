@@ -1,0 +1,207 @@
+begin;
+select plan(36);
+
+-- Fresh demo org + a real auth user as the actor (artists.user_id FKs auth.users).
+insert into auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+values ('22222222-2222-2222-2222-222222222222', 'authenticated', 'authenticated', 'seed-actor@demo.invalid', now(), '{"provider":"email"}', '{}', now(), now());
+
+insert into public.organizations (id, name, slug, status, is_demo)
+values ('5eedf011-0000-0000-0000-0000000000f0', 'Season Co', 'season-co', 'active', true);
+
+select public.seed_demo_org('5eedf011-0000-0000-0000-0000000000f0', 'full', '22222222-2222-2222-2222-222222222222');
+
+-- One-line fingerprint of everything the brief pins, so the wipe + re-seed run
+-- can be compared against the first seed in a single assertion.
+create function pg_temp.fingerprint(p_org uuid) returns text language sql as $$
+  select concat_ws('|',
+    (select count(*) from public.show_dates where org_id = p_org),
+    (select count(*) from public.show_dates where org_id = p_org and status = 'fully_filled'),
+    (select count(*) from public.show_dates where org_id = p_org and status = 'partially_filled'),
+    (select count(*) from public.show_dates where org_id = p_org and status = 'open'),
+    (select count(*) from public.show_cast_eligibility where org_id = p_org),
+    (select count(*) from public.cast_city_priority where org_id = p_org),
+    (select count(*) from public.bookings b join public.artists a on a.id = b.artist_id
+       where b.org_id = p_org and b.status = 'suggested' and a.name = 'Yasmin Aydın'),
+    (select count(*) from public.bookings where org_id = p_org and status = 'soft_booked'
+       and offer_expires_at = (current_date + time '17:00') at time zone 'Europe/Berlin'),
+    (select count(*) from public.artists where org_id = p_org and name = 'Lena Hoffmann' and user_id = '22222222-2222-2222-2222-222222222222'),
+    (select count(*) from public.notifications where org_id = p_org and type = 'demo_cue')
+  )
+$$;
+
+-- Fingerprint taken now, compared after the wipe + re-seed below.
+create temp table first_seed as
+select pg_temp.fingerprint('5eedf011-0000-0000-0000-0000000000f0') as fp;
+
+select is((select count(*)::int from public.show_dates where org_id = '5eedf011-0000-0000-0000-0000000000f0'),
+  24, '24 show_dates');
+select is((select count(*)::int from public.show_dates where org_id = '5eedf011-0000-0000-0000-0000000000f0' and status = 'fully_filled'),
+  16, '16 fully_filled');
+select is((select count(*)::int from public.show_dates where org_id = '5eedf011-0000-0000-0000-0000000000f0' and status = 'partially_filled'),
+  5, '5 partially_filled');
+select is((select count(*)::int from public.show_dates where org_id = '5eedf011-0000-0000-0000-0000000000f0' and status = 'open'),
+  3, '3 open');
+select is((select count(*)::int from public.shows where org_id = '5eedf011-0000-0000-0000-0000000000f0' and main_cast_slots = 3 and understudy_slots = 1),
+  6, 'every show has 3 main + 1 understudy slots');
+select is(
+  (select count(*)::int from public.show_dates where org_id = '5eedf011-0000-0000-0000-0000000000f0'
+    and date between current_date and current_date + 70),
+  24, 'all 24 dates fall in the next 70 days');
+
+-- Coverage: ladder + eligibility.
+select is(
+  (select count(*)::int from public.shows s cross join public.casts c
+    where s.org_id = '5eedf011-0000-0000-0000-0000000000f0' and c.org_id = s.org_id
+      and not exists (select 1 from public.show_cast_eligibility e where e.show_id = s.id and e.cast_id = c.id)),
+  0, 'every (show, cast) pair has an eligibility row');
+select is(
+  (select count(*)::int from public.show_dates d join public.casts c on c.org_id = d.org_id
+    where d.org_id = '5eedf011-0000-0000-0000-0000000000f0'
+      and not exists (select 1 from public.show_cast_eligibility e
+        where e.show_id = d.show_id and e.city_id = d.city_id and e.cast_id = c.id and e.priority = 1)),
+  0, 'every date (show, city) has a priority-1 eligibility row');
+select is(
+  (select count(*)::int from public.cities ci cross join public.casts c
+    where ci.org_id = '5eedf011-0000-0000-0000-0000000000f0' and c.org_id = ci.org_id
+      and not exists (select 1 from public.cast_city_priority p where p.cast_id = c.id and p.city_id = ci.id)),
+  0, 'every (cast, city) pair has a cast_city_priority row');
+
+-- Offer tiers: every non-full date has a tier-1 row.
+select is(
+  (select count(*)::int from public.show_dates d
+    where d.org_id = '5eedf011-0000-0000-0000-0000000000f0' and d.status <> 'fully_filled'
+      and not exists (select 1 from public.show_date_offer_tiers t where t.show_date_id = d.id and t.tier = 1)),
+  0, 'every non-full date has a tier 1 row');
+
+-- Cue staging.
+select is(
+  (select count(*)::int from public.bookings b join public.artists a on a.id = b.artist_id
+    where b.org_id = '5eedf011-0000-0000-0000-0000000000f0' and b.status = 'suggested' and a.name = 'Yasmin Aydın'),
+  1, 'exactly one suggested booking for Yasmin Aydın');
+select is(
+  (select count(*)::int from public.bookings b join public.show_dates d on d.id = b.show_date_id
+    join public.artists a on a.id = b.artist_id
+    where b.org_id = '5eedf011-0000-0000-0000-0000000000f0' and a.name = 'Yasmin Aydın' and b.status = 'suggested'
+      and d.date = current_date + 3 and b.offer_tier = 1
+      and b.offer_expires_at = (current_date + time '23:00') at time zone 'Europe/Berlin'),
+  1, 'Yasmin''s offer is on today+3, tier 1, expiring 23:00 Berlin');
+select is(
+  (select count(*)::int from public.bookings
+    where org_id = '5eedf011-0000-0000-0000-0000000000f0' and status = 'soft_booked'
+      and offer_expires_at = (current_date + time '17:00') at time zone 'Europe/Berlin'),
+  2, 'exactly 2 soft_booked holds expire today 17:00 Berlin');
+select is(
+  (select count(*)::int from public.bookings
+    where org_id = '5eedf011-0000-0000-0000-0000000000f0' and status = 'soft_booked'
+      and offer_expires_at is not null and offer_expires_at <= (current_date + interval '17 hours')),
+  2, 'those 2 are the only soft_booked rows the 17:00 cue can hit');
+select is(
+  (select array_agg(d.date - current_date order by d.date)
+     from public.bookings b join public.show_dates d on d.id = b.show_date_id
+    where b.org_id = '5eedf011-0000-0000-0000-0000000000f0' and b.status = 'soft_booked'
+      and b.offer_expires_at = (current_date + time '17:00') at time zone 'Europe/Berlin'),
+  array[9, 25], 'the holds sit on today+9 and today+25');
+
+-- today+12: 2 of 3 main confirmed, understudy confirmed.
+select is(
+  (select count(*)::int from public.bookings b join public.show_dates d on d.id = b.show_date_id
+    where d.org_id = '5eedf011-0000-0000-0000-0000000000f0' and d.date = current_date + 12
+      and b.status = 'confirmed' and not b.is_understudy),
+  2, 'today+12 has 2 confirmed main');
+select is(
+  (select count(*)::int from public.bookings b join public.show_dates d on d.id = b.show_date_id
+    where d.org_id = '5eedf011-0000-0000-0000-0000000000f0' and d.date = current_date + 12
+      and b.status = 'confirmed' and b.is_understudy),
+  1, 'today+12 has its understudy confirmed');
+
+-- cue_targets.
+select is(
+  (select (cue_targets->>'artist_accepts_offer')::uuid from public.demo_state where org_id = '5eedf011-0000-0000-0000-0000000000f0'),
+  (select b.id from public.bookings b join public.artists a on a.id = b.artist_id
+    where b.org_id = '5eedf011-0000-0000-0000-0000000000f0' and a.name = 'Yasmin Aydın' and b.status = 'suggested'),
+  'cue_targets.artist_accepts_offer is Yasmin''s suggested booking');
+select is(
+  (select b.status::text from public.bookings b
+    where b.id = (select (cue_targets->>'artist_accepts_offer')::uuid from public.demo_state where org_id = '5eedf011-0000-0000-0000-0000000000f0')),
+  'suggested', 'the accept target is still suggested');
+select is(
+  (select d.date - current_date from public.show_dates d
+    where d.id = (select (cue_targets->>'fill_date')::uuid from public.demo_state where org_id = '5eedf011-0000-0000-0000-0000000000f0')),
+  12, 'cue_targets.fill_date is the today+12 date');
+select is(
+  (select d.status::text from public.show_dates d
+    where d.id = (select (cue_targets->>'fill_date')::uuid from public.demo_state where org_id = '5eedf011-0000-0000-0000-0000000000f0')),
+  'partially_filled', 'the fill target is partially_filled');
+
+-- Lena: linked to the actor, one hold, one offer, one blocked date.
+select is(
+  (select user_id from public.artists where org_id = '5eedf011-0000-0000-0000-0000000000f0' and name = 'Lena Hoffmann'),
+  '22222222-2222-2222-2222-222222222222'::uuid, 'Lena Hoffmann is linked to the actor');
+select is(
+  (select count(*)::int from public.bookings b join public.artists a on a.id = b.artist_id
+    where a.org_id = '5eedf011-0000-0000-0000-0000000000f0' and a.name = 'Lena Hoffmann' and b.status = 'suggested'),
+  1, 'Lena holds one suggested offer');
+select is(
+  (select count(*)::int from public.bookings b join public.artists a on a.id = b.artist_id
+    where a.org_id = '5eedf011-0000-0000-0000-0000000000f0' and a.name = 'Lena Hoffmann' and b.status = 'soft_booked'),
+  1, 'Lena holds one soft_booked hold');
+select is(
+  (select count(*)::int from public.blocked_dates bd join public.artists a on a.id = bd.artist_id
+    where a.org_id = '5eedf011-0000-0000-0000-0000000000f0' and a.name = 'Lena Hoffmann' and bd.date > current_date),
+  1, 'Lena has one future blocked date');
+
+-- Notifications: none of the cue messages are seeded.
+select is(
+  (select count(*)::int from public.notifications where org_id = '5eedf011-0000-0000-0000-0000000000f0' and type = 'demo_cue'),
+  0, 'no demo_cue notifications seeded');
+select is(
+  (select count(*)::int from public.notifications where org_id = '5eedf011-0000-0000-0000-0000000000f0'
+    and (title in ('Angebot angenommen', 'Frist läuft ab', 'Frist laeuft ab', 'Vertrag bereit'))),
+  0, 'no seeded notification duplicates a cue message');
+
+-- demo_state + settings.
+select is(
+  (select seeded_on from public.demo_state where org_id = '5eedf011-0000-0000-0000-0000000000f0'),
+  current_date, 'demo_state.seeded_on = current_date');
+select is(
+  (select value->>'mode' from public.app_settings where org_id = '5eedf011-0000-0000-0000-0000000000f0' and key = 'hire_order_countersign'),
+  'manual', 'seed writes the countersign setting row');
+
+-- Wipe, then seed again: everything above must still hold.
+select public.wipe_demo_org('5eedf011-0000-0000-0000-0000000000f0');
+select public.seed_demo_org('5eedf011-0000-0000-0000-0000000000f0', 'full', '22222222-2222-2222-2222-222222222222');
+select is(pg_temp.fingerprint('5eedf011-0000-0000-0000-0000000000f0'), (select fp from first_seed),
+  'wipe then re-seed reproduces the same season');
+select is(
+  (select (cue_targets->>'fill_date')::uuid is not null and (cue_targets->>'artist_accepts_offer')::uuid is not null
+     from public.demo_state where org_id = '5eedf011-0000-0000-0000-0000000000f0'),
+  true, 'cue_targets are rewritten after a re-seed');
+
+-- Small volume still stages every cue target.
+insert into public.organizations (id, name, slug, status, is_demo)
+values ('5eedf011-0000-0000-0000-0000000000f1', 'Season Small', 'season-small', 'active', true);
+select public.seed_demo_org('5eedf011-0000-0000-0000-0000000000f1', 'small', null);
+select is(
+  (select count(*) filter (where status = 'partially_filled')::text || '/' || count(*) filter (where status = 'open')::text
+     || '/' || count(*)::text
+     from public.show_dates where org_id = '5eedf011-0000-0000-0000-0000000000f1'),
+  '5/3/12', 'small volume: 12 dates, 5 partial, 3 open');
+select is(
+  (select count(*)::int from public.bookings
+    where org_id = '5eedf011-0000-0000-0000-0000000000f1' and status = 'soft_booked'
+      and offer_expires_at = (current_date + time '17:00') at time zone 'Europe/Berlin'),
+  2, 'small volume: 2 holds expire today 17:00 Berlin');
+
+select is(
+  (select tgenabled::text from pg_trigger where tgname = 'dispatch_hire_order_drafts' and tgrelid = 'public.show_dates'::regclass),
+  'O', 'the hire-order draft trigger is re-enabled after seeding');
+
+select ok(
+  has_function_privilege('service_role', 'public.seed_demo_org(uuid,text,uuid)', 'execute'),
+  'service_role can execute seed_demo_org');
+select ok(
+  not has_function_privilege('authenticated', 'public.seed_demo_org(uuid,text,uuid)', 'execute'),
+  'authenticated cannot execute seed_demo_org');
+
+select * from finish();
+rollback;
