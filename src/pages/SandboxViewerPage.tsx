@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Token } from "@/components/ui/token";
 import type { Tone } from "@/components/ui/tones";
+import { HIRE_ORDER_STATUS_TONE } from "@/components/hireOrders/HireOrderStatusBadge";
 import { bookingStatusDisplayLabel } from "@/lib/bookings";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -61,15 +62,6 @@ const BOOKING_STATUS_TONE: Record<string, Tone> = {
   soft_booked: "waiting",
   suggested: "accent",
   cancelled: "neutral",
-};
-
-/** Hire order status to tone, mirroring HireOrderStatusBadge. Labels reuse its hireOrdersPages keys. */
-const ORDER_STATUS_TONE: Record<string, Tone> = {
-  draft: "neutral",
-  ready: "accent",
-  issued: "waiting",
-  countersigned: "confirmed",
-  void: "neutral",
 };
 
 function TopBar() {
@@ -244,8 +236,8 @@ export default function SandboxViewerPage() {
                     <div key={`${order.orderNo}-${i}`} className="flex items-center gap-2 text-sm">
                       <Token>{order.orderNo}</Token>
                       {order.showLabel && <span>{order.showLabel}</span>}
-                      <StatusPill tone={ORDER_STATUS_TONE[order.status] ?? "neutral"}>
-                        {ORDER_STATUS_TONE[order.status]
+                      <StatusPill tone={HIRE_ORDER_STATUS_TONE[order.status] ?? "neutral"}>
+                        {HIRE_ORDER_STATUS_TONE[order.status]
                           ? tOrders(`statusBadge.${order.status}` as "statusBadge.draft")
                           : bookingStatusDisplayLabel(order.status)}
                       </StatusPill>

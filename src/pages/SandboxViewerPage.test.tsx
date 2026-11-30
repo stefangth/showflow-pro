@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { screen, waitFor } from "@testing-library/react";
 import i18n from "@/i18n";
+import { STORAGE_KEY } from "@/i18n/config";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import SandboxViewerPage from "./SandboxViewerPage";
 import type { SandboxSnapshot } from "@/data/demo";
@@ -56,6 +57,7 @@ const renderAt = (token: string) =>
   );
 
 afterEach(async () => {
+  window.localStorage.removeItem(STORAGE_KEY);
   await i18n.changeLanguage("en");
 });
 
@@ -126,6 +128,9 @@ describe("SandboxViewerPage", () => {
   });
 
   it("renders every status label in English under a German browser", async () => {
+    // Store the preference first: LanguageProvider resets the runtime to the detected
+    // language on mount, so changeLanguage alone would be flipped back to English.
+    window.localStorage.setItem(STORAGE_KEY, "de");
     await i18n.changeLanguage("de");
     fetchSandboxSnapshotMock.mockResolvedValue({ ok: true, snapshot: RAW_SNAPSHOT });
     renderAt("tok-de");
