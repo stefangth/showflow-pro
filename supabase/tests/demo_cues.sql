@@ -1,5 +1,5 @@
 begin;
-select plan(29);
+select plan(30);
 
 -- Scene + sim-clock columns (Phase 2) exist on demo_state.
 select has_column('public', 'demo_state', 'sim_now', 'demo_state.sim_now exists');
@@ -12,7 +12,7 @@ select has_column('public', 'demo_state', 'script_id', 'demo_state.script_id exi
 -- pgTAP itself runs as postgres (superuser, bypasses grants), so only an
 -- explicit has_function_privilege check catches a missing grant.
 select ok(
-  has_function_privilege('service_role', 'public.run_demo_cue(uuid,text,uuid)', 'EXECUTE'),
+  has_function_privilege('service_role', 'public.run_demo_cue(uuid,text,uuid,text)', 'EXECUTE'),
   'service_role can execute run_demo_cue'
 );
 select ok(
@@ -39,38 +39,38 @@ values ('5eedc0e0-0000-0000-0000-0000000000c0', 'Cue Co', 'cue-co', 'active', tr
 on conflict (id) do update set is_demo = true;
 select public.seed_demo_org('5eedc0e0-0000-0000-0000-0000000000c0', 'full', null);
 
--- The full-season seed also stages a suggested offer for Lena Hoffmann (the
--- linked artist). The artist_accepts_offer cue still selects the earliest
--- suggested row by created_at, which ties inside one seed transaction, so drop
--- Lena's offer here to keep the cue under test deterministic. The cue itself
--- moves to demo_state.cue_targets in a later task.
-delete from public.bookings b using public.artists a
- where a.id = b.artist_id and a.org_id = '5eedc0e0-0000-0000-0000-0000000000c0'
-   and a.name = 'Lena Hoffmann' and b.status = 'suggested';
-
--- artist_accepts_offer: promotes the one seeded 'suggested' booking to
--- soft_booked. Count of soft_booked must not decrease; suggested reaches 0.
+-- artist_accepts_offer: promotes the staged target (Yasmin's offer, from
+-- demo_state.cue_targets) to soft_booked. Lena's suggested offer is NOT the
+-- target, so it must stay suggested, even on a second click.
 select lives_ok(
   $$ select public.run_demo_cue('5eedc0e0-0000-0000-0000-0000000000c0', 'artist_accepts_offer', null) $$,
   'artist_accepts_offer runs'
 );
 select is(
-  (select count(*)::int from public.bookings where org_id = '5eedc0e0-0000-0000-0000-0000000000c0' and status = 'suggested'),
-  0, 'artist_accepts_offer: no suggested bookings remain'
+  (select b.status::text from public.bookings b
+    where b.id = (select (cue_targets->>'artist_accepts_offer')::uuid from public.demo_state where org_id = '5eedc0e0-0000-0000-0000-0000000000c0')),
+  'soft_booked', 'artist_accepts_offer: the targeted booking (Yasmin) is soft_booked'
+);
+select is(
+  (select count(*)::int from public.bookings b join public.artists a on a.id = b.artist_id
+    where b.org_id = '5eedc0e0-0000-0000-0000-0000000000c0' and a.name = 'Lena Hoffmann' and b.status = 'suggested'),
+  1, 'artist_accepts_offer: Lena''s suggested offer is untouched'
 );
 select is(
   (select count(*)::int from public.bookings where org_id = '5eedc0e0-0000-0000-0000-0000000000c0' and status = 'soft_booked'),
   4, 'artist_accepts_offer: soft_booked count grows to 4 (3 holds + 1 promoted)'
 );
 
--- Idempotent: running again with nothing left 'suggested' is a no-op.
+-- Idempotent: the target is no longer suggested, so a second click changes
+-- nothing and does NOT fall through to Lena's offer.
 select lives_ok(
   $$ select public.run_demo_cue('5eedc0e0-0000-0000-0000-0000000000c0', 'artist_accepts_offer', null) $$,
   'artist_accepts_offer idempotent'
 );
 select is(
-  (select count(*)::int from public.bookings where org_id = '5eedc0e0-0000-0000-0000-0000000000c0' and status = 'suggested'),
-  0, 'artist_accepts_offer idempotent: still no suggested bookings'
+  (select count(*)::int from public.bookings b join public.artists a on a.id = b.artist_id
+    where b.org_id = '5eedc0e0-0000-0000-0000-0000000000c0' and a.name = 'Lena Hoffmann' and b.status = 'suggested'),
+  1, 'artist_accepts_offer idempotent: Lena''s offer is still suggested'
 );
 select is(
   (select count(*)::int from public.bookings where org_id = '5eedc0e0-0000-0000-0000-0000000000c0' and status = 'soft_booked'),
@@ -138,13 +138,8 @@ select is(
 -- this fires does an ASYNC net.http_post -- we do not assert a draft hire
 -- order here, only the synchronous show_dates status transition.)
 create temp table cue_fill_target as
-select d.id from public.show_dates d
-where d.org_id = '5eedc0e0-0000-0000-0000-0000000000c0' and d.status = 'partially_filled'
-  and exists (
-    select 1 from public.bookings b
-    where b.show_date_id = d.id and b.status = 'confirmed' and b.is_understudy = false
-  )
-order by d.date limit 1;
+select (cue_targets->>'fill_date')::uuid as id from public.demo_state
+where org_id = '5eedc0e0-0000-0000-0000-0000000000c0';
 
 select lives_ok(
   $$ select public.run_demo_cue('5eedc0e0-0000-0000-0000-0000000000c0', 'fill_date', null) $$,
