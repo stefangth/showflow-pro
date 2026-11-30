@@ -46,8 +46,8 @@ export const SEASON_HANDOVER: Scene[] = [
     route: ROUTES.DASHBOARD,
     persona: 'admin',
     say: {
-      en: 'This is your morning. A couple of things need you. Everything else Autopilot already handled overnight, and here is the list.',
-      de: 'Das ist dein Morgen. Ein paar Dinge brauchen dich. Alles andere hat Autopilot über Nacht schon erledigt, und hier ist die Liste.',
+      en: 'This is your morning. Some things need you. Autopilot already handled the rest, and here is the list.',
+      de: 'Das ist dein Morgen. Manche Dinge brauchen dich. Den Rest hat Autopilot schon erledigt, und hier ist die Liste.',
     },
     cues: [],
     estMin: 2,
@@ -58,8 +58,8 @@ export const SEASON_HANDOVER: Scene[] = [
     route: ROUTES.BOOKINGS,
     persona: 'producer',
     say: {
-      en: 'This is the dates board. What needs you comes first, and every date shows how full it is. Open any date to see who is asked next.',
-      de: 'Das ist das Terminboard. Was dich braucht, steht oben, und jeder Termin zeigt, wie voll er ist. Öffne irgendeinen Termin und sieh, wer als Nächstes gefragt wird.',
+      en: 'This is the dates board. What needs you comes first, and each date that needs you shows how full it is. Open any date to see who is asked next.',
+      de: 'Das ist das Terminboard. Was dich braucht, steht oben, und jeder Termin, der dich braucht, zeigt, wie voll er ist. Öffne irgendeinen Termin und sieh, wer als Nächstes gefragt wird.',
     },
     cues: [],
     estMin: 3,
@@ -70,8 +70,8 @@ export const SEASON_HANDOVER: Scene[] = [
     route: ROUTES.DASHBOARD,
     persona: 'producer',
     say: {
-      en: 'Yasmin was asked last night. Watch her say yes. Then two holds run out at 17:00. Nobody chases them, the dates come straight back to you. And your team already got told.',
-      de: 'Yasmin wurde gestern Abend gefragt. Schau zu, wie sie zusagt. Dann laufen zwei Vormerkungen um 17:00 Uhr ab. Niemand jagt ihnen hinterher, die Termine kommen direkt zu dir zurück. Und dein Team wurde schon informiert.',
+      en: 'Yasmin was asked last night. Watch her say yes. Then two holds run out at 17:00. Nobody chases them, the dates come straight back to you. And the notifications land in your bell.',
+      de: 'Yasmin wurde gestern Abend gefragt. Schau zu, wie sie zusagt. Dann laufen zwei Vormerkungen um 17:00 Uhr ab. Niemand jagt ihnen hinterher, die Termine kommen direkt zu dir zurück. Und die Benachrichtigungen landen in deiner Glocke.',
     },
     cues: ['artist_accepts_offer', 'run_clock_to_1700', 'drop_notifications'],
     estMin: 4,
@@ -82,8 +82,8 @@ export const SEASON_HANDOVER: Scene[] = [
     route: ROUTES.AVAILABILITY,
     persona: 'artist',
     say: {
-      en: "Now the artist's side: what a hold, an offer and a blocked date look like from there.",
-      de: 'Jetzt die Seite der Artists: wie eine Vormerkung, ein Angebot und ein gesperrter Termin von dort aussehen.',
+      en: "Now the artist's side: what Said yes, Ask and Not free look like from there.",
+      de: 'Jetzt die Seite der Artists: wie Zugesagt, Anfrage und Nicht frei von dort aussehen.',
     },
     cues: [],
     estMin: 3,
