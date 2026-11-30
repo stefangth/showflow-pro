@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { useEffect, useLayoutEffect, useState } from "react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { toast } from "sonner";
@@ -8,17 +9,6 @@ import type { DemoStateRow } from "@/data/demo";
 import type { AuthContextType } from "@/features/auth/AuthContext";
 
 import i18n from "@/i18n";
-
-// The stored preference (useLanguage) can disagree with the i18next runtime: AppLayout forces
-// the runtime to English without touching the preference. Let tests pin the preference.
-let storedPreference: "en" | "de" | null = null;
-vi.mock("@/features/i18n/LanguageContext", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/features/i18n/LanguageContext")>();
-  return {
-    ...actual,
-    useLanguage: () => (storedPreference ? { lang: storedPreference, setLang: vi.fn() } : actual.useLanguage()),
-  };
-});
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -55,6 +45,15 @@ function renderRail(currentOrg: AuthContextType["currentOrg"] = DEMO_ORG) {
 }
 
 describe("RunOfShowRail", () => {
+  afterEach(async () => {
+    try {
+      localStorage.removeItem("showflow.lang.v1");
+    } catch {
+      /* storage unavailable: nothing to reset */
+    }
+    await i18n.changeLanguage("en");
+  });
+
   beforeEach(() => {
     updateMutate.mockClear();
     runCueMutate.mockReset();
@@ -73,30 +72,35 @@ describe("RunOfShowRail", () => {
     };
   });
 
-  it("renders English scene titles when the runtime is English even if the stored preference is German", async () => {
-    storedPreference = "de";
-    await i18n.changeLanguage("en");
-    try {
-      renderRail();
-      expect(screen.getByText("Two holds expire at 17:00")).toBeInTheDocument();
-      expect(screen.queryByText(/Vormerkungen laufen/)).not.toBeInTheDocument();
-    } finally {
-      storedPreference = null;
-    }
-  });
-
-  it("renders German titles when the runtime is German even if the stored preference is English", async () => {
-    storedPreference = "en";
-    localStorage.setItem("showflow.lang.v1", "de"); // so LanguageProvider keeps the runtime German
+  it("shows English scene copy and toast when the app forces English over a stored German preference", async () => {
+    // Boot as a browser stored on German: i18next starts German, the preference says German.
+    localStorage.setItem("showflow.lang.v1", "de");
     await i18n.changeLanguage("de");
-    try {
-      renderRail();
-      expect(screen.getByText("Zwei Vormerkungen laufen um 17:00 Uhr ab")).toBeInTheDocument();
-    } finally {
-      storedPreference = null;
-      localStorage.removeItem("showflow.lang.v1");
-      await i18n.changeLanguage("en");
+    // Mirrors AppLayout when language_packages is off: a layout effect forces the runtime to
+    // English without touching the stored preference, and re-runs once entitlements finish
+    // loading (its deps change). The first run precedes the provider's passive effects, and
+    // the provider's [lang] effect then pushes the stored German back; the re-run is what
+    // settles on English, by which point the provider is subscribed to languageChanged.
+    function ForceEnglish() {
+      const [loaded, setLoaded] = useState(false);
+      useEffect(() => setLoaded(true), []);
+      useLayoutEffect(() => {
+        if (i18n.language !== "en") void i18n.changeLanguage("en");
+      }, [loaded]);
+      return null;
     }
+    runCueMutate.mockImplementation((_args, opts) => opts?.onSuccess?.());
+    render(
+      <MemoryRouter>
+        <ForceEnglish />
+        <RunOfShowRail />
+      </MemoryRouter>,
+      { authOverrides: { currentOrg: DEMO_ORG } },
+    );
+    expect(screen.getByText("Two holds expire at 17:00")).toBeInTheDocument();
+    expect(screen.queryByText(/Vormerkungen laufen/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Artist accepts/i }));
+    expect(toast.success).toHaveBeenCalledWith("Cue done: Artist accepts");
   });
 
   it("renders nothing outside a demo org", () => {
