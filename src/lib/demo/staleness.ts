@@ -1,8 +1,10 @@
 import { berlinDateKey } from "@/lib/dates";
 
-/** Demo dates are seeded relative to the seed day. Past this many whole days
- *  the board starts to look empty, so the demo bar tells the rep to reset. */
-export const DEMO_STALE_AFTER_DAYS = 2;
+/** Demo dates are seeded relative to the seed day, and the story only holds on
+ *  that day: the seeded offers start flagging "expires soon" that evening and
+ *  expire on day 2. So any seed older than today is stale, and the demo bar tells
+ *  the rep to reset. */
+export const DEMO_STALE_AFTER_DAYS = 0;
 
 const dayNumber = (key: string): number => {
   const [y, m, d] = key.split("-").map(Number);

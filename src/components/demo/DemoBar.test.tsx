@@ -160,8 +160,15 @@ describe('DemoBar', () => {
     expect(alert).toHaveTextContent('Demo dates start 27/11/2026. Reset to move them to today.');
   });
 
-  it('does not show the stale warning when the seed is recent', () => {
+  it('shows the stale warning when the seed is from yesterday', () => {
     demoStateData = { current_scene_id: null, sim_now: null, seeded_on: '2026-11-29' };
+    render(<DemoBar />, { authOverrides: { currentOrg: DEMO_ORG } });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Demo dates start 29/11/2026.');
+  });
+
+  it('does not show the stale warning on the seed day', () => {
+    demoStateData = { current_scene_id: null, sim_now: null, seeded_on: '2026-11-30' };
     render(<DemoBar />, { authOverrides: { currentOrg: DEMO_ORG } });
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

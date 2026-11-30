@@ -20,7 +20,13 @@ describe("demoStaleDays", () => {
     expect(demoStaleDays("2026-12-05", today)).toBe(0);
   });
 
-  it("warns after two days", () => {
-    expect(DEMO_STALE_AFTER_DAYS).toBe(2);
+  it("warns when the seed is from yesterday", () => {
+    // The story only holds on the seed day: seeded offers flag "expires soon" that
+    // evening and expire on day 2, so any seed older than today is stale.
+    expect(demoStaleDays("2026-11-29", today) > DEMO_STALE_AFTER_DAYS).toBe(true);
+  });
+
+  it("does not warn on the seed day", () => {
+    expect(demoStaleDays("2026-11-30", today) > DEMO_STALE_AFTER_DAYS).toBe(false);
   });
 });
