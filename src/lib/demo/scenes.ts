@@ -82,8 +82,8 @@ export const SEASON_HANDOVER: Scene[] = [
     route: ROUTES.AVAILABILITY,
     persona: 'artist',
     say: {
-      en: "Now the artist's side: what Said yes, Ask and Not free look like from there.",
-      de: 'Jetzt die Seite der Artists: wie Zugesagt, Anfrage und Nicht frei von dort aussehen.',
+      en: "Now the artist's side. This is what they see: the dates they said yes to, new asks, and the days they marked not free.",
+      de: 'Jetzt die Seite der Artists. Das sehen sie: die Termine, zu denen sie zugesagt haben, neue Anfragen und die Tage, an denen sie nicht frei sind.',
     },
     cues: [],
     estMin: 3,
