@@ -377,12 +377,12 @@ describe("computeToday: feed and pass-through counts", () => {
       {
         id: "f1", kind: "ask", count: 1, names: "", show: "Hamlet, Abend", date: "20 Jul",
         at: "07:02", actedAt: "2026-07-15T06:00:00Z", emailedAt: "2026-07-15T06:01:00Z", bookingIds: [],
-        allConfirmed: false, waitingCount: 0,
+        allConfirmed: false, waitingCount: 0, latestAt: "2026-07-15T06:00:00Z",
       },
       {
         id: "f2", kind: "book", count: 1, names: "Ben O.", show: "Faust", date: "21 Jul",
         at: "07:05", actedAt: "2026-07-15T06:00:00Z", emailedAt: null, bookingIds: ["b1"],
-        allConfirmed: true, waitingCount: 0,
+        allConfirmed: true, waitingCount: 0, latestAt: "2026-07-15T06:00:00Z",
       },
     ];
     const model = computeToday(
@@ -460,5 +460,61 @@ describe("computeToday: lapsed holds", () => {
       NOW,
     );
     expect(model.items[0]).toMatchObject({ kind: "at_risk", lapsedHolds: null });
+  });
+});
+
+// A row that arrives while the board is open must land where it is seen: the
+// at-risk cards already sit above the feed, so a new row at the bottom of it
+// is below the fold and its arrival highlight finishes unseen.
+describe("computeToday: feed order", () => {
+  function row(id: string, kind: FeedInput["kind"], actedAt: string, latestAt: string): FeedInput {
+    return {
+      id, kind, count: 1, names: "", show: "Hamlet", date: "20 Jul", at: "07:00",
+      actedAt, latestAt, emailedAt: null, bookingIds: [], allConfirmed: false, waitingCount: 0,
+    };
+  }
+
+  it("orders the feed newest first, by each row's latest member", () => {
+    const model = computeToday(
+      buildInput({
+        feed: [
+          // grouped ask: earliest 06:00, but its latest member is 09:00
+          row("ask:d1:1", "ask", "2026-07-15T06:00:00Z", "2026-07-15T09:00:00Z"),
+          row("ask:d2:1", "ask", "2026-07-15T07:00:00Z", "2026-07-15T07:00:00Z"),
+          row("draft:d3", "draft", "2026-07-15T08:00:00Z", "2026-07-15T08:00:00Z"),
+          // the newest thing that happened is a book row, pushed last by the data layer
+          row("book:d4", "book", "2026-07-15T09:30:00Z", "2026-07-15T09:30:00Z"),
+          row("notify:d5", "notify", "2026-07-15T05:00:00Z", "2026-07-15T05:00:00Z"),
+        ],
+      }),
+      NOW,
+    );
+    expect(model.feed.map((r) => r.id)).toEqual(["book:d4", "ask:d1:1", "draft:d3", "ask:d2:1", "notify:d5"]);
+  });
+
+  it("keeps the incoming order for rows with the same latest time", () => {
+    const model = computeToday(
+      buildInput({
+        feed: [
+          row("a", "ask", "2026-07-15T06:00:00Z", "2026-07-15T06:00:00Z"),
+          row("b", "book", "2026-07-15T06:00:00Z", "2026-07-15T06:00:00Z"),
+        ],
+      }),
+      NOW,
+    );
+    expect(model.feed.map((r) => r.id)).toEqual(["a", "b"]);
+  });
+
+  // The undo window reasons about the EARLIEST member (`actedAt`), so sorting by
+  // the latest one must not move it.
+  it("still reads the undo window off the earliest member", () => {
+    const model = computeToday(
+      buildInput({
+        feed: [row("ask:d1:1", "ask", "2026-07-14T20:00:00Z", "2026-07-15T06:00:00Z")],
+      }),
+      new Date("2026-07-15T08:00:00Z"),
+    );
+    // acted 22:00 Berlin, after the 19:00 digest: undo until the next one
+    expect(model.feed[0].affordance).toBe("undo");
   });
 });

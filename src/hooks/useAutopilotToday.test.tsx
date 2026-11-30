@@ -40,6 +40,7 @@ function bookRow(id: string, count: number, waitingCount = count): FeedInput {
     date: "3 Sep",
     at: "Mon 07:02",
     actedAt: "2026-08-17T05:02:00Z",
+    latestAt: "2026-08-17T05:02:00Z",
     emailedAt: null,
     bookingIds: [id],
     allConfirmed: waitingCount === 0,

@@ -379,7 +379,7 @@ describe("fetchAutopilotFeed", () => {
     expect(ask).toMatchObject({
       id: "ask:d1:1", kind: "ask",
       count: 2, show: "Hamlet, Abend", date: "20 Jul",
-      actedAt: "2026-07-14T07:00:00Z", emailedAt: null,
+      actedAt: "2026-07-14T07:00:00Z", latestAt: "2026-07-14T07:02:00Z", emailedAt: null,
       // finding 1: undo must withdraw exactly these two suggested bookings,
       // never a whole-tier close-offer-tier sweep.
       bookingIds: ["off1", "off2"],

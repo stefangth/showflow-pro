@@ -179,6 +179,14 @@ export interface FeedInput extends FeedRowDetail {
   kind: FeedKind;
   at: string;
   actedAt: string; // ISO
+  /** ISO instant of the row's MOST RECENT member: the feed's sort key, newest
+   *  first. A grouped row (several asks or acceptances on one date) keeps
+   *  `actedAt` as its EARLIEST member, because the undo window
+   *  (`feedAffordance`) has to hold for every action in the group, and the
+   *  earliest one is the first to be carried by a digest. Sorting on that
+   *  would sink a group that just grew below older single rows, so recency
+   *  gets its own field. Equals `actedAt` for a single-member row. */
+  latestAt: string;
   emailedAt: string | null; // ISO, or null while the carrying email is unsent
   /** The specific booking ids this row describes — see `FeedRow.bookingIds`. */
   bookingIds: string[];
@@ -374,7 +382,11 @@ export function computeToday(input: TodayInput, now: Date): TodayModel {
 
   const items: TodayItem[] = [...atRiskItems, ...cancelledItems].sort((a, b) => a.date.localeCompare(b.date));
 
-  const feed: FeedRow[] = input.feed.map((row) => ({
+  // Newest first, so a row that arrives while the board is open lands at the
+  // top of the feed, in view, rather than under every older row of another
+  // kind. Array.prototype.sort is stable, so equal times keep incoming order.
+  const ordered = [...input.feed].sort((a, b) => Date.parse(b.latestAt) - Date.parse(a.latestAt));
+  const feed: FeedRow[] = ordered.map((row) => ({
     id: row.id,
     kind: row.kind,
     count: row.count,

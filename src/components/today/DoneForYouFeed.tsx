@@ -90,7 +90,9 @@ export function DoneForYouFeed({
             >
               <Icon className="h-[11px] w-[11px]" />
             </span>
-            <p className="m-0 flex-1 text-control leading-[19px]">
+            {/* A div, not a p: the pill (a Badge) renders a div, which may not
+                sit inside a paragraph. */}
+            <div className="m-0 flex-1 text-control leading-[19px]">
               {feedRowText(t, row, { producerConfirmation, canBook })}
               {/* Inline at the end of the sentence rather than its own flex
                   column, so on a narrow screen it wraps under the text instead
@@ -100,7 +102,7 @@ export function DoneForYouFeed({
                   <StatusPill tone="accent">{t("feed.justNow")}</StatusPill>
                 </span>
               )}
-            </p>
+            </div>
             <span className="shrink-0 text-caption tabular-nums text-[var(--text-faint)]">{row.at}</span>
             <button
               type="button"

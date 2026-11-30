@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@/test/renderWithProviders";
 import { AtRiskDateCard } from "./AtRiskDateCard";
+import { TONES } from "@/components/ui/tones";
 import type { AtRiskDate } from "@/lib/autopilot/today";
 
 function anAtRisk(overrides: Partial<AtRiskDate> = {}): AtRiskDate {
@@ -112,7 +113,7 @@ describe("AtRiskDateCard: lapsed holds", () => {
       />,
     );
     const line = screen.getByText("Hold lapsed at 17:00. Anna K. and Ben O. did not confirm.");
-    expect(line.closest("p")?.className).toContain("text-[var(--red-600)]");
+    expect(line.closest("p")?.className).toContain(TONES.risk.fg);
   });
 
   it("shows no lapsed line when nothing lapsed", () => {
