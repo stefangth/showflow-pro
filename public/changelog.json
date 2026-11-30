@@ -1,5 +1,39 @@
 [
   {
+    "version": "1.19.0",
+    "date": "2026-12-01",
+    "dateLabel": "December 1, 2026",
+    "title": "Today shows what just happened",
+    "changes": {
+      "new": [
+        {
+          "title": "See which offers ran out",
+          "description": "When an artist does not answer an offer in time, the date's card on Today now says so, with the time the offer lapsed and who did not answer."
+        }
+      ],
+      "improved": [
+        {
+          "title": "Newest first on Today",
+          "description": "The Done for you list now puts the latest activity at the top, so what just happened is the first thing you see."
+        },
+        {
+          "title": "New things stand out",
+          "description": "Fresh rows and dates on Today slide in with a short highlight and a Just now label."
+        },
+        {
+          "title": "Easier to read labels in dark mode",
+          "description": "Highlighted labels, such as a contract that is ready to send, now have enough contrast in dark mode."
+        }
+      ],
+      "fixed": [
+        {
+          "title": "Booked artists no longer ask to be booked",
+          "description": "With producer confirmation on, Today could still say an artist was waiting for you after you had booked them. It now says they are booked, and the count of people waiting on you only includes those still waiting."
+        }
+      ]
+    }
+  },
+  {
     "version": "1.18.0",
     "date": "2026-09-15",
     "dateLabel": "September 15, 2026",
