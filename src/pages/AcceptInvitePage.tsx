@@ -391,7 +391,9 @@ export default function AcceptInvitePage() {
     acceptInvitation(supabase, token)
       .then(async ({ orgId, artistLinked }) => {
         await refreshOrgs();
-        switchOrg(orgId);
+        // Await so the joined org is active before `joined` renders; a false result means the
+        // org never became selectable, which the catch below reports as the generic error.
+        if (!(await switchOrg(orgId))) throw new Error('org not selectable');
         clearInvitationToken(window.sessionStorage);
         setJoined({ orgId, artistLinked, userId: acceptingUserId });
       })

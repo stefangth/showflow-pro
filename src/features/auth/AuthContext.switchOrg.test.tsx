@@ -22,12 +22,14 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
+const fetchMemberships = vi.hoisted(() => vi.fn());
 vi.mock("@/data/orgs", () => ({
-  fetchMyMemberships: vi.fn(async () => [
+  fetchMyMemberships: fetchMemberships,
+}));
+fetchMemberships.mockImplementation(async () => [
     { org_id: "org-1", role: "admin", organizations: { id: "org-1", name: "Acme", slug: "acme", status: "active" } },
     { org_id: "org-2", role: "admin", organizations: { id: "org-2", name: "Beta", slug: "beta", status: "active" } },
-  ]),
-}));
+]);
 const platform = vi.hoisted(() => ({
   isSuperAdmin: false,
   allOrgs: [] as { id: string; name: string; slug: string; status: string }[],
@@ -95,5 +97,27 @@ describe("switchOrg", () => {
     await act(async () => { await ctx.switchOrg("org-3"); });
 
     expect(ctx.currentOrg?.id).toBe("org-3");
+  });
+
+  it("switchOrg returns false and keeps the current org when the id is still unknown after refresh", async () => {
+    await renderAuth();
+
+    let result: boolean | undefined;
+    await act(async () => { result = await ctx.switchOrg("org-9"); });
+
+    expect(result).toBe(false);
+    expect(ctx.currentOrg?.id).toBe("org-1");
+    expect(localStorage.getItem("showflow.currentOrg")).toBe("org-1");
+  });
+
+  it("switchOrg to a known org does not refetch identity", async () => {
+    await renderAuth();
+    const before = fetchMemberships.mock.calls.length;
+
+    let result: boolean | undefined;
+    await act(async () => { result = await ctx.switchOrg("org-2"); });
+
+    expect(result).toBe(true);
+    expect(fetchMemberships.mock.calls.length).toBe(before);
   });
 });

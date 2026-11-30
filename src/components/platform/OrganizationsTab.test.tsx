@@ -4,7 +4,8 @@ import { MemoryRouter } from "react-router-dom";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+const toastError = vi.fn();
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: (...a: unknown[]) => toastError(...a) } }));
 const switchOrgSpy = vi.fn();
 const navigateSpy = vi.fn();
 vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => ({ switchOrg: (...a: unknown[]) => switchOrgSpy(...a) }) }));
@@ -97,9 +98,9 @@ describe("OrganizationsTab module chips", () => {
     let finishSwitch: () => void = () => {};
     switchOrgSpy.mockReset();
     navigateSpy.mockReset();
-    switchOrgSpy.mockImplementation(() => new Promise<void>((res) => {
+    switchOrgSpy.mockImplementation(() => new Promise<boolean>((res) => {
       order.push("switch:start");
-      finishSwitch = () => { order.push("switch:done"); res(); };
+      finishSwitch = () => { order.push("switch:done"); res(true); };
     }));
     navigateSpy.mockImplementation(() => order.push("navigate"));
     fetchPlatformOrgStatsSpy.mockResolvedValue([ORG_STAT("o1", "Acme", "acme"), ORG_STAT("o2", "Beta", "beta")]);
@@ -115,5 +116,21 @@ describe("OrganizationsTab module chips", () => {
     finishSwitch();
     await waitFor(() => expect(navigateSpy).toHaveBeenCalled());
     expect(order).toEqual(["switch:start", "switch:done", "navigate"]);
+  });
+
+  it("Enter shows an error and stays put when the org cannot be opened", async () => {
+    switchOrgSpy.mockReset();
+    navigateSpy.mockReset();
+    toastError.mockReset();
+    switchOrgSpy.mockResolvedValue(false);
+    fetchPlatformOrgStatsSpy.mockResolvedValue([ORG_STAT("o2", "Beta", "beta")]);
+    fetchAllOrgEntitlementsSpy.mockResolvedValue([]);
+    wrap(<OrganizationsTab />);
+    await waitFor(() => expect(screen.getByText("Beta")).toBeInTheDocument());
+
+    fireEvent.click(within(screen.getByText("Beta").closest("tr")!).getByRole("button", { name: /enter/i }));
+
+    await waitFor(() => expect(toastError).toHaveBeenCalled());
+    expect(navigateSpy).not.toHaveBeenCalled();
   });
 });
