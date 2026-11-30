@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Token } from "@/components/ui/token";
 import type { Tone } from "@/components/ui/tones";
-import { HIRE_ORDER_STATUS_TONE } from "@/components/hireOrders/HireOrderStatusBadge";
+import { HIRE_ORDER_STATUS_TONE } from "@/components/hireOrders/hireOrderStatusTone";
 import { bookingStatusDisplayLabel } from "@/lib/bookings";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
