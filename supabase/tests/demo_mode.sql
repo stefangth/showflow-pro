@@ -25,9 +25,9 @@ select throws_ok(
 select ok(not has_function_privilege('anon', 'public.wipe_demo_org(uuid)', 'execute'), 'wipe_demo_org not executable by anon');
 select ok(not has_function_privilege('authenticated', 'public.wipe_demo_org(uuid)', 'execute'), 'wipe_demo_org not executable by authenticated');
 select ok(has_function_privilege('service_role', 'public.wipe_demo_org(uuid)', 'execute'), 'wipe_demo_org executable by service_role');
-select ok(not has_function_privilege('anon', 'public.seed_demo_org(uuid, text, uuid)', 'execute'), 'seed_demo_org not executable by anon');
-select ok(not has_function_privilege('authenticated', 'public.seed_demo_org(uuid, text, uuid)', 'execute'), 'seed_demo_org not executable by authenticated');
-select ok(has_function_privilege('service_role', 'public.seed_demo_org(uuid, text, uuid)', 'execute'), 'seed_demo_org executable by service_role');
+select ok(not has_function_privilege('anon', 'public.seed_demo_org(uuid, text, uuid, text)', 'execute'), 'seed_demo_org not executable by anon');
+select ok(not has_function_privilege('authenticated', 'public.seed_demo_org(uuid, text, uuid, text)', 'execute'), 'seed_demo_org not executable by authenticated');
+select ok(has_function_privilege('service_role', 'public.seed_demo_org(uuid, text, uuid, text)', 'execute'), 'seed_demo_org executable by service_role');
 
 -- Set up a demo org and seed it.
 insert into public.organizations (id, name, slug, status, is_demo)
@@ -51,7 +51,7 @@ select cmp_ok(
 select is(
   (select value->>'legal_name' from public.app_settings
      where org_id = '5eedde00-0000-0000-0000-0000000000d0' and key = 'hire_order_letterhead'),
-  'Rheinbühne Köln GmbH', 'seed sets a non-blank letterhead legal_name');
+  'Rheinbühne Hamburg GmbH', 'seed sets a non-blank letterhead legal_name');
 select cmp_ok(
   (select jsonb_array_length(value->'templates'->0->'clauses') from public.app_settings
      where org_id = '5eedde00-0000-0000-0000-0000000000d0' and key = 'hire_order_terms'),

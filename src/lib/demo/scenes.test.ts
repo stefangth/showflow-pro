@@ -60,7 +60,7 @@ describe('SEASON_HANDOVER', () => {
 
   it('say-lines name no seed entity the cues do not pin', () => {
     for (const s of SEASON_HANDOVER) {
-      for (const name of ['Anna', 'Faust', 'Der Sturm', 'Hamlet', 'Elisa', 'Marco']) {
+      for (const name of ['Anna', 'Faust', 'Macbeth', 'Hamlet', 'Elisa', 'Marco']) {
         expect(s.say.en).not.toContain(name);
         expect(s.say.de).not.toContain(name);
       }

@@ -67,13 +67,15 @@ async function invokeDemoOps(
  */
 export function resetDemoOrg(
   client: SupabaseClient<Database>,
-  args: { orgId: string; volume: "small" | "full"; resetState?: boolean },
+  args: { orgId: string; volume: "small" | "full"; resetState?: boolean; lang?: "en" | "de" },
 ) {
   return invokeDemoOps(client, {
     action: "reset",
     org_id: args.orgId,
     volume: args.volume,
     reset_state: args.resetState ?? false,
+    // The seed's few sentences (chat, terms, reasons) follow the presenter's language.
+    ...(args.lang ? { lang: args.lang } : {}),
   });
 }
 
@@ -96,7 +98,14 @@ export function wipeDemoOrg(client: SupabaseClient<Database>, args: { orgId: str
  */
 export async function createDemoOrg(
   client: SupabaseClient<Database>,
-  args: { name: string; slug: string; adminEmail: string; appOrigin: string; volume: "small" | "full" },
+  args: {
+    name: string;
+    slug: string;
+    adminEmail: string;
+    appOrigin: string;
+    volume: "small" | "full";
+    lang?: "en" | "de";
+  },
 ): Promise<string> {
   const orgId = await provisionOrg(client, {
     name: args.name,
@@ -107,7 +116,12 @@ export async function createDemoOrg(
     features: { hire_orders: true, booking_flow: true },
   });
   try {
-    await invokeDemoOps(client, { action: "flag_and_seed", org_id: orgId, volume: args.volume });
+    await invokeDemoOps(client, {
+      action: "flag_and_seed",
+      org_id: orgId,
+      volume: args.volume,
+      ...(args.lang ? { lang: args.lang } : {}),
+    });
   } catch (err) {
     const { error: cleanupErr } = await client.rpc("delete_org", { p_org: orgId });
     if (cleanupErr) console.error("createDemoOrg: cleanup delete_org failed", { orgId, error: cleanupErr });

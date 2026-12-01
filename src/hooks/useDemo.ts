@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useRuntimeLang } from "@/features/i18n/useRuntimeLang";
 import {
   createDemoOrg,
   createSandboxLink,
@@ -68,11 +69,14 @@ function useDelayedInvalidate(qc: QueryClient) {
   );
 }
 
+/** Reseeds in the language the app is showing, unless the caller names one. */
 export function useResetDemo() {
   const qc = useQueryClient();
   const later = useDelayedInvalidate(qc);
+  const lang = useRuntimeLang();
   return useMutation({
-    mutationFn: (args: { orgId: string; volume: "small" | "full"; resetState?: boolean }) => resetDemoOrg(supabase, args),
+    mutationFn: (args: { orgId: string; volume: "small" | "full"; resetState?: boolean; lang?: Lang }) =>
+      resetDemoOrg(supabase, { lang, ...args }),
     onSuccess: () => {
       invalidateEverything(qc);
       // Backstop: if the reseed's realtime burst kept restarting the refetch above, this
@@ -92,9 +96,10 @@ export function useWipeDemoOrg() {
 
 export function useCreateDemoOrg() {
   const qc = useQueryClient();
+  const lang = useRuntimeLang();
   return useMutation({
     mutationFn: (args: { name: string; slug: string; adminEmail: string; appOrigin: string; volume: "small" | "full" }) =>
-      createDemoOrg(supabase, args),
+      createDemoOrg(supabase, { lang, ...args }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["platform"] }),
   });
 }

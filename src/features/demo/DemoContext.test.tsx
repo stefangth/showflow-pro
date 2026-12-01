@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { fireEvent, waitFor } from "@testing-library/react";
+import { openDemoChannel, type DemoChannel, type DemoMsg } from "@/lib/demo/channel";
 import { render, screen } from "@/test/renderWithProviders";
 import { useDemo } from "@/features/demo/DemoContext";
 import { SEASON_HANDOVER } from "@/lib/demo/scenes";
@@ -161,5 +162,117 @@ describe("DemoContext scene + sim-clock state", () => {
     fireEvent.click(screen.getByText("go"));
     fireEvent.click(screen.getByText("label"));
     expect(updateMutate).not.toHaveBeenCalled();
+  });
+});
+
+function PopoutProbe() {
+  const { isPoppedOut, isPopoutWindow, goToScene } = useDemo();
+  return (
+    <div>
+      <span data-testid="popped-out">{String(isPoppedOut)}</span>
+      <span data-testid="popout-window">{String(isPopoutWindow)}</span>
+      <button onClick={() => goToScene("artists-side")}>go-artists-side</button>
+    </div>
+  );
+}
+
+describe("DemoContext two-window mode", () => {
+  const opened: DemoChannel[] = [];
+  beforeEach(() => {
+    updateMutate.mockClear();
+    demoStateRow = null;
+    window.history.pushState({}, "", "/today");
+  });
+  afterEach(() => {
+    opened.splice(0).forEach((c) => c.close());
+    window.history.pushState({}, "", "/");
+  });
+  function peer(onMessage: (m: DemoMsg) => void = () => {}) {
+    const ch = openDemoChannel("o1", onMessage);
+    opened.push(ch);
+    return ch;
+  }
+
+  it("the app window hides its rail while a pop-out says it is open", async () => {
+    render(<PopoutProbe />, { authOverrides: { currentOrg: demoOrg } });
+    expect(screen.getByTestId("popped-out")).toHaveTextContent("false");
+    const popout = peer();
+    popout.post({ type: "popoutOpen" });
+    await waitFor(() => expect(screen.getByTestId("popped-out")).toHaveTextContent("true"));
+    popout.post({ type: "popoutClosed" });
+    await waitFor(() => expect(screen.getByTestId("popped-out")).toHaveTextContent("false"));
+  });
+
+  it("the app window applies a page change and persona sent by the pop-out", async () => {
+    const navigate = vi.fn();
+    const setViewAsRole = vi.fn();
+    render(<PopoutProbe />, { authOverrides: { currentOrg: demoOrg, setViewAsRole }, demoNavigate: navigate });
+    const popout = peer();
+    popout.post({ type: "viewAs", role: "artist" });
+    popout.post({ type: "navigate", route: ROUTES.AVAILABILITY });
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith(ROUTES.AVAILABILITY));
+    expect(setViewAsRole).toHaveBeenCalledWith("artist");
+  });
+
+  it("in the pop-out, picking a scene changes the app window, not the pop-out", async () => {
+    window.history.pushState({}, "", ROUTES.DEMO_RUN_OF_SHOW);
+    const navigate = vi.fn();
+    const setViewAsRole = vi.fn();
+    const seen: DemoMsg[] = [];
+    peer((m) => seen.push(m));
+    render(<PopoutProbe />, { authOverrides: { currentOrg: demoOrg, setViewAsRole }, demoNavigate: navigate });
+    expect(screen.getByTestId("popout-window")).toHaveTextContent("true");
+    fireEvent.click(screen.getByText("go-artists-side"));
+    await waitFor(() =>
+      expect(seen).toEqual(
+        expect.arrayContaining([
+          { type: "popoutOpen" },
+          { type: "viewAs", role: "artist" },
+          { type: "navigate", route: ROUTES.AVAILABILITY },
+        ]),
+      ),
+    );
+    expect(navigate).not.toHaveBeenCalled();
+    expect(setViewAsRole).not.toHaveBeenCalled();
+    expect(updateMutate).toHaveBeenCalledWith({ orgId: "o1", patch: { current_scene_id: "artists-side" } });
+  });
+
+  it("the pop-out answers the app window's ping, so a reloaded app window hides its rail again", async () => {
+    window.history.pushState({}, "", ROUTES.DEMO_RUN_OF_SHOW);
+    const seen: DemoMsg[] = [];
+    const app = peer((m) => seen.push(m));
+    render(<PopoutProbe />, { authOverrides: { currentOrg: demoOrg } });
+    await waitFor(() => expect(seen).toContainEqual({ type: "popoutOpen" }));
+    seen.length = 0;
+    app.post({ type: "ping" });
+    await waitFor(() => expect(seen).toContainEqual({ type: "popoutOpen" }));
+  });
+});
+
+describe("DemoContext two-window language", () => {
+  afterEach(() => window.history.pushState({}, "", "/"));
+
+  it("the app window tells a new pop-out its language", async () => {
+    window.history.pushState({}, "", "/today");
+    const seen: DemoMsg[] = [];
+    const popout = openDemoChannel("o1", (m) => seen.push(m));
+    render(<PopoutProbe />, { authOverrides: { currentOrg: demoOrg } });
+    popout.post({ type: "popoutOpen" });
+    await waitFor(() => expect(seen).toContainEqual({ type: "lang", lang: "en" }));
+    popout.close();
+  });
+});
+
+describe("DemoContext dock back", () => {
+  afterEach(() => window.history.pushState({}, "", "/"));
+
+  it("refetches demo_state when the pop-out closes, so the docked rail shows its scene", async () => {
+    window.history.pushState({}, "", "/today");
+    const { queryClient } = render(<PopoutProbe />, { authOverrides: { currentOrg: demoOrg } });
+    const spy = vi.spyOn(queryClient, "invalidateQueries");
+    const popout = openDemoChannel("o1", () => {});
+    popout.post({ type: "popoutClosed" });
+    await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ["demo", "state"] }));
+    popout.close();
   });
 });

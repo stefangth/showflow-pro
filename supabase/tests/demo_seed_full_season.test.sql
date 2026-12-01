@@ -314,10 +314,10 @@ select ok(
   'with the setting unset the guard condition is false, drafting is not suppressed');
 
 select ok(
-  has_function_privilege('service_role', 'public.seed_demo_org(uuid,text,uuid)', 'execute'),
+  has_function_privilege('service_role', 'public.seed_demo_org(uuid, text, uuid, text)', 'execute'),
   'service_role can execute seed_demo_org');
 select ok(
-  not has_function_privilege('authenticated', 'public.seed_demo_org(uuid,text,uuid)', 'execute'),
+  not has_function_privilege('authenticated', 'public.seed_demo_org(uuid, text, uuid, text)', 'execute'),
   'authenticated cannot execute seed_demo_org');
 
 -- The rep also holds the artist role so the client-side "view as artist"

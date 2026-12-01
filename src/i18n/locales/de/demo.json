@@ -18,7 +18,12 @@
     "body": "Das löscht die Demo-Daten und legt eine frische Saison an, die heute beginnt. Das Skript springt zurück auf Szene 1. Sandbox-Links, die du schon geteilt hast, funktionieren weiter.",
     "confirm": "Zurücksetzen",
     "pending": "Setze zurück",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "button": "Zurücksetzen auf {{code}}",
+    "languageNote": {
+      "en": "Beispielnachrichten und Vertragsbedingungen sind dann auf Englisch. Stell vorher die App-Sprache um, wenn du sie auf Deutsch willst.",
+      "de": "Beispielnachrichten und Vertragsbedingungen sind dann auf Deutsch. Stell vorher die App-Sprache um, wenn du sie auf Englisch willst."
+    }
   },
   "outbox": {
     "open": "Postausgang",
@@ -31,5 +36,12 @@
     "newCount_one": "{{count}} neue Sendung",
     "newCount_other": "{{count}} neue Sendungen",
     "to": "An {{to}}"
+  },
+  "popout": {
+    "popOut": "Eigenes Fenster",
+    "popOutHint": "Öffne den Ablauf in einem eigenen Fenster, damit er beim Bildschirmteilen nie zu sehen ist.",
+    "dockBack": "Zurück andocken",
+    "blocked": "Dein Browser hat das Fenster blockiert. Erlaube Pop-ups für diese Seite und versuch es noch einmal.",
+    "notDemo": "Dieses Fenster funktioniert nur in einem Demo-Workspace."
   }
 }

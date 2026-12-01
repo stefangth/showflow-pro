@@ -1,9 +1,14 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { useRuntimeLang } from "@/features/i18n/useRuntimeLang";
 import { toast } from "sonner";
 import { useAuth } from "@/features/auth/AuthContext";
-import type { AppRole } from "@/config/app.config";
+import { ROUTES, type AppRole } from "@/config/app.config";
 import { isDemoOrg } from "@/features/demo/demoAccess";
-import { useDemoState, useResetDemo, useUpdateDemoState } from "@/hooks/useDemo";
+import { DEMO_RESET_REFETCH_MS, useDemoState, useResetDemo, useUpdateDemoState } from "@/hooks/useDemo";
+import { DEMO_POPOUT_WINDOW_NAME, openDemoChannel, type DemoChannel, type DemoMsg } from "@/lib/demo/channel";
+import { DEMO_OPEN_NOTIFICATIONS_EVENT, DEMO_SHOW_SEND_EVENT, type DemoShowSendDetail } from "@/lib/demo/events";
 import { SEASON_HANDOVER, type Scene } from "@/lib/demo/scenes";
 
 /** Persist the "demo bar hidden" flag so hide/show survives a page reload —
@@ -58,12 +63,33 @@ interface DemoContextType {
   setRole: (role: AppRole | null) => void;
   reset: () => void;
   isResetting: boolean;
+  /** This window IS the pop-out (`ROUTES.DEMO_RUN_OF_SHOW`). */
+  isPopoutWindow: boolean;
+  /** App window only: a pop-out is open, so the rail and operator controls stay hidden here. */
+  isPoppedOut: boolean;
+  /** Open the run of show in its own window. Returns false when the browser blocked it. */
+  popOut: () => boolean;
+  /** Pop-out only: close it (after pending writes land) and bring the rail back into the app window. */
+  dockBack: () => Promise<void>;
+  /** Make something happen in the shared app window: directly when this is the app
+   *  window, over the channel when this is the pop-out. */
+  relay: (msg: DemoMsg) => void;
+  /** The persona the shared app window is showing (null = the real admin view). In the
+   *  pop-out this is the last one it relayed, since it cannot read the other window. */
+  appRole: AppRole | null;
+}
+
+/** Longest Dock back waits for pending demo_state writes before closing the pop-out. */
+const DOCK_BACK_WAIT_MS = 3000;
+
+function isPopoutPath(): boolean {
+  return typeof window !== "undefined" && window.location.pathname === ROUTES.DEMO_RUN_OF_SHOW;
 }
 
 const DemoContext = createContext<DemoContextType | undefined>(undefined);
 
 export function DemoProvider({ children, navigate }: { children: ReactNode; navigate: (to: string) => void }) {
-  const { currentOrg, setViewAsRole } = useAuth();
+  const { currentOrg, setViewAsRole, viewAsRole } = useAuth();
   const demo = isDemoOrg(currentOrg);
   const orgId = currentOrg?.id ?? null;
   // Lazy-init from this org's localStorage flag so a hidden bar stays hidden across
@@ -80,6 +106,128 @@ export function DemoProvider({ children, navigate }: { children: ReactNode; navi
   }
   const resetMut = useResetDemo();
   const updateDemoState = useUpdateDemoState();
+  const qc = useQueryClient();
+
+  // Two-window mode (see src/lib/demo/channel.ts). The pop-out never applies a message
+  // itself; the app window applies what the pop-out relays.
+  const [isPopoutWindow] = useState(isPopoutPath);
+  const [isPoppedOut, setPoppedOut] = useState(false);
+  const channelRef = useRef<DemoChannel | null>(null);
+  const [relayedRole, setRelayedRole] = useState<AppRole | null>(null);
+  const { i18n } = useTranslation();
+  const lang = useRuntimeLang();
+  const langRef = useRef(lang);
+  useEffect(() => {
+    langRef.current = lang;
+  }, [lang]);
+  const applyInApp = useCallback(
+    (msg: DemoMsg) => {
+      switch (msg.type) {
+        case "navigate":
+          navigate(msg.route);
+          // The pop-out saved a new scene to demo_state: refetch it here too, so the
+          // rail shows the right scene when it docks back.
+          void qc.invalidateQueries({ queryKey: ["demo", "state"] });
+          return;
+        case "viewAs":
+          setViewAsRole(msg.role);
+          return;
+        case "openNotifications":
+          window.dispatchEvent(new CustomEvent(DEMO_OPEN_NOTIFICATIONS_EVENT));
+          return;
+        case "showSend":
+          window.dispatchEvent(
+            new CustomEvent<DemoShowSendDetail>(DEMO_SHOW_SEND_EVENT, { detail: { orderNo: msg.orderNo } }),
+          );
+          return;
+        case "refresh":
+          // Same backstop as a local reset: refetch now and once the realtime burst is over.
+          void qc.invalidateQueries();
+          setTimeout(() => void qc.invalidateQueries(), DEMO_RESET_REFETCH_MS);
+          return;
+        case "popoutOpen":
+          setPoppedOut(true);
+          return;
+        case "popoutClosed":
+          setPoppedOut(false);
+          void qc.invalidateQueries({ queryKey: ["demo", "state"] });
+          return;
+        case "ping":
+        case "lang":
+          return;
+      }
+    },
+    [navigate, setViewAsRole, qc],
+  );
+  // Read through a ref so the channel is not reopened (and the pop-out does not
+  // announce close/open) every time a callback identity changes.
+  const applyRef = useRef(applyInApp);
+  useEffect(() => {
+    applyRef.current = applyInApp;
+  }, [applyInApp]);
+
+  useEffect(() => {
+    if (!demo || !orgId) return;
+    const ch = openDemoChannel(orgId, (msg) => {
+      if (!isPopoutWindow) {
+        // Tell a (re)opened pop-out which language the prospect is seeing.
+        if (msg.type === "popoutOpen") ch.post({ type: "lang", lang: langRef.current });
+        return applyRef.current(msg);
+      }
+      if (msg.type === "ping") ch.post({ type: "popoutOpen" });
+      if (msg.type === "lang" && i18n.language !== msg.lang) void i18n.changeLanguage(msg.lang);
+    });
+    channelRef.current = ch;
+    if (!isPopoutWindow) {
+      // After a reload of the app window: is a pop-out already open?
+      ch.post({ type: "ping" });
+      return () => {
+        ch.close();
+        channelRef.current = null;
+      };
+    }
+    ch.post({ type: "popoutOpen" });
+    const bye = () => ch.post({ type: "popoutClosed" });
+    window.addEventListener("pagehide", bye);
+    return () => {
+      window.removeEventListener("pagehide", bye);
+      bye();
+      ch.close();
+      channelRef.current = null;
+    };
+  }, [demo, orgId, isPopoutWindow, i18n]);
+
+  // The app window switched language while a pop-out is open: follow it there too.
+  useEffect(() => {
+    if (!isPopoutWindow && isPoppedOut) channelRef.current?.post({ type: "lang", lang });
+  }, [isPopoutWindow, isPoppedOut, lang]);
+
+  const relay = useCallback(
+    (msg: DemoMsg) => {
+      if (msg.type === "viewAs") setRelayedRole(msg.role);
+      if (isPopoutWindow) channelRef.current?.post(msg);
+      else applyRef.current(msg);
+    },
+    [isPopoutWindow],
+  );
+
+  const popOut = useCallback(() => {
+    const win = window.open(ROUTES.DEMO_RUN_OF_SHOW, DEMO_POPOUT_WINDOW_NAME, "popup,width=400,height=860");
+    if (!win) return false;
+    setPoppedOut(true);
+    return true;
+  }, []);
+
+  const dockBack = useCallback(async () => {
+    // Closing the window cancels in-flight requests: let a just-picked scene (or any
+    // other demo_state write) land first, so the docked rail refetches the right one.
+    const deadline = Date.now() + DOCK_BACK_WAIT_MS;
+    while (qc.isMutating() > 0 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    channelRef.current?.post({ type: "popoutClosed" });
+    window.close();
+  }, [qc]);
   // Only demo orgs carry a demo_state row — gate the read so switching to (or
   // starting on) a non-demo org never fires a demo_state query for it.
   const { data: demoState, isLoading: demoStateLoading } = useDemoState(demo ? currentOrg?.id ?? null : null);
@@ -103,9 +251,16 @@ export function DemoProvider({ children, navigate }: { children: ReactNode; navi
     // true) — unlike the rail's volume toggle, which reseeds data but keeps place.
     resetMut.mutate(
       { orgId: currentOrg.id, volume, resetState: true },
-      { onSuccess: () => toast.success("Demo reset"), onError: (e: Error) => toast.error(e.message) },
+      {
+        onSuccess: () => {
+          toast.success("Demo reset");
+          // From the pop-out, the shared app window has to refetch too.
+          if (isPopoutWindow) relay({ type: "refresh" });
+        },
+        onError: (e: Error) => toast.error(e.message),
+      },
     );
-  }, [currentOrg, resetMut, volume, demoStateLoading]);
+  }, [currentOrg, resetMut, volume, demoStateLoading, isPopoutWindow, relay]);
 
   // Picking a scene does all three things the rep needs: record it, put the rep in that
   // scene's persona, and open its page, so cue buttons never fire at a page the prospect
@@ -117,10 +272,12 @@ export function DemoProvider({ children, navigate }: { children: ReactNode; navi
       const scene = SEASON_HANDOVER.find((s) => s.id === id);
       if (!scene) return;
       updateDemoState.mutate({ orgId: currentOrg.id, patch: { current_scene_id: id } });
-      setViewAsRole(scene.persona === "admin" ? null : scene.persona);
-      navigate(scene.route);
+      // relay: the persona and the page change in the shared app window, also when
+      // the scene is picked in the pop-out.
+      relay({ type: "viewAs", role: scene.persona === "admin" ? null : scene.persona });
+      relay({ type: "navigate", route: scene.route });
     },
-    [currentOrg, updateDemoState, setViewAsRole, navigate],
+    [currentOrg, updateDemoState, relay],
   );
 
   const setProspectLabel = useCallback(
@@ -139,7 +296,7 @@ export function DemoProvider({ children, navigate }: { children: ReactNode; navi
     [currentOrg, updateDemoState],
   );
 
-  const setRole = useCallback((role: AppRole | null) => setViewAsRole(role), [setViewAsRole]);
+  const setRole = useCallback((role: AppRole | null) => relay({ type: "viewAs", role }), [relay]);
 
   const value: DemoContextType = {
     isDemoOrg: demo,
@@ -164,6 +321,12 @@ export function DemoProvider({ children, navigate }: { children: ReactNode; navi
     setRole,
     reset,
     isResetting: resetMut.isPending,
+    isPopoutWindow,
+    isPoppedOut,
+    popOut,
+    dockBack,
+    relay,
+    appRole: isPopoutWindow ? relayedRole : viewAsRole,
   };
   return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
 }

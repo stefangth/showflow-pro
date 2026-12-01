@@ -80,6 +80,15 @@ export interface RunDemoCueArgs {
   p_lang?: "en" | "de";
 }
 
+/** Args of the 4-arg seed_demo_org RPC (p_lang added after the last type regen).
+ *  Declared here and cast at the `.rpc()` call until types.ts is regenerated. */
+export interface SeedDemoOrgArgs {
+  p_org: string;
+  p_volume?: "small" | "full";
+  p_actor?: string;
+  p_lang?: "en" | "de";
+}
+
 /** run_demo_cue returns the number of rows the cue changed. */
 export interface RunDemoCueResult {
   affected: number;

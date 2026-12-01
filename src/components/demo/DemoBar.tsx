@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useRuntimeLang } from "@/features/i18n/useRuntimeLang";
 import { ChevronUp, Clock, Play, RotateCcw, TriangleAlert, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -31,30 +32,53 @@ const ROLE_OPTIONS: AppRole[] = ["admin", "producer", "artist"];
  *  a stale-seed warning,
  *  the outbox, a Sandbox link dialog for minting a read-only leave-behind URL, a
  *  confirmed Reset (it wipes+reseeds), and hide/exit controls. */
-export function DemoBar() {
-  const { isDemoOrg, isBarHidden, hideBar, simNow, seededOn, reset, isResetting } = useDemo();
+export function DemoBar({ variant = "docked" }: { variant?: "docked" | "window" }) {
+  const { isDemoOrg, isBarHidden, hideBar, simNow, seededOn, reset, isResetting, isPoppedOut, appRole, setRole } =
+    useDemo();
   const { t } = useTranslation("demo");
+  const lang = useRuntimeLang();
   const [resetOpen, setResetOpen] = useState(false);
-  const { viewAsRole, setViewAsRole, setViewAsUser, roles, isSuperAdmin } = useAuth();
+  const { setViewAsUser, roles, isSuperAdmin } = useAuth();
   const canOperate = isSuperAdmin || roles.includes("admin");
-  if (!isDemoOrg || isBarHidden || !canOperate) return null;
+  const inWindow = variant === "window";
+  if (!isDemoOrg || !canOperate) return null;
+  if (!inWindow && isBarHidden) return null;
+  // The run of show is popped out: the shared app window keeps only what the
+  // prospect is meant to see open (the outbox). Every operator control is in the pop-out.
+  if (!inWindow && isPoppedOut) {
+    return (
+      <div className="flex items-center justify-end px-4 py-1.5 border-b-[0.5px] border-border">
+        <DemoOutbox />
+      </div>
+    );
+  }
   const isStale = seededOn !== null && demoStaleDays(seededOn, new Date()) > DEMO_STALE_AFTER_DAYS;
 
   const exit = () => {
-    setViewAsRole(null);
+    setRole(null);
     setViewAsUser(null);
     hideBar();
   };
 
   return (
     <>
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 bg-primary/5 border-b-[0.5px] border-border text-sm">
-      <Badge variant="outline" className="shrink-0 whitespace-nowrap border-primary text-primary gap-1">
-        <Play className="h-3 w-3" /> Demo mode
-      </Badge>
-      <div className="shrink-0">
-        <SceneSelect />
-      </div>
+    <div
+      className={
+        inWindow
+          ? "flex flex-wrap items-center gap-2 px-4 py-2.5 border-b-[0.5px] border-border text-sm"
+          : "flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 bg-primary/5 border-b-[0.5px] border-border text-sm"
+      }
+    >
+      {!inWindow && (
+        <Badge variant="outline" className="shrink-0 whitespace-nowrap border-primary text-primary gap-1">
+          <Play className="h-3 w-3" /> Demo mode
+        </Badge>
+      )}
+      {!inWindow && (
+        <div className="shrink-0">
+          <SceneSelect />
+        </div>
+      )}
       <div className="flex shrink-0 items-center gap-2">
         <span className="text-xs text-muted-foreground">Role</span>
         <div role="group" className="inline-flex items-center gap-0.5 rounded-control bg-well-tint p-0.5">
@@ -62,10 +86,10 @@ export function DemoBar() {
             <button
               key={r}
               type="button"
-              aria-pressed={viewAsRole === r}
-              onClick={() => setViewAsRole(viewAsRole === r ? null : r)}
+              aria-pressed={appRole === r}
+              onClick={() => setRole(appRole === r ? null : r)}
               className={`h-6 whitespace-nowrap rounded-control px-2.5 text-xs font-medium ${
-                viewAsRole === r ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
+                appRole === r ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
               }`}
             >
               {roleLabel(r)}
@@ -79,17 +103,19 @@ export function DemoBar() {
           <Metric className="text-xs">{formatBerlinTime(simNow)}</Metric>
         </div>
       )}
-      <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
-        <DemoOutbox />
+      <div className={inWindow ? "flex w-full flex-wrap items-center gap-2" : "ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2"}>
+        {!inWindow && <DemoOutbox />}
         <SandboxLinkDialog />
         <Button size="sm" variant="outline" disabled={isResetting} className="gap-1.5" onClick={() => setResetOpen(true)}>
-          <RotateCcw className="h-3.5 w-3.5" /> {isResetting ? t("reset.pending") : t("reset.confirm")}
+          <RotateCcw className="h-3.5 w-3.5" /> {isResetting ? t("reset.pending") : t("reset.button", { code: lang.toUpperCase() })}
         </Button>
         <AlertDialog open={resetOpen} onOpenChange={setResetOpen}>
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>{t("reset.title")}</AlertDialogTitle>
-              <AlertDialogDescription>{t("reset.body")}</AlertDialogDescription>
+              <AlertDialogDescription>
+                {t("reset.body")} {t(`reset.languageNote.${lang}`)}
+              </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>{t("reset.cancel")}</AlertDialogCancel>
@@ -97,12 +123,16 @@ export function DemoBar() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={hideBar} aria-label="Hide demo bar">
-          <ChevronUp className="h-3.5 w-3.5" />
-        </Button>
-        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={exit} aria-label="Exit demo view">
-          <X className="h-3.5 w-3.5" />
-        </Button>
+        {!inWindow && (
+          <>
+            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={hideBar} aria-label="Hide demo bar">
+              <ChevronUp className="h-3.5 w-3.5" />
+            </Button>
+            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={exit} aria-label="Exit demo view">
+              <X className="h-3.5 w-3.5" />
+            </Button>
+          </>
+        )}
       </div>
     </div>
     {isStale && seededOn && (

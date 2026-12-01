@@ -24,7 +24,7 @@
 import { preflight, json } from "../_shared/http.ts";
 import { requireOrgRole, requireSuperAdmin } from "../_shared/auth.ts";
 import { realDeps, type Deps } from "../_shared/deps.ts";
-import type { RunDemoCueArgs, RunDemoCueResult } from "../_shared/rows.ts";
+import type { RunDemoCueArgs, RunDemoCueResult, SeedDemoOrgArgs } from "../_shared/rows.ts";
 
 type Action = "reset" | "wipe" | "flag_and_seed" | "cue" | "link_create" | "link_revoke";
 
@@ -33,7 +33,7 @@ type Body = {
   org_id?: string;
   volume?: "small" | "full";
   cue_id?: string;
-  /** cue only: language of any rows the cue writes (drop_notifications). Default "en". */
+  /** cue, reset, flag_and_seed: language of the sentences the RPC writes. Default "en". */
   lang?: string;
   token?: string;
   /** reset only: also clear scene position / sim clock / prospect label (new-prospect restart). */
@@ -102,6 +102,14 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (!VALID_ACTIONS.includes(body.action)) return json({ error: "bad_request" }, 400);
   const orgId = body.org_id;
   const volume = body.volume ?? "full";
+  const lang = body.lang ?? "en";
+  if (lang !== "en" && lang !== "de") return json({ error: "bad_request" }, 400);
+  // seed_demo_org's generated args predate p_lang: declared in rows.ts, cast at the call.
+  const seedDemoOrg = (args: SeedDemoOrgArgs) =>
+    (deps.admin.rpc as unknown as (
+      fn: string,
+      a: SeedDemoOrgArgs,
+    ) => Promise<{ error: { message: string } | null }>).call(deps.admin, "seed_demo_org", args);
 
   // flag_and_seed is platform-only: the org already exists (provision-org created it +
   // its admin + invite); here we only stamp is_demo, enable hire_orders, and seed.
@@ -139,10 +147,11 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     const { error: wipeErr } = await deps.admin.rpc("wipe_demo_org", { p_org: orgId });
     if (wipeErr) return json({ error: wipeErr.message }, 500);
 
-    const { error: seedErr } = await deps.admin.rpc("seed_demo_org", {
+    const { error: seedErr } = await seedDemoOrg({
       p_org: orgId,
       p_volume: volume,
       p_actor: gate.userId ?? undefined,
+      p_lang: lang,
     });
     if (seedErr) return json({ error: seedErr.message }, 500);
     return json({ ok: true });
@@ -164,10 +173,11 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     await removeOrgHireOrderPdfs(deps, orgId);
   }
   if (body.action === "reset") {
-    const { error } = await deps.admin.rpc("seed_demo_org", {
+    const { error } = await seedDemoOrg({
       p_org: orgId,
       p_volume: volume,
       p_actor: gate.userId ?? undefined,
+      p_lang: lang,
     });
     if (error) return json({ error: error.message }, 500);
     // A "restart for a new prospect" Reset also clears the rep's walkthrough position:
@@ -187,8 +197,6 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   // (Task 2); issue_hire_order is a separate action on generate-hire-orders.
   if (body.action === "cue") {
     const cueId = body.cue_id;
-    const lang = body.lang ?? "en";
-    if (lang !== "en" && lang !== "de") return json({ error: "bad_request" }, 400);
     if (cueId === "issue_hire_order") return issueHireOrderCue(deps, req, orgId);
     if (!cueId || !DB_CUES.includes(cueId)) return json({ error: "unknown_cue" }, 400);
     // run_demo_cue's generated args/return predate the 4-arg jsonb version: cast at the call.

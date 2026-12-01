@@ -18,7 +18,12 @@
     "body": "This wipes the demo data and seeds a fresh season starting today. The script goes back to scene 1. Sandbox links you already shared keep working.",
     "confirm": "Reset",
     "pending": "Resetting",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "button": "Reset in {{code}}",
+    "languageNote": {
+      "en": "Sample messages and terms will be in English. Switch the app language first for German.",
+      "de": "Sample messages and terms will be in German. Switch the app language first for English."
+    }
   },
   "outbox": {
     "open": "Outbox",
@@ -31,5 +36,12 @@
     "newCount_one": "{{count}} new send",
     "newCount_other": "{{count}} new sends",
     "to": "To {{to}}"
+  },
+  "popout": {
+    "popOut": "Pop out",
+    "popOutHint": "Open the script in its own window, so a screen share never reveals it.",
+    "dockBack": "Dock back",
+    "blocked": "Your browser blocked the window. Allow pop-ups for this site and try again.",
+    "notDemo": "This window only works inside a demo workspace."
   }
 }
