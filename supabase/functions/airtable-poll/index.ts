@@ -517,7 +517,7 @@ async function syncOrg(deps: Deps, orgId: string, baseId: string, tableName: str
         if (venue !== null) payload.venue = venue;
         if (cityId !== null) payload.city_id = cityId;
         const customBag = buildCustom(fields);
-        if (customBag !== undefined) payload.custom = customBag as Json;
+        if (customBag !== undefined) payload.custom = customBag as NonNullable<Json>;
         if (isCancelled) {
           payload.status = "cancelled";
           payload.cancellation_reason = reason == null ? null : String(reason);
@@ -541,7 +541,7 @@ async function syncOrg(deps: Deps, orgId: string, baseId: string, tableName: str
       if (fieldMap.session_3) insertPayload.session_3 = session3;
       if (venue !== null) insertPayload.venue = venue;
       const customBagNew = buildCustom(fields);
-      if (customBagNew !== undefined) insertPayload.custom = customBagNew as Json;
+      if (customBagNew !== undefined) insertPayload.custom = customBagNew as NonNullable<Json>;
       if (isCancelled) {
         insertPayload.status = "cancelled";
         insertPayload.cancellation_reason = reason == null ? null : String(reason);
