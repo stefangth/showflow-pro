@@ -54,4 +54,6 @@ controls. No changelog (demo-only, see demo-mode memory).
 - Extend `e2e/demo-mode.spec.ts`: pop out, fire a cue from the pop-out, assert the app
   window navigates and the bell opens; close pop-out, rail returns.
 - Manual: reset in EN and DE, check Today, calendar, hire order PDF, chat.
-- `docs/system-map.md` + `src/data/systemMap.ts`: note the `lang` arg on demo-ops reset.
+- System map: no change. `docs/system-map.md` and `src/data/systemMap.ts` track triggers,
+  crons and automations; demo-ops is a callable endpoint and no automation changed. The
+  `lang` argument is documented in CLAUDE.md instead.
