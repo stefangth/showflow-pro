@@ -30,10 +30,14 @@ export interface AuthContextType {
   currentOrg: Organization | null;
   /** True if the signed-in user is a platform (super) admin. */
   isSuperAdmin: boolean;
-  /** Switch the active org; persists the choice and refetches org-scoped data. */
-  switchOrg: (orgId: string) => void;
-  /** Re-fetch memberships/orgs for the signed-in user (e.g. after an org rename). */
-  refreshOrgs: () => Promise<void>;
+  /**
+   * Switch the active org; persists the choice and refetches org-scoped data. An org this
+   * client has not seen yet (just created) is loaded first. Resolves true once the org is
+   * active; false, having changed nothing, when the org is still unknown after the reload.
+   */
+  switchOrg: (orgId: string) => Promise<boolean>;
+  /** Re-fetch memberships/orgs for the signed-in user (e.g. after an org rename). Returns the fresh org list. */
+  refreshOrgs: () => Promise<Organization[]>;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -91,6 +95,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const orgs = effectiveOrgs(isSuperAdmin, allOrgs, membershipOrgs);
   const currentOrg = orgs.find((o) => o.id === currentOrgId) ?? orgs[0] ?? null;
+  // Latest org list for async callers (switchOrg) whose render closure may be stale.
+  const orgsRef = useRef<Organization[]>(orgs);
+  useEffect(() => { orgsRef.current = orgs; }, [orgs]);
   /** Roles are scoped to the active org, so hasRole() keeps its signature. */
   const roles = rolesForOrg(memberships, currentOrg?.id ?? null);
 
@@ -109,7 +116,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // away by toggling a flag at the right moment. See computeAuthReady.
   const loading = !computeAuthReady(bootstrapped, user?.id ?? null, identityUserId);
 
-  const switchOrg = (orgId: string) => {
+  const switchOrg = async (orgId: string): Promise<boolean> => {
+    // currentOrg is derived from `orgs`, and falls back to orgs[0] for an id it does not
+    // contain. An org created after identity loaded (a fresh demo org entered from the
+    // platform console) is not in the cached list, so selecting it would silently keep
+    // the previous org. Load it first, and refuse (writing nothing) if it is still unknown,
+    // so a failed or foreign lookup can never land the user in a different tenant.
+    if (!orgsRef.current.some((o) => o.id === orgId)) {
+      const fresh = await refreshOrgs();
+      if (!fresh.some((o) => o.id === orgId)) return false;
+    }
     setCurrentOrgId(orgId);
     localStorage.setItem('showflow.currentOrg', orgId);
     // An impersonated user is an identity inside the org being LEFT: their roles are
@@ -119,14 +135,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // the suspended-org screen all route through this function.
     setViewAsUserState(null);
     queryClient.invalidateQueries();
+    return true;
   };
 
-  const refreshOrgs = async () => {
-    if (user?.id) await loadIdentity(user.id);
+  const refreshOrgs = async (): Promise<Organization[]> => {
+    if (!user?.id) return orgsRef.current;
+    return loadIdentity(user.id, { preserveOnError: true });
   };
 
   /** Fetch memberships + super-admin status (+ all orgs for super-admins); default the active org. */
-  const loadIdentity = async (userId: string) => {
+  const loadIdentity = async (
+    userId: string,
+    opts: { preserveOnError?: boolean } = {},
+  ): Promise<Organization[]> => {
     // Best-effort self-heal (once per user per session): reconcile any pending invitations
     // for this user's email BEFORE reading memberships, so an invitee who arrived via
     // recovery/plain-login (never hitting /accept-invite) still lands with membership +
@@ -140,21 +161,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         claimedInvitesRef.current.add(userId);
       } catch { /* non-fatal; will retry on the next resolution */ }
     }
+    let fetchedMemberships: Membership[] = [];
+    let fetchedSuper = false;
+    let fetchedAll: Organization[] = [];
+    let failed = false;
     try {
-      const data = await fetchMyMemberships(supabase, userId);
-      setMemberships(data);
-      setCurrentOrgId((prev) => prev ?? data[0]?.org_id ?? null);
+      fetchedMemberships = await fetchMyMemberships(supabase, userId);
     } catch {
-      setMemberships([]);
+      failed = true;
     }
     try {
       const su = await fetchIsSuperAdmin(supabase, userId);
-      setIsSuperAdmin(su);
-      setAllOrgs(su ? await fetchAllOrgs(supabase) : []);
+      fetchedAll = su ? await fetchAllOrgs(supabase) : [];
+      fetchedSuper = su;
     } catch {
-      setIsSuperAdmin(false);
-      setAllOrgs([]);
+      failed = true;
     }
+    // A refresh of a live session must not downgrade it on a transient error: keep every
+    // piece of identity state as it is and report the list already known. Only the initial
+    // load falls back to empty (no membership / not a super-admin).
+    if (failed && opts.preserveOnError) return orgsRef.current;
+    setMemberships(fetchedMemberships);
+    if (fetchedMemberships.length > 0) {
+      setCurrentOrgId((prev) => prev ?? fetchedMemberships[0]?.org_id ?? null);
+    }
+    setIsSuperAdmin(fetchedSuper);
+    setAllOrgs(fetchedAll);
+    // The list the state above now resolves to, for callers that must not read a stale
+    // closure. Written here, not only in the sync effect, so a switchOrg continuing right
+    // after refreshOrgs already sees it and does not fetch again.
+    const byId = new Map<string, Organization>();
+    for (const m of fetchedMemberships) if (m.organizations) byId.set(m.organizations.id, m.organizations);
+    const fresh = effectiveOrgs(fetchedSuper, fetchedAll, Array.from(byId.values()));
+    orgsRef.current = fresh;
+    return fresh;
   };
 
   /** Reset all identity + impersonation state for a signed-out session. */
@@ -187,7 +227,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // markResolved once it settles. Guards read the DERIVED `loading` (see
     // computeAuthReady), so the moment `user` changes they show the spinner
     // until identity for that user is loaded — no flag to sequence, no flash.
-    const identityHandlers: SessionIdentityHandlers = { loadIdentity, clearIdentity, markResolved };
+    const identityHandlers: SessionIdentityHandlers = { loadIdentity: async (id) => { await loadIdentity(id); }, clearIdentity, markResolved };
     // Flipped on unmount so the bootstrap's retry/backoff loop stops touching
     // state against a dead provider (StrictMode double-invoke, HMR, test remounts).
     let cancelled = false;

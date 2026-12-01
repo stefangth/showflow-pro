@@ -31,13 +31,14 @@ function authAs(opts: {
   role?: "producer" | "admin" | "artist";
   user?: boolean;
   loading?: boolean;
+  demo?: boolean;
 }) {
-  const { role = "producer", user = true, loading = false } = opts;
+  const { role = "producer", user = true, loading = false, demo = false } = opts;
   vi.mocked(useAuth).mockReturnValue({
     user: user ? { id: "u1" } : null,
     loading,
     hasRole: (r: string) => r === role,
-    currentOrg: { id: "org-1", name: "Aurora Productions" },
+    currentOrg: { id: "org-1", name: "Aurora Productions", is_demo: demo },
   } as never);
 }
 
@@ -71,6 +72,21 @@ describe("HomeLanding — app-entry landing decider", () => {
     vi.mocked(useGetRunning).mockReturnValue({ model: { ...COMPLETE_MODEL, complete: false }, isLoading: false });
     renderLanding();
     expect(screen.getByText("get running board")).toBeInTheDocument();
+  });
+
+  it("lands a demo org admin on Today even when setup is incomplete", () => {
+    authAs({ role: "admin", demo: true });
+    vi.mocked(useGetRunning).mockReturnValue({ model: { ...COMPLETE_MODEL, complete: false }, isLoading: false });
+    renderLanding();
+    expect(screen.getByText("today board")).toBeInTheDocument();
+    expect(screen.queryByText("get running board")).not.toBeInTheDocument();
+  });
+
+  it("does not wait on the board model for a demo org", () => {
+    authAs({ role: "admin", demo: true });
+    vi.mocked(useGetRunning).mockReturnValue({ model: null, isLoading: true });
+    renderLanding();
+    expect(screen.getByText("today board")).toBeInTheDocument();
   });
 
   it("lands a non-artist on the dashboard once the board is complete", () => {

@@ -37,7 +37,9 @@
     "adminNeededTitle": "An admin has to take this one",
     "adminNeededNote": "You cannot book on this {{showDate}}. Open it to see where it stands.",
     "doThis": "Do this",
-    "openDate": "Open the {{showDate}}"
+    "openDate": "Open the {{showDate}}",
+    "lapsed_one": "Offer lapsed at {{time}}. {{names}} did not answer.",
+    "lapsed_other": "Offers lapsed at {{time}}. {{names}} did not answer."
   },
   "cancelled": {
     "badge": "Cancelled · {{cast}} not told",
@@ -74,7 +76,8 @@
     "draft_one": "Drafted {{count}} {{hireOrder}} for {{showTitle}}, {{date}}. They send when you are happy with them.",
     "draft_other": "Drafted {{count}} {{hireOrders}} for {{showTitle}}, {{date}}. They send when you are happy with them.",
     "notify": "Told {{names}} that {{showTitle}}, {{date}} is off.",
-    "theCast": "the {{cast}}"
+    "theCast": "the {{cast}}",
+    "justNow": "Just now"
   },
   "toast": {
     "castToldSuccess": "Told the {{cast}} that {{title}} is off.",

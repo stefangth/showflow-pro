@@ -2,6 +2,21 @@
 
 What's new in ShowFlow, newest first.
 
+## 1.19.0 — December 1, 2026
+
+*Today shows what just happened*
+
+### New
+- **See which offers ran out** — When an artist does not answer an offer in time, the date's card on Today now says so, with the time the offer lapsed and who did not answer.
+
+### Improved
+- **Newest first on Today** — The Done for you list now puts the latest activity at the top, so what just happened is the first thing you see.
+- **New things stand out** — Fresh rows and dates on Today slide in with a short highlight and a Just now label.
+- **Easier to read labels in dark mode** — Highlighted labels, such as a contract that is ready to send, now have enough contrast in dark mode.
+
+### Fixed
+- **Booked artists no longer ask to be booked** — With producer confirmation on, Today could still say an artist was waiting for you after you had booked them. It now says they are booked, and the count of people waiting on you only includes those still waiting.
+
 ## 1.18.0 — September 15, 2026
 
 *Say it in your own words*

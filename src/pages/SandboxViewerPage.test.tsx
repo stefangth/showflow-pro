@@ -1,6 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { screen, waitFor } from "@testing-library/react";
+import i18n from "@/i18n";
+import { STORAGE_KEY } from "@/i18n/config";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import SandboxViewerPage from "./SandboxViewerPage";
 import type { SandboxSnapshot } from "@/data/demo";
@@ -27,7 +29,22 @@ const SNAPSHOT: SandboxSnapshot = {
     },
   ],
   bookingsByStatus: { confirmed: 34, soft_booked: 6, suggested: 2 },
-  hireOrders: [{ status: "issued", showLabel: "Winter Cabaret", dateOn: "2026-08-20" }],
+  hireOrders: [{ orderNo: "HO-2026-0001", status: "issued", showLabel: "Winter Cabaret", dateOn: "2026-08-20" }],
+};
+
+const RAW_SNAPSHOT: SandboxSnapshot = {
+  ...SNAPSHOT,
+  dates: [
+    { id: "d1", date: "2026-08-20", showLabel: "Winter Cabaret", city: "Berlin", status: "partially_filled", filled: 1, needed: 3 },
+    { id: "d2", date: "2026-08-21", showLabel: "Winter Cabaret", city: "Berlin", status: "open", filled: 0, needed: 3 },
+    { id: "d3", date: "2026-08-22", showLabel: "Winter Cabaret", city: "Berlin", status: "fully_filled", filled: 3, needed: 3 },
+  ],
+  bookingsByStatus: { confirmed: 3, cancelled: 1, soft_booked: 2 },
+  hireOrders: [
+    { orderNo: "HO-2026-0001", status: "draft", showLabel: null, dateOn: null },
+    { orderNo: "HO-2026-0002", status: "issued", showLabel: "Winter Cabaret", dateOn: "2026-08-20" },
+    { orderNo: "HO-2026-0003", status: "countersigned", showLabel: null, dateOn: null },
+  ],
 };
 
 const renderAt = (token: string) =>
@@ -38,6 +55,11 @@ const renderAt = (token: string) =>
       </Routes>
     </MemoryRouter>,
   );
+
+afterEach(async () => {
+  window.localStorage.removeItem(STORAGE_KEY);
+  await i18n.changeLanguage("en");
+});
 
 beforeEach(() => {
   fetchSandboxSnapshotMock.mockReset();
@@ -85,5 +107,41 @@ describe("SandboxViewerPage", () => {
     renderAt("tok-missing");
 
     await waitFor(() => expect(screen.getByText(/not found/i)).toBeInTheDocument());
+  });
+
+  it("shows plain labels instead of raw database values", async () => {
+    fetchSandboxSnapshotMock.mockResolvedValue({ ok: true, snapshot: RAW_SNAPSHOT });
+    const { container } = renderAt("tok-plain");
+
+    await waitFor(() => expect(screen.getByText("Aurora Live")).toBeInTheDocument());
+    const text = container.textContent ?? "";
+    for (const raw of ["partially_filled", "fully_filled", "soft_booked", "Untitled", "draft", "countersigned"]) {
+      expect(text).not.toContain(raw);
+    }
+    expect(screen.getByText("Partially Filled")).toBeInTheDocument();
+    expect(screen.getByText("Fully Filled")).toBeInTheDocument();
+    expect(screen.getByText(/Said yes, waiting on you/)).toBeInTheDocument();
+    expect(screen.getByText(/Booked: 3/)).toBeInTheDocument();
+    expect(screen.getByText("HO-2026-0001")).toBeInTheDocument();
+    expect(screen.getByText("Draft")).toBeInTheDocument();
+    expect(screen.getByText("Countersigned")).toBeInTheDocument();
+  });
+
+  it("renders every status label in English under a German browser", async () => {
+    // Store the preference first: LanguageProvider resets the runtime to the detected
+    // language on mount, so changeLanguage alone would be flipped back to English.
+    window.localStorage.setItem(STORAGE_KEY, "de");
+    await i18n.changeLanguage("de");
+    fetchSandboxSnapshotMock.mockResolvedValue({ ok: true, snapshot: RAW_SNAPSHOT });
+    renderAt("tok-de");
+
+    await waitFor(() => expect(screen.getByText("Aurora Live")).toBeInTheDocument());
+    expect(screen.getByText("Partially Filled")).toBeInTheDocument();
+    expect(screen.getByText("Fully Filled")).toBeInTheDocument();
+    expect(screen.getByText("Open")).toBeInTheDocument();
+    expect(screen.getByText(/Said yes, waiting on you/)).toBeInTheDocument();
+    expect(screen.getByText("Draft")).toBeInTheDocument();
+    expect(screen.getByText("Awaiting countersign")).toBeInTheDocument();
+    expect(screen.getByText("Countersigned")).toBeInTheDocument();
   });
 });

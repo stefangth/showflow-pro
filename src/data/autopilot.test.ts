@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { format } from "date-fns";
+import { dfLocale } from "@/lib/dates";
 import { createFakeSupabase } from "@/test/supabaseFake";
 import { asSupabase } from "@/test/castHelpers";
 import {
@@ -6,6 +8,7 @@ import {
   fetchAutopilotFeed,
   fetchBouncedAsks,
   fetchCancelledUntoldDates,
+  fetchLapsedOffers,
 } from "./autopilot";
 
 const AT_TIME = /^[A-Za-z]{3} \d{2}:\d{2}$/;
@@ -378,12 +381,15 @@ describe("fetchAutopilotFeed", () => {
     expect(ask).toMatchObject({
       id: "ask:d1:1", kind: "ask",
       count: 2, show: "Hamlet, Abend", date: "20 Jul",
-      actedAt: "2026-07-14T07:00:00Z", emailedAt: null,
+      actedAt: "2026-07-14T07:00:00Z", latestAt: "2026-07-14T07:02:00Z", emailedAt: null,
       // finding 1: undo must withdraw exactly these two suggested bookings,
       // never a whole-tier close-offer-tier sweep.
       bookingIds: ["off1", "off2"],
     });
     expect(ask?.at).toMatch(AT_TIME);
+    // The feed is ordered by each row's latest member, so the time it shows is
+    // that latest member too; otherwise the time column reads out of order.
+    expect(ask?.at).toBe(format(new Date("2026-07-14T07:02:00Z"), "EEE HH:mm", { locale: dfLocale() }));
 
     const book = result.find((r) => r.kind === "book");
     expect(book).toMatchObject({
@@ -434,5 +440,156 @@ describe("fetchAutopilotFeed", () => {
 
     const draftSelect = fake.calls.find((c) => c.table === "hire_orders" && c.method === "select");
     expect(draftSelect?.args[0]).toContain("show_date:show_dates!hire_orders_show_date_id_fkey");
+  });
+});
+
+describe("fetchLapsedOffers", () => {
+  // The row exactly as expire_soft_bookings() (migration 20260806151909)
+  // leaves it: status 'cancelled', cancellation_reason 'offer_expired',
+  // cancelled_at = now(), offer_expires_at untouched. The seed only answers a
+  // query that filters on those exact values, so a reason string that drifts
+  // from the sweep's (the old 'Offer expired') reads nothing.
+  it("finds an offer cancelled the way the real expiry sweep writes it", async () => {
+    const sweptRow = {
+      show_date_id: "d1",
+      status: "cancelled",
+      cancellation_reason: "offer_expired",
+      offer_expires_at: "2026-12-02T16:00:00Z", // 17:00 Berlin
+      cancelled_at: "2026-12-02T16:05:12Z", // the sweep ran a few minutes later
+      artist: { name: "Elisa Brandt" },
+    };
+    const fake = createFakeSupabase({
+      bookings: [
+        { when: { status: "cancelled", cancellation_reason: "offer_expired" }, data: [sweptRow], error: null },
+        { data: [], error: null },
+      ],
+    });
+    const result = await fetchLapsedOffers(asSupabase(fake), {
+      orgId: "org1",
+      showDateIds: ["d1"],
+      since: "2026-12-01T00:00:00Z",
+    });
+    expect(result).toEqual([{ showDateId: "d1", names: ["Elisa Brandt"], at: "17:00" }]);
+  });
+
+  it("returns [] and makes no calls when orgId is null or there are no dates", async () => {
+    const fake = createFakeSupabase({});
+    expect(await fetchLapsedOffers(asSupabase(fake), { orgId: null, showDateIds: ["d1"], since: "2026-11-27T00:00:00Z" }))
+      .toEqual([]);
+    expect(await fetchLapsedOffers(asSupabase(fake), { orgId: "org1", showDateIds: [], since: "2026-11-27T00:00:00Z" }))
+      .toEqual([]);
+    expect(fake.calls).toEqual([]);
+  });
+
+  it("reads offers the sweep expired on the dates since the lookback, org-scoped", async () => {
+    const fake = createFakeSupabase({ bookings: { data: [], error: null } });
+    await fetchLapsedOffers(asSupabase(fake), { orgId: "org1", showDateIds: ["d1"], since: "2026-11-27T00:00:00Z" });
+
+    const calls = fake.calls.filter((c) => c.table === "bookings");
+    expect(calls).toContainEqual({ table: "bookings", method: "eq", args: ["org_id", "org1"] });
+    expect(calls).toContainEqual({ table: "bookings", method: "in", args: ["show_date_id", ["d1"]] });
+    expect(calls).toContainEqual({ table: "bookings", method: "eq", args: ["status", "cancelled"] });
+    expect(calls).toContainEqual({ table: "bookings", method: "eq", args: ["cancellation_reason", "offer_expired"] });
+    expect(calls).toContainEqual({ table: "bookings", method: "gte", args: ["cancelled_at", "2026-11-27T00:00:00Z"] });
+  });
+
+  // The lapse time is the offer's own deadline, not the moment the row was
+  // cancelled: the hourly expiry sweep (or a demo cue) can run hours after
+  // 17:00, but the offer lapsed at 17:00.
+  it("reports the offer deadline in Berlin time, not when the row was cancelled", async () => {
+    const fake = createFakeSupabase({
+      bookings: {
+        data: [
+          {
+            show_date_id: "d1",
+            offer_expires_at: "2026-11-30T16:00:00Z", // 17:00 Berlin (CET)
+            cancelled_at: "2026-11-30T21:14:00Z", // 22:14 Berlin
+            artist: { name: "Anna K." },
+          },
+        ],
+        error: null,
+      },
+    });
+    const result = await fetchLapsedOffers(asSupabase(fake), {
+      orgId: "org1",
+      showDateIds: ["d1"],
+      since: "2026-11-27T00:00:00Z",
+    });
+    expect(result).toEqual([{ showDateId: "d1", names: ["Anna K."], at: "17:00" }]);
+  });
+
+  it("groups by date, names everyone, and takes the latest deadline", async () => {
+    const fake = createFakeSupabase({
+      bookings: {
+        data: [
+          { show_date_id: "d1", offer_expires_at: "2026-11-30T15:00:00Z", cancelled_at: "2026-11-30T21:00:00Z", artist: { name: "Anna K." } },
+          { show_date_id: "d1", offer_expires_at: "2026-11-30T16:00:00Z", cancelled_at: "2026-11-30T21:00:00Z", artist: { name: "Ben O." } },
+          { show_date_id: "d2", offer_expires_at: null, cancelled_at: "2026-11-30T09:30:00Z", artist: { name: "Cleo M." } },
+        ],
+        error: null,
+      },
+    });
+    const result = await fetchLapsedOffers(asSupabase(fake), {
+      orgId: "org1",
+      showDateIds: ["d1", "d2"],
+      since: "2026-11-27T00:00:00Z",
+    });
+    expect(result).toEqual([
+      { showDateId: "d1", names: ["Anna K.", "Ben O."], at: "17:00" },
+      // No deadline on record: fall back to when it was cancelled.
+      { showDateId: "d2", names: ["Cleo M."], at: "10:30" },
+    ]);
+  });
+});
+
+describe("fetchAutopilotFeed: book rows follow booking status", () => {
+  function acceptRow(id: string, showDateId: string, newStatus: string, status: string, name: string) {
+    return {
+      id: `audit-${id}`, created_at: "2026-07-14T08:00:00Z", old_status: "suggested", new_status: newStatus,
+      booking: {
+        id, show_date_id: showDateId, org_id: "org1", status, confirmation_digest_sent_at: null,
+        artist: { name },
+        show_date: { date: "2026-07-21", show: { program: "Faust", sub_program: null } },
+      },
+    };
+  }
+
+  async function feedFor(auditRows: unknown[]) {
+    const fake = createFakeSupabase({
+      bookings: { data: [], error: null },
+      booking_audit_log: { data: auditRows, error: null },
+      hire_orders: { data: [], error: null },
+      show_dates: { data: [], error: null },
+    });
+    const rows = await fetchAutopilotFeed(asSupabase(fake), { orgId: "org1", since: "2026-07-14T00:00:00Z" });
+    return { rows, fake };
+  }
+
+  it("reads the audit row's new_status and the booking's current status", async () => {
+    const { fake } = await feedFor([]);
+    const select = fake.calls.find((c) => c.table === "booking_audit_log" && c.method === "select");
+    expect(select?.args[0]).toContain("new_status");
+    expect(select?.args[0]).toMatch(/bookings!inner\([^)]*status/);
+  });
+
+  it("marks a row allConfirmed when every acceptance went straight to confirmed", async () => {
+    const { rows } = await feedFor([
+      acceptRow("b1", "d2", "confirmed", "confirmed", "Anna K."),
+      acceptRow("b2", "d2", "confirmed", "confirmed", "Ben O."),
+    ]);
+    expect(rows.find((r) => r.id === "book:d2")).toMatchObject({ allConfirmed: true, waitingCount: 0 });
+  });
+
+  it("treats a hold the producer has since booked as confirmed", async () => {
+    const { rows } = await feedFor([acceptRow("b1", "d2", "soft_booked", "confirmed", "Anna K.")]);
+    expect(rows.find((r) => r.id === "book:d2")).toMatchObject({ allConfirmed: true, waitingCount: 0 });
+  });
+
+  it("counts the acceptances still waiting on a producer", async () => {
+    const { rows } = await feedFor([
+      acceptRow("b1", "d2", "soft_booked", "soft_booked", "Anna K."),
+      acceptRow("b2", "d2", "confirmed", "confirmed", "Ben O."),
+    ]);
+    expect(rows.find((r) => r.id === "book:d2")).toMatchObject({ allConfirmed: false, waitingCount: 1 });
   });
 });

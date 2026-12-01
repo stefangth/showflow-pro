@@ -43,6 +43,14 @@ function adminDeps(opts: {
   });
 }
 
+/** demo_state + show_dates seeds for "the fill target is `status`". */
+function fillTarget(status: string): Record<string, TableSeed> {
+  return {
+    demo_state: { data: { cue_targets: { fill_date: "sd1" } }, error: null },
+    show_dates: { data: { id: "sd1", status }, error: null },
+  };
+}
+
 Deno.test("demo-ops: OPTIONS → preflight", async () => {
   const { deps } = makeFakeDeps();
   const res = await handle(makeRequest({ method: "OPTIONS" }), deps);
@@ -276,7 +284,46 @@ Deno.test("demo-ops: cue drop_notifications on a demo org calls run_demo_cue wit
 
   const cueCall = calls.find((c) => c.table === "rpc:run_demo_cue");
   assertEquals(cueCall !== undefined, true);
-  assertEquals(cueCall?.args[0], { p_org: "o1", p_cue: "drop_notifications", p_actor: "u1" });
+  assertEquals(cueCall?.args[0], { p_org: "o1", p_cue: "drop_notifications", p_actor: "u1", p_lang: "en" });
+});
+
+Deno.test("demo-ops: cue returns affected count from the rpc", async () => {
+  const { deps, calls } = adminDeps({
+    isDemo: true,
+    rpcs: { run_demo_cue: { data: { affected: 2 }, error: null } },
+  });
+  const res = await handle(authedReq({ action: "cue", org_id: "o1", cue_id: "run_clock_to_1700", lang: "de" }), deps);
+  assertEquals(res.status, 200);
+  assertEquals(await res.json(), { ok: true, affected: 2 });
+  const cueCall = calls.find((c) => c.table === "rpc:run_demo_cue");
+  assertEquals(cueCall?.args[0], { p_org: "o1", p_cue: "run_clock_to_1700", p_actor: "u1", p_lang: "de" });
+});
+
+Deno.test("demo-ops: cue with zero affected reports already_done", async () => {
+  const { deps } = adminDeps({
+    isDemo: true,
+    rpcs: { run_demo_cue: { data: { affected: 0 }, error: null } },
+  });
+  const res = await handle(authedReq({ action: "cue", org_id: "o1", cue_id: "fill_date" }), deps);
+  assertEquals(await res.json(), { ok: true, affected: 0, reason: "already_done" });
+});
+
+Deno.test("demo-ops: cue rejects an unsupported lang", async () => {
+  const { deps } = adminDeps({ isDemo: true });
+  const res = await handle(authedReq({ action: "cue", org_id: "o1", cue_id: "fill_date", lang: "fr" }), deps);
+  assertEquals(res.status, 400);
+});
+
+Deno.test("demo-ops: issue_hire_order without a draft returns needs_prior_cue", async () => {
+  const { deps } = adminDeps({
+    isDemo: true,
+    tables: { hire_orders: { data: [], error: null }, demo_state: { data: null, error: null }, show_dates: { data: null, error: null } },
+  });
+  const res = await handle(authedReq({ action: "cue", org_id: "o1", cue_id: "issue_hire_order" }), deps);
+  assertEquals(res.status, 200);
+  const body = await res.json() as { affected: number; reason: string };
+  assertEquals(body.affected, 0);
+  assertEquals(body.reason, "needs_prior_cue");
 });
 
 Deno.test("demo-ops: cue refuses a non-demo org", async () => {
@@ -301,16 +348,17 @@ Deno.test("demo-ops: cue issue_hire_order issues an existing linked draft with a
     tables: {
       // A linked (artist_id set) draft — the seed's HO-DEMO-0001 is unlinked and
       // would never be picked; this models a real fill_date-drafted order.
-      hire_orders: { data: [{ id: "ho1", artist_id: "artist-1" }], error: null },
+      hire_orders: { data: [{ id: "ho1", artist_id: "artist-1", status: "draft" }], error: null },
+      ...fillTarget("fully_filled"),
     },
     // generate-hire-orders' issue action responds {issued:[...], failed:[...]}.
     emailResult: { data: { issued: ["ho1"], failed: [] }, error: null },
   });
   const res = await handle(authedReq({ action: "cue", org_id: "o1", cue_id: "issue_hire_order" }), deps);
   assertEquals(res.status, 200);
-  const body = await res.json() as { ok: boolean; issued: boolean; order_id: string };
+  const body = await res.json() as { ok: boolean; affected: number; order_id: string };
   assertEquals(body.ok, true);
-  assertEquals(body.issued, true);
+  assertEquals(body.affected, 1);
   assertEquals(body.order_id, "ho1");
 
   // No draft call needed — a linked draft already existed.
@@ -330,7 +378,7 @@ Deno.test("demo-ops: cue issue_hire_order drafts synchronously when no linked dr
     tables: {
       // No linked draft (only the unlinked seed row, or none at all).
       hire_orders: { data: [], error: null },
-      show_dates: { data: { id: "sd1" }, error: null },
+      ...fillTarget("fully_filled"),
     },
   });
   const res = await handle(authedReq({ action: "cue", org_id: "o1", cue_id: "issue_hire_order" }), deps);
@@ -344,9 +392,9 @@ Deno.test("demo-ops: cue issue_hire_order drafts synchronously when no linked dr
   // The fake client's read of hire_orders never changes after the (faked) draft
   // invoke, so the re-query still finds nothing — a correct, honest reflection of
   // "drafted, but nothing came back yet" rather than a fabricated success.
-  const body = await res.json() as { ok: boolean; issued: boolean };
+  const body = await res.json() as { ok: boolean; affected: number };
   assertEquals(body.ok, true);
-  assertEquals(body.issued, false);
+  assertEquals(body.affected, 0);
   assertEquals(invokeCalls.some((c) => c.name === "generate-hire-orders" && (c.body as { action?: string }).action === "issue"), false);
 });
 
@@ -355,15 +403,15 @@ Deno.test("demo-ops: cue issue_hire_order is a no-op when nothing is fully_fille
     isDemo: true,
     tables: {
       hire_orders: { data: [], error: null },
-      show_dates: { data: null, error: null },
+      ...fillTarget("partially_filled"),
     },
   });
   const res = await handle(authedReq({ action: "cue", org_id: "o1", cue_id: "issue_hire_order" }), deps);
   assertEquals(res.status, 200);
-  const body = await res.json() as { ok: boolean; issued: boolean; reason: string };
+  const body = await res.json() as { ok: boolean; affected: number; reason: string };
   assertEquals(body.ok, true);
-  assertEquals(body.issued, false);
-  assertEquals(body.reason, "no_issuable_draft");
+  assertEquals(body.affected, 0);
+  assertEquals(body.reason, "needs_prior_cue");
   assertEquals(invokeCalls.some((c) => c.name === "generate-hire-orders"), false);
 });
 
@@ -444,7 +492,8 @@ Deno.test("demo-ops: cue issue_hire_order surfaces a readiness failure as an err
   const { deps } = adminDeps({
     isDemo: true,
     tables: {
-      hire_orders: { data: [{ id: "ho1", artist_id: "artist-1" }], error: null },
+      hire_orders: { data: [{ id: "ho1", artist_id: "artist-1", status: "draft" }], error: null },
+      ...fillTarget("fully_filled"),
     },
     emailResult: { data: { issued: [], failed: [{ order_id: "ho1", issues: ["missing_letterhead"] }] }, error: null },
   });
@@ -452,4 +501,108 @@ Deno.test("demo-ops: cue issue_hire_order surfaces a readiness failure as an err
   assertEquals(res.status, 500);
   const body = await res.json() as { error: string };
   assertEquals(body.error, "missing_letterhead");
+});
+
+Deno.test("demo-ops: cue issue_hire_order returns the order number and the artist display name", async () => {
+  const { deps } = adminDeps({
+    isDemo: true,
+    tables: {
+      hire_orders: [
+        // The post-issue lookup reads the issued order by id.
+        { when: { id: "ho1" }, data: { order_no: "HO-2026-0042", artist_id: "artist-1" }, error: null },
+        // The linked-draft search (org + status) falls back here.
+        { data: [{ id: "ho1", artist_id: "artist-1", status: "draft" }], error: null },
+      ],
+      ...fillTarget("fully_filled"),
+      // The fake returns the whole fixture whatever the select, so the email is here to
+      // make the no-email assertion below bite if the code ever leaks the artist row.
+      artists: { data: { name: "Mara Lindqvist", email: "mara@demo.invalid" }, error: null },
+    },
+    emailResult: { data: { issued: ["ho1"], failed: [] }, error: null },
+  });
+  const res = await handle(authedReq({ action: "cue", org_id: "o1", cue_id: "issue_hire_order" }), deps);
+  assertEquals(res.status, 200);
+  const body = await res.json() as Record<string, unknown>;
+  assertEquals(body.affected, 1);
+  assertEquals(body.order_no, "HO-2026-0042");
+  assertEquals(body.recipient_name, "Mara Lindqvist");
+  assertEquals(Object.keys(body).sort(), ["affected", "ok", "order_id", "order_no", "recipient_name"]);
+  // The display name only: the artist's email address never rides along.
+  assertEquals(Object.values(body).some((v) => typeof v === "string" && v.includes("@")), false);
+});
+
+Deno.test("demo-ops: issue before the fill target is filled returns needs_prior_cue and drafts nothing", async () => {
+  const { deps, invokeCalls } = adminDeps({
+    isDemo: true,
+    tables: {
+      // Other fully_filled dates exist in the seed, but the fill target is not filled yet.
+      hire_orders: { data: [], error: null },
+      ...fillTarget("partially_filled"),
+    },
+  });
+  const res = await handle(authedReq({ action: "cue", org_id: "o1", cue_id: "issue_hire_order" }), deps);
+  assertEquals(res.status, 200);
+  const body = await res.json() as { ok: boolean; affected: number; reason: string };
+  assertEquals(body, { ok: true, affected: 0, reason: "needs_prior_cue" });
+  assertEquals(invokeCalls.some((c) => c.name === "generate-hire-orders"), false);
+});
+
+Deno.test("demo-ops: issue only drafts and issues the fill target date", async () => {
+  const { deps, invokeCalls, calls } = adminDeps({
+    isDemo: true,
+    tables: {
+      hire_orders: { data: [], error: null },
+      ...fillTarget("fully_filled"),
+    },
+  });
+  await handle(authedReq({ action: "cue", org_id: "o1", cue_id: "issue_hire_order" }), deps);
+  const draftCall = invokeCalls.find((c) => c.name === "generate-hire-orders");
+  assertEquals(draftCall?.body, { action: "draft", org_id: "o1", show_date_id: "sd1", notify: true });
+  // The date is looked up by the recorded target id, not "any fully_filled date".
+  const dateLookups = calls.filter((c) => c.table === "show_dates");
+  assertEquals(dateLookups.some((c) => c.method === "eq" && c.args[0] === "id" && c.args[1] === "sd1"), true);
+  assertEquals(dateLookups.some((c) => c.method === "eq" && c.args[0] === "status"), false);
+  // Existing orders are read scoped to that date.
+  const orderScopes = calls.filter((c) => c.table === "hire_orders" && c.method === "eq" && c.args[0] === "show_date_id");
+  assertEquals(orderScopes.length > 0 && orderScopes.every((c) => c.args[1] === "sd1"), true);
+});
+
+Deno.test("demo-ops: issue when the target's orders are all issued returns already_done", async () => {
+  const { deps, invokeCalls } = adminDeps({
+    isDemo: true,
+    tables: {
+      hire_orders: { data: [{ id: "ho1", artist_id: "artist-1", status: "issued" }], error: null },
+      ...fillTarget("fully_filled"),
+    },
+  });
+  const res = await handle(authedReq({ action: "cue", org_id: "o1", cue_id: "issue_hire_order" }), deps);
+  assertEquals(res.status, 200);
+  const body = await res.json() as { ok: boolean; affected: number; reason: string };
+  assertEquals(body, { ok: true, affected: 0, reason: "already_done" });
+  assertEquals(invokeCalls.some((c) => c.name === "generate-hire-orders"), false);
+});
+
+Deno.test("demo-ops: issue does not report already_done while an unissued draft remains for the target date", async () => {
+  const { deps, invokeCalls } = adminDeps({
+    isDemo: true,
+    tables: {
+      // One order is issued, but an artist-less draft for the same date is still open.
+      // That draft cannot pass the issue gate (no recipient), so the cue must not claim done.
+      hire_orders: {
+        data: [
+          { id: "ho1", artist_id: "artist-1", status: "issued" },
+          { id: "ho2", artist_id: null, status: "draft" },
+        ],
+        error: null,
+      },
+      ...fillTarget("fully_filled"),
+    },
+  });
+  const res = await handle(authedReq({ action: "cue", org_id: "o1", cue_id: "issue_hire_order" }), deps);
+  const body = await res.json() as { reason?: string; error?: string };
+  assertEquals(body.reason === "already_done", false);
+  assertEquals(res.status, 409);
+  assertEquals(body.error, "draft_not_issuable");
+  // Nothing is drafted or issued on the rep's behalf.
+  assertEquals(invokeCalls.some((c) => c.name === "generate-hire-orders"), false);
 });

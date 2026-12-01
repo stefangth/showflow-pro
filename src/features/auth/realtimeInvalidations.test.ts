@@ -127,6 +127,17 @@ describe("REALTIME_INVALIDATIONS — skill-gap freshness", () => {
   });
 });
 
+// The Today board (useAutopilotToday, ['autopilot','today',...]) is built from these four
+// tables: bookings and booking_audit_log ("said yes" rows), hire_orders ("drafted" rows) and
+// show_dates. A demo cue or DB trigger that lands on another client must refresh it.
+describe("REALTIME_INVALIDATIONS — Today board", () => {
+  it("bookings, booking_audit_log, hire_orders and show_dates changes refresh the Today board", () => {
+    for (const table of ["bookings", "booking_audit_log", "hire_orders", "show_dates"]) {
+      expect(keysFor(table)).toContainEqual(["autopilot"]);
+    }
+  });
+});
+
 describe("REALTIME_INVALIDATIONS — map integrity", () => {
   it("lists no known-dead key prefixes (renamed/typo'd keys that no query uses)", () => {
     // Keys confirmed to have zero `useQuery` consumers in src as of this audit.

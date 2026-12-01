@@ -18,6 +18,7 @@ function anAtRisk(overrides: Partial<AtRiskDate> = {}): AtRiskDate {
     rosterCount: 14,
     rosterFreeCount: 9,
     nextTierNumber: 2,
+    lapsedOffers: null,
     ...overrides,
   };
 }
@@ -46,6 +47,7 @@ function aFeedRow(overrides: Partial<FeedRow> = {}): FeedRow {
     at: "Mon 09:00",
     affordance: "undo",
     bookingIds: [],
+    allConfirmed: false,
     ...overrides,
   };
 }
@@ -261,4 +263,19 @@ describe("TodayPage", () => {
     expect(screen.getByText("Pick the people yourself")).toBeInTheDocument();
   });
 
+});
+
+describe("TodayPage: arrivals", () => {
+  it("marks an at-risk date that turns up while the board is open as just now", () => {
+    const { rerender } = render(<TodayPage {...baseProps({ model: aModel({ items: [] }) })} />);
+    expect(screen.queryByText("Just now")).not.toBeInTheDocument();
+
+    rerender(<TodayPage {...baseProps({ model: aModel({ items: [anAtRisk()], openCount: 1 }) })} />);
+    expect(screen.getByText("Just now")).toBeInTheDocument();
+  });
+
+  it("does not mark at-risk dates that were there when the board loaded", () => {
+    render(<TodayPage {...baseProps({ model: aModel({ items: [anAtRisk()], openCount: 1 }) })} />);
+    expect(screen.queryByText("Just now")).not.toBeInTheDocument();
+  });
 });

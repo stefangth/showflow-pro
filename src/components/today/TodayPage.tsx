@@ -10,6 +10,7 @@ import { ROUTES } from "@/config/app.config";
 import { cancelAutopilotAskedIds, cancelAutopilotBookedIds, notifyCast, openOfferTier } from "@/data/bookings";
 import { canUndoFeedRow, type AtRiskDate, type CancelledUntoldDate, type FeedRow, type TodayModel } from "@/lib/autopilot/today";
 import { useAutopilotToday } from "@/hooks/useAutopilotToday";
+import { JUST_NOW_MS, useJustArrived } from "@/hooks/useJustArrived";
 import { useModuleGate } from "@/hooks/useEntitlements";
 import { useCan } from "@/hooks/useCapabilities";
 import { ModuleGate } from "@/components/layout/ModuleGate";
@@ -67,6 +68,11 @@ export function TodayPage({
 }: TodayPageProps) {
   const [bouncedDismissed, setBouncedDismissed] = useState(false);
   const showBounced = model.bounced.length > 0 && !bouncedDismissed;
+  // A date that turns at risk while the board is open (an expiry at 17:00, a
+  // decline) arrives visibly, the same way a new feed row does.
+  const atRiskIds = model.items.filter((item) => item.kind === "at_risk").map((item) => item.showDateId);
+  const arrivingAtRisk = useJustArrived(atRiskIds);
+  const freshAtRisk = useJustArrived(atRiskIds, JUST_NOW_MS);
 
   return (
     <div className="flex max-w-[920px] flex-col gap-5">
@@ -97,6 +103,8 @@ export function TodayPage({
             canBook={canBook}
             onOpenNextCast={onOpenNextCast}
             onOpenDate={onOpenDate}
+            arriving={arrivingAtRisk.has(item.showDateId)}
+            justNow={freshAtRisk.has(item.showDateId)}
           />
         ) : (
           <CancelledUntoldCard

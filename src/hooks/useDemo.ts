@@ -1,4 +1,6 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import type { Lang } from "@/i18n/config";
+import { useCallback, useEffect, useRef } from "react";
+import { useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -32,11 +34,51 @@ function invalidateEverything(qc: QueryClient) {
   qc.invalidateQueries();
 }
 
+/** Follow-up refetch after a Reset. The reseed's realtime events (about 400 of them)
+ *  arrive 1 to 2 seconds after the call returns, and each one restarts any refetch of
+ *  the same keys; this one lands after they have settled. */
+export const DEMO_RESET_REFETCH_MS = 3000;
+
+/** Follow-up refetches after the fill cue (see useRunCue). */
+export const DEMO_FILL_REFETCH_MS = [2000, 6000] as const;
+
+/** Schedule cache invalidations for later, and drop any still pending on unmount.
+ *  `keys: null` invalidates the whole cache. */
+function useDelayedInvalidate(qc: QueryClient) {
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const pending = timers.current;
+    return () => {
+      pending.forEach(clearTimeout);
+      pending.clear();
+    };
+  }, []);
+  return useCallback(
+    (keys: QueryKey[] | null, delays: readonly number[]) => {
+      for (const ms of delays) {
+        const id = setTimeout(() => {
+          timers.current.delete(id);
+          if (keys === null) void qc.invalidateQueries();
+          else keys.forEach((queryKey) => void qc.invalidateQueries({ queryKey }));
+        }, ms);
+        timers.current.add(id);
+      }
+    },
+    [qc],
+  );
+}
+
 export function useResetDemo() {
   const qc = useQueryClient();
+  const later = useDelayedInvalidate(qc);
   return useMutation({
     mutationFn: (args: { orgId: string; volume: "small" | "full"; resetState?: boolean }) => resetDemoOrg(supabase, args),
-    onSuccess: () => invalidateEverything(qc),
+    onSuccess: () => {
+      invalidateEverything(qc);
+      // Backstop: if the reseed's realtime burst kept restarting the refetch above, this
+      // one runs once it is over, so the board cannot keep showing the old season.
+      later(null, [DEMO_RESET_REFETCH_MS]);
+    },
   });
 }
 
@@ -82,9 +124,18 @@ export function useUpdateDemoState() {
  *  like reset/wipe this deliberately busts the entire query cache. */
 export function useRunCue() {
   const qc = useQueryClient();
+  const later = useDelayedInvalidate(qc);
   return useMutation({
-    mutationFn: (args: { orgId: string; cueId: string }) => runCue(supabase, args),
-    onSuccess: () => invalidateEverything(qc),
+    mutationFn: (args: { orgId: string; cueId: string; lang: Lang }) => runCue(supabase, args),
+    onSuccess: (result, args) => {
+      invalidateEverything(qc);
+      // fill_date's drafts land after the cue returns (dispatch_hire_order_drafts trigger,
+      // then generate-hire-orders over pg_net), and only a realtime event would show them.
+      // A missed event must not decide what a prospect sees, so refetch Today twice more.
+      if (args.cueId === "fill_date" && result.affected > 0) {
+        later([["autopilot"], ["hire-orders"]], DEMO_FILL_REFETCH_MS);
+      }
+    },
     // The error toast is deliberately owned by the caller (RunOfShowRail), not here: it
     // must be suppressed for a cue that settles after a reseed already wiped its data, and
     // only the rail tracks that reseed generation. See RunOfShowRail's handleCue onError.

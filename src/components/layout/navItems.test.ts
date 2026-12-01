@@ -2,9 +2,9 @@ import { describe, it, expect } from "vitest";
 import { NAV_ITEMS, visibleNavItems, groupNavBySections, isHiddenForViewAs, type NavItem } from "./navItems";
 import { ROUTES, type AppRole } from "@/config/app.config";
 
-const ctx = (over: Partial<{ isEditorMode: boolean; isRealAdmin: boolean; isSuperAdmin: boolean; roles: string[]; enabledFeatures: Set<string>; entitlementsLoading: boolean; impersonating: boolean }> = {}) => {
-  const { isEditorMode = false, isRealAdmin = false, isSuperAdmin = false, roles = [], enabledFeatures = new Set<string>(), entitlementsLoading = false, impersonating = false } = over;
-  return { isEditorMode, isRealAdmin, isSuperAdmin, hasRole: (r: string) => roles.includes(r), enabledFeatures, entitlementsLoading, impersonating };
+const ctx = (over: Partial<{ isEditorMode: boolean; isRealAdmin: boolean; isSuperAdmin: boolean; roles: string[]; enabledFeatures: Set<string>; entitlementsLoading: boolean; impersonating: boolean; isDemoOrg: boolean }> = {}) => {
+  const { isEditorMode = false, isRealAdmin = false, isSuperAdmin = false, roles = [], enabledFeatures = new Set<string>(), entitlementsLoading = false, impersonating = false, isDemoOrg = false } = over;
+  return { isEditorMode, isRealAdmin, isSuperAdmin, hasRole: (r: string) => roles.includes(r), enabledFeatures, entitlementsLoading, impersonating, isDemoOrg };
 };
 
 describe("nav IA", () => {
@@ -32,6 +32,13 @@ describe("visibleNavItems", () => {
     const labels = visibleNavItems(NAV_ITEMS, ctx({ roles: ["admin"] })).map((i) => i.label);
     expect(labels).toContain("Get running");
     expect(labels).not.toContain("Platform");
+  });
+  it("hides Get running for a demo org, including in editor mode", () => {
+    const plain = visibleNavItems(NAV_ITEMS, ctx({ roles: ["admin"], isDemoOrg: true })).map((i) => i.label);
+    expect(plain).not.toContain("Get running");
+    expect(plain).toContain("Dashboard");
+    const editor = visibleNavItems(NAV_ITEMS, ctx({ isEditorMode: true, isRealAdmin: true, isDemoOrg: true })).map((i) => i.label);
+    expect(editor).not.toContain("Get running");
   });
   it("a super-admin sees Platform", () => {
     const labels = visibleNavItems(NAV_ITEMS, ctx({ isSuperAdmin: true })).map((i) => i.label);

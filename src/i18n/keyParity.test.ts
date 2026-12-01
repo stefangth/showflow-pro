@@ -31,7 +31,7 @@ describe('catalog key parity', () => {
     'settingsAirtable', 'settingsBookingFlow', 'settingsHireOrders', 'settingsEmailTemplates',
     'settingsRolesRights', 'settingsEditor',
     'auth', 'admin', 'artists', 'productions', 'hireOrdersPages', 'showsDetail', 'chats', 'profile',
-    'onboarding', 'flowCopy', 'bookingCopy', 'getRunning', 'getRunningV3', 'today',
+    'onboarding', 'flowCopy', 'bookingCopy', 'getRunning', 'getRunningV3', 'today', 'demo',
   ] as const) {
     it(`de matches en for namespace "${ns}"`, () => {
       const enKeys = keyset(resources.en[ns]).sort();

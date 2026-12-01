@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { ROUTES } from '@/config/app.config';
 import { SEASON_HANDOVER, CUE_IDS } from './scenes';
 
 describe('SEASON_HANDOVER', () => {
@@ -32,8 +33,37 @@ describe('SEASON_HANDOVER', () => {
     ]);
   });
 
+  // Owner decision 2026-12-01: accepted holds never expire in the product, only
+  // unanswered offers do. Scene 3 must not claim otherwise.
+  it('scene 3 tells the truth: unanswered offers run out, not holds', () => {
+    const scene = SEASON_HANDOVER.find((s) => s.id === 'holds-expire');
+    expect(scene?.title.en).toBe('Two offers run out at 17:00');
+    expect(scene?.say.en).toContain('never answered');
+    expect(scene?.say.en).toContain('offers run out at 17:00');
+    expect(scene?.say.en).not.toMatch(/\bholds?\b/i);
+    expect(scene?.say.de).not.toMatch(/Vormerkung/);
+  });
+
   it('scene 5 (hire-order) carries the fill + issue cue sequence', () => {
     const scene = SEASON_HANDOVER.find((s) => s.id === 'hire-order');
     expect(scene?.cues).toEqual(['fill_date', 'issue_hire_order']);
+  });
+
+  it('every cue scene routes to a page where its cue is visible', () => {
+    const route = (id: string) => SEASON_HANDOVER.find((s) => s.id === id)?.route;
+    expect(route('season-stands')).toBe(ROUTES.DASHBOARD);
+    expect(route('holds-expire')).toBe(ROUTES.DASHBOARD);
+    expect(route('hire-order')).toBe(ROUTES.DASHBOARD);
+    expect(route('leave-sandbox')).toBe(ROUTES.DASHBOARD);
+    expect(route('your-rules')).toBe(`${ROUTES.SETTINGS}?tab=booking`);
+  });
+
+  it('say-lines name no seed entity the cues do not pin', () => {
+    for (const s of SEASON_HANDOVER) {
+      for (const name of ['Anna', 'Faust', 'Der Sturm', 'Hamlet', 'Elisa', 'Marco']) {
+        expect(s.say.en).not.toContain(name);
+        expect(s.say.de).not.toContain(name);
+      }
+    }
   });
 });

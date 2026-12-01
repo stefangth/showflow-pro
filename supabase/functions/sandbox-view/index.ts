@@ -98,8 +98,8 @@ async function buildSnapshot(deps: Deps, orgId: string, orgName: string) {
   }
 
   const { data: hoData } = await deps.admin
-    .from("hire_orders").select("status, show_date_id").eq("org_id", orgId).limit(40);
-  const hos = (hoData ?? []) as unknown as Array<{ status: string; show_date_id: string | null }>;
+    .from("hire_orders").select("status, show_date_id, order_no").eq("org_id", orgId).limit(40);
+  const hos = (hoData ?? []) as unknown as Array<{ status: string; show_date_id: string | null; order_no: string }>;
   const dateById = new Map(dates.map((d) => [d.id, d]));
 
   const now = deps.now().getTime();
@@ -127,6 +127,7 @@ async function buildSnapshot(deps: Deps, orgId: string, orgName: string) {
     hireOrders: hos.map((h) => {
       const d = h.show_date_id ? dateById.get(h.show_date_id) : null;
       return {
+        orderNo: h.order_no,
         status: h.status,
         showLabel: d ? showLabel(showById.get(d.show_id)) : null,
         dateOn: d?.date ?? null,

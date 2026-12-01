@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { provisionOrg } from "@/data/platform";
+import { edgeResponseContext } from "@/lib/edgeErrors";
 
 export interface CapturedSend {
   id: string;
@@ -13,14 +14,47 @@ export interface CapturedSend {
   created_at: string;
 }
 
+/** A failed demo-ops call. `message` is what supabase-js reported (unchanged for every
+ *  caller); `code` is demo-ops' own `{ error: code }` from a non-2xx body, when readable,
+ *  so the rail can translate the codes it knows. */
+export class DemoOpsError extends Error {
+  constructor(message: string, readonly code?: string) {
+    super(message);
+    this.name = "DemoOpsError";
+  }
+}
+
+async function readErrorCode(error: unknown): Promise<string | undefined> {
+  const res = edgeResponseContext(error);
+  if (!res) return undefined;
+  try {
+    const parsed = (await res.clone().json()) as { error?: unknown };
+    return typeof parsed?.error === "string" ? parsed.error : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function invokeDemoOps(
   client: SupabaseClient<Database>,
   body: Record<string, unknown>,
-): Promise<{ org_id?: string; ok?: boolean; token?: string; expires_at?: string }> {
+): Promise<{
+  org_id?: string;
+  ok?: boolean;
+  token?: string;
+  expires_at?: string;
+  affected?: number;
+  reason?: CueResult["reason"];
+  order_no?: string | null;
+  recipient_name?: string | null;
+}> {
   const { data, error } = await client.functions.invoke("demo-ops", { body });
-  if (error) throw error;
+  if (error) throw new DemoOpsError(error instanceof Error ? error.message : String(error), await readErrorCode(error));
   const payload = data as
-    | { error?: string; org_id?: string; ok?: boolean; token?: string; expires_at?: string }
+    | {
+        error?: string; org_id?: string; ok?: boolean; token?: string; expires_at?: string; affected?: number;
+        reason?: CueResult["reason"]; order_no?: string | null; recipient_name?: string | null;
+      }
     | null;
   if (payload?.error) throw new Error(payload.error);
   return payload ?? {};
@@ -103,6 +137,8 @@ export interface DemoStateRow {
   sim_now: string | null;
   current_scene_id: string | null;
   script_id: string | null;
+  /** Berlin calendar day the demo data was last seeded (`YYYY-MM-DD`). */
+  seeded_on: string;
   updated_at: string;
 }
 
@@ -134,9 +170,33 @@ export async function updateDemoState(
   if (error) throw error;
 }
 
+/** What a cue reported: rows it changed, and why it changed none. */
+export interface CueResult {
+  affected: number;
+  reason?: "already_done" | "needs_prior_cue";
+  /** issue_hire_order only: the issued order's number, for the success toast. */
+  orderNo?: string;
+  /** issue_hire_order only: the artist's display name (never their email). */
+  recipientName?: string;
+}
+
 /** Fire a scripted demo cue (advances the current scene, may mutate domain data). */
-export function runCue(client: SupabaseClient<Database>, args: { orgId: string; cueId: string }) {
-  return invokeDemoOps(client, { action: "cue", org_id: args.orgId, cue_id: args.cueId });
+export async function runCue(
+  client: SupabaseClient<Database>,
+  args: { orgId: string; cueId: string; lang: "en" | "de" },
+): Promise<CueResult> {
+  const res = await invokeDemoOps(client, {
+    action: "cue",
+    org_id: args.orgId,
+    cue_id: args.cueId,
+    lang: args.lang,
+  });
+  return {
+    affected: res.affected ?? 0,
+    ...(res.reason ? { reason: res.reason } : {}),
+    ...(res.order_no ? { orderNo: res.order_no } : {}),
+    ...(res.recipient_name ? { recipientName: res.recipient_name } : {}),
+  };
 }
 
 export interface SandboxLink {
@@ -177,6 +237,8 @@ export interface SandboxSnapshot {
   }>;
   bookingsByStatus: Record<string, number>;
   hireOrders: Array<{
+    /** Reference number such as HO-2026-0001. Render as a Token. */
+    orderNo: string;
     status: string;
     showLabel: string | null;
     dateOn: string | null;

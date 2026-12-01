@@ -44,14 +44,15 @@ vi.mock("sonner", () => ({
   },
 }));
 
-const switchOrgSpy = vi.fn((orgId: string) => {
+const switchOrgSpy = vi.fn(async (orgId: string) => {
   // Mirrors AuthContext's real switchOrg-flips-currentOrgId-which-currentOrg-derives-from
   // behavior (see AuthContext.tsx), so a test that un-mocks useFeature/useEntitlements can
   // observe currentOrg update the moment switchOrg runs, exactly as it would for a real
   // consumer. Inert for every other test: nothing else here reads authState.currentOrg.
   authState.currentOrg = authState.orgs.find((o) => o.id === orgId) ?? null;
+  return true;
 });
-const refreshOrgsSpy = vi.fn().mockResolvedValue(undefined);
+const refreshOrgsSpy = vi.fn().mockResolvedValue([]);
 const signOutSpy = vi.fn().mockResolvedValue(undefined);
 // AcceptInvitePage reads user/loading/orgs/memberships/switchOrg/refreshOrgs/signOut off
 // useAuth(). orgs and memberships mirror AuthContext's real shapes (Organization has no
@@ -62,8 +63,8 @@ let authState: {
   orgs: Organization[];
   memberships: Membership[];
   currentOrg: Organization | null;
-  switchOrg: (orgId: string) => void;
-  refreshOrgs: () => Promise<void>;
+  switchOrg: (orgId: string) => Promise<boolean>;
+  refreshOrgs: () => Promise<Organization[]>;
   signOut: () => Promise<void>;
 };
 vi.mock("@/features/auth/AuthContext", () => ({
@@ -539,6 +540,27 @@ describe("AcceptInvitePage success screen", () => {
     const refreshOrder = refreshOrgsSpy.mock.invocationCallOrder[0];
     const switchOrder = switchOrgSpy.mock.invocationCallOrder[0];
     expect(refreshOrder).toBeLessThan(switchOrder);
+  });
+
+  it("switches to the joined org before showing the joined state", async () => {
+    let finishSwitch: () => void = () => {};
+    switchOrgSpy.mockImplementationOnce(() => new Promise<boolean>((res) => { finishSwitch = () => res(true); }));
+    acceptInvitationMock.mockResolvedValueOnce({ orgId: org1.id, artistLinked: true });
+    renderAt(`${ROUTES.ACCEPT_INVITE}?token=abc123`);
+
+    await waitFor(() => expect(switchOrgSpy).toHaveBeenCalledWith(org1.id));
+    expect(screen.queryByRole("heading", { name: /you've joined/i })).not.toBeInTheDocument();
+    finishSwitch();
+    await screen.findByRole("heading", { name: /you've joined/i });
+  });
+
+  it("shows the page error instead of the joined state when the org cannot be selected", async () => {
+    switchOrgSpy.mockResolvedValueOnce(false);
+    acceptInvitationMock.mockResolvedValueOnce({ orgId: org1.id, artistLinked: true });
+    renderAt(`${ROUTES.ACCEPT_INVITE}?token=abc123`);
+
+    await screen.findByText(/could not accept the invitation/i);
+    expect(screen.queryByRole("heading", { name: /you've joined/i })).not.toBeInTheDocument();
   });
 
   it("shows the role label and description resolved from memberships", async () => {

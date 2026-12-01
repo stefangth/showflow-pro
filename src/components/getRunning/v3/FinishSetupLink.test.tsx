@@ -17,6 +17,9 @@ vi.mock("@/hooks/useGetRunningV3", () => ({ useGetRunningV3: vi.fn() }));
 import { useGetRunningV3 } from "@/hooks/useGetRunningV3";
 import { FinishSetupLink, pickFinishStep } from "./FinishSetupLink";
 
+const ORG = { id: "org-1", name: "Aurora", is_demo: false } as never;
+const DEMO_ORG = { id: "org-2", name: "Demo", is_demo: true } as never;
+
 const mockModel = vi.mocked(useGetRunningV3);
 
 function makeStep(key: GetRunningStepKey, overrides: Partial<GetRunningStep> = {}): GetRunningStep {
@@ -101,6 +104,7 @@ describe("FinishSetupLink", () => {
       <MemoryRouter>
         <FinishSetupLink steps={["artists"]} />
       </MemoryRouter>,
+      { authOverrides: { currentOrg: ORG } },
     );
 
     expect(container).toBeEmptyDOMElement();
@@ -113,6 +117,7 @@ describe("FinishSetupLink", () => {
       <MemoryRouter>
         <FinishSetupLink steps={["skills"]} />
       </MemoryRouter>,
+      { authOverrides: { currentOrg: ORG } },
     );
 
     const link = await screen.findByRole("link");
@@ -126,6 +131,20 @@ describe("FinishSetupLink", () => {
       <MemoryRouter>
         <FinishSetupLink steps={["artists"]} />
       </MemoryRouter>,
+      { authOverrides: { currentOrg: ORG } },
+    );
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("renders nothing in a demo org even with an outstanding step", () => {
+    mockModel.mockReturnValue({ model: makeModel([makeStep("skills", { done: false })]), isLoading: false });
+
+    const { container } = renderWithProviders(
+      <MemoryRouter>
+        <FinishSetupLink steps={["skills"]} />
+      </MemoryRouter>,
+      { authOverrides: { currentOrg: DEMO_ORG } },
     );
 
     expect(container).toBeEmptyDOMElement();

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@/test/renderWithProviders";
 import { AtRiskDateCard } from "./AtRiskDateCard";
+import { TONES } from "@/components/ui/tones";
 import type { AtRiskDate } from "@/lib/autopilot/today";
 
 function anAtRisk(overrides: Partial<AtRiskDate> = {}): AtRiskDate {
@@ -18,6 +19,7 @@ function anAtRisk(overrides: Partial<AtRiskDate> = {}): AtRiskDate {
     rosterCount: 14,
     rosterFreeCount: 9,
     nextTierNumber: 2,
+    lapsedOffers: null,
     ...overrides,
   };
 }
@@ -95,5 +97,60 @@ describe("AtRiskDateCard: exhausted", () => {
       />,
     );
     expect(screen.getByText(/14 artists on the roster, 4 of them free that day\./)).toBeInTheDocument();
+  });
+});
+
+describe("AtRiskDateCard: lapsed offers", () => {
+  it("shows the lapsed line under the title, in the risk tone", () => {
+    render(
+      <AtRiskDateCard
+        item={anAtRisk({ lapsedOffers: { names: ["Anna K.", "Ben O."], at: "17:00" } })}
+        askTimeLabel="19:00"
+        canAsk
+        canBook
+        onOpenNextCast={vi.fn()}
+        onOpenDate={vi.fn()}
+      />,
+    );
+    const line = screen.getByText("Offers lapsed at 17:00. Anna K. and Ben O. did not answer.");
+    expect(line.closest("p")?.className).toContain(TONES.risk.fg);
+  });
+
+  it("uses the singular for one artist", () => {
+    render(
+      <AtRiskDateCard
+        item={anAtRisk({ lapsedOffers: { names: ["Anna K."], at: "17:00" } })}
+        askTimeLabel="19:00"
+        canAsk
+        canBook
+        onOpenNextCast={vi.fn()}
+        onOpenDate={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Offer lapsed at 17:00. Anna K. did not answer.")).toBeInTheDocument();
+  });
+
+  it("shows no lapsed line when nothing lapsed", () => {
+    render(
+      <AtRiskDateCard item={anAtRisk()} askTimeLabel="19:00" canAsk canBook onOpenNextCast={vi.fn()} onOpenDate={vi.fn()} />,
+    );
+    expect(screen.queryByText(/lapsed at/)).not.toBeInTheDocument();
+  });
+});
+
+describe("AtRiskDateCard: just arrived", () => {
+  it("carries the Just now pill and the arrival motion only while flagged", () => {
+    const { container, rerender } = render(
+      <AtRiskDateCard item={anAtRisk()} askTimeLabel="19:00" canAsk canBook onOpenNextCast={vi.fn()} onOpenDate={vi.fn()} arriving justNow />,
+    );
+    expect(screen.getByText("Just now")).toBeInTheDocument();
+    expect(container.querySelector(".arrive-slide")).not.toBeNull();
+    expect(container.querySelector(".arrive-wash")).not.toBeNull();
+
+    rerender(
+      <AtRiskDateCard item={anAtRisk()} askTimeLabel="19:00" canAsk canBook onOpenNextCast={vi.fn()} onOpenDate={vi.fn()} />,
+    );
+    expect(screen.queryByText("Just now")).not.toBeInTheDocument();
+    expect(container.querySelector(".arrive-slide")).toBeNull();
   });
 });

@@ -23,6 +23,9 @@ interface Options {
    * unaffected.
    */
   authOverrides?: Partial<AuthContextType>;
+  /** Receives the `navigate` the mounted `DemoProvider` is given (it navigates when the rep
+   *  picks a scene). Defaults to a no-op so no Router is needed; pass a spy to assert on it. */
+  demoNavigate?: (to: string) => void;
 }
 
 /** Sane, permissive defaults for the test-only auth context — a signed-in admin with no
@@ -36,8 +39,8 @@ function defaultAuthValue(): AuthContextType {
     orgs: [],
     currentOrg: null,
     isSuperAdmin: false,
-    switchOrg: () => {},
-    refreshOrgs: async () => {},
+    switchOrg: async () => true,
+    refreshOrgs: async () => [],
     loading: false,
     signIn: async () => {},
     signOut: async () => {},
@@ -48,6 +51,8 @@ function defaultAuthValue(): AuthContextType {
     setViewAsUser: () => {},
   };
 }
+
+const noopNavigate = () => {};
 
 /** Test-only `AuthContext.Provider` (see `Options.authOverrides`). `viewAsRole` is kept as
  *  real React state (seeded from the override, falling back to the override's own setter
@@ -71,10 +76,12 @@ function AuthTestProvider({ overrides, children }: { overrides: Partial<AuthCont
 function Wrapper({
   queryClient,
   authOverrides,
+  demoNavigate,
   children,
 }: {
   queryClient: QueryClient;
   authOverrides?: Partial<AuthContextType>;
+  demoNavigate?: (to: string) => void;
   children: React.ReactNode;
 }) {
   const body = <TooltipProvider>{children}</TooltipProvider>;
@@ -83,7 +90,7 @@ function Wrapper({
       <LanguageProvider>
         {authOverrides ? (
           <AuthTestProvider overrides={authOverrides}>
-            <DemoProvider>{body}</DemoProvider>
+            <DemoProvider navigate={demoNavigate ?? noopNavigate}>{body}</DemoProvider>
           </AuthTestProvider>
         ) : (
           body
@@ -96,10 +103,10 @@ function Wrapper({
 /** Render a component with a QueryClientProvider (and, when `authOverrides` is passed, a
  *  test-only AuthContext + DemoProvider). Returns the testing-library result + the queryClient. */
 export function renderWithProviders(ui: React.ReactElement, opts: Options & Omit<RenderOptions, "wrapper"> = {}) {
-  const { queryClient = createTestQueryClient(), authOverrides, ...rtl } = opts;
+  const { queryClient = createTestQueryClient(), authOverrides, demoNavigate, ...rtl } = opts;
   const result = rtlRender(ui, {
     wrapper: ({ children }) => (
-      <Wrapper queryClient={queryClient} authOverrides={authOverrides}>
+      <Wrapper queryClient={queryClient} authOverrides={authOverrides} demoNavigate={demoNavigate}>
         {children}
       </Wrapper>
     ),
@@ -117,10 +124,10 @@ export function renderHookWithProviders<TResult, TProps>(
   hook: (props: TProps) => TResult,
   opts: Options = {},
 ) {
-  const { queryClient = createTestQueryClient(), authOverrides } = opts;
+  const { queryClient = createTestQueryClient(), authOverrides, demoNavigate } = opts;
   const result = renderHook(hook, {
     wrapper: ({ children }) => (
-      <Wrapper queryClient={queryClient} authOverrides={authOverrides}>
+      <Wrapper queryClient={queryClient} authOverrides={authOverrides} demoNavigate={demoNavigate}>
         {children}
       </Wrapper>
     ),

@@ -42,36 +42,36 @@ export interface Scene {
 export const SEASON_HANDOVER: Scene[] = [
   {
     id: 'season-stands',
-    title: { en: 'Where the season stands', de: 'Wo die Spielzeit steht' },
+    title: { en: 'Your morning', de: 'Dein Morgen' },
     route: ROUTES.DASHBOARD,
     persona: 'admin',
     say: {
-      en: 'Six shows, twenty plus dates, and a live fill rate. This is a real season, not a demo toy.',
-      de: 'Sechs Produktionen, über zwanzig Termine und eine Besetzungsquote live. Das ist eine echte Spielzeit, kein Demospielzeug.',
+      en: 'This is your morning. Some things need you. Autopilot already handled the rest, and here is the list.',
+      de: 'Das ist dein Morgen. Manche Dinge brauchen dich. Den Rest hat Autopilot schon erledigt, und hier ist die Liste.',
     },
     cues: [],
     estMin: 2,
   },
   {
     id: 'build-routing',
-    title: { en: 'Build a routing for Hamlet', de: 'Ein Routing für Hamlet aufbauen' },
+    title: { en: 'Work the dates board', de: 'Das Terminboard bearbeiten' },
     route: ROUTES.BOOKINGS,
     persona: 'producer',
     say: {
-      en: 'Watch how the routing for Hamlet comes together: tier and ladder, one offer wave at a time.',
-      de: 'Schau dir an, wie das Routing für Hamlet entsteht: Stufe und Rangfolge, eine Angebotswelle nach der anderen.',
+      en: 'This is the dates board. What needs you comes first, and each date that needs you shows how full it is. Open any date to see who is asked next.',
+      de: 'Das ist das Terminboard. Was dich braucht, steht oben, und jeder Termin, der dich braucht, zeigt, wie voll er ist. Öffne irgendeinen Termin und sieh, wer als Nächstes gefragt wird.',
     },
     cues: [],
     estMin: 3,
   },
   {
     id: 'holds-expire',
-    title: { en: 'Two holds expire at 17:00', de: 'Zwei Vormerkungen laufen um 17:00 Uhr ab' },
-    route: ROUTES.BOOKINGS,
+    title: { en: 'Two offers run out at 17:00', de: 'Zwei Anfragen laufen um 17:00 Uhr ab' },
+    route: ROUTES.DASHBOARD,
     persona: 'producer',
     say: {
-      en: 'Two holds expire at 17:00. Watch one artist accept, the clock run out, and the notifications land.',
-      de: 'Zwei Vormerkungen laufen um 17:00 Uhr ab. Schau zu, wie eine Artistin zusagt, die Uhr abläuft und die Benachrichtigungen eintreffen.',
+      en: 'Yasmin was asked last night. Watch her say yes. Two other artists never answered, and their offers run out at 17:00. Nobody chases them, the dates come straight back to you. And the notifications land in your bell.',
+      de: 'Yasmin wurde gestern Abend gefragt. Schau zu, wie sie zusagt. Zwei andere haben nie geantwortet, und ihre Anfragen laufen um 17:00 Uhr ab. Niemand jagt ihnen hinterher, die Termine kommen direkt zu dir zurück. Und die Benachrichtigungen landen in deiner Glocke.',
     },
     cues: ['artist_accepts_offer', 'run_clock_to_1700', 'drop_notifications'],
     estMin: 4,
@@ -82,8 +82,8 @@ export const SEASON_HANDOVER: Scene[] = [
     route: ROUTES.AVAILABILITY,
     persona: 'artist',
     say: {
-      en: "Now flip to the artist's side: what a hold, an offer, and a blocked date look like from there.",
-      de: 'Jetzt wechseln wir auf die Seite der Artists: wie eine Vormerkung, ein Angebot und ein gesperrter Termin von dort aussehen.',
+      en: "Now the artist's side. This is what they see: the dates they said yes to, new asks, and the days they marked not free.",
+      de: 'Jetzt die Seite der Artists. Das sehen sie: die Termine, zu denen sie zugesagt haben, neue Anfragen und die Tage, an denen sie nicht frei sind.',
     },
     cues: [],
     estMin: 3,
@@ -91,11 +91,11 @@ export const SEASON_HANDOVER: Scene[] = [
   {
     id: 'hire-order',
     title: { en: 'Contract, auto drafted', de: 'Engagementvertrag, automatisch entworfen' },
-    route: ROUTES.BOOKINGS,
+    route: ROUTES.DASHBOARD,
     persona: 'producer',
     say: {
-      en: 'Fill the last place and watch the contract draft itself before you even open the tab.',
-      de: 'Fülle den letzten Platz und schau zu, wie sich der Engagementvertrag von selbst entwirft, bevor du den Tab überhaupt öffnest.',
+      en: 'The last open part on a date gets taken. Watch the contracts draft themselves. Then send one and see exactly what the artist receives.',
+      de: 'Die letzte offene Rolle an einem Termin wird besetzt. Schau zu, wie sich die Engagementverträge von selbst entwerfen. Dann schick einen ab und sieh genau, was die Artistin bekommt.',
     },
     cues: ['fill_date', 'issue_hire_order'],
     estMin: 4,
@@ -103,11 +103,11 @@ export const SEASON_HANDOVER: Scene[] = [
   {
     id: 'your-rules',
     title: { en: 'Your rules, not ours', de: 'Deine Regeln, nicht unsere' },
-    route: ROUTES.SETTINGS,
+    route: `${ROUTES.SETTINGS}?tab=booking`,
     persona: 'admin',
     say: {
-      en: 'Every rule here lives in settings: response windows, digest times, your terms. Nothing is hardcoded.',
-      de: 'Jede Regel hier lebt in den Einstellungen: Antwortfristen, Zeiten für die Tagesübersicht, deine Bedingungen. Nichts ist fest einprogrammiert.',
+      en: 'This is the booking flow. How long an artist has to answer and when the daily digest goes out are settings you change here. Nothing is hardcoded.',
+      de: 'Das ist der Buchungsablauf. Wie lange eine Artistin Zeit zum Antworten hat und wann die Tagesübersicht rausgeht, stellst du hier ein. Nichts ist fest einprogrammiert.',
     },
     cues: [],
     estMin: 2,
@@ -119,12 +119,15 @@ export const SEASON_HANDOVER: Scene[] = [
     persona: 'admin',
     say: {
       en: 'Hand them a link they can open for the next two weeks. It is read only, so nothing they click changes your demo. Use the Sandbox link button up top.',
-      de: 'Gib ihnen einen Link, den sie zwei Wochen lang offen haben. Er ist nur zum Ansehen, also verändert niemand deine Demo. Nutz den Sandbox Link Knopf oben.',
+      de: 'Gib ihnen einen Link, den sie zwei Wochen lang offen haben. Er ist nur zum Ansehen, also verändert niemand deine Demo. Nutz den Knopf Sandbox link oben.',
     },
     cues: [],
     estMin: 1,
   },
 ];
+
+/** Cues that only work after another cue ran: the toast names the prior one. */
+export const CUE_PREREQ: Partial<Record<CueId, CueId>> = { issue_hire_order: 'fill_date' };
 
 /**
  * Rep-facing labels for the cue buttons, bilingual like the rest of the run-of-show

@@ -3,6 +3,7 @@ import { fireEvent } from "@testing-library/react";
 import { render, screen } from "@/test/renderWithProviders";
 import { useDemo } from "@/features/demo/DemoContext";
 import { SEASON_HANDOVER } from "@/lib/demo/scenes";
+import { ROUTES } from "@/config/app.config";
 import type { DemoStateRow } from "@/data/demo";
 
 // DemoContext (Phase 2) reads/writes demo_state via useDemoState/useUpdateDemoState
@@ -27,7 +28,7 @@ vi.mock("@/hooks/useDemo", async (importOriginal) => {
 const demoOrg = { id: "o1", name: "n", slug: "s", status: "active" as const, is_demo: true, org_kind: "production" as const, org_kind_set_at: null };
 
 function Probe() {
-  const { currentScene, simNow, prospectLabel, volume, goToScene, advanceClock, setProspectLabel, setVolume, reset } =
+  const { currentScene, simNow, prospectLabel, volume, goToScene, setProspectLabel, setVolume, reset } =
     useDemo();
   return (
     <div>
@@ -36,7 +37,9 @@ function Probe() {
       <span data-testid="prospect-label">{prospectLabel ?? "none"}</span>
       <span data-testid="volume">{volume}</span>
       <button onClick={() => goToScene("hire-order")}>go</button>
-      <button onClick={() => advanceClock("10m")}>advance-10m</button>
+      <button onClick={() => goToScene("artists-side")}>go-artists-side</button>
+      <button onClick={() => goToScene(SEASON_HANDOVER[0].id)}>go-first</button>
+      <button onClick={() => goToScene("bogus")}>go-bogus</button>
       <button onClick={() => setProspectLabel("Acme Theatre")}>label</button>
       <button onClick={() => setVolume("small")}>volume-small</button>
       <button onClick={reset}>reset</button>
@@ -65,6 +68,7 @@ describe("DemoContext scene + sim-clock state", () => {
       sim_now: "2026-08-17T10:00:00.000Z",
       current_scene_id: "hire-order",
       script_id: null,
+      seeded_on: "2026-08-17",
       updated_at: "2026-08-17T00:00:00.000Z",
     };
     render(<Probe />, { authOverrides: { currentOrg: demoOrg } });
@@ -84,19 +88,37 @@ describe("DemoContext scene + sim-clock state", () => {
     expect(updateMutate).toHaveBeenCalledWith({ orgId: "o1", patch: { current_scene_id: "hire-order" } });
   });
 
-  it("advanceClock('10m') computes sim_now + 10 minutes from the current sim clock", () => {
+  it("goToScene navigates to the scene route and applies its persona", () => {
+    const navigate = vi.fn();
+    const setViewAsRole = vi.fn();
+    render(<Probe />, { authOverrides: { currentOrg: demoOrg, setViewAsRole }, demoNavigate: navigate });
+    fireEvent.click(screen.getByText("go-artists-side"));
+    expect(updateMutate).toHaveBeenCalledWith({ orgId: "o1", patch: { current_scene_id: "artists-side" } });
+    expect(setViewAsRole).toHaveBeenCalledWith("artist");
+    expect(navigate).toHaveBeenCalledWith(ROUTES.AVAILABILITY);
+  });
+
+  it("jumping backwards navigates too, and an admin scene clears the view-as role", () => {
     demoStateRow = {
-      org_id: "o1",
-      volume: "full",
-      prospect_label: null,
-      sim_now: "2026-08-17T10:00:00.000Z",
-      current_scene_id: null,
-      script_id: null,
+      org_id: "o1", volume: "full", prospect_label: null, sim_now: null,
+      current_scene_id: "hire-order", script_id: null, seeded_on: "2026-08-17",
       updated_at: "2026-08-17T00:00:00.000Z",
     };
-    render(<Probe />, { authOverrides: { currentOrg: demoOrg } });
-    fireEvent.click(screen.getByText("advance-10m"));
-    expect(updateMutate).toHaveBeenCalledWith({ orgId: "o1", patch: { sim_now: "2026-08-17T10:10:00.000Z" } });
+    const navigate = vi.fn();
+    const setViewAsRole = vi.fn();
+    render(<Probe />, { authOverrides: { currentOrg: demoOrg, setViewAsRole }, demoNavigate: navigate });
+    fireEvent.click(screen.getByText("go-first"));
+    expect(updateMutate).toHaveBeenCalledWith({ orgId: "o1", patch: { current_scene_id: SEASON_HANDOVER[0].id } });
+    expect(setViewAsRole).toHaveBeenCalledWith(null);
+    expect(navigate).toHaveBeenCalledWith(SEASON_HANDOVER[0].route);
+  });
+
+  it("goToScene ignores an unknown scene id", () => {
+    const navigate = vi.fn();
+    render(<Probe />, { authOverrides: { currentOrg: demoOrg }, demoNavigate: navigate });
+    fireEvent.click(screen.getByText("go-bogus"));
+    expect(updateMutate).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it("setProspectLabel and setVolume update demo_state via useUpdateDemoState", () => {
@@ -118,6 +140,7 @@ describe("DemoContext scene + sim-clock state", () => {
       sim_now: null,
       current_scene_id: null,
       script_id: null,
+      seeded_on: "2026-08-17",
       updated_at: "2026-08-17T00:00:00.000Z",
     };
     const { rerender } = render(<Probe />, { authOverrides: { currentOrg: demoOrg } });
@@ -136,7 +159,7 @@ describe("DemoContext scene + sim-clock state", () => {
   it("mutations no-op without a current org", () => {
     render(<Probe />, { authOverrides: { currentOrg: null } });
     fireEvent.click(screen.getByText("go"));
-    fireEvent.click(screen.getByText("advance-10m"));
+    fireEvent.click(screen.getByText("label"));
     expect(updateMutate).not.toHaveBeenCalled();
   });
 });

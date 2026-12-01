@@ -6,13 +6,6 @@ import { isDemoOrg } from "@/features/demo/demoAccess";
 import { useDemoState, useResetDemo, useUpdateDemoState } from "@/hooks/useDemo";
 import { SEASON_HANDOVER, type Scene } from "@/lib/demo/scenes";
 
-/** Millisecond deltas for the narrative "advance the sim clock" cue. This is a
- *  client-side display convenience only — there is no server clock backing it. */
-const CLOCK_STEP_MS: Record<"10m" | "1d", number> = {
-  "10m": 10 * 60 * 1000,
-  "1d": 24 * 60 * 60 * 1000,
-};
-
 /** Persist the "demo bar hidden" flag so hide/show survives a page reload —
  *  mirroring how EditorContext persists its editor-mode flag. Keyed PER ORG so hiding
  *  the bar in one demo org doesn't hide it in another. Guarded so SSR or a
@@ -54,24 +47,22 @@ interface DemoContextType {
   currentScene: Scene;
   /** The simulated "now" the rep has walked the clock to, or null if untouched. */
   simNow: string | null;
+  /** The Berlin day the demo data was last seeded (`YYYY-MM-DD`), or null while loading. */
+  seededOn: string | null;
   /** The prospect's org name, as typed into the rail for this run. */
   prospectLabel: string | null;
   volume: "small" | "full";
   goToScene: (id: string) => void;
-  advanceClock: (step: "10m" | "1d") => void;
   setProspectLabel: (label: string) => void;
   setVolume: (v: "small" | "full") => void;
   setRole: (role: AppRole | null) => void;
   reset: () => void;
   isResetting: boolean;
-  /** True while a sim-clock advance is in flight — guards the +10m/+1d buttons
-   *  against rapid clicks sending the same target timestamp (stale-closure race). */
-  isAdvancing: boolean;
 }
 
 const DemoContext = createContext<DemoContextType | undefined>(undefined);
 
-export function DemoProvider({ children }: { children: ReactNode }) {
+export function DemoProvider({ children, navigate }: { children: ReactNode; navigate: (to: string) => void }) {
   const { currentOrg, setViewAsRole } = useAuth();
   const demo = isDemoOrg(currentOrg);
   const orgId = currentOrg?.id ?? null;
@@ -95,6 +86,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
 
   const volume: "small" | "full" = demoState?.volume ?? "full";
   const simNow = demoState?.sim_now ?? null;
+  const seededOn = demoState?.seeded_on ?? null;
   const prospectLabel = demoState?.prospect_label ?? null;
   const currentScene = useMemo(
     () => SEASON_HANDOVER.find((s) => s.id === demoState?.current_scene_id) ?? SEASON_HANDOVER[0],
@@ -115,22 +107,20 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     );
   }, [currentOrg, resetMut, volume, demoStateLoading]);
 
+  // Picking a scene does all three things the rep needs: record it, put the rep in that
+  // scene's persona, and open its page, so cue buttons never fire at a page the prospect
+  // is not looking at. An admin scene clears the view-as role (the real view) rather than
+  // impersonating 'admin', which would strip a super-admin's god-mode.
   const goToScene = useCallback(
     (id: string) => {
       if (!currentOrg) return;
+      const scene = SEASON_HANDOVER.find((s) => s.id === id);
+      if (!scene) return;
       updateDemoState.mutate({ orgId: currentOrg.id, patch: { current_scene_id: id } });
+      setViewAsRole(scene.persona === "admin" ? null : scene.persona);
+      navigate(scene.route);
     },
-    [currentOrg, updateDemoState],
-  );
-
-  const advanceClock = useCallback(
-    (step: "10m" | "1d") => {
-      if (!currentOrg) return;
-      const base = simNow ? new Date(simNow) : new Date();
-      const next = new Date(base.getTime() + CLOCK_STEP_MS[step]);
-      updateDemoState.mutate({ orgId: currentOrg.id, patch: { sim_now: next.toISOString() } });
-    },
-    [currentOrg, simNow, updateDemoState],
+    [currentOrg, updateDemoState, setViewAsRole, navigate],
   );
 
   const setProspectLabel = useCallback(
@@ -165,16 +155,15 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     scenes: SEASON_HANDOVER,
     currentScene,
     simNow,
+    seededOn,
     prospectLabel,
     volume,
     goToScene,
-    advanceClock,
     setProspectLabel,
     setVolume,
     setRole,
     reset,
     isResetting: resetMut.isPending,
-    isAdvancing: updateDemoState.isPending,
   };
   return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
 }

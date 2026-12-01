@@ -24,6 +24,7 @@
 import { preflight, json } from "../_shared/http.ts";
 import { requireOrgRole, requireSuperAdmin } from "../_shared/auth.ts";
 import { realDeps, type Deps } from "../_shared/deps.ts";
+import type { RunDemoCueArgs, RunDemoCueResult } from "../_shared/rows.ts";
 
 type Action = "reset" | "wipe" | "flag_and_seed" | "cue" | "link_create" | "link_revoke";
 
@@ -32,6 +33,8 @@ type Body = {
   org_id?: string;
   volume?: "small" | "full";
   cue_id?: string;
+  /** cue only: language of any rows the cue writes (drop_notifications). Default "en". */
+  lang?: string;
   token?: string;
   /** reset only: also clear scene position / sim clock / prospect label (new-prospect restart). */
   reset_state?: boolean;
@@ -184,15 +187,24 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   // (Task 2); issue_hire_order is a separate action on generate-hire-orders.
   if (body.action === "cue") {
     const cueId = body.cue_id;
+    const lang = body.lang ?? "en";
+    if (lang !== "en" && lang !== "de") return json({ error: "bad_request" }, 400);
     if (cueId === "issue_hire_order") return issueHireOrderCue(deps, req, orgId);
     if (!cueId || !DB_CUES.includes(cueId)) return json({ error: "unknown_cue" }, 400);
-    const { error } = await deps.admin.rpc("run_demo_cue", {
+    // run_demo_cue's generated args/return predate the 4-arg jsonb version: cast at the call.
+    const rpc = deps.admin.rpc as unknown as (
+      fn: string,
+      args: RunDemoCueArgs,
+    ) => Promise<{ data: RunDemoCueResult | null; error: { message: string } | null }>;
+    const { data, error } = await rpc.call(deps.admin, "run_demo_cue", {
       p_org: orgId,
       p_cue: cueId,
       p_actor: gate.userId ?? undefined,
+      p_lang: lang,
     });
     if (error) return json({ error: error.message }, 500);
-    return json({ ok: true });
+    const affected = data?.affected ?? 0;
+    return json(affected > 0 ? { ok: true, affected } : { ok: true, affected: 0, reason: "already_done" });
   }
 
   if (body.action === "link_create") {
@@ -225,6 +237,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 interface DraftHireOrderRow {
   id: string;
   artist_id: string | null;
+  status?: string;
 }
 
 interface IssueOrdersResult {
@@ -259,52 +272,72 @@ async function issueHireOrderCue(deps: Deps, req: Request, orgId: string): Promi
   const authHeader = req.headers.get("Authorization") ?? "";
   const headers = authHeader ? { Authorization: authHeader } : undefined;
 
-  const findLinkedDraft = async (): Promise<string | null> => {
+  // The cue works only on the date the fill cue targets, so "Issue contract"
+  // before "Fill the date" can never touch the seed's other fully_filled dates.
+  const { data: stateRow } = await deps.admin
+    .from("demo_state")
+    .select("cue_targets")
+    .eq("org_id", orgId)
+    .maybeSingle();
+  const targets = (stateRow as { cue_targets?: Record<string, string | null> | null } | null)?.cue_targets;
+  const fillDateId = targets?.fill_date ?? null;
+  if (!fillDateId) return json({ ok: true, affected: 0, reason: "needs_prior_cue" });
+
+  const { data: dateRow } = await deps.admin
+    .from("show_dates")
+    .select("id, status")
+    .eq("org_id", orgId)
+    .eq("id", fillDateId)
+    .maybeSingle();
+  if ((dateRow as { status?: string } | null)?.status !== "fully_filled") {
+    return json({ ok: true, affected: 0, reason: "needs_prior_cue" });
+  }
+
+  const fetchOrders = async (): Promise<DraftHireOrderRow[]> => {
     const { data } = await deps.admin
       .from("hire_orders")
-      .select("id, artist_id")
+      .select("id, artist_id, status")
       .eq("org_id", orgId)
-      .eq("status", "draft")
+      .eq("show_date_id", fillDateId)
       .order("created_at", { ascending: true });
-    const rows = (data ?? []) as unknown as DraftHireOrderRow[];
-    return rows.find((r) => r.artist_id !== null)?.id ?? null;
+    return (data ?? []) as unknown as DraftHireOrderRow[];
   };
+  const firstLinkedDraft = (rows: DraftHireOrderRow[]): string | null =>
+    rows.find((r) => r.status === "draft" && r.artist_id !== null)?.id ?? null;
 
-  let orderId = await findLinkedDraft();
+  const existing = await fetchOrders();
+  let orderId = firstLinkedDraft(existing);
 
   if (!orderId) {
-    // No linked draft yet -- the async auto-draft trigger from `fill_date` may not
-    // have landed, or `fill_date` hasn't run for this org. Draft synchronously
-    // from the org's fully_filled date so there is always something to issue.
-    const { data: dateRow } = await deps.admin
-      .from("show_dates")
-      .select("id")
-      .eq("org_id", orgId)
-      .eq("status", "fully_filled")
-      .order("date", { ascending: true })
-      .limit(1)
-      .maybeSingle();
-    const showDateId = (dateRow as { id: string } | null)?.id ?? null;
-
-    if (showDateId) {
-      const { data: draftData, error: draftErr } = await deps.invokeFunction(
-        "generate-hire-orders",
-        { action: "draft", org_id: orgId, show_date_id: showDateId, notify: true },
-        headers,
-      );
-      if (draftErr) return json({ error: (draftErr as Error).message }, 500);
-      // draftOrders returns the ids it created; use the first authoritatively rather than
-      // re-querying for it. Every draft off a fully_filled date's confirmed bookings is
-      // artist-linked (so issuable). Fall back to a re-query only if the body carried none.
-      const created = (draftData as { created?: string[] } | null)?.created ?? [];
-      orderId = created[0] ?? (await findLinkedDraft());
+    if (existing.length > 0) {
+      // Done only when every order for the target date is past draft.
+      if (existing.every((r) => r.status !== "draft")) {
+        return json({ ok: true, affected: 0, reason: "already_done" });
+      }
+      // A draft remains that this cue cannot issue (no artist link, so no
+      // recipient: it would fail generate-hire-orders' readiness gate). Say so
+      // as an error the rail shows, rather than claiming the cue already ran or
+      // drafting more orders beside it.
+      return json({ error: "draft_not_issuable" }, 409);
     }
+
+    // No orders yet: the async auto-draft trigger from `fill_date` may not have
+    // landed. Draft synchronously from the target date.
+    const { data: draftData, error: draftErr } = await deps.invokeFunction(
+      "generate-hire-orders",
+      { action: "draft", org_id: orgId, show_date_id: fillDateId, notify: true },
+      headers,
+    );
+    if (draftErr) return json({ error: (draftErr as Error).message }, 500);
+    // draftOrders returns the ids it created; use the first authoritatively rather than
+    // re-querying for it. Fall back to a re-query only if the body carried none.
+    const created = (draftData as { created?: string[] } | null)?.created ?? [];
+    orderId = created[0] ?? firstLinkedDraft(await fetchOrders());
   }
 
   if (!orderId) {
-    // Nothing issuable yet (fill_date hasn't run for this org) -- a no-op, not a
-    // hard failure: a demo shouldn't crash when a rep clicks a cue out of order.
-    return json({ ok: true, issued: false, reason: "no_issuable_draft" });
+    // Nothing issuable yet (the draft has not landed): a no-op, not a hard failure.
+    return json({ ok: true, affected: 0, reason: "needs_prior_cue" });
   }
 
   const { data, error } = await deps.invokeFunction(
@@ -316,7 +349,31 @@ async function issueHireOrderCue(deps: Deps, req: Request, orgId: string): Promi
 
   const result = data as IssueOrdersResult | null;
   if (result?.issued?.includes(orderId)) {
-    return json({ ok: true, issued: true, order_id: orderId });
+    // The rail's success toast names the order and who it went to ("Sent HO-... to
+    // Mara."). Best-effort: a failed lookup still reports the issue, just without
+    // the names. The artist's display name only, never their email address.
+    const { data: orderRow } = await deps.admin
+      .from("hire_orders")
+      .select("order_no, artist_id")
+      .eq("id", orderId)
+      .maybeSingle();
+    const order = orderRow as { order_no?: string | null; artist_id?: string | null } | null;
+    let recipientName: string | null = null;
+    if (order?.artist_id) {
+      const { data: artistRow } = await deps.admin
+        .from("artists")
+        .select("name")
+        .eq("id", order.artist_id)
+        .maybeSingle();
+      recipientName = (artistRow as { name?: string | null } | null)?.name ?? null;
+    }
+    return json({
+      ok: true,
+      affected: 1,
+      order_id: orderId,
+      order_no: order?.order_no ?? null,
+      recipient_name: recipientName,
+    });
   }
   const issues = result?.failed?.find((f) => f.order_id === orderId)?.issues;
   return json({ error: issues?.join(",") ?? "issue_failed" }, 500);

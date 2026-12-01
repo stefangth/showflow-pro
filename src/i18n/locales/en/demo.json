@@ -1,0 +1,35 @@
+{
+  "cue": {
+    "done": "Done: {{cue}}",
+    "alreadyDone": "{{cue}} already ran. Reset the demo to run it again.",
+    "needsPrior": "Run \"{{prior}}\" first, then {{cue}}.",
+    "issued": "Sent {{orderNo}} to {{name}}.",
+    "issuedFallback": "{{HireOrder}} sent.",
+    "openEmail": "Open the email",
+    "draftNotIssuable": "This {{hireOrder}} has no {{artist}} linked, so it can't be sent. Reset the demo to start fresh."
+  },
+  "stale": {
+    "message": "Demo dates start {{date}}. Reset to move them to today.",
+    "legacy": "This demo was seeded by an earlier version. Reset to start fresh.",
+    "reset": "Reset"
+  },
+  "reset": {
+    "title": "Reset the demo?",
+    "body": "This wipes the demo data and seeds a fresh season starting today. The script goes back to scene 1. Sandbox links you already shared keep working.",
+    "confirm": "Reset",
+    "pending": "Resetting",
+    "cancel": "Cancel"
+  },
+  "outbox": {
+    "open": "Outbox",
+    "title": "Demo outbox",
+    "subtitle": "Everything the demo sent. Nothing left the building.",
+    "loading": "Loading",
+    "empty": "Nothing sent yet. Emails and PDFs stay inside the demo.",
+    "noSubject": "(no subject)",
+    "new": "New",
+    "newCount_one": "{{count}} new send",
+    "newCount_other": "{{count}} new sends",
+    "to": "To {{to}}"
+  }
+}

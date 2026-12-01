@@ -28,6 +28,12 @@ export interface AtRiskDate {
    *  see `AtRiskDateFacts.nextTierNumber`. Null when there is nothing left
    *  to open (mirrors `hasUnopenedTier` being false). */
   nextTierNumber: number | null;
+  /** Offers on this date that lapsed unanswered since the feed's lookback:
+   *  the usual reason a date has just turned at risk. `at` is the offer's own
+   *  deadline in Berlin `HH:mm` (the latest one when several lapsed), not when
+   *  the expiry sweep happened to cancel it. Null when none lapsed. See
+   *  `fetchLapsedOffers` in `src/data/autopilot.ts`. */
+  lapsedOffers: { names: string[]; at: string } | null;
 }
 
 export interface CancelledUntoldDate {
@@ -86,6 +92,12 @@ export interface FeedRow extends FeedRowDetail {
    *  booking for the date/tier. Empty for kinds with no backing booking rows
    *  ("draft"/"notify"). */
   bookingIds: string[];
+  /** "book" rows only: true when every booking the row describes is now
+   *  `confirmed`. In Classic flow a yes is a hold until a producer books it,
+   *  but a producer can book straight away; once every one of them is booked
+   *  the row must say so rather than ask the producer to book them again.
+   *  Always false for the other kinds. */
+  allConfirmed: boolean;
 }
 
 export interface TodayModel {
@@ -159,7 +171,8 @@ export interface CancelledUntoldInput {
 
 /**
  * The raw done-for-you feed row the data layer produces. `at` is the
- * already-formatted display timestamp ("07:02" | "Sun 19:00"); `actedAt` and
+ * already-formatted display timestamp ("07:02" | "Sun 19:00") of the row's
+ * LATEST member, matching the newest-first sort on `latestAt`; `actedAt` and
  * `emailedAt` are the ISO instants `feedAffordance` reasons about.
  */
 export interface FeedInput extends FeedRowDetail {
@@ -167,9 +180,31 @@ export interface FeedInput extends FeedRowDetail {
   kind: FeedKind;
   at: string;
   actedAt: string; // ISO
+  /** ISO instant of the row's MOST RECENT member: the feed's sort key, newest
+   *  first. A grouped row (several asks or acceptances on one date) keeps
+   *  `actedAt` as its EARLIEST member, because the undo window
+   *  (`feedAffordance`) has to hold for every action in the group, and the
+   *  earliest one is the first to be carried by a digest. Sorting on that
+   *  would sink a group that just grew below older single rows, so recency
+   *  gets its own field. Equals `actedAt` for a single-member row. */
+  latestAt: string;
   emailedAt: string | null; // ISO, or null while the carrying email is unsent
   /** The specific booking ids this row describes — see `FeedRow.bookingIds`. */
   bookingIds: string[];
+  /** See `FeedRow.allConfirmed`. */
+  allConfirmed: boolean;
+  /** "book" rows only: how many of the row's acceptances are still
+   *  `soft_booked`, i.e. waiting on a producer to book them. 0 for the other
+   *  kinds. Feeds the header's Classic "waiting on you" count. */
+  waitingCount: number;
+}
+
+/** A date's lapsed offers as `fetchLapsedOffers` returns them; `computeToday`
+ *  maps them onto the matching at-risk date (`AtRiskDate.lapsedOffers`). */
+export interface LapsedOffersInput {
+  showDateId: string;
+  names: string[];
+  at: string; // Berlin "HH:mm"
 }
 
 /**
@@ -186,6 +221,8 @@ export interface TodayInput {
   cancelledUntold: CancelledUntoldInput[];
   bounced: BouncedAsk[];
   feed: FeedInput[];
+  /** Lapsed offers per date, see `LapsedOffersInput`. */
+  lapsedOffers: LapsedOffersInput[];
   flow: BookingFlow;
   times: FlowTimes;
   fillingOnTheirOwn: number;
@@ -304,6 +341,7 @@ export function canUndoFeedRow(
 export function computeToday(input: TodayInput, now: Date): TodayModel {
   const todayKey = berlinDayKey(now.toISOString());
   const factsByDate = new Map(input.atRiskFacts.map((f) => [f.showDateId, f]));
+  const lapsedByDate = new Map(input.lapsedOffers.map((l) => [l.showDateId, l]));
 
   const atRiskItems: AtRiskDate[] = [];
   const seenDates = new Set<string>();
@@ -312,6 +350,7 @@ export function computeToday(input: TodayInput, now: Date): TodayModel {
     const facts = factsByDate.get(attention.showDateId);
     if (!facts) continue; // no basis to render the card — drop it rather than guess
     seenDates.add(attention.showDateId);
+    const lapsed = lapsedByDate.get(attention.showDateId);
     atRiskItems.push({
       kind: "at_risk",
       showDateId: attention.showDateId,
@@ -326,6 +365,7 @@ export function computeToday(input: TodayInput, now: Date): TodayModel {
       rosterCount: facts.rosterCount,
       rosterFreeCount: facts.rosterFreeCount,
       nextTierNumber: facts.nextTierNumber,
+      lapsedOffers: lapsed && lapsed.names.length > 0 ? { names: lapsed.names, at: lapsed.at } : null,
     });
   }
 
@@ -343,7 +383,11 @@ export function computeToday(input: TodayInput, now: Date): TodayModel {
 
   const items: TodayItem[] = [...atRiskItems, ...cancelledItems].sort((a, b) => a.date.localeCompare(b.date));
 
-  const feed: FeedRow[] = input.feed.map((row) => ({
+  // Newest first, so a row that arrives while the board is open lands at the
+  // top of the feed, in view, rather than under every older row of another
+  // kind. Array.prototype.sort is stable, so equal times keep incoming order.
+  const ordered = [...input.feed].sort((a, b) => Date.parse(b.latestAt) - Date.parse(a.latestAt));
+  const feed: FeedRow[] = ordered.map((row) => ({
     id: row.id,
     kind: row.kind,
     count: row.count,
@@ -353,6 +397,7 @@ export function computeToday(input: TodayInput, now: Date): TodayModel {
     at: row.at,
     affordance: feedAffordance({ emailedAt: row.emailedAt, actedAt: row.actedAt }, input.flow, input.times, now),
     bookingIds: row.bookingIds,
+    allConfirmed: row.allConfirmed,
   }));
 
   return {

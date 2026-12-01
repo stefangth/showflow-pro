@@ -1,6 +1,6 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useDemo } from "@/features/demo/DemoContext";
-import { useLanguage } from "@/features/i18n/LanguageContext";
+import { useRuntimeLang } from "@/features/i18n/useRuntimeLang";
 import { sceneTitle, type Scene } from "@/lib/demo/scenes";
 import type { Lang } from "@/i18n/config";
 
@@ -15,7 +15,7 @@ function sceneLabel(scene: Scene, index: number, lang: Lang): string {
  *  run-of-show and a dropdown of every scene, jumping via `goToScene` on pick. */
 export function SceneSelect() {
   const { scenes, currentScene, goToScene } = useDemo();
-  const { lang } = useLanguage();
+  const lang = useRuntimeLang();
   const currentIndex = scenes.findIndex((s) => s.id === currentScene.id);
 
   return (

@@ -1,6 +1,6 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
+import { BrowserRouter, Route, Routes, Navigate, useNavigate } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
@@ -58,6 +58,13 @@ const EmailTemplateEditorPage = lazy(() => import("@/pages/EmailTemplateEditorPa
 
 const queryClient = new QueryClient();
 
+/** DemoProvider needs `navigate` (picking a demo scene opens its page), so it is mounted
+ *  through this wrapper, which sits inside BrowserRouter. */
+function DemoRoot({ children }: { children: ReactNode }) {
+  const navigate = useNavigate();
+  return <DemoProvider navigate={navigate}>{children}</DemoProvider>;
+}
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
@@ -72,7 +79,7 @@ const App = () => (
           <AuthProvider>
             <AnalyticsIdentityBridge />
             <EditorProvider>
-            <DemoProvider>
+            <DemoRoot>
           <Routes>
             {/* Wrapped in ProtectedRoute so the no-org / suspended-org gates run
                 BEFORE HomeLanding fires any org-scoped reads — post-auth redirects
@@ -144,7 +151,7 @@ const App = () => (
             {legacyRedirectRoutes()}
             <Route path="*" element={<NotFound />} />
           </Routes>
-            </DemoProvider>
+            </DemoRoot>
             </EditorProvider>
           </AuthProvider>
         </AppErrorBoundary>

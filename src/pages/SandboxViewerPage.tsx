@@ -1,8 +1,14 @@
 import { useParams } from "react-router-dom";
+import i18n from "@/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { XCircle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { StatusPill } from "@/components/ui/status-pill";
+import { Token } from "@/components/ui/token";
+import { HIRE_ORDER_STATUS_TONE } from "@/components/hireOrders/hireOrderStatusTone";
+import { BOOKING_STATUS_TONE, SHOW_DATE_STATUS_TONE } from "@/components/bookings/bookingStatusTone";
+import { bookingStatusDisplayLabel } from "@/lib/bookings";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -37,6 +43,15 @@ const REASON_COPY: Record<string, { title: string; message: string }> = {
   },
 };
 
+/** Date status to label key in the `bookings` namespace (same as Shows & Bookings).
+ *  Tones come from `SHOW_DATE_STATUS_TONE`. */
+const DATE_STATUS_KEY: Record<string, string> = {
+  fully_filled: "status.fullyFilled",
+  partially_filled: "status.partiallyFilled",
+  open: "status.open",
+  cancelled: "status.cancelled",
+};
+
 function TopBar() {
   return (
     <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-border">
@@ -60,6 +75,10 @@ function StatCard({ label, value }: { label: string; value: string }) {
 
 export default function SandboxViewerPage() {
   const { token } = useParams<{ token: string }>();
+  // The sandbox is a public page outside AppLayout and is English only. Pin every
+  // translated label to English so a German browser never shows a mixed-language page.
+  const t = i18n.getFixedT("en", "bookings");
+  const tOrders = i18n.getFixedT("en", "hireOrdersPages");
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["sandbox", token],
@@ -163,7 +182,11 @@ export default function SandboxViewerPage() {
                       <TableCell>{d.showLabel}</TableCell>
                       <TableCell>{d.city ?? "N/A"}</TableCell>
                       <TableCell>
-                        <Badge variant="neutral">{d.status}</Badge>
+                        <StatusPill tone={SHOW_DATE_STATUS_TONE[d.status] ?? "neutral"}>
+                          {DATE_STATUS_KEY[d.status]
+                            ? t(DATE_STATUS_KEY[d.status] as "status.open")
+                            : bookingStatusDisplayLabel(d.status)}
+                        </StatusPill>
                       </TableCell>
                       <TableCell numeric>
                         {d.filled}/{d.needed}
@@ -184,9 +207,9 @@ export default function SandboxViewerPage() {
                 <h2 className="text-sm font-semibold text-foreground">Bookings by status</h2>
                 <div className="flex flex-wrap gap-2">
                   {Object.entries(data.snapshot.bookingsByStatus).map(([status, count]) => (
-                    <Badge key={status} variant="neutral">
-                      {status}: {count}
-                    </Badge>
+                    <StatusPill key={status} tone={BOOKING_STATUS_TONE[status] ?? "neutral"}>
+                      {bookingStatusDisplayLabel(status)}: {count}
+                    </StatusPill>
                   ))}
                 </div>
               </Card>
@@ -198,9 +221,15 @@ export default function SandboxViewerPage() {
                     <p className="text-sm text-muted-foreground">No contracts yet.</p>
                   )}
                   {data.snapshot.hireOrders.map((order, i) => (
-                    <Badge key={`${order.status}-${i}`} variant="neutral">
-                      {order.showLabel ?? "Untitled"}: {order.status}
-                    </Badge>
+                    <div key={`${order.orderNo}-${i}`} className="flex items-center gap-2 text-sm">
+                      <Token>{order.orderNo}</Token>
+                      {order.showLabel && <span>{order.showLabel}</span>}
+                      <StatusPill tone={HIRE_ORDER_STATUS_TONE[order.status] ?? "neutral"}>
+                        {HIRE_ORDER_STATUS_TONE[order.status]
+                          ? tOrders(`statusBadge.${order.status}` as "statusBadge.draft")
+                          : bookingStatusDisplayLabel(order.status)}
+                      </StatusPill>
+                    </div>
                   ))}
                 </div>
               </Card>

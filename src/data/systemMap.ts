@@ -670,7 +670,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
     subsystems: ["booking", "airtable"],
     detail: {
       Guards:
-        "cascade_cancel_bookings_on_date_cancel · log_show_date_schedule_change · status recomputed from bookings, never client-written · dispatch_hire_order_drafts (AFTER UPDATE OF status, fires only on a transition into fully_filled, dispatches generate-hire-orders via net.http_post, gated by is_feature_enabled(org,'hire_orders'))",
+        "cascade_cancel_bookings_on_date_cancel · log_show_date_schedule_change · status recomputed from bookings, never client-written · dispatch_hire_order_drafts (AFTER UPDATE OF status, fires only on a transition into fully_filled, dispatches generate-hire-orders via net.http_post, gated by is_feature_enabled(org,'hire_orders'), skipped while the transaction-local showflow.demo_seeding setting is on, which only seed_demo_org sets)",
       Cite: "20260620130000 · 20260620140000 · 20260616172104 · 20260717161030",
     },
   },

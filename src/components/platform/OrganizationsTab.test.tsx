@@ -1,11 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => ({ switchOrg: vi.fn() }) }));
+const toastError = vi.fn();
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: (...a: unknown[]) => toastError(...a) } }));
+const switchOrgSpy = vi.fn();
+const navigateSpy = vi.fn();
+vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => ({ switchOrg: (...a: unknown[]) => switchOrgSpy(...a) }) }));
+vi.mock("react-router-dom", async (orig) => ({
+  ...(await orig<typeof import("react-router-dom")>()),
+  useNavigate: () => navigateSpy,
+}));
 // These child components pull in their own data-access modules; stub them out
 // so this test only exercises OrganizationsTab's own row rendering + chips.
 vi.mock("./NewOrgDialog", () => ({ NewOrgDialog: () => null }));
@@ -84,5 +91,46 @@ describe("OrganizationsTab module chips", () => {
     wrap(<OrganizationsTab />);
     await waitFor(() => expect(screen.getByText("Acme")).toBeInTheDocument());
     expect(screen.queryByText("not_a_real_feature")).not.toBeInTheDocument();
+  });
+
+  it("Enter shows the chosen org on Today without a reload", async () => {
+    const order: string[] = [];
+    let finishSwitch: () => void = () => {};
+    switchOrgSpy.mockReset();
+    navigateSpy.mockReset();
+    switchOrgSpy.mockImplementation(() => new Promise<boolean>((res) => {
+      order.push("switch:start");
+      finishSwitch = () => { order.push("switch:done"); res(true); };
+    }));
+    navigateSpy.mockImplementation(() => order.push("navigate"));
+    fetchPlatformOrgStatsSpy.mockResolvedValue([ORG_STAT("o1", "Acme", "acme"), ORG_STAT("o2", "Beta", "beta")]);
+    fetchAllOrgEntitlementsSpy.mockResolvedValue([]);
+    wrap(<OrganizationsTab />);
+    await waitFor(() => expect(screen.getByText("Beta")).toBeInTheDocument());
+
+    const betaRow = screen.getByText("Beta").closest("tr")!;
+    fireEvent.click(within(betaRow).getByRole("button", { name: /enter/i }));
+
+    await waitFor(() => expect(switchOrgSpy).toHaveBeenCalledWith("o2"));
+    expect(navigateSpy).not.toHaveBeenCalled();
+    finishSwitch();
+    await waitFor(() => expect(navigateSpy).toHaveBeenCalled());
+    expect(order).toEqual(["switch:start", "switch:done", "navigate"]);
+  });
+
+  it("Enter shows an error and stays put when the org cannot be opened", async () => {
+    switchOrgSpy.mockReset();
+    navigateSpy.mockReset();
+    toastError.mockReset();
+    switchOrgSpy.mockResolvedValue(false);
+    fetchPlatformOrgStatsSpy.mockResolvedValue([ORG_STAT("o2", "Beta", "beta")]);
+    fetchAllOrgEntitlementsSpy.mockResolvedValue([]);
+    wrap(<OrganizationsTab />);
+    await waitFor(() => expect(screen.getByText("Beta")).toBeInTheDocument());
+
+    fireEvent.click(within(screen.getByText("Beta").closest("tr")!).getByRole("button", { name: /enter/i }));
+
+    await waitFor(() => expect(toastError).toHaveBeenCalled());
+    expect(navigateSpy).not.toHaveBeenCalled();
   });
 });

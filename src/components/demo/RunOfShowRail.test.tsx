@@ -1,13 +1,17 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { useEffect, useLayoutEffect, useState } from "react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { toast } from "sonner";
 import { render, screen } from "@/test/renderWithProviders";
 import { RunOfShowRail } from "@/components/demo/RunOfShowRail";
-import type { DemoStateRow } from "@/data/demo";
+import { DemoOpsError, type DemoStateRow } from "@/data/demo";
 import type { AuthContextType } from "@/features/auth/AuthContext";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+import i18n from "@/i18n";
+import { DEMO_OPEN_NOTIFICATIONS_EVENT, DEMO_SHOW_SEND_EVENT } from "@/lib/demo/events";
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 // RunOfShowRail (like DemoBar) reads demo_state through DemoContext, which binds the real
 // useDemoState/useUpdateDemoState/useRunCue/useResetDemo hooks (src/hooks/useDemo.ts) to the
@@ -42,12 +46,22 @@ function renderRail(currentOrg: AuthContextType["currentOrg"] = DEMO_ORG) {
 }
 
 describe("RunOfShowRail", () => {
+  afterEach(async () => {
+    try {
+      localStorage.removeItem("showflow.lang.v1");
+    } catch {
+      /* storage unavailable: nothing to reset */
+    }
+    await i18n.changeLanguage("en");
+  });
+
   beforeEach(() => {
     updateMutate.mockClear();
     runCueMutate.mockReset();
     resetMutate.mockClear();
     vi.mocked(toast.success).mockClear();
     vi.mocked(toast.error).mockClear();
+    vi.mocked(toast.info).mockClear();
     // Scene 03 ("holds-expire"): three cues, next scene is "artists-side".
     demoStateRow = {
       org_id: "o1",
@@ -56,8 +70,82 @@ describe("RunOfShowRail", () => {
       sim_now: null,
       current_scene_id: "holds-expire",
       script_id: null,
+      seeded_on: "2026-08-17",
       updated_at: "2026-08-17T00:00:00.000Z",
     };
+  });
+
+  it("shows English scene copy and toast when the app forces English over a stored German preference", async () => {
+    // Boot as a browser stored on German: i18next starts German, the preference says German.
+    localStorage.setItem("showflow.lang.v1", "de");
+    await i18n.changeLanguage("de");
+    // Mirrors AppLayout when language_packages is off: a layout effect forces the runtime to
+    // English without touching the stored preference, and re-runs once entitlements finish
+    // loading (its deps change). The first run precedes the provider's passive effects, and
+    // the provider's [lang] effect then pushes the stored German back; the re-run is what
+    // settles on English, by which point the provider is subscribed to languageChanged.
+    function ForceEnglish() {
+      const [loaded, setLoaded] = useState(false);
+      useEffect(() => setLoaded(true), []);
+      useLayoutEffect(() => {
+        if (i18n.language !== "en") void i18n.changeLanguage("en");
+      }, [loaded]);
+      return null;
+    }
+    runCueMutate.mockImplementation((_args, opts) => opts?.onSuccess?.({ affected: 1 }));
+    render(
+      <MemoryRouter>
+        <ForceEnglish />
+        <RunOfShowRail />
+      </MemoryRouter>,
+      { authOverrides: { currentOrg: DEMO_ORG } },
+    );
+    expect(screen.getByText("Two offers run out at 17:00")).toBeInTheDocument();
+    expect(screen.queryByText(/Vormerkungen laufen/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Artist accepts/i }));
+    expect(toast.success).toHaveBeenCalledWith("Done: Artist accepts");
+  });
+
+  it("asks the bell to open when drop notifications lands rows", () => {
+    const listener = vi.fn();
+    window.addEventListener(DEMO_OPEN_NOTIFICATIONS_EVENT, listener);
+    runCueMutate.mockImplementation((_args, opts) => opts?.onSuccess?.({ affected: 3 }));
+    renderRail();
+    fireEvent.click(screen.getByRole("button", { name: /Drop notifications/i }));
+    expect(listener).toHaveBeenCalledTimes(1);
+    window.removeEventListener(DEMO_OPEN_NOTIFICATIONS_EVENT, listener);
+  });
+
+  it("does not open the bell when drop notifications changed nothing", () => {
+    const listener = vi.fn();
+    window.addEventListener(DEMO_OPEN_NOTIFICATIONS_EVENT, listener);
+    runCueMutate.mockImplementation((_args, opts) => opts?.onSuccess?.({ affected: 0, reason: "already_done" }));
+    renderRail();
+    fireEvent.click(screen.getByRole("button", { name: /Drop notifications/i }));
+    expect(listener).not.toHaveBeenCalled();
+    window.removeEventListener(DEMO_OPEN_NOTIFICATIONS_EVENT, listener);
+  });
+
+  it("issue cue success toasts the order and offers Open the email", () => {
+    demoStateRow = { ...demoStateRow!, current_scene_id: "hire-order" };
+    runCueMutate.mockImplementation((_args, opts) =>
+      opts?.onSuccess?.({ affected: 1, orderNo: "HO-2026-0042", recipientName: "Mara Lindqvist" }),
+    );
+    renderRail();
+    fireEvent.click(screen.getByRole("button", { name: /Issue contract/i }));
+
+    expect(toast.success).toHaveBeenCalledWith(
+      "Sent HO-2026-0042 to Mara Lindqvist.",
+      expect.objectContaining({ action: expect.objectContaining({ label: "Open the email" }) }),
+    );
+    const listener = vi.fn();
+    window.addEventListener(DEMO_SHOW_SEND_EVENT, listener);
+    const opts = vi.mocked(toast.success).mock.calls[0][1] as unknown as { action: { onClick: () => void } };
+    opts.action.onClick();
+    expect(listener).toHaveBeenCalledTimes(1);
+    // The event names the issued order so the outbox opens that send, not just the newest.
+    expect((listener.mock.calls[0][0] as CustomEvent).detail).toEqual({ orderNo: "HO-2026-0042" });
+    window.removeEventListener(DEMO_SHOW_SEND_EVENT, listener);
   });
 
   it("renders nothing outside a demo org", () => {
@@ -72,7 +160,7 @@ describe("RunOfShowRail", () => {
 
   it("shows the active scene's Say talk track", () => {
     renderRail();
-    expect(screen.getByText(/Watch one artist accept, the clock run out/i)).toBeInTheDocument();
+    expect(screen.getByText(/Watch her say yes/i)).toBeInTheDocument();
   });
 
   it("shows the progress counter", () => {
@@ -91,7 +179,7 @@ describe("RunOfShowRail", () => {
     renderRail();
     fireEvent.click(screen.getByText("Artist accepts"));
     expect(runCueMutate).toHaveBeenCalledWith(
-      { orgId: "o1", cueId: "artist_accepts_offer" },
+      { orgId: "o1", cueId: "artist_accepts_offer", lang: "en" },
       expect.any(Object),
     );
   });
@@ -108,10 +196,70 @@ describe("RunOfShowRail", () => {
 
   it("surfaces a success toast and marks the cue done when the cue resolves", () => {
     // Drive the mutation's onSuccess so the rail's success affordance runs.
-    runCueMutate.mockImplementation((_args, opts) => opts?.onSuccess?.());
+    runCueMutate.mockImplementation((_args, opts) => opts?.onSuccess?.({ affected: 1 }));
     renderRail();
     fireEvent.click(screen.getByRole("button", { name: /Artist accepts/i }));
-    expect(toast.success).toHaveBeenCalledWith("Cue done: Artist accepts");
+    expect(toast.success).toHaveBeenCalledWith("Done: Artist accepts");
+  });
+
+  it("shows an info toast and no checkmark when a cue changed nothing", () => {
+    runCueMutate.mockImplementation((_args, opts) => {
+      opts?.onSuccess?.({ affected: 0, reason: "already_done" });
+      opts?.onSettled?.();
+    });
+    renderRail();
+    fireEvent.click(screen.getByRole("button", { name: /Artist accepts/i }));
+    expect(toast.info).toHaveBeenCalledWith("Artist accepts already ran. Reset the demo to run it again.");
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /Artist accepts/i }).querySelector("svg")).toBeNull();
+  });
+
+  it("names the prior cue when issue_hire_order runs first", () => {
+    demoStateRow = { ...demoStateRow!, current_scene_id: "hire-order" };
+    runCueMutate.mockImplementation((_args, opts) => opts?.onSuccess?.({ affected: 0, reason: "needs_prior_cue" }));
+    renderRail();
+    fireEvent.click(screen.getByRole("button", { name: /Issue contract/i }));
+    expect(toast.info).toHaveBeenCalledWith('Run "Fill the date" first, then Issue contract.');
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("translates an issue cue that hits an unlinked draft and marks it failed", async () => {
+    demoStateRow = { ...demoStateRow!, current_scene_id: "hire-order" };
+    runCueMutate.mockImplementation((_args, opts) => {
+      opts?.onError?.(new DemoOpsError("Edge Function returned a non-2xx status code", "draft_not_issuable"));
+      opts?.onSettled?.();
+    });
+    renderRail();
+    const btn = screen.getByRole("button", { name: /Issue contract/i });
+    fireEvent.click(btn);
+    expect(toast.error).toHaveBeenCalledWith(
+      "This contract has no artist linked, so it can't be sent. Reset the demo to start fresh.",
+    );
+    expect(btn).toHaveClass("border-destructive");
+    expect(within(btn).getByText(/click to retry/i)).toBeInTheDocument();
+  });
+
+  it("shows the German copy for an unlinked draft in a German demo", async () => {
+    localStorage.setItem("showflow.lang.v1", "de");
+    await i18n.changeLanguage("de");
+    try {
+      demoStateRow = { ...demoStateRow!, current_scene_id: "hire-order" };
+      runCueMutate.mockImplementation((_args, opts) => {
+        opts?.onError?.(new DemoOpsError("Edge Function returned a non-2xx status code", "draft_not_issuable"));
+        opts?.onSettled?.();
+      });
+      renderRail();
+      fireEvent.click(screen.getByRole("button", { name: /Engagementvertrag ausstellen/i }));
+      // The contract noun comes from VocabularyBridge, which this harness does not mount.
+      expect(toast.error).toHaveBeenCalledWith(
+        expect.stringMatching(
+          /^Für diesen \S+ ist kein Artist hinterlegt, also kann er nicht verschickt werden\. Setz die Demo zurück, um neu zu starten\.$/,
+        ),
+      );
+    } finally {
+      localStorage.removeItem("showflow.lang.v1");
+      await i18n.changeLanguage("en");
+    }
   });
 
   it("marks the cue failed (retryable) and toasts the error when it rejects", () => {
@@ -187,6 +335,7 @@ describe("RunOfShowRail", () => {
       sim_now: null,
       current_scene_id: "leave-sandbox",
       script_id: null,
+      seeded_on: "2026-08-17",
       updated_at: "2026-08-17T00:00:00.000Z",
     };
     renderRail();

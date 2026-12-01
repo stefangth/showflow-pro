@@ -53,7 +53,9 @@
     "adminNeededNote_production": "Du kannst für diesen Termin nicht buchen. Öffne ihn, um zu sehen, wie es steht.",
     "adminNeededNote_staffing": "Du kannst für diese Schicht nicht buchen. Öffne sie, um zu sehen, wie es steht.",
     "doThis": "Das machen",
-    "openDate": "{{ShowDate}} öffnen"
+    "openDate": "{{ShowDate}} öffnen",
+    "lapsed_one": "Anfrage um {{time}} verfallen. {{names}} hat nicht geantwortet.",
+    "lapsed_other": "Anfragen um {{time}} verfallen. {{names}} haben nicht geantwortet."
   },
   "cancelled": {
     "badge": "Abgesagt · {{Cast}} nicht informiert",
@@ -94,7 +96,8 @@
     "notify": "{{names}} gesagt, dass {{showTitle}}, {{date}} ausfällt.",
     "theCast": "$t(today:feed.theCast_{{kind}})",
     "theCast_production": "die Besetzung",
-    "theCast_staffing": "das Team"
+    "theCast_staffing": "das Team",
+    "justNow": "Gerade eben"
   },
   "toast": {
     "castToldSuccess": "$t(today:toast.castToldSuccess_{{kind}})",

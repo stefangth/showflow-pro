@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { Check, CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
@@ -15,9 +15,14 @@ import {
 import { useAuth } from "@/features/auth/AuthContext";
 import { useDemo } from "@/features/demo/DemoContext";
 import { useResetDemo, useRunCue } from "@/hooks/useDemo";
-import { useLanguage } from "@/features/i18n/LanguageContext";
-import { cueLabel, sceneSay, sceneTitle, type CueId } from "@/lib/demo/scenes";
+import { useRuntimeLang } from "@/features/i18n/useRuntimeLang";
+import { CUE_PREREQ, cueLabel, sceneSay, sceneTitle, type CueId } from "@/lib/demo/scenes";
+import { DEMO_OPEN_NOTIFICATIONS_EVENT, DEMO_SHOW_SEND_EVENT, type DemoShowSendDetail } from "@/lib/demo/events";
 import { cn } from "@/lib/utils";
+import { DemoOpsError } from "@/data/demo";
+
+/** How long the "Sent ... Open the email" toast stays up (sonner's default is 4s). */
+const ISSUE_TOAST_MS = 12_000;
 
 /** The docked "run of show" rail (design option 1a, right dock): the rep's teleprompter
  *  for the season-handover script. Self-gates on `isDemoOrg && !isBarHidden && canOperate`,
@@ -27,12 +32,12 @@ import { cn } from "@/lib/utils";
  *  into its "Say:" line, one button per scripted cue, and a "Next scene" advance; the footer
  *  holds the prospect-label personalization and the small/full volume toggle. */
 export function RunOfShowRail() {
-  const { isDemoOrg, isBarHidden, scenes, currentScene, prospectLabel, volume, goToScene, setProspectLabel, setVolume, setRole } =
+  const { isDemoOrg, isBarHidden, scenes, currentScene, prospectLabel, volume, goToScene, setProspectLabel, setVolume } =
     useDemo();
   const { currentOrg, roles, isSuperAdmin } = useAuth();
   const canOperate = isSuperAdmin || roles.includes("admin");
-  const { lang } = useLanguage();
-  const navigate = useNavigate();
+  const lang = useRuntimeLang();
+  const { t } = useTranslation("demo");
   const resetMut = useResetDemo();
   // Cues are fired from the rail directly (rather than through DemoContext's fire-and-forget
   // runCue) so this surface can show which cue is in flight, which have succeeded, and which
@@ -72,8 +77,6 @@ export function RunOfShowRail() {
   const handleNextScene = () => {
     if (!next) return;
     goToScene(next.id);
-    setRole(next.persona);
-    navigate(next.route);
   };
 
   // Drop a cue from a Set (no-op if absent, stable identity preserved otherwise).
@@ -96,19 +99,56 @@ export function RunOfShowRail() {
     // for wiped data and must be dropped (see reseedGen).
     const gen = reseedGen.current;
     cueMut.mutate(
-      { orgId: currentOrg.id, cueId },
+      { orgId: currentOrg.id, cueId, lang },
       {
         // The rail owns both toasts (useRunCue no longer toasts) so they can be gen-guarded:
         // a cue that settles after a reseed wiped its data paints nothing and stays silent.
-        onSuccess: () => {
+        onSuccess: (result) => {
           if (reseedGen.current !== gen) return;
-          setDoneCues((prev) => new Set(prev).add(cueId));
-          toast.success(`Cue done: ${cueLabel(cueId, lang)}`);
+          const cue = cueLabel(cueId, lang);
+          if (result.affected > 0) {
+            setDoneCues((prev) => new Set(prev).add(cueId));
+            if (cueId === "issue_hire_order") {
+              // Make the send visible: name the order and the artist, and offer the
+              // captured email itself (DemoOutbox listens for the event).
+              const message =
+                result.orderNo && result.recipientName
+                  ? t("cue.issued", { orderNo: result.orderNo, name: result.recipientName })
+                  : t("cue.issuedFallback");
+              toast.success(message, {
+                // A rep is mid-sentence when this lands: keep the action reachable.
+                duration: ISSUE_TOAST_MS,
+                action: {
+                  label: t("cue.openEmail"),
+                  onClick: () =>
+                    window.dispatchEvent(
+                      new CustomEvent<DemoShowSendDetail>(DEMO_SHOW_SEND_EVENT, {
+                        detail: { orderNo: result.orderNo ?? null },
+                      }),
+                    ),
+                },
+              });
+              return;
+            }
+            // The bell opens itself so the prospect sees the rows land, not just a badge.
+            if (cueId === "drop_notifications") window.dispatchEvent(new CustomEvent(DEMO_OPEN_NOTIFICATIONS_EVENT));
+            toast.success(t("cue.done", { cue }));
+            return;
+          }
+          // A cue that changed nothing is not "done": say why, and leave no checkmark.
+          const prereq = CUE_PREREQ[cueId];
+          if (result.reason === "needs_prior_cue" && prereq) {
+            toast.info(t("cue.needsPrior", { cue, prior: cueLabel(prereq, lang) }));
+          } else {
+            toast.info(t("cue.alreadyDone", { cue }));
+          }
         },
         onError: (e: Error) => {
           if (reseedGen.current !== gen) return;
           setFailedCues((prev) => new Set(prev).add(cueId));
-          toast.error(e.message);
+          // Translate the demo-ops codes the rail knows; anything else keeps its message.
+          const code = e instanceof DemoOpsError ? e.code : undefined;
+          toast.error(code === "draft_not_issuable" ? t("cue.draftNotIssuable") : e.message);
         },
         // Gen-guard here too: a reseed already cleared pendingCue (and may have started a
         // fresh mutation for the same cue), so a stale settle must not null the newer

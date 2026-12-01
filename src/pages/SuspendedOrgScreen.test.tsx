@@ -6,7 +6,7 @@ import type { Organization } from "@/data/orgs";
 let authState: {
   currentOrg: Organization | null;
   orgs: Organization[];
-  switchOrg: (id: string) => void;
+  switchOrg: (id: string) => Promise<boolean>;
   signOut: () => void;
 };
 vi.mock("@/features/auth/AuthContext", () => ({

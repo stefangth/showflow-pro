@@ -1,0 +1,35 @@
+{
+  "cue": {
+    "done": "Erledigt: {{cue}}",
+    "alreadyDone": "{{cue}} lief schon. Setz die Demo zurück, um es nochmal auszuführen.",
+    "needsPrior": "Führ erst \"{{prior}}\" aus, dann {{cue}}.",
+    "issued": "{{orderNo}} an {{name}} geschickt.",
+    "issuedFallback": "{{HireOrder}} verschickt.",
+    "openEmail": "Öffne die E-Mail",
+    "draftNotIssuable": "Für diesen {{HireOrder}} ist kein {{Artist}} hinterlegt, also kann er nicht verschickt werden. Setz die Demo zurück, um neu zu starten."
+  },
+  "stale": {
+    "message": "Die Demo-Termine beginnen am {{date}}. Setz die Demo zurück, um sie auf heute zu verschieben.",
+    "legacy": "Diese Demo stammt aus einer älteren Version. Setz sie zurück, um neu zu starten.",
+    "reset": "Zurücksetzen"
+  },
+  "reset": {
+    "title": "Demo zurücksetzen?",
+    "body": "Das löscht die Demo-Daten und legt eine frische Saison an, die heute beginnt. Das Skript springt zurück auf Szene 1. Sandbox-Links, die du schon geteilt hast, funktionieren weiter.",
+    "confirm": "Zurücksetzen",
+    "pending": "Setze zurück",
+    "cancel": "Abbrechen"
+  },
+  "outbox": {
+    "open": "Postausgang",
+    "title": "Demo-Postausgang",
+    "subtitle": "Alles, was die Demo verschickt hat. Nichts davon ging wirklich raus.",
+    "loading": "Lädt",
+    "empty": "Noch nichts verschickt. E-Mails und PDFs bleiben in der Demo.",
+    "noSubject": "(kein Betreff)",
+    "new": "Neu",
+    "newCount_one": "{{count}} neue Sendung",
+    "newCount_other": "{{count}} neue Sendungen",
+    "to": "An {{to}}"
+  }
+}

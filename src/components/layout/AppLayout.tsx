@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { NavLink, Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
@@ -37,6 +37,8 @@ import { useNotifications } from '@/hooks/useNotifications';
 import { useNavCounts } from '@/hooks/useNavCounts';
 import { useMyProfile } from '@/hooks/useMyProfile';
 import { useEntitlements, useFeature } from '@/hooks/useEntitlements';
+import { isDemoOrg } from '@/features/demo/demoAccess';
+import { DEMO_OPEN_NOTIFICATIONS_EVENT } from '@/lib/demo/events';
 import { useGetRunningNavVisible } from '@/hooks/useGetRunningNavVisible';
 import { toast } from 'sonner';
 import type { AppRole } from '@/types';
@@ -108,6 +110,34 @@ export default function AppLayout({ children }: AppLayoutProps) {
     if (stored && i18n.language !== stored) void i18n.changeLanguage(stored);
   }, [languagePacksEnabled, entitlementsLoading]);
 
+  // Demo cue "Drop notifications" opens the bell so the prospect sees the rows land.
+  // Demo orgs only: a stray dispatch can never pop the bell on a real customer org.
+  // A self-opened bell skips Radix's auto-focus: a focus ring on "Mark all read" would read
+  // as a prompt to the prospect watching. A click-opened bell still focuses as usual.
+  const inDemoOrg = isDemoOrg(currentOrg);
+  const notifOpenedByDemo = useRef(false);
+  // Mirrors notifOpen for the window listener (which can't see fresh state). Every open and
+  // close goes through changeNotifOpen, so a close by any path also clears the demo flag:
+  // a stale flag would make the next click-open skip its auto-focus.
+  const notifOpenRef = useRef(false);
+  const changeNotifOpen = (next: boolean) => {
+    notifOpenRef.current = next;
+    if (!next) notifOpenedByDemo.current = false;
+    setNotifOpen(next);
+  };
+  useEffect(() => {
+    if (!inDemoOrg) return;
+    const open = () => {
+      // Already open: no auto-focus event will fire to consume the flag, so don't set it.
+      if (notifOpenRef.current) return;
+      notifOpenedByDemo.current = true;
+      notifOpenRef.current = true;
+      setNotifOpen(true);
+    };
+    window.addEventListener(DEMO_OPEN_NOTIFICATIONS_EVENT, open);
+    return () => window.removeEventListener(DEMO_OPEN_NOTIFICATIONS_EVENT, open);
+  }, [inDemoOrg]);
+
   const isRealAdmin = roles.includes('admin');
   const unreadCount = notifications.filter(n => !n.read).length;
 
@@ -133,7 +163,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
   // per-person localStorage dismissal that every other static nav-visibility rule has
   // no notion of.
   const navItemsForViewer = getRunningNavVisible ? NAV_ITEMS : NAV_ITEMS.filter((i) => i.to !== ROUTES.GET_RUNNING);
-  const filteredNav = visibleNavItems(navItemsForViewer, { isEditorMode, isRealAdmin, isSuperAdmin, hasRole: (r) => hasRole(r as AppRole), enabledFeatures: features, entitlementsLoading, impersonating: isImpersonating({ isSuperAdmin, roles, viewAsRole, viewAsUser }) });
+  const filteredNav = visibleNavItems(navItemsForViewer, { isEditorMode, isRealAdmin, isSuperAdmin, hasRole: (r) => hasRole(r as AppRole), enabledFeatures: features, entitlementsLoading, impersonating: isImpersonating({ isSuperAdmin, roles, viewAsRole, viewAsUser }), isDemoOrg: isDemoOrg(currentOrg) });
   const navGroups = groupNavBySections(filteredNav);
 
   const sidebarContent = (
@@ -424,7 +454,10 @@ export default function AppLayout({ children }: AppLayoutProps) {
             <ThemeToggle />
 
             {/* Notification bell — wired to NotificationsList popover */}
-            <Popover open={notifOpen} onOpenChange={setNotifOpen}>
+            <Popover
+              open={notifOpen}
+              onOpenChange={changeNotifOpen}
+            >
               <Tooltip>
                 <TooltipTrigger asChild>
                   <PopoverTrigger asChild>
@@ -442,8 +475,13 @@ export default function AppLayout({ children }: AppLayoutProps) {
                 align="end"
                 sideOffset={8}
                 className="w-80 p-0"
+                onOpenAutoFocus={(e) => {
+                  if (!notifOpenedByDemo.current) return;
+                  notifOpenedByDemo.current = false;
+                  e.preventDefault();
+                }}
               >
-                <NotificationsList onNavigate={() => setNotifOpen(false)} />
+                <NotificationsList onNavigate={() => changeNotifOpen(false)} />
               </PopoverContent>
             </Popover>
           </div>

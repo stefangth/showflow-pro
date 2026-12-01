@@ -13,6 +13,7 @@ import {
   fetchAutopilotFeed,
   fetchBouncedAsks,
   fetchCancelledUntoldDates,
+  fetchLapsedOffers,
 } from "@/data/autopilot";
 import { computeToday, type TodayModel } from "@/lib/autopilot/today";
 
@@ -62,11 +63,14 @@ export interface UseAutopilotTodayResult {
  *    flagged at-risk — i.e. tiers quietly filling on their own. Not a full
  *    season count (that needs a fetcher this task doesn't add).
  *  - `bookedOvernight` = the number of ARTISTS who accepted overnight, summed
- *    from each "book" row's own `count` (which `fetchAutopilotFeed` sets to
- *    that row's artist count). It used to count the ROWS, i.e. the dates with
- *    an acceptance, while the copy around it says "N artists" — five
- *    acceptances across two dates read as "2 artists", and the Classic wording
- *    turns that into an instruction ("waiting on you to book them").
+ *    per "book" row. It used to count the ROWS, i.e. the dates with an
+ *    acceptance, while the copy around it says "N artists": five acceptances
+ *    across two dates read as "2 artists". Which artists count depends on the
+ *    flow, because the header's wording does: when a yes books on its own the
+ *    line says "booked N overnight" and every acceptance counts (`count`); in
+ *    Classic it says "N said yes overnight and are waiting on you", so only the
+ *    acceptances still `soft_booked` count (`waitingCount`). One the producer
+ *    has already booked is not waiting on anyone.
  * `fillingOnTheirOwn` is still an approximation, not an exact figure.
  */
 export interface UseAutopilotTodayOptions {
@@ -121,13 +125,16 @@ export function useAutopilotToday(options?: UseAutopilotTodayOptions): UseAutopi
       const atRiskShowDateIds = Array.from(
         new Set(computeTierAttention(tierAttentionRows, now).map((a) => a.showDateId)),
       );
-      const atRiskFacts = await fetchAtRiskDateFacts(supabase, { orgId, showDateIds: atRiskShowDateIds });
+      const [atRiskFacts, lapsedOffers] = await Promise.all([
+        fetchAtRiskDateFacts(supabase, { orgId, showDateIds: atRiskShowDateIds }),
+        fetchLapsedOffers(supabase, { orgId, showDateIds: atRiskShowDateIds, since }),
+      ]);
 
       const distinctOpenTierDates = new Set(tierAttentionRows.map((r) => r.showDateId));
       const fillingOnTheirOwn = Math.max(0, distinctOpenTierDates.size - atRiskShowDateIds.length);
       const bookedOvernight = feed
         .filter((row) => row.kind === "book")
-        .reduce((total, row) => total + row.count, 0);
+        .reduce((total, row) => total + (flow.producer_confirmation ? row.waitingCount : row.count), 0);
 
       return computeToday(
         {
@@ -136,6 +143,7 @@ export function useAutopilotToday(options?: UseAutopilotTodayOptions): UseAutopi
           cancelledUntold,
           bounced,
           feed,
+          lapsedOffers,
           flow,
           times,
           fillingOnTheirOwn,

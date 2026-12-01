@@ -28,6 +28,7 @@ import type enFlowCopy from './locales/en/flowCopy.json';
 import type enBookingCopy from './locales/en/bookingCopy.json';
 import type enGetRunning from './locales/en/getRunning.json';
 import type enToday from './locales/en/today.json';
+import type enDemo from './locales/en/demo.json';
 
 // Typed resources: `t('nav.help')` autocompletes and an unknown key is a compile error.
 // English is the canonical shape; the key-parity test enforces German matches it.
@@ -64,6 +65,7 @@ declare module 'react-i18next' {
       bookingCopy: typeof enBookingCopy;
       getRunning: typeof enGetRunning;
       today: typeof enToday;
+      demo: typeof enDemo;
     };
   }
 }

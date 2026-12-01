@@ -70,3 +70,17 @@ export interface DueBookingRow {
     shows: { program: string | null; sub_program: string | null } | null
   } | null
 }
+
+/** Args of the 4-arg run_demo_cue RPC (p_actor nullable, p_lang defaulted). The generated
+ *  types predate it; declared here and cast at the `.rpc()` call. */
+export interface RunDemoCueArgs {
+  p_org: string;
+  p_cue: string;
+  p_actor?: string;
+  p_lang?: "en" | "de";
+}
+
+/** run_demo_cue returns the number of rows the cue changed. */
+export interface RunDemoCueResult {
+  affected: number;
+}
