@@ -14,7 +14,7 @@
   },
   "reset": {
     "title": "Demo zurücksetzen?",
-    "body": "Das löscht die Demo-Daten und legt eine frische Saison an, die heute beginnt. Das Skript springt zurück auf Szene 1. Sandbox-Links, die Du schon geteilt hast, funktionieren weiter.",
+    "body": "Das löscht die Demo-Daten und legt eine frische Saison an, die heute beginnt. Das Skript springt zurück auf Szene 1. Sandbox-Links, die du schon geteilt hast, funktionieren weiter.",
     "confirm": "Zurücksetzen",
     "pending": "Setze zurück",
     "cancel": "Abbrechen"
