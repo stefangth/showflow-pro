@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { fireEvent, within } from "@testing-library/react";
+import { fireEvent, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { toast } from "sonner";
 import { render, screen } from "@/test/renderWithProviders";
@@ -312,7 +312,7 @@ describe("RunOfShowRail", () => {
     const dialog = screen.getByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("button", { name: /switch and reseed/i }));
     expect(updateMutate).toHaveBeenCalledWith({ orgId: "o1", patch: { volume: "small" } });
-    expect(resetMutate).toHaveBeenCalledWith({ orgId: "o1", volume: "small" });
+    expect(resetMutate).toHaveBeenCalledWith({ orgId: "o1", volume: "small" }, expect.anything());
   });
 
   it("renders nothing for a non-admin member of a demo org", () => {
@@ -340,5 +340,42 @@ describe("RunOfShowRail", () => {
     };
     renderRail();
     expect(screen.getByText("Next scene").closest("button")).toBeDisabled();
+  });
+
+  describe("pop-out", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+      window.history.pushState({}, "", "/");
+    });
+
+    it("opens the run of show in its own window and hides the docked rail", async () => {
+      const open = vi.spyOn(window, "open").mockReturnValue({} as Window);
+      renderRail();
+      fireEvent.click(screen.getByRole("button", { name: /Pop out/i }));
+      expect(open).toHaveBeenCalledWith("/demo/run-of-show", "showflow-run-of-show", expect.stringContaining("popup"));
+      expect(screen.queryByText("Run of show")).not.toBeInTheDocument();
+    });
+
+    it("says so when the browser blocks the window, and keeps the rail", () => {
+      vi.spyOn(window, "open").mockReturnValue(null);
+      renderRail();
+      fireEvent.click(screen.getByRole("button", { name: /Pop out/i }));
+      expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/blocked/i));
+      expect(screen.getByText("Run of show")).toBeInTheDocument();
+    });
+
+    it("in its own window, offers Dock back instead of Pop out", async () => {
+      window.history.pushState({}, "", "/demo/run-of-show");
+      const close = vi.spyOn(window, "close").mockImplementation(() => {});
+      render(
+        <MemoryRouter>
+          <RunOfShowRail variant="window" />
+        </MemoryRouter>,
+        { authOverrides: { currentOrg: DEMO_ORG } },
+      );
+      expect(screen.queryByRole("button", { name: /Pop out/i })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /Dock back/i }));
+      await waitFor(() => expect(close).toHaveBeenCalled());
+    });
   });
 });

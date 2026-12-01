@@ -121,6 +121,36 @@ Deno.test("demo-ops: reset passes the caller as p_actor to seed_demo_org", async
   assertEquals((seedCall?.args[0] as { p_actor?: string } | undefined)?.p_actor, "u1");
 });
 
+Deno.test("demo-ops: reset seeds in the requested language", async () => {
+  const { deps, calls } = adminDeps({
+    isDemo: true,
+    rpcs: { wipe_demo_org: { data: null, error: null }, seed_demo_org: { data: null, error: null } },
+  });
+  await handle(authedReq({ action: "reset", org_id: "o1", lang: "de" }), deps);
+  const seedCall = calls.find((c) => c.table === "rpc:seed_demo_org");
+  assertEquals((seedCall?.args[0] as { p_lang?: string } | undefined)?.p_lang, "de");
+});
+
+Deno.test("demo-ops: reset defaults to English when no lang is sent", async () => {
+  const { deps, calls } = adminDeps({
+    isDemo: true,
+    rpcs: { wipe_demo_org: { data: null, error: null }, seed_demo_org: { data: null, error: null } },
+  });
+  await handle(authedReq({ action: "reset", org_id: "o1" }), deps);
+  const seedCall = calls.find((c) => c.table === "rpc:seed_demo_org");
+  assertEquals((seedCall?.args[0] as { p_lang?: string } | undefined)?.p_lang, "en");
+});
+
+Deno.test("demo-ops: reset rejects an unsupported lang before wiping anything", async () => {
+  const { deps, calls } = adminDeps({
+    isDemo: true,
+    rpcs: { wipe_demo_org: { data: null, error: null }, seed_demo_org: { data: null, error: null } },
+  });
+  const res = await handle(authedReq({ action: "reset", org_id: "o1", lang: "fr" }), deps);
+  assertEquals(res.status, 400);
+  assertEquals(calls.some((c) => c.table === "rpc:wipe_demo_org"), false);
+});
+
 Deno.test("demo-ops: reset with reset_state clears scene/clock/label on demo_state", async () => {
   const { deps, calls } = adminDeps({
     isDemo: true,
@@ -240,7 +270,7 @@ Deno.test("demo-ops: flag_and_seed happy path — flags, enables hire_orders, wi
   assertEquals(rpcOrder.indexOf("rpc:wipe_demo_org") < rpcOrder.indexOf("rpc:seed_demo_org"), true);
 
   const seedCall = calls.find((c) => c.table === "rpc:seed_demo_org");
-  assertEquals(seedCall?.args[0], { p_org: "o1", p_volume: "small", p_actor: "super1" });
+  assertEquals(seedCall?.args[0], { p_org: "o1", p_volume: "small", p_actor: "super1", p_lang: "en" });
 });
 
 Deno.test("demo-ops: flag_and_seed refuses an org that already has bookings → 409", async () => {

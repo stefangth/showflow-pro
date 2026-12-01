@@ -16,7 +16,7 @@ select ok(
   'service_role can execute run_demo_cue'
 );
 select ok(
-  has_function_privilege('service_role', 'public.seed_demo_org(uuid,text,uuid)', 'EXECUTE'),
+  has_function_privilege('service_role', 'public.seed_demo_org(uuid, text, uuid, text)', 'EXECUTE'),
   'service_role can execute seed_demo_org'
 );
 select ok(

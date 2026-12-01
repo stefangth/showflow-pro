@@ -129,8 +129,8 @@ test("6. scene 4 shows the artist side with dates", async () => {
   await expect(page).toHaveURL(/\/availability/);
   // Persona is the artist, linked to a roster profile: not the unlinked empty state.
   await expect(page.getByText(artists.unlinked.body.split(".")[0], { exact: false })).toHaveCount(0);
-  // Lena's staged hold and offer sit on Die Zauberflöte dates.
-  await expect(page.getByText(/Die Zauberflöte/i).first()).toBeVisible({ timeout: 15_000 });
+  // Lena's staged hold and offer sit on Carmen dates.
+  await expect(page.getByText(/Carmen/i).first()).toBeVisible({ timeout: 15_000 });
 });
 
 test("7. scene 5: Issue is refused until Fill the date has run, then drafts and sends", async () => {
@@ -201,11 +201,33 @@ test("9. scene 7: the sandbox link opens with no login and leaks no raw codes", 
 });
 
 test("10. reset returns the script to scene 1 and the headline to 3", async () => {
-  await demoBar().getByRole("button", { name: demo.reset.confirm, exact: true }).click();
+  await demoBar().getByRole("button", { name: demo.reset.button.replace("{{code}}", "EN"), exact: true }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: demo.reset.confirm, exact: true }).click();
   await expect(toast().filter({ hasText: "Demo reset" })).toBeVisible({ timeout: 30_000 });
   await expect(rail().getByText("1 / 7")).toBeVisible({ timeout: 15_000 });
   await goToScene(1);
   await expect(page).toHaveURL(/\/today$/);
   await expect(h1()).toHaveText(headline(3), { timeout: 15_000 });
+});
+
+test("11. pop out: the script leaves the shared window and drives it from its own", async () => {
+  const [popout] = await Promise.all([
+    page.waitForEvent("popup"),
+    rail().getByRole("button", { name: demo.popout.popOut, exact: true }).click(),
+  ]);
+  await popout.waitForLoadState();
+  await expect(popout).toHaveURL(/\/demo\/run-of-show$/);
+  // The shared window keeps only the outbox: no rail, no operator bar.
+  await expect(rail()).toHaveCount(0);
+  await expect(page.getByText("Demo mode", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Outbox/i })).toBeVisible();
+
+  // Picking a scene in the pop-out changes the page in the shared window.
+  const popRail = popout.locator("aside").filter({ hasText: "Run of show" });
+  await popRail.getByRole("button", { name: new RegExp(sceneTitle(2)) }).click();
+  await expect(page).toHaveURL(/\/dates/, { timeout: 15_000 });
+
+  // Dock back: the rail returns to the shared window, on the scene the pop-out chose.
+  await popRail.getByRole("button", { name: demo.popout.dockBack, exact: true }).click();
+  await expect(rail().getByText("2 / 7")).toBeVisible({ timeout: 15_000 });
 });

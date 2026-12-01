@@ -41,6 +41,18 @@ describe("resetDemoOrg", () => {
     });
   });
 
+  it("sends the seed language", async () => {
+    const fake = createFakeSupabase({
+      "fn:demo-ops": { data: { ok: true }, error: null },
+    });
+    await resetDemoOrg(fake as never, { orgId: "o1", volume: "full", lang: "de" });
+    expect(fake.calls).toContainEqual({
+      table: "fn:demo-ops",
+      method: "invoke",
+      args: [{ action: "reset", org_id: "o1", volume: "full", reset_state: false, lang: "de" }],
+    });
+  });
+
   it("throws when demo-ops returns a payload error", async () => {
     const fake = createFakeSupabase({
       "fn:demo-ops": { data: { error: "not_a_demo_org" }, error: null },

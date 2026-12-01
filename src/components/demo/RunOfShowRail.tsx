@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Check, CheckCircle2, Loader2 } from "lucide-react";
+import { ArrowLeftToLine, Check, CheckCircle2, ExternalLink, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,6 @@ import { useDemo } from "@/features/demo/DemoContext";
 import { useResetDemo, useRunCue } from "@/hooks/useDemo";
 import { useRuntimeLang } from "@/features/i18n/useRuntimeLang";
 import { CUE_PREREQ, cueLabel, sceneSay, sceneTitle, type CueId } from "@/lib/demo/scenes";
-import { DEMO_OPEN_NOTIFICATIONS_EVENT, DEMO_SHOW_SEND_EVENT, type DemoShowSendDetail } from "@/lib/demo/events";
 import { cn } from "@/lib/utils";
 import { DemoOpsError } from "@/data/demo";
 
@@ -31,9 +30,12 @@ const ISSUE_TOAST_MS = 12_000;
  *  script; the scene list shows every beat with its time estimate; the active scene expands
  *  into its "Say:" line, one button per scripted cue, and a "Next scene" advance; the footer
  *  holds the prospect-label personalization and the small/full volume toggle. */
-export function RunOfShowRail() {
-  const { isDemoOrg, isBarHidden, scenes, currentScene, prospectLabel, volume, goToScene, setProspectLabel, setVolume } =
-    useDemo();
+export function RunOfShowRail({ variant = "docked" }: { variant?: "docked" | "window" }) {
+  const {
+    isDemoOrg, isBarHidden, scenes, currentScene, prospectLabel, volume, goToScene, setProspectLabel, setVolume,
+    isPoppedOut, isPopoutWindow, popOut, dockBack, relay,
+  } = useDemo();
+  const inWindow = variant === "window";
   const { currentOrg, roles, isSuperAdmin } = useAuth();
   const canOperate = isSuperAdmin || roles.includes("admin");
   const lang = useRuntimeLang();
@@ -65,7 +67,17 @@ export function RunOfShowRail() {
     setLabelDraft(prospectLabel ?? "");
   }
 
-  if (!isDemoOrg || isBarHidden || !canOperate) return null;
+  if (!isDemoOrg || !canOperate) return null;
+  // Docked: hidden with the demo bar, and while the run of show lives in the pop-out.
+  if (!inWindow && (isBarHidden || isPoppedOut)) return null;
+
+  // From the pop-out, the shared app window has to refetch what a cue or reseed changed.
+  const refreshApp = () => {
+    if (isPopoutWindow) relay({ type: "refresh" });
+  };
+  const handlePopOut = () => {
+    if (!popOut()) toast.error(t("popout.blocked"));
+  };
 
   const currentIndex = Math.max(
     scenes.findIndex((s) => s.id === currentScene.id),
@@ -108,6 +120,7 @@ export function RunOfShowRail() {
           const cue = cueLabel(cueId, lang);
           if (result.affected > 0) {
             setDoneCues((prev) => new Set(prev).add(cueId));
+            refreshApp();
             if (cueId === "issue_hire_order") {
               // Make the send visible: name the order and the artist, and offer the
               // captured email itself (DemoOutbox listens for the event).
@@ -120,18 +133,14 @@ export function RunOfShowRail() {
                 duration: ISSUE_TOAST_MS,
                 action: {
                   label: t("cue.openEmail"),
-                  onClick: () =>
-                    window.dispatchEvent(
-                      new CustomEvent<DemoShowSendDetail>(DEMO_SHOW_SEND_EVENT, {
-                        detail: { orderNo: result.orderNo ?? null },
-                      }),
-                    ),
+                  // Opens in the shared app window, also when clicked in the pop-out.
+                  onClick: () => relay({ type: "showSend", orderNo: result.orderNo ?? null }),
                 },
               });
               return;
             }
             // The bell opens itself so the prospect sees the rows land, not just a badge.
-            if (cueId === "drop_notifications") window.dispatchEvent(new CustomEvent(DEMO_OPEN_NOTIFICATIONS_EVENT));
+            if (cueId === "drop_notifications") relay({ type: "openNotifications" });
             toast.success(t("cue.done", { cue }));
             return;
           }
@@ -173,7 +182,7 @@ export function RunOfShowRail() {
   const confirmVolumeChange = () => {
     if (!pendingVolume || !currentOrg) return setPendingVolume(null);
     setVolume(pendingVolume);
-    resetMut.mutate({ orgId: currentOrg.id, volume: pendingVolume });
+    resetMut.mutate({ orgId: currentOrg.id, volume: pendingVolume }, { onSuccess: refreshApp });
     // The reseed wipes the cues these marks refer to, so clear the inline done/failed state
     // instead of leaving stale checkmarks that no longer match the underlying data. Bump the
     // generation and clear pending too, so a cue that was in flight across the reseed neither
@@ -186,9 +195,35 @@ export function RunOfShowRail() {
   };
 
   return (
-    <aside className="hidden w-[308px] shrink-0 flex-col border-l-[0.5px] border-border bg-background xl:flex">
+    <aside
+      className={
+        inWindow
+          ? "flex min-h-0 w-full flex-1 flex-col bg-background"
+          : "hidden w-[308px] shrink-0 flex-col border-l-[0.5px] border-border bg-background xl:flex"
+      }
+    >
       <div className="border-b-[0.5px] border-border px-4 py-3">
-        <Eyebrow section>Run of show</Eyebrow>
+        <div className="flex items-center justify-between gap-2">
+          <Eyebrow section>Run of show</Eyebrow>
+          {inWindow ? (
+            <Button type="button" size="sm" variant="outline" className="h-6 gap-1 px-2 text-eyebrow" onClick={() => void dockBack()}>
+              <ArrowLeftToLine className="h-3 w-3" aria-hidden="true" />
+              {t("popout.dockBack")}
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-6 gap-1 px-2 text-eyebrow"
+              title={t("popout.popOutHint")}
+              onClick={handlePopOut}
+            >
+              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              {t("popout.popOut")}
+            </Button>
+          )}
+        </div>
         <p className="text-sm font-semibold text-foreground">Season handover</p>
         <div className="mt-2 flex items-center gap-2">
           <Progress value={((currentIndex + 1) / total) * 100} className="h-1.5" />

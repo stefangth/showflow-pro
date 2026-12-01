@@ -42,6 +42,7 @@ import HireOrdersPage from "./pages/HireOrdersPage";
 import HireOrderDetailPage from "./pages/HireOrderDetailPage";
 import HireOrderEditPage from "./pages/HireOrderEditPage";
 import SandboxViewerPage from "./pages/SandboxViewerPage";
+import DemoRunOfShowPage from "./pages/DemoRunOfShowPage";
 import GetRunningPage from "./pages/GetRunningPage";
 import NotFound from "./pages/NotFound";
 
@@ -143,6 +144,8 @@ const App = () => (
             <Route path={ROUTES.AUTH_CALLBACK} element={<AuthCallbackPage />} />
             <Route path={ROUTES.UNSUBSCRIBE} element={<UnsubscribePage />} />
             <Route path={ROUTES.SANDBOX} element={<SandboxViewerPage />} />
+            {/* The demo run of show in its own window: no AppLayout, admin-only like the rail. */}
+            <Route path={ROUTES.DEMO_RUN_OF_SHOW} element={<ProtectedRoute requiredRoles={['admin']}><DemoRunOfShowPage /></ProtectedRoute>} />
             <Route path={ROUTES.PRIVACY} element={<PrivacyPage />} />
             <Route path={ROUTES.IMPRESSUM} element={<ImpressumPage />} />
             {/* Legacy slug redirects (renamed in the today/dates/contracts slug pass).
