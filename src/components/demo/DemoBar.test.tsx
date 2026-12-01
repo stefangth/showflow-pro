@@ -5,7 +5,7 @@ import { DemoBadge } from '@/components/demo/DemoBadge';
 import { DemoBar } from '@/components/demo/DemoBar';
 import { DemoOutbox } from '@/components/demo/DemoOutbox';
 import type { CapturedSend } from '@/data/demo';
-import { DEMO_SHOW_LATEST_SEND_EVENT } from '@/lib/demo/events';
+import { DEMO_SHOW_SEND_EVENT } from '@/lib/demo/events';
 import { DEMO_STALE_SENTINEL } from '@/lib/demo/staleness';
 import i18n from '@/i18n';
 
@@ -190,7 +190,7 @@ describe('DemoBar', () => {
       render(<DemoBar />, { authOverrides: { currentOrg: DEMO_ORG } });
 
       expect(screen.getByRole('alert')).toHaveTextContent(
-        'Diese Demo stammt aus einer älteren Version. Setz sie zurück, um frisch zu starten.',
+        'Diese Demo stammt aus einer älteren Version. Setz sie zurück, um neu zu starten.',
       );
     } finally {
       localStorage.removeItem('showflow.lang.v1');
@@ -302,7 +302,7 @@ describe('DemoOutbox', () => {
     render(<DemoOutbox />, { authOverrides: { currentOrg: DEMO_ORG } });
 
     act(() => {
-      window.dispatchEvent(new CustomEvent(DEMO_SHOW_LATEST_SEND_EVENT));
+      window.dispatchEvent(new CustomEvent(DEMO_SHOW_SEND_EVENT));
     });
 
     await waitFor(() => expect(screen.getByTitle('Your contract HO-2026-0042')).toBeInTheDocument());
@@ -317,7 +317,7 @@ describe('DemoOutbox', () => {
     render(<DemoOutbox />, { authOverrides: { currentOrg: DEMO_ORG } });
 
     act(() => {
-      window.dispatchEvent(new CustomEvent(DEMO_SHOW_LATEST_SEND_EVENT, { detail: { orderNo: 'HO-2026-0042' } }));
+      window.dispatchEvent(new CustomEvent(DEMO_SHOW_SEND_EVENT, { detail: { orderNo: 'HO-2026-0042' } }));
     });
 
     await waitFor(() => expect(screen.getByTitle('Your contract HO-2026-0042')).toBeInTheDocument());
@@ -332,7 +332,7 @@ describe('DemoOutbox', () => {
     render(<DemoOutbox />, { authOverrides: { currentOrg: DEMO_ORG } });
 
     act(() => {
-      window.dispatchEvent(new CustomEvent(DEMO_SHOW_LATEST_SEND_EVENT, { detail: { orderNo: 'HO-2026-9999' } }));
+      window.dispatchEvent(new CustomEvent(DEMO_SHOW_SEND_EVENT, { detail: { orderNo: 'HO-2026-9999' } }));
     });
 
     await waitFor(() => expect(screen.getByTitle('Your contract HO-2026-0043')).toBeInTheDocument());

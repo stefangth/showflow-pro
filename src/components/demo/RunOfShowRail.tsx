@@ -17,8 +17,9 @@ import { useDemo } from "@/features/demo/DemoContext";
 import { useResetDemo, useRunCue } from "@/hooks/useDemo";
 import { useRuntimeLang } from "@/features/i18n/useRuntimeLang";
 import { CUE_PREREQ, cueLabel, sceneSay, sceneTitle, type CueId } from "@/lib/demo/scenes";
-import { DEMO_OPEN_NOTIFICATIONS_EVENT, DEMO_SHOW_LATEST_SEND_EVENT, type DemoShowSendDetail } from "@/lib/demo/events";
+import { DEMO_OPEN_NOTIFICATIONS_EVENT, DEMO_SHOW_SEND_EVENT, type DemoShowSendDetail } from "@/lib/demo/events";
 import { cn } from "@/lib/utils";
+import { DemoOpsError } from "@/data/demo";
 
 /** How long the "Sent ... Open the email" toast stays up (sonner's default is 4s). */
 const ISSUE_TOAST_MS = 12_000;
@@ -121,7 +122,7 @@ export function RunOfShowRail() {
                   label: t("cue.openEmail"),
                   onClick: () =>
                     window.dispatchEvent(
-                      new CustomEvent<DemoShowSendDetail>(DEMO_SHOW_LATEST_SEND_EVENT, {
+                      new CustomEvent<DemoShowSendDetail>(DEMO_SHOW_SEND_EVENT, {
                         detail: { orderNo: result.orderNo ?? null },
                       }),
                     ),
@@ -145,7 +146,9 @@ export function RunOfShowRail() {
         onError: (e: Error) => {
           if (reseedGen.current !== gen) return;
           setFailedCues((prev) => new Set(prev).add(cueId));
-          toast.error(e.message);
+          // Translate the demo-ops codes the rail knows; anything else keeps its message.
+          const code = e instanceof DemoOpsError ? e.code : undefined;
+          toast.error(code === "draft_not_issuable" ? t("cue.draftNotIssuable") : e.message);
         },
         // Gen-guard here too: a reseed already cleared pendingCue (and may have started a
         // fresh mutation for the same cue), so a stale settle must not null the newer

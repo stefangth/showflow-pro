@@ -13,7 +13,7 @@ import { useAuth } from "@/features/auth/AuthContext";
 import { isDemoOrg } from "@/features/demo/demoAccess";
 import { useCapturedSends } from "@/hooks/useDemo";
 import type { CapturedSend } from "@/data/demo";
-import { DEMO_SHOW_LATEST_SEND_EVENT, pickSendToShow, type DemoShowSendDetail } from "@/lib/demo/events";
+import { DEMO_SHOW_SEND_EVENT, pickSendToShow, type DemoShowSendDetail } from "@/lib/demo/events";
 import { formatBerlinTime } from "@/lib/dates";
 
 const SEEN_KEY_PREFIX = "showflow.demo.outboxSeen.";
@@ -50,7 +50,7 @@ const isNewer = (send: CapturedSend, seenAt: string | null) =>
  *
  *  A row opens the captured HTML in an `<iframe sandbox="">`: no scripts, no same origin,
  *  so captured markup can never run code in the app. The rail's "Open the email" toast
- *  action asks for the issued order's send through DEMO_SHOW_LATEST_SEND_EVENT, falling
+ *  action asks for the issued order's send through DEMO_SHOW_SEND_EVENT, falling
  *  back to the newest send when no subject names the order. */
 export function DemoOutbox() {
   const { currentOrg } = useAuth();
@@ -97,8 +97,8 @@ export function DemoOutbox() {
       markSeen(list);
     };
     const onEvent = (e: Event) => void showSend((e as CustomEvent<DemoShowSendDetail | null>).detail?.orderNo);
-    window.addEventListener(DEMO_SHOW_LATEST_SEND_EVENT, onEvent);
-    return () => window.removeEventListener(DEMO_SHOW_LATEST_SEND_EVENT, onEvent);
+    window.addEventListener(DEMO_SHOW_SEND_EVENT, onEvent);
+    return () => window.removeEventListener(DEMO_SHOW_SEND_EVENT, onEvent);
   }, [orgId, refetch, markSeen]);
 
   const newCount = sends.filter((s) => isNewer(s, seenAt)).length;

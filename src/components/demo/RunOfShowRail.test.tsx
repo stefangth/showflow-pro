@@ -5,11 +5,11 @@ import { MemoryRouter } from "react-router-dom";
 import { toast } from "sonner";
 import { render, screen } from "@/test/renderWithProviders";
 import { RunOfShowRail } from "@/components/demo/RunOfShowRail";
-import type { DemoStateRow } from "@/data/demo";
+import { DemoOpsError, type DemoStateRow } from "@/data/demo";
 import type { AuthContextType } from "@/features/auth/AuthContext";
 
 import i18n from "@/i18n";
-import { DEMO_OPEN_NOTIFICATIONS_EVENT, DEMO_SHOW_LATEST_SEND_EVENT } from "@/lib/demo/events";
+import { DEMO_OPEN_NOTIFICATIONS_EVENT, DEMO_SHOW_SEND_EVENT } from "@/lib/demo/events";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
@@ -139,13 +139,13 @@ describe("RunOfShowRail", () => {
       expect.objectContaining({ action: expect.objectContaining({ label: "Open the email" }) }),
     );
     const listener = vi.fn();
-    window.addEventListener(DEMO_SHOW_LATEST_SEND_EVENT, listener);
+    window.addEventListener(DEMO_SHOW_SEND_EVENT, listener);
     const opts = vi.mocked(toast.success).mock.calls[0][1] as unknown as { action: { onClick: () => void } };
     opts.action.onClick();
     expect(listener).toHaveBeenCalledTimes(1);
     // The event names the issued order so the outbox opens that send, not just the newest.
     expect((listener.mock.calls[0][0] as CustomEvent).detail).toEqual({ orderNo: "HO-2026-0042" });
-    window.removeEventListener(DEMO_SHOW_LATEST_SEND_EVENT, listener);
+    window.removeEventListener(DEMO_SHOW_SEND_EVENT, listener);
   });
 
   it("renders nothing outside a demo org", () => {
@@ -221,6 +221,45 @@ describe("RunOfShowRail", () => {
     fireEvent.click(screen.getByRole("button", { name: /Issue contract/i }));
     expect(toast.info).toHaveBeenCalledWith('Run "Fill the date" first, then Issue contract.');
     expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("translates an issue cue that hits an unlinked draft and marks it failed", async () => {
+    demoStateRow = { ...demoStateRow!, current_scene_id: "hire-order" };
+    runCueMutate.mockImplementation((_args, opts) => {
+      opts?.onError?.(new DemoOpsError("Edge Function returned a non-2xx status code", "draft_not_issuable"));
+      opts?.onSettled?.();
+    });
+    renderRail();
+    const btn = screen.getByRole("button", { name: /Issue contract/i });
+    fireEvent.click(btn);
+    expect(toast.error).toHaveBeenCalledWith(
+      "This contract has no artist linked, so it can't be sent. Reset the demo to start fresh.",
+    );
+    expect(btn).toHaveClass("border-destructive");
+    expect(within(btn).getByText(/click to retry/i)).toBeInTheDocument();
+  });
+
+  it("shows the German copy for an unlinked draft in a German demo", async () => {
+    localStorage.setItem("showflow.lang.v1", "de");
+    await i18n.changeLanguage("de");
+    try {
+      demoStateRow = { ...demoStateRow!, current_scene_id: "hire-order" };
+      runCueMutate.mockImplementation((_args, opts) => {
+        opts?.onError?.(new DemoOpsError("Edge Function returned a non-2xx status code", "draft_not_issuable"));
+        opts?.onSettled?.();
+      });
+      renderRail();
+      fireEvent.click(screen.getByRole("button", { name: /Engagementvertrag ausstellen/i }));
+      // The contract noun comes from VocabularyBridge, which this harness does not mount.
+      expect(toast.error).toHaveBeenCalledWith(
+        expect.stringMatching(
+          /^Für diesen \S+ ist kein Artist hinterlegt, also kann er nicht verschickt werden\. Setz die Demo zurück, um neu zu starten\.$/,
+        ),
+      );
+    } finally {
+      localStorage.removeItem("showflow.lang.v1");
+      await i18n.changeLanguage("en");
+    }
   });
 
   it("marks the cue failed (retryable) and toasts the error when it rejects", () => {

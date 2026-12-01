@@ -31,7 +31,9 @@ describe("useDemo follow-up refetches", () => {
     await act(() => result.current.mutateAsync({ orgId: "o1", cueId: "fill_date", lang: "en" }));
     spy.mockClear();
 
-    await act(async () => { vi.advanceTimersByTime(DEMO_FILL_REFETCH_MS[0]); });
+    await act(async () => { vi.advanceTimersByTime(DEMO_FILL_REFETCH_MS[0] - 1); });
+    expect(spy).not.toHaveBeenCalled();
+    await act(async () => { vi.advanceTimersByTime(1); });
     expect(invalidatedKeys(spy)).toEqual(expect.arrayContaining([["autopilot"], ["hire-orders"]]));
     spy.mockClear();
 

@@ -12,6 +12,7 @@ import {
   createSandboxLink,
   revokeSandboxLink,
   fetchSandboxSnapshot,
+  DemoOpsError,
 } from "@/data/demo";
 
 describe("resetDemoOrg", () => {
@@ -54,6 +55,40 @@ describe("resetDemoOrg", () => {
       "fn:demo-ops": { data: null, error: { message: "network" } },
     });
     await expect(resetDemoOrg(fake as never, { orgId: "o1", volume: "small" })).rejects.toBeTruthy();
+  });
+});
+
+describe("runCue error codes", () => {
+  const httpError = (status: number, body: unknown) =>
+    Object.assign(new Error("Edge Function returned a non-2xx status code"), {
+      context: new Response(JSON.stringify(body), { status }),
+    });
+
+  it("carries the demo-ops error code from a non-2xx body", async () => {
+    const fake = createFakeSupabase({
+      "fn:demo-ops": { data: null, error: httpError(409, { error: "draft_not_issuable" }) },
+    });
+    const err = await runCue(fake as never, { orgId: "o1", cueId: "issue_hire_order", lang: "en" }).catch((e) => e);
+    expect(err).toBeInstanceOf(DemoOpsError);
+    expect((err as DemoOpsError).code).toBe("draft_not_issuable");
+  });
+
+  it("keeps the original message for other codes", async () => {
+    const fake = createFakeSupabase({
+      "fn:demo-ops": { data: null, error: httpError(500, { error: "missing_letterhead" }) },
+    });
+    const err = await runCue(fake as never, { orgId: "o1", cueId: "issue_hire_order", lang: "en" }).catch((e) => e);
+    expect((err as Error).message).toBe("Edge Function returned a non-2xx status code");
+    expect((err as DemoOpsError).code).toBe("missing_letterhead");
+  });
+
+  it("has no code when the body is not readable", async () => {
+    const fake = createFakeSupabase({
+      "fn:demo-ops": { data: null, error: new Error("network") },
+    });
+    const err = await runCue(fake as never, { orgId: "o1", cueId: "fill_date", lang: "en" }).catch((e) => e);
+    expect((err as Error).message).toBe("network");
+    expect((err as DemoOpsError).code).toBeUndefined();
   });
 });
 

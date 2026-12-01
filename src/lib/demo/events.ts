@@ -7,7 +7,7 @@ export const DEMO_OPEN_NOTIFICATIONS_EVENT = "demo:open-notifications";
 
 /** "Open the email" on the issue toast: open the captured send for the issued
  *  order (`detail.orderNo`), or the newest send when none names it. */
-export const DEMO_SHOW_LATEST_SEND_EVENT = "demo:show-latest-send";
+export const DEMO_SHOW_SEND_EVENT = "demo:show-send";
 
 export interface DemoShowSendDetail {
   orderNo?: string | null;

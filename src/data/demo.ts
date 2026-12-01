@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { provisionOrg } from "@/data/platform";
+import { edgeResponseContext } from "@/lib/edgeErrors";
 
 export interface CapturedSend {
   id: string;
@@ -11,6 +12,27 @@ export interface CapturedSend {
   preview_html: string | null;
   storage_path: string | null;
   created_at: string;
+}
+
+/** A failed demo-ops call. `message` is what supabase-js reported (unchanged for every
+ *  caller); `code` is demo-ops' own `{ error: code }` from a non-2xx body, when readable,
+ *  so the rail can translate the codes it knows. */
+export class DemoOpsError extends Error {
+  constructor(message: string, readonly code?: string) {
+    super(message);
+    this.name = "DemoOpsError";
+  }
+}
+
+async function readErrorCode(error: unknown): Promise<string | undefined> {
+  const res = edgeResponseContext(error);
+  if (!res) return undefined;
+  try {
+    const parsed = (await res.clone().json()) as { error?: unknown };
+    return typeof parsed?.error === "string" ? parsed.error : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 async function invokeDemoOps(
@@ -27,7 +49,7 @@ async function invokeDemoOps(
   recipient_name?: string | null;
 }> {
   const { data, error } = await client.functions.invoke("demo-ops", { body });
-  if (error) throw error;
+  if (error) throw new DemoOpsError(error instanceof Error ? error.message : String(error), await readErrorCode(error));
   const payload = data as
     | {
         error?: string; org_id?: string; ok?: boolean; token?: string; expires_at?: string; affected?: number;

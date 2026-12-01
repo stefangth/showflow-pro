@@ -5,7 +5,8 @@
     "needsPrior": "Run \"{{prior}}\" first, then {{cue}}.",
     "issued": "Sent {{orderNo}} to {{name}}.",
     "issuedFallback": "{{HireOrder}} sent.",
-    "openEmail": "Open the email"
+    "openEmail": "Open the email",
+    "draftNotIssuable": "This {{hireOrder}} has no {{artist}} linked, so it can't be sent. Reset the demo to start fresh."
   },
   "stale": {
     "message": "Demo dates start {{date}}. Reset to move them to today.",
