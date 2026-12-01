@@ -134,6 +134,10 @@ test("6. scene 4 shows the artist side with dates", async () => {
 });
 
 test("7. scene 5: Issue is refused until Fill the date has run, then drafts and sends", async () => {
+  // The Drafted row and the Sent toast both wait on generate-hire-orders, which can be a
+  // cold edge function here (about 1 run in 8 took longer than 20s). Give each of those
+  // waits 45s, and the test room for both.
+  test.setTimeout(150_000);
   await goToScene(5);
   await expect(page).toHaveURL(/\/today$/);
   await expect(h1()).toHaveText(headline(5), { timeout: 15_000 });
@@ -145,10 +149,10 @@ test("7. scene 5: Issue is refused until Fill the date has run, then drafts and 
   await runCue("fill_date");
   // Without reload: the async draft lands and the headline drops by one.
   await expect(h1()).toHaveText(headline(4), { timeout: 15_000 });
-  await expect(feedRows().filter({ hasText: /Drafted/ }).first()).toBeVisible({ timeout: 15_000 });
+  await expect(feedRows().filter({ hasText: /Drafted/ }).first()).toBeVisible({ timeout: 45_000 });
 
   await runCue("issue_hire_order");
-  await expect(toast().filter({ hasText: /Sent/ }).first()).toBeVisible({ timeout: 20_000 });
+  await expect(toast().filter({ hasText: /Sent/ }).first()).toBeVisible({ timeout: 45_000 });
   // Exactly one send reached the outbox.
   // The exact sr-only text, so "11 new sends" cannot satisfy it.
   await expect(

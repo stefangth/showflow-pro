@@ -6,6 +6,8 @@ import { DemoBar } from '@/components/demo/DemoBar';
 import { DemoOutbox } from '@/components/demo/DemoOutbox';
 import type { CapturedSend } from '@/data/demo';
 import { DEMO_SHOW_LATEST_SEND_EVENT } from '@/lib/demo/events';
+import { DEMO_STALE_SENTINEL } from '@/lib/demo/staleness';
+import i18n from '@/i18n';
 
 // renderWithProviders supplies a DemoProvider whose currentOrg.is_demo is controllable
 // via the `authOverrides` option (a test-only AuthContext.Provider mounted underneath it).
@@ -170,6 +172,32 @@ describe('DemoBar', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Demo dates start 29/11/2026.');
   });
 
+  it('says an earlier version seeded the demo when seeded_on is the sentinel', () => {
+    demoStateData = { current_scene_id: null, sim_now: null, seeded_on: DEMO_STALE_SENTINEL };
+    render(<DemoBar />, { authOverrides: { currentOrg: DEMO_ORG } });
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('This demo was seeded by an earlier version. Reset to start fresh.');
+    expect(alert).not.toHaveTextContent('2000');
+  });
+
+  it('says the same in German when seeded_on is the sentinel', async () => {
+    // The LanguageProvider applies the stored preference on mount, so store German too.
+    localStorage.setItem('showflow.lang.v1', 'de');
+    await i18n.changeLanguage('de');
+    try {
+      demoStateData = { current_scene_id: null, sim_now: null, seeded_on: DEMO_STALE_SENTINEL };
+      render(<DemoBar />, { authOverrides: { currentOrg: DEMO_ORG } });
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Diese Demo stammt aus einer älteren Version. Setz sie zurück, um frisch zu starten.',
+      );
+    } finally {
+      localStorage.removeItem('showflow.lang.v1');
+      await i18n.changeLanguage('en');
+    }
+  });
+
   it('does not show the stale warning on the seed day', () => {
     demoStateData = { current_scene_id: null, sim_now: null, seeded_on: '2026-11-30' };
     render(<DemoBar />, { authOverrides: { currentOrg: DEMO_ORG } });
@@ -279,6 +307,35 @@ describe('DemoOutbox', () => {
 
     await waitFor(() => expect(screen.getByTitle('Your contract HO-2026-0042')).toBeInTheDocument());
     expect(refetchSends).toHaveBeenCalled();
+  });
+
+  it('opens the send for the issued order even when a newer send is for another order', async () => {
+    capturedSends = [
+      { ...SEND, id: 'c2', subject: 'Your contract HO-2026-0043', preview_html: '<p>Hello Jonas</p>', created_at: '2026-11-30T09:59:30.000Z' },
+      SEND,
+    ];
+    render(<DemoOutbox />, { authOverrides: { currentOrg: DEMO_ORG } });
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent(DEMO_SHOW_LATEST_SEND_EVENT, { detail: { orderNo: 'HO-2026-0042' } }));
+    });
+
+    await waitFor(() => expect(screen.getByTitle('Your contract HO-2026-0042')).toBeInTheDocument());
+    expect(screen.queryByTitle('Your contract HO-2026-0043')).not.toBeInTheDocument();
+  });
+
+  it('falls back to the newest send when no subject names the order', async () => {
+    capturedSends = [
+      { ...SEND, id: 'c2', subject: 'Your contract HO-2026-0043', preview_html: '<p>Hello Jonas</p>', created_at: '2026-11-30T09:59:30.000Z' },
+      SEND,
+    ];
+    render(<DemoOutbox />, { authOverrides: { currentOrg: DEMO_ORG } });
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent(DEMO_SHOW_LATEST_SEND_EVENT, { detail: { orderNo: 'HO-2026-9999' } }));
+    });
+
+    await waitFor(() => expect(screen.getByTitle('Your contract HO-2026-0043')).toBeInTheDocument());
   });
 
   it('lists captured sends after opening the dialog', async () => {

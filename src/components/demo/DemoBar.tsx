@@ -16,7 +16,7 @@ import { DemoOutbox } from "@/components/demo/DemoOutbox";
 import { SandboxLinkDialog } from "@/components/demo/SandboxLinkDialog";
 import { SceneSelect } from "@/components/demo/SceneSelect";
 import { formatBerlinTime, formatDateDMY } from "@/lib/dates";
-import { DEMO_STALE_AFTER_DAYS, demoStaleDays } from "@/lib/demo/staleness";
+import { DEMO_STALE_AFTER_DAYS, demoStaleDays, isDemoSeedSentinel } from "@/lib/demo/staleness";
 import { Metric } from "@/components/ui/metric";
 
 const ROLE_OPTIONS: AppRole[] = ["admin", "producer", "artist"];
@@ -108,7 +108,9 @@ export function DemoBar() {
     {isStale && seededOn && (
       <Alert className={`flex items-center justify-between gap-3 rounded-none border-x-0 py-2 ${TONES.waiting.bg} ${TONES.waiting.fg}`}>
         <TriangleAlert className="h-4 w-4" />
-        <AlertDescription className="text-sm">{t("stale.message", { date: formatDateDMY(seededOn) })}</AlertDescription>
+        <AlertDescription className="text-sm">{isDemoSeedSentinel(seededOn)
+            ? t("stale.legacy")
+            : t("stale.message", { date: formatDateDMY(seededOn) })}</AlertDescription>
         <Button size="sm" variant="outline" disabled={isResetting} onClick={() => setResetOpen(true)}>
           {t("stale.reset")}
         </Button>

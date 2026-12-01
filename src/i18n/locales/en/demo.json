@@ -9,6 +9,7 @@
   },
   "stale": {
     "message": "Demo dates start {{date}}. Reset to move them to today.",
+    "legacy": "This demo was seeded by an earlier version. Reset to start fresh.",
     "reset": "Reset"
   },
   "reset": {

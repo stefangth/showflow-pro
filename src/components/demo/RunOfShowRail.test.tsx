@@ -143,6 +143,8 @@ describe("RunOfShowRail", () => {
     const opts = vi.mocked(toast.success).mock.calls[0][1] as unknown as { action: { onClick: () => void } };
     opts.action.onClick();
     expect(listener).toHaveBeenCalledTimes(1);
+    // The event names the issued order so the outbox opens that send, not just the newest.
+    expect((listener.mock.calls[0][0] as CustomEvent).detail).toEqual({ orderNo: "HO-2026-0042" });
     window.removeEventListener(DEMO_SHOW_LATEST_SEND_EVENT, listener);
   });
 

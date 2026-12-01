@@ -17,7 +17,7 @@ import { useDemo } from "@/features/demo/DemoContext";
 import { useResetDemo, useRunCue } from "@/hooks/useDemo";
 import { useRuntimeLang } from "@/features/i18n/useRuntimeLang";
 import { CUE_PREREQ, cueLabel, sceneSay, sceneTitle, type CueId } from "@/lib/demo/scenes";
-import { DEMO_OPEN_NOTIFICATIONS_EVENT, DEMO_SHOW_LATEST_SEND_EVENT } from "@/lib/demo/events";
+import { DEMO_OPEN_NOTIFICATIONS_EVENT, DEMO_SHOW_LATEST_SEND_EVENT, type DemoShowSendDetail } from "@/lib/demo/events";
 import { cn } from "@/lib/utils";
 
 /** How long the "Sent ... Open the email" toast stays up (sonner's default is 4s). */
@@ -119,7 +119,12 @@ export function RunOfShowRail() {
                 duration: ISSUE_TOAST_MS,
                 action: {
                   label: t("cue.openEmail"),
-                  onClick: () => window.dispatchEvent(new CustomEvent(DEMO_SHOW_LATEST_SEND_EVENT)),
+                  onClick: () =>
+                    window.dispatchEvent(
+                      new CustomEvent<DemoShowSendDetail>(DEMO_SHOW_LATEST_SEND_EVENT, {
+                        detail: { orderNo: result.orderNo ?? null },
+                      }),
+                    ),
                 },
               });
               return;

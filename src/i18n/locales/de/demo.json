@@ -9,6 +9,7 @@
   },
   "stale": {
     "message": "Die Demo-Termine beginnen am {{date}}. Setz die Demo zurück, um sie auf heute zu verschieben.",
+    "legacy": "Diese Demo stammt aus einer älteren Version. Setz sie zurück, um frisch zu starten.",
     "reset": "Zurücksetzen"
   },
   "reset": {
