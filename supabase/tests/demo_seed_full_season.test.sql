@@ -1,5 +1,5 @@
 begin;
-select plan(58);
+select plan(60);
 
 -- Fresh demo org + a real auth user as the actor (artists.user_id FKs auth.users).
 insert into auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -143,12 +143,20 @@ select is(
 select is(
   (select to_char((select at from lapse_deadline) at time zone 'Europe/Berlin', 'HH24:MI')),
   '17:00', 'the lapse deadline is 17:00 Berlin');
+select is(
+  (select at from lapse_deadline),
+  ((now() at time zone 'Europe/Berlin')::date + 2 + time '17:00') at time zone 'Europe/Berlin',
+  'the lapse deadline is 17:00 Berlin on the Berlin day + 2, whatever the seed hour');
+select ok(
+  (select at - interval '24 hours' from lapse_deadline)
+    >= ((now() at time zone 'Europe/Berlin')::date + 1)::timestamp at time zone 'Europe/Berlin',
+  'expires soon (due within 24 hours) cannot fire on the seed day, DST included');
 select cmp_ok(
   (select extract(epoch from ((select at from lapse_deadline) - now())) / 3600),
-  '>', 24::numeric, 'the lapse deadline is more than 24 hours after seeding (no expires-soon flag at the opening frame)');
+  '>', 39::numeric, 'the lapse deadline is at least about 40 hours after seeding (seeded 23:59, DST included)');
 select cmp_ok(
   (select extract(epoch from ((select at from lapse_deadline) - now())) / 3600),
-  '<', 50::numeric, 'the lapse deadline is the first such 17:00 (about 48 hours away at most, DST included)');
+  '<', 67::numeric, 'the lapse deadline is at most about 65 hours after seeding (seeded 00:00, DST included)');
 select is(
   (select count(*)::int from public.bookings
     where org_id = '5eedf011-0000-0000-0000-0000000000f0' and status = 'soft_booked'),
@@ -233,7 +241,7 @@ select is(
   0, 'no demo_cue notifications seeded');
 select is(
   (select count(*)::int from public.notifications where org_id = '5eedf011-0000-0000-0000-0000000000f0'
-    and (title in ('Angebot angenommen', 'Frist läuft ab', 'Frist laeuft ab', 'Vertrag bereit'))),
+    and (title in ('Angebot angenommen', 'Anfragen verfallen', 'Vertrag bereit', 'Offer accepted', 'Offers lapsed', 'Contract ready'))),
   0, 'no seeded notification duplicates a cue message');
 
 -- demo_state + settings.

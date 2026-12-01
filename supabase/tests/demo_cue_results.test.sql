@@ -44,15 +44,15 @@ select is(
   (select count(*)::int from public.notifications where user_id = '33333333-3333-3333-3333-333333333333' and type = 'demo_cue'),
   3, 'two EN drops leave exactly 3 rows');
 select is(
-  (select count(*)::int from public.notifications where user_id = '33333333-3333-3333-3333-333333333333' and type = 'demo_cue' and title = 'Deadline today'),
-  1, 'EN title Deadline today');
+  (select count(*)::int from public.notifications where user_id = '33333333-3333-3333-3333-333333333333' and type = 'demo_cue' and title = 'Offers lapsed'),
+  1, 'EN title Offers lapsed');
 select is(
   (select count(*)::int from public.notifications where user_id = '33333333-3333-3333-3333-333333333333' and type = 'demo_cue' and message = 'Two offers lapsed at 17:00.'),
   1, 'EN message: Two offers lapsed at 17:00.');
 select public.run_demo_cue('5eedc0e0-0000-0000-0000-0000000000d0', 'drop_notifications', '33333333-3333-3333-3333-333333333333', 'de');
 select is(
-  (select count(*)::int from public.notifications where user_id = '33333333-3333-3333-3333-333333333333' and type = 'demo_cue' and title = 'Frist läuft ab'),
-  1, 'DE title Frist läuft ab');
+  (select count(*)::int from public.notifications where user_id = '33333333-3333-3333-3333-333333333333' and type = 'demo_cue' and title = 'Anfragen verfallen'),
+  1, 'DE title Anfragen verfallen');
 select is(
   (select count(*)::int from public.notifications where user_id = '33333333-3333-3333-3333-333333333333' and type = 'demo_cue' and message = 'Zwei Anfragen sind um 17:00 verfallen.'),
   1, 'DE message: Zwei Anfragen sind um 17:00 verfallen.');

@@ -119,7 +119,7 @@ test("5. scene 3: Drop notifications opens the bell", async () => {
   await runCue("drop_notifications");
   // EN notification text, as run_demo_cue('drop_notifications') writes it
   // (migration 20261130232806_demo_offers_lapse; pinned in demo_cue_results.test.sql).
-  await expect(page.getByText("Deadline today").first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Offers lapsed").first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("Two offers lapsed at 17:00.").first()).toBeVisible();
 });
 
