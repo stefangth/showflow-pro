@@ -75,6 +75,12 @@ export default defineConfig({
     ? undefined
     : {
         command: "npm run dev",
+        // `npm run dev` loads the committed .env.development, which turns on
+        // VITE_DEV_AUTOLOGIN (admin@example.com). CI serves a production build where
+        // that path is dead-stripped, and e2e signs in on its own, so an ambient
+        // session would flip pages like /reset-password into their signed-in mode.
+        // Shell env wins over .env files in Vite, so this keeps local == CI.
+        env: { VITE_DEV_AUTOLOGIN: "false" },
         url: "http://localhost:8080",
         reuseExistingServer: true,
         timeout: 60_000,
