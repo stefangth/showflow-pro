@@ -89,22 +89,26 @@ async function stepToMonth(page: Page, dateISO: string): Promise<void> {
 }
 
 /**
- * Tomorrow's date (YYYY-MM-DD, UTC — matching `helpers/booking.ts`'s
- * `isoDays`). The mobile Agenda lens has no `PeriodNavigator` — unlike
+ * Tomorrow's date (YYYY-MM-DD, local), or today on the last day of the month.
+ * The mobile Agenda lens has no `PeriodNavigator` — unlike
  * desktop, which also shows one for Agenda, mobile only wires it for
  * Month/Week/Season (`CalendarSurface.tsx`'s mobile branch) — so it always
  * shows the anchor's ("today's") month with no way to page it from the UI.
  * The producer flow below needs the fixture's date to land in that same
  * window, so it must stay within the current calendar month; a date 30 days
  * out (this repo's other booking fixtures' default) would usually land in
- * the following month instead. Not proofed against running on the last day
- * of the month (tomorrow would roll into next month) — an accepted, narrow
- * edge case for a smoke test.
+ * the following month instead. On the last day of the month tomorrow would
+ * roll into next month, so it falls back to today (this used to fail on
+ * month-end runs).
  */
-function nearFutureSameMonthISO(): string {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0, 10);
+function nearFutureSameMonthISO(now: Date = new Date()): string {
+  // Local calendar day, because the app's agenda window is the local month.
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  // On the last day of the month tomorrow falls in the next month, outside the
+  // un-navigable agenda window, so fall back to today.
+  return tomorrow.getMonth() === now.getMonth() ? iso(tomorrow) : iso(now);
 }
 
 test.describe("Calendar mobile smoke", () => {
