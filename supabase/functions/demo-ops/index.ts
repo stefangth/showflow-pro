@@ -309,8 +309,17 @@ async function issueHireOrderCue(deps: Deps, req: Request, orgId: string): Promi
   let orderId = firstLinkedDraft(existing);
 
   if (!orderId) {
-    // Orders exist for the target date and none is a draft: everything is issued.
-    if (existing.length > 0) return json({ ok: true, affected: 0, reason: "already_done" });
+    if (existing.length > 0) {
+      // Done only when every order for the target date is past draft.
+      if (existing.every((r) => r.status !== "draft")) {
+        return json({ ok: true, affected: 0, reason: "already_done" });
+      }
+      // A draft remains that this cue cannot issue (no artist link, so no
+      // recipient: it would fail generate-hire-orders' readiness gate). Say so
+      // as an error the rail shows, rather than claiming the cue already ran or
+      // drafting more orders beside it.
+      return json({ error: "draft_not_issuable" }, 409);
+    }
 
     // No orders yet: the async auto-draft trigger from `fill_date` may not have
     // landed. Draft synchronously from the target date.

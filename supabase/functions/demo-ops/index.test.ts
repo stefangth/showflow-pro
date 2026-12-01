@@ -581,3 +581,28 @@ Deno.test("demo-ops: issue when the target's orders are all issued returns alrea
   assertEquals(body, { ok: true, affected: 0, reason: "already_done" });
   assertEquals(invokeCalls.some((c) => c.name === "generate-hire-orders"), false);
 });
+
+Deno.test("demo-ops: issue does not report already_done while an unissued draft remains for the target date", async () => {
+  const { deps, invokeCalls } = adminDeps({
+    isDemo: true,
+    tables: {
+      // One order is issued, but an artist-less draft for the same date is still open.
+      // That draft cannot pass the issue gate (no recipient), so the cue must not claim done.
+      hire_orders: {
+        data: [
+          { id: "ho1", artist_id: "artist-1", status: "issued" },
+          { id: "ho2", artist_id: null, status: "draft" },
+        ],
+        error: null,
+      },
+      ...fillTarget("fully_filled"),
+    },
+  });
+  const res = await handle(authedReq({ action: "cue", org_id: "o1", cue_id: "issue_hire_order" }), deps);
+  const body = await res.json() as { reason?: string; error?: string };
+  assertEquals(body.reason === "already_done", false);
+  assertEquals(res.status, 409);
+  assertEquals(body.error, "draft_not_issuable");
+  // Nothing is drafted or issued on the rep's behalf.
+  assertEquals(invokeCalls.some((c) => c.name === "generate-hire-orders"), false);
+});
