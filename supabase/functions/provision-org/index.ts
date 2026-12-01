@@ -85,11 +85,11 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
           const off = templates.off;
           const { error: flowErr } = await deps.admin.from("app_settings")
             .upsert([
-              { org_id, key: "booking_flow", value: off.flow as unknown as Json },
-              { org_id, key: "booking_flow_template", value: "off" as unknown as Json },
-              { org_id, key: "offer_response_window_hours", value: off.times.windowHours as unknown as Json },
-              { org_id, key: "offer_digest_hour_berlin", value: off.times.offerDigestHour as unknown as Json },
-              { org_id, key: "confirmation_digest_hour_berlin", value: off.times.confirmationDigestHour as unknown as Json },
+              { org_id, key: "booking_flow", value: off.flow as unknown as NonNullable<Json> },
+              { org_id, key: "booking_flow_template", value: "off" as unknown as NonNullable<Json> },
+              { org_id, key: "offer_response_window_hours", value: off.times.windowHours as unknown as NonNullable<Json> },
+              { org_id, key: "offer_digest_hour_berlin", value: off.times.offerDigestHour as unknown as NonNullable<Json> },
+              { org_id, key: "confirmation_digest_hour_berlin", value: off.times.confirmationDigestHour as unknown as NonNullable<Json> },
             ], { onConflict: "org_id,key" });
           if (flowErr) console.error("provision-org: off-flow seed failed", flowErr.message);
         } catch (e) {
