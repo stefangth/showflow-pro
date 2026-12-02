@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/features/auth/AuthContext";
-import { useCan } from "@/hooks/useCapabilities";
+import { useCan, useResolvedCapabilities } from "@/hooks/useCapabilities";
 import { useEntitlements } from "@/hooks/useEntitlements";
 import { useOrgKind } from "@/hooks/useOrgKind";
 import { useRailDismissed } from "@/components/setup/useRailDismissed";
@@ -25,16 +25,19 @@ export function useQuickStart(): {
   const canDates = useCan("manage_show_dates");
   const canCasts = useCan("manage_casts");
   const canOffers = useCan("run_offer_engine");
+  const { isLoading: capsLoading } = useResolvedCapabilities();
   const { features, isLoading: entitlementsLoading } = useEntitlements();
   const [dismissed, dismiss] = useRailDismissed("quick-start", orgId);
 
   const isAdmin = hasRole("admin");
   const isProducer = hasRole("producer");
   const roleOk = isAdmin || (isProducer && canProductions && canDates && canCasts && canOffers);
-  const eligible = !!orgId && roleOk && !entitlementsLoading && features.has("booking_flow") && !currentOrg?.is_demo;
+  // useCan falls back to registry defaults while capabilities load; wait for the real grants.
+  const capsPending = !isAdmin && capsLoading;
+  const eligible = !!orgId && roleOk && !capsPending && !entitlementsLoading && features.has("booking_flow") && !currentOrg?.is_demo;
 
   const q = useQuery({
-    queryKey: ["quick-start", orgId],
+    queryKey: ["quick-start", orgId, today],
     queryFn: () => fetchQuickStartInput(supabase, { orgId: orgId!, kind, today }),
     enabled: eligible,
     staleTime: 30_000,
@@ -44,7 +47,7 @@ export function useQuickStart(): {
   const sendDone = model?.steps.find((s) => s.key === "send")?.done ?? false;
   const visible = eligible && model !== null && (!sendDone || !dismissed);
 
-  return { model, visible, isLoading: entitlementsLoading || (eligible && q.isLoading), dismiss };
+  return { model, visible, isLoading: entitlementsLoading || capsPending || (eligible && q.isLoading), dismiss };
 }
 
 export function useCastAutoFlags() {
@@ -59,12 +62,13 @@ export function useCastAutoFlags() {
 
 /** The board is composed from several reads (no single key), so refresh each domain it reads. */
 const REFRESH_KEYS = [
-  "quick-start",
-  "casts",
-  "cast-members-counts",
-  "cast-city-priority",
-  "eligibility",
-  "eligible-artists",
+  "quick-start", // this card
+  "casts", // cast lists and auto flags (LadderPanelBody, EligibilityPanelBody)
+  "cast-members-counts", // member counts on the ladder/eligibility panels
+  "cast-city-priority", // ladder rows
+  "eligibility", // ladder-coverage in useBookingSetup
+  "eligible-artists", // eligibility panel
+  "skills", // skill gaps depend on who is eligible (useSkillGaps)
 ];
 
 function useRefresh() {
