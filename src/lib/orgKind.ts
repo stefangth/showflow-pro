@@ -114,3 +114,18 @@ export function interpolateVocabulary(text: string, vocab: Vocabulary): string {
   );
 }
 // <<< ORG KIND REGISTRY MIRROR <<<
+
+// Quick start (Get running card): which steps each workspace type sees. Not part of
+// the edge mirror above. Spec: docs/superpowers/specs/2026-12-02-quick-start-per-workspace-type-design.md
+export type QuickStartStepKey =
+  | "first_catalog"
+  | "first_date"
+  | "parts"
+  | "people"
+  | "main_cast"
+  | "send";
+
+export const QUICK_START: Record<OrgKind, readonly QuickStartStepKey[]> = {
+  staffing: ["first_catalog", "first_date", "parts", "people", "send"],
+  production: ["first_catalog", "first_date", "parts", "people", "main_cast", "send"],
+};
