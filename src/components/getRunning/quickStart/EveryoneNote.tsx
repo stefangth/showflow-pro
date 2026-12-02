@@ -1,10 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { StatusPill } from "@/components/ui/status-pill";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ROUTES } from "@/config/app.config";
 import { useOrgKind } from "@/hooks/useOrgKind";
 import { useCastAutoFlags } from "@/hooks/useQuickStart";
+import { AutomaticCastPill } from "./AutomaticCastPill";
 import { EVERYONE_STORED_NAME } from "./useCastDisplayName";
 
 /**
@@ -29,14 +28,7 @@ export function EveryoneNote(): JSX.Element | null {
     <div data-testid="everyone-note" className="space-y-2 rounded-card border border-accent-200 bg-accent-tint p-3">
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-control font-semibold text-foreground">{t("everyone.noteTitle", { teamName })}</p>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span tabIndex={0}>
-              <StatusPill tone="accent">{t("everyone.pill")}</StatusPill>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent className="max-w-xs">{t("everyone.tooltip")}</TooltipContent>
-        </Tooltip>
+        <AutomaticCastPill autoSync />
       </div>
       <p className="text-xs leading-snug text-muted-foreground">{t("everyone.note")}</p>
       <p className="text-xs leading-snug text-muted-foreground">

@@ -14,6 +14,9 @@ import { SkillPicker } from "@/components/skills/SkillPicker";
 import { cn } from "@/lib/utils";
 import type { OfferTarget } from "@/lib/offerTarget";
 import type { TierLadderRow } from "@/data/tierLadder";
+import { AutomaticCastPill } from "@/components/getRunning/quickStart/AutomaticCastPill";
+import { useCastDisplayName } from "@/components/getRunning/quickStart/useCastDisplayName";
+import { useCastAutoFlags } from "@/hooks/useQuickStart";
 
 /** Per-opened-tier booking status counts, derived by the caller from the date's
  *  booking rows (not fetched here). */
@@ -130,8 +133,12 @@ function tierLabel(t: TFunction<"showsDetail">, tier: number): string {
 }
 
 /** The cast name for a cast target, else the tier label. */
-function targetLabel(t: TFunction<"showsDetail">, target: OfferTarget): string {
-  if (target.kind === "cast") return target.cast.name;
+function targetLabel(
+  t: TFunction<"showsDetail">,
+  target: OfferTarget,
+  castName: (cast: { id: string; name: string }) => string,
+): string {
+  if (target.kind === "cast") return castName(target.cast);
   return target.tier === 99 ? t("tierLadder.adHocCasts") : t("tierLadder.tierN", { tier: target.tier });
 }
 
@@ -141,8 +148,9 @@ function buildBodySentence(
   target: OfferTarget,
   counts: TierLadderRow,
   requiredSkillNames: string[],
+  castName: (cast: { id: string; name: string }) => string,
 ): string {
-  const label = targetLabel(t, target);
+  const label = targetLabel(t, target, castName);
   const artistWord = t("tierLadder.artistWord", { count: counts.castTotal });
   const first = requiredSkillNames.length > 0
     ? t("tierLadder.bodyWithSkills", {
@@ -341,7 +349,12 @@ export function TierLadder({
 function NextAskDetail({ nextAsk }: { nextAsk: NextAsk }) {
   const { t } = useTranslation("showsDetail");
   const { target, counts, candidates, requiredSkillNames } = nextAsk;
-  const bodySentence = buildBodySentence(t, target, counts, requiredSkillNames);
+  const castName = useCastDisplayName();
+  const { data: autoFlags } = useCastAutoFlags();
+  const bodySentence = buildBodySentence(t, target, counts, requiredSkillNames, castName);
+  const targetAutoSync =
+    target.kind === "cast" &&
+    (autoFlags?.some((f) => f.id === target.cast.id && f.auto_kind === "everyone" && f.auto_sync) ?? false);
 
   const exclusionParts: string[] = [];
   if (counts.missingSkillCount > 0) exclusionParts.push(t("tierLadder.missReqSkill", { count: counts.missingSkillCount }));
@@ -356,7 +369,10 @@ function NextAskDetail({ nextAsk }: { nextAsk: NextAsk }) {
 
   return (
     <div className="space-y-2">
-      <p className="text-sm text-muted-foreground">{bodySentence}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-sm text-muted-foreground">{bodySentence}</p>
+        <AutomaticCastPill autoSync={targetAutoSync} />
+      </div>
 
       {namesLine && (
         <div className="flex items-center gap-2">

@@ -27,7 +27,19 @@
     "nudge": "Sollen manche {{showDates}} zuerst an bestimmte Personen gehen? Lege dafür eigene {{casts}} an, zum Beispiel je {{production}} oder {{skill}}, und setze sie vor „{{teamName}}“. „{{teamName}}“ bleibt dann die Reserve und nimmt weiter neue {{artists}} auf.",
     "link": "{{Casts}} einrichten",
     "pill": "Automatisch",
-    "tooltip": "Neue {{artists}} kommen automatisch dazu, und neue Städte setzen es an die erste Stelle. Deine eigenen Reihenfolgen werden nie geändert."
+    "tooltip": "Neue {{artists}} kommen automatisch dazu, und neue Städte setzen es an die erste Stelle. Deine eigenen Reihenfolgen werden nie geändert.",
+    "stopMenu": "Neue Leute nicht mehr automatisch hinzufügen",
+    "stopTitle": "Neue Leute nicht mehr zu „{{teamName}}“ hinzufügen?",
+    "stopBody": "Neue {{artists}} kommen nicht mehr automatisch dazu, und neue Städte setzen es nicht mehr an die erste Stelle. Wer schon drin ist und deine Reihenfolgen bleiben, wie sie sind. Du kannst weiterhin per Hand Leute hinzufügen.",
+    "stopConfirm": "Nicht mehr automatisch hinzufügen",
+    "stopCancel": "Automatisch lassen",
+    "stopDone": "„{{teamName}}“ wird jetzt von Hand gepflegt.",
+    "stopFailed": "Die Umstellung auf manuell hat nicht geklappt. Versuch es noch einmal.",
+    "menuLabel": "Optionen für {{name}}",
+    "suggestTitle": "Richte deine eigenen {{casts}} ein",
+    "suggestBody": "Im Moment geht jede {{showDate}} an alle in „{{teamName}}“. Lege {{casts}} für bestimmte Personen an und setze sie davor, dann werden sie zuerst gefragt. Das ist ein Vorschlag, du kannst auch so alle fragen.",
+    "suggestLink": "{{Casts}} einrichten",
+    "suggestShowRanking": "Reihenfolge ansehen"
   },
   "firstDate": {
     "needs": "Bevor jemand gefragt werden kann, braucht es eine Uhrzeit und eine Stadt.",

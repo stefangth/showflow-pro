@@ -27,7 +27,19 @@
     "nudge": "Want some {{showDates}} to go to certain people first? Create a {{cast}}, for example for one {{production}} or a {{skill}}, and rank it above \"{{teamName}}\". \"{{teamName}}\" then stays as the fallback and keeps collecting new {{artists}}.",
     "link": "Set up {{casts}}",
     "pill": "Automatic",
-    "tooltip": "New {{artists}} join automatically, and new cities rank it first. Your own rankings are never changed."
+    "tooltip": "New {{artists}} join automatically, and new cities rank it first. Your own rankings are never changed.",
+    "stopMenu": "Stop adding new people automatically",
+    "stopTitle": "Stop adding new people to \"{{teamName}}\"?",
+    "stopBody": "New {{artists}} will no longer join it, and new cities will no longer rank it first. People already in it and your rankings stay as they are. You can still add people by hand.",
+    "stopConfirm": "Stop adding automatically",
+    "stopCancel": "Keep it automatic",
+    "stopDone": "\"{{teamName}}\" is now managed by hand.",
+    "stopFailed": "Could not switch it to manual. Try again.",
+    "menuLabel": "Options for {{name}}",
+    "suggestTitle": "Set up your own {{casts}}",
+    "suggestBody": "Right now every {{showDate}} goes to everyone in \"{{teamName}}\". Create {{casts}} for certain people and rank them above it, so they are asked first. This is a suggestion, you can ask everyone as it is.",
+    "suggestLink": "Set up {{casts}}",
+    "suggestShowRanking": "Review the ranking"
   },
   "firstDate": {
     "needs": "A {{showDate}} needs a time and a city before anyone can be asked.",

@@ -30,7 +30,15 @@ import { Input } from "@/components/ui/input";
 import { SegmentedControl, type SegmentedControlOption } from "@/components/ui/segmented-control";
 import { IconTooltip } from "@/components/common/IconTooltip";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Trash2, ChevronRight, Plus, Pencil, Check, X } from "lucide-react";
+import { Trash2, ChevronRight, Plus, Pencil, Check, X, MoreHorizontal } from "lucide-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { AutomaticCastPill } from "@/components/getRunning/quickStart/AutomaticCastPill";
+import { useCastDisplayName } from "@/components/getRunning/quickStart/useCastDisplayName";
+import { useCastAutoFlags, useSetEveryoneManual } from "@/hooks/useQuickStart";
 import { CastDetailsSheet } from "@/components/casts/CastDetailsSheet";
 import { Metric } from "@/components/ui/metric";
 import type { Cast } from "@/types";
@@ -72,6 +80,16 @@ export function CoveragePanel({ orgId, onOpenCast }: CoveragePanelProps) {
   const qc = useQueryClient();
   const { hasRole } = useAuth();
   const canManage = useCan("manage_cities");
+  const canManageCasts = useCan("manage_casts");
+  const { t: tQuick } = useTranslation("quickStart");
+  const castDisplayName = useCastDisplayName();
+  const autoFlagsQ = useCastAutoFlags();
+  const setEveryoneManual = useSetEveryoneManual();
+  const [confirmStopEveryone, setConfirmStopEveryone] = useState(false);
+  const autoSyncById = useMemo(
+    () => new Map((autoFlagsQ.data ?? []).map((f) => [f.id, f.auto_kind === "everyone" && f.auto_sync])),
+    [autoFlagsQ.data],
+  );
   const canDeleteCity = hasRole("admin");
 
   const TIER_LABELS = Array.from({ length: COVERAGE_TIER_COUNT }, (_, i) => t('coverage.tierLabel', { n: i + 1 }));
@@ -130,6 +148,7 @@ export function CoveragePanel({ orgId, onOpenCast }: CoveragePanelProps) {
 
   const cities = useMemo(() => citiesQ.data ?? [], [citiesQ.data]);
   const casts = useMemo(() => castsQ.data ?? [], [castsQ.data]);
+  const everyoneRow = casts.find((c) => autoSyncById.get(c.id));
   const castCounts = useMemo(() => castCountsQ.data ?? {}, [castCountsQ.data]);
   const castsById = useMemo(() => new Map(casts.map((c) => [c.id, { id: c.id, name: c.name }])), [casts]);
 
@@ -421,22 +440,45 @@ export function CoveragePanel({ orgId, onOpenCast }: CoveragePanelProps) {
                 ) : (
                   casts.map((c) => {
                     const usage = castUsage.get(c.id) ?? 0;
+                    const autoSync = autoSyncById.get(c.id) ?? false;
                     return (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => (onOpenCast ? onOpenCast(c.id) : setActiveCast(c))}
-                        className="flex w-full items-center justify-between gap-2 rounded-field px-2 py-2 text-left text-sm hover:bg-[var(--surface-3)]"
-                      >
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium text-foreground">{c.name}</span>
-                          <span className="block text-xs text-muted-foreground">
-                            {t('coverage.castMemberSummary', { count: castCounts[c.id] ?? 0 })} ·{" "}
-                            {usage === 0 ? t('coverage.castUsageNone') : t('coverage.castUsage', { count: usage })}
+                      <div key={c.id} className="flex items-center gap-1 rounded-field hover:bg-[var(--surface-3)]">
+                        <button
+                          type="button"
+                          onClick={() => (onOpenCast ? onOpenCast(c.id) : setActiveCast(c))}
+                          className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-field px-2 py-2 text-left text-sm"
+                        >
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-2">
+                              <span className="block truncate font-medium text-foreground">{castDisplayName(c)}</span>
+                              <AutomaticCastPill autoSync={autoSync} />
+                            </span>
+                            <span className="block text-xs text-muted-foreground">
+                              {t('coverage.castMemberSummary', { count: castCounts[c.id] ?? 0 })} ·{" "}
+                              {usage === 0 ? t('coverage.castUsageNone') : t('coverage.castUsage', { count: usage })}
+                            </span>
                           </span>
-                        </span>
-                        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                      </button>
+                          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        </button>
+                        {autoSync && canManageCasts && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <button
+                                type="button"
+                                aria-label={tQuick("everyone.menuLabel", { name: castDisplayName(c) })}
+                                className="mr-1 shrink-0 rounded-field p-1.5 text-muted-foreground hover:text-foreground"
+                              >
+                                <MoreHorizontal className="h-4 w-4" aria-hidden />
+                              </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onSelect={() => setConfirmStopEveryone(true)}>
+                                {tQuick("everyone.stopMenu")}
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
+                      </div>
                     );
                   })
                 )}
@@ -677,6 +719,30 @@ export function CoveragePanel({ orgId, onOpenCast }: CoveragePanelProps) {
             </Card>
           </div>
         </div>
+      )}
+
+      {everyoneRow && (
+        <AlertDialog open={confirmStopEveryone} onOpenChange={setConfirmStopEveryone}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{tQuick("everyone.stopTitle", { teamName: castDisplayName(everyoneRow) })}</AlertDialogTitle>
+              <AlertDialogDescription>{tQuick("everyone.stopBody")}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{tQuick("everyone.stopCancel")}</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() =>
+                  setEveryoneManual.mutate(undefined, {
+                    onSuccess: () => toast.success(tQuick("everyone.stopDone", { teamName: castDisplayName(everyoneRow) })),
+                    onError: () => toast.error(tQuick("everyone.stopFailed")),
+                  })
+                }
+              >
+                {tQuick("everyone.stopConfirm")}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       )}
 
       {!onOpenCast && activeCast && (

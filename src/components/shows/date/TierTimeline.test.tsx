@@ -11,7 +11,7 @@ import type { TierLadderRow } from "@/data/tierLadder";
 // TierTimeline now hosts the three Offers-tab cards (design 1e) and still links to
 // Settings, Documentation in its tier-concept note, so every render needs a Router.
 function renderTimeline(ui: React.ReactElement) {
-  return renderWithProviders(<MemoryRouter>{ui}</MemoryRouter>);
+  return renderWithProviders(<MemoryRouter>{ui}</MemoryRouter>, { authOverrides: {} });
 }
 
 const NEXT_ROW: TierLadderRow = {
