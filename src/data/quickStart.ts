@@ -45,9 +45,13 @@ export async function fetchQuickStartInput(
     client.from("artists").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("status", "active"),
     client
       .from("cast_city_priority")
-      .select("city_id, cast:casts(cast_members(artist:artists(status)))")
+      // Only "is this cast staffed?" matters, so fetch at most one active member per cast
+      // instead of every member of every first-ranked cast (Everyone can hold the whole roster).
+      .select("city_id, cast:casts(cast_members(artist:artists!inner(status)))")
       .eq("org_id", orgId)
-      .eq("priority", 1),
+      .eq("priority", 1)
+      .eq("cast.cast_members.artist.status", "active")
+      .limit(1, { referencedTable: "cast.cast_members" }),
     client.from("bookings").select("id").eq("org_id", orgId).limit(1),
     client.from("booking_audit_log").select("id").eq("org_id", orgId).limit(1),
   ]);

@@ -47,6 +47,19 @@ describe("fetchQuickStartInput", () => {
     expect(fake.calls.some((c) => c.table === "cast_city_priority" && c.method === "eq" && c.args[0] === "priority" && c.args[1] === 1)).toBe(true);
   });
 
+  it("asks the database for at most one active member per first-ranked cast", async () => {
+    const fake = createFakeSupabase(seeds());
+    await fetchQuickStartInput(asSupabase(fake), { orgId: ORG, kind: "staffing", today: "2026-12-02" });
+    const prio = fake.calls.filter((c) => c.table === "cast_city_priority");
+    expect(prio.some((c) => c.method === "eq" && c.args[0] === "cast.cast_members.artist.status" && c.args[1] === "active")).toBe(true);
+    expect(
+      prio.some(
+        (c) => c.method === "limit" && c.args[0] === 1 &&
+          (c.args[1] as { referencedTable?: string } | undefined)?.referencedTable === "cast.cast_members",
+      ),
+    ).toBe(true);
+  });
+
   it("anyAskSent is true from one audit row and no bookings", async () => {
     const fake = createFakeSupabase(seeds({ booking_audit_log: { data: [{ id: "a1" }], error: null } }));
     const out = await fetchQuickStartInput(asSupabase(fake), { orgId: ORG, kind: "staffing", today: "2026-12-02" });

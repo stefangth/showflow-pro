@@ -55,7 +55,8 @@ end;
 $$;
 
 -- Artist became active (insert, or status update): join Everyone. The first active artist of
--- a staffing org creates it.
+-- a staffing org creates it. An artist who becomes inactive stays a member on purpose
+-- (add-only); the offer engine already skips inactive artists, and the agency can remove them.
 create or replace function public.everyone_sync_artist()
 returns trigger
 language plpgsql
