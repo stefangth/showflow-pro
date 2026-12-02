@@ -134,8 +134,9 @@ step 9.
 - Sort: stuck orgs by "for" descending, then finished orgs ("All steps done") at the bottom.
 - In scope: `is_demo = false` and `status <> 'suspended'`.
 - Clicking a row opens the existing `EditOrgDialog` for that org (members, resend invites).
-- English only, no `PageMini`, no help-center entry: the Platform console has neither, and
-  there is no customer-facing angle. No changelog entry (super-admin surfaces never go in
+- English only, no new `PageMini` step, no help-center entry. The Platform console already has
+  one page mini (`src/lib/minis/pages/platform.ts`, four steps); a new tab does not need its
+  own, and there is no customer-facing angle. No changelog entry (super-admin surfaces never go in
   `public/changelog.md`).
 
 ## How it is built
