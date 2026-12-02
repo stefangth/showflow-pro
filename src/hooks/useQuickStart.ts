@@ -1,0 +1,92 @@
+import { useMemo } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/features/auth/AuthContext";
+import { useCan } from "@/hooks/useCapabilities";
+import { useEntitlements } from "@/hooks/useEntitlements";
+import { useOrgKind } from "@/hooks/useOrgKind";
+import { useRailDismissed } from "@/components/setup/useRailDismissed";
+import { berlinDateKey } from "@/lib/dates";
+import { composeQuickStart, type QuickStartModel } from "@/lib/getRunning/quickStart";
+import { createMainCast, fetchCastAutoFlags, fetchQuickStartInput, setEveryoneManual } from "@/data/quickStart";
+
+export function useQuickStart(): {
+  model: QuickStartModel | null;
+  visible: boolean;
+  isLoading: boolean;
+  dismiss: () => void;
+} {
+  const { currentOrg, hasRole } = useAuth();
+  const orgId = currentOrg?.id ?? null;
+  const kind = useOrgKind();
+  const today = berlinDateKey(new Date());
+
+  const canProductions = useCan("manage_productions");
+  const canDates = useCan("manage_show_dates");
+  const canCasts = useCan("manage_casts");
+  const canOffers = useCan("run_offer_engine");
+  const { features, isLoading: entitlementsLoading } = useEntitlements();
+  const [dismissed, dismiss] = useRailDismissed("quick-start", orgId);
+
+  const isAdmin = hasRole("admin");
+  const isProducer = hasRole("producer");
+  const roleOk = isAdmin || (isProducer && canProductions && canDates && canCasts && canOffers);
+  const eligible = !!orgId && roleOk && !entitlementsLoading && features.has("booking_flow") && !currentOrg?.is_demo;
+
+  const q = useQuery({
+    queryKey: ["quick-start", orgId],
+    queryFn: () => fetchQuickStartInput(supabase, { orgId: orgId!, kind, today }),
+    enabled: eligible,
+    staleTime: 30_000,
+  });
+
+  const model = useMemo(() => (q.data ? composeQuickStart(q.data, today) : null), [q.data, today]);
+  const sendDone = model?.steps.find((s) => s.key === "send")?.done ?? false;
+  const visible = eligible && model !== null && (!sendDone || !dismissed);
+
+  return { model, visible, isLoading: entitlementsLoading || (eligible && q.isLoading), dismiss };
+}
+
+export function useCastAutoFlags() {
+  const { currentOrg } = useAuth();
+  const orgId = currentOrg?.id ?? null;
+  return useQuery({
+    queryKey: ["casts", "auto", orgId],
+    queryFn: () => fetchCastAutoFlags(supabase, { orgId: orgId! }),
+    enabled: !!orgId,
+  });
+}
+
+/** The board is composed from several reads (no single key), so refresh each domain it reads. */
+const REFRESH_KEYS = [
+  "quick-start",
+  "casts",
+  "cast-members-counts",
+  "cast-city-priority",
+  "eligibility",
+  "eligible-artists",
+];
+
+function useRefresh() {
+  const qc = useQueryClient();
+  return () => Promise.all(REFRESH_KEYS.map((k) => qc.invalidateQueries({ queryKey: [k] })));
+}
+
+export function useCreateMainCast() {
+  const { currentOrg } = useAuth();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (v: { name: string; artistIds: string[] }) =>
+      createMainCast(supabase, { orgId: currentOrg!.id, ...v }),
+    onSuccess: refresh,
+  });
+}
+
+export function useSetEveryoneManual() {
+  const { currentOrg } = useAuth();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: () => setEveryoneManual(supabase, { orgId: currentOrg!.id }),
+    onSuccess: refresh,
+  });
+}
