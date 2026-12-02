@@ -8,7 +8,7 @@ import { fetchMyMemberships, type Membership, type Organization } from '@/data/o
 import { fetchIsSuperAdmin, fetchAllOrgs } from '@/data/platform';
 import { claimMyInvitations } from '@/data/invitations';
 import { rolesForOrg, effectiveHasRole, effectiveOrgs } from './orgRoles';
-import { REALTIME_INVALIDATIONS } from './realtimeInvalidations';
+import { REALTIME_INVALIDATIONS, createInvalidationBatcher } from './realtimeInvalidations';
 import { resolveSessionIdentity, computeAuthReady, bootstrapAuth, type SessionIdentityHandlers } from './sessionState';
 import { maybeDevAutoLogin } from './devAutoLogin';
 
@@ -296,15 +296,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Realtime: global cache invalidation for all queried tables
   useEffect(() => {
     if (!user) return;
+    // Bursts (a demo reset, a bulk import) are batched so each refetch can finish.
+    const batcher = createInvalidationBatcher((key) => {
+      void queryClient.invalidateQueries({ queryKey: key });
+    });
     const channels = REALTIME_INVALIDATIONS.map(({ table, keys }) =>
       supabase
         .channel(`rt-${table}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table }, () => {
-          keys.forEach(key => queryClient.invalidateQueries({ queryKey: key }));
-        })
+        .on('postgres_changes', { event: '*', schema: 'public', table }, () => batcher.push(keys))
         .subscribe()
     );
-    return () => { channels.forEach(ch => supabase.removeChannel(ch)); };
+    return () => {
+      batcher.dispose();
+      channels.forEach(ch => supabase.removeChannel(ch));
+    };
   }, [user, queryClient]);
 
   const signIn = async (email: string, password: string) => {

@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { REALTIME_INVALIDATIONS } from "./realtimeInvalidations";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { REALTIME_INVALIDATIONS, createInvalidationBatcher } from "./realtimeInvalidations";
 
 /**
  * Guards the realtime table → query-key invalidation map. A key prefix that no
@@ -156,5 +156,55 @@ describe("REALTIME_INVALIDATIONS — map integrity", () => {
         expect(key.length).toBeGreaterThan(0);
       }
     }
+  });
+});
+
+describe("createInvalidationBatcher", () => {
+  // A demo reset or a bulk import emits hundreds of realtime events in a few seconds.
+  // Invalidating on every one cancels each in-flight refetch, so on a slow link the
+  // board never finishes loading and keeps showing the old data. Bursts must collapse.
+  function setup() {
+    const calls: unknown[][] = [];
+    const batcher = createInvalidationBatcher((key) => calls.push(key), { quietMs: 250, maxWaitMs: 2000 });
+    return { calls, batcher };
+  }
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("collapses a burst into one invalidation per key once it goes quiet", () => {
+    const { calls, batcher } = setup();
+    for (let i = 0; i < 200; i++) { // 1 s of events, 5 ms apart
+      batcher.push([["bookings"], ["autopilot"]]);
+      vi.advanceTimersByTime(5);
+    }
+    expect(calls).toHaveLength(0);
+    vi.advanceTimersByTime(250);
+    expect(calls).toEqual([["bookings"], ["autopilot"]]);
+  });
+
+  it("still flushes during a long stream, at most every maxWait", () => {
+    const { calls, batcher } = setup();
+    for (let i = 0; i < 100; i++) {
+      batcher.push([["autopilot"]]);
+      vi.advanceTimersByTime(50); // 5 s of events, never 250 ms apart
+    }
+    expect(calls.length).toBeGreaterThanOrEqual(2);
+    expect(calls.length).toBeLessThanOrEqual(3);
+  });
+
+  it("a single event still invalidates promptly", () => {
+    const { calls, batcher } = setup();
+    batcher.push([["show-dates"]]);
+    vi.advanceTimersByTime(250);
+    expect(calls).toEqual([["show-dates"]]);
+  });
+
+  it("dispose drops anything pending", () => {
+    const { calls, batcher } = setup();
+    batcher.push([["shows"]]);
+    batcher.dispose();
+    vi.advanceTimersByTime(5000);
+    expect(calls).toHaveLength(0);
   });
 });
