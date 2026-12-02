@@ -103,7 +103,15 @@ export function QuickStartWizard({
   let body: JSX.Element;
   switch (activeKey) {
     case "first_catalog":
-      body = <ProductionsStep orgId={orgId} onDone={advance} />;
+      body = (
+        <ProductionsStep
+          orgId={orgId}
+          onDone={advance}
+          onCatalogChanged={refresh}
+          showAddDate={false}
+          continueEnabled={activeStep?.done ?? false}
+        />
+      );
       break;
     case "first_date":
       body = <FirstDateBody orgId={orgId} onClosed={refresh} />;

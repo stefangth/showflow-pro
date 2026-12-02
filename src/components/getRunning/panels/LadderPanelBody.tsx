@@ -92,8 +92,8 @@ export function LadderPanelBody({
   );
   const castNameById = useMemo(() => new Map(casts.map((c) => [c.id, castDisplayName(c)])), [casts, castDisplayName]);
   const castOptions: CastOption[] = useMemo(
-    () => casts.map((c) => ({ id: c.id, name: c.name, memberCount: castCounts[c.id] ?? 0 })),
-    [casts, castCounts],
+    () => casts.map((c) => ({ id: c.id, name: castDisplayName(c), memberCount: castCounts[c.id] ?? 0 })),
+    [casts, castCounts, castDisplayName],
   );
 
   const futurePairs = useMemo(() => coverage?.futurePairs ?? [], [coverage]);

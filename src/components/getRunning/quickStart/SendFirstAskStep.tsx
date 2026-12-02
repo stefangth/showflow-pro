@@ -16,7 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { WizardFooterAction } from "@/components/getRunning/v3/WizardFooterAction";
 import { showTitle } from "@/lib/autopilot/today";
 import { describeTonightStandalone } from "@/lib/bookings/timingCopy";
-import { formatDateWithWeekday } from "@/lib/dates";
+import { formatClockTime, formatDateWithWeekday } from "@/lib/dates";
 import { readEdgeError } from "@/lib/edgeErrors";
 import { toErrorMessage } from "@/lib/errors";
 import { resolveNextOfferTarget } from "@/lib/offerTarget";
@@ -164,7 +164,7 @@ export function SendFirstAskStep({
           <Metric size="body">{formatDateWithWeekday(target.date)}</Metric>
         </Fact>
         <Fact label={t("send.facts.time")}>
-          <Metric size="body">{target.session1 ?? ""}</Metric>
+          <Metric size="body">{target.session1 ? formatClockTime(target.session1) : ""}</Metric>
         </Fact>
         <Fact label={t("send.facts.city")}>{cityName}</Fact>
         <Fact label={t("send.facts.needed")}>

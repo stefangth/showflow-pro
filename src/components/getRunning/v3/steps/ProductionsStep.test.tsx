@@ -41,7 +41,14 @@ vi.mock("@/hooks/useCapabilities", async (orig) => ({
 // ShowDateFormDialog.test.tsx); ProductionsStep only orchestrates when they open, so they
 // are stubbed here (same pattern as ShowsBookingsPage.test.tsx).
 vi.mock("@/components/catalog/ShowFormDialog", () => ({
-  ShowFormDialog: ({ open }: { open: boolean }) => (open ? <div data-testid="show-form-dialog" /> : null),
+  ShowFormDialog: ({ open, onSaved }: { open: boolean; onSaved?: (id: string) => void }) =>
+    open ? (
+      <div data-testid="show-form-dialog">
+        <button type="button" onClick={() => onSaved?.("s-new")}>
+          stub save
+        </button>
+      </div>
+    ) : null,
 }));
 vi.mock("@/components/shows/ShowDateFormDialog", () => ({
   ShowDateFormDialog: ({ open }: { open: boolean }) => (open ? <div data-testid="show-date-form-dialog" /> : null),
@@ -210,5 +217,35 @@ describe("ProductionsStep, the add-a-production action", () => {
     renderStep();
 
     expect(screen.getAllByRole("button", { name: /add a new production/i })).toHaveLength(1);
+  });
+
+  it("reports a saved production through onCatalogChanged", () => {
+    const onCatalogChanged = vi.fn();
+    renderWithProviders(<ProductionsStep orgId="org-1" onDone={vi.fn()} onCatalogChanged={onCatalogChanged} />, {
+      authOverrides: { currentOrg: { id: "org-1", name: "Org", suspended_at: null } as never },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /add a new production/i }));
+    fireEvent.click(screen.getByRole("button", { name: "stub save" }));
+    expect(onCatalogChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("can leave out Add a date (the quick start adds dates in its own step)", () => {
+    const { unmount } = renderStep();
+    expect(screen.getByRole("button", { name: /^add a new date$/i })).toBeInTheDocument();
+    unmount();
+    renderWithProviders(<ProductionsStep orgId="org-1" onDone={vi.fn()} showAddDate={false} />, {
+      authOverrides: { currentOrg: { id: "org-1", name: "Org", suspended_at: null } as never },
+    });
+    expect(screen.queryByRole("button", { name: /^add a new date$/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /add a new production/i })).toBeInTheDocument();
+  });
+
+  it("lets a host own the Continue gate and drops the board's own hints", () => {
+    renderWithProviders(<ProductionsStep orgId="org-1" onDone={vi.fn()} continueEnabled />, {
+      authOverrides: { currentOrg: { id: "org-1", name: "Org", suspended_at: null } as never },
+    });
+    // Hamlet has no parts and no dates: the board's own gate would keep Continue off.
+    expect(screen.getByRole("button", { name: /continue/i })).toBeEnabled();
+    expect(screen.queryByText(/at least one/i)).not.toBeInTheDocument();
   });
 });

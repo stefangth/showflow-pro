@@ -91,6 +91,38 @@ export async function fetchCastAutoFlags(
   return (data ?? []) as unknown as CastAutoRow[];
 }
 
+interface CityFirstCastRow {
+  cast_id: string;
+  cast: { id: string; name: string } | null;
+  city: { name: string } | null;
+}
+
+export interface CityFirstCast {
+  castId: string;
+  castName: string;
+  cityName: string;
+}
+
+/** The casts ranked priority 1 in one city (org default ladder, the one `create_main_cast`
+ *  fills). The Main cast step reads it to tell an unstaffed first cast apart from none. */
+export async function fetchCityFirstCasts(
+  client: SupabaseClient<Database>,
+  args: { orgId: string; cityId: string },
+): Promise<CityFirstCast[]> {
+  const { data, error } = await client
+    .from("cast_city_priority")
+    .select("cast_id, cast:casts(id, name), city:cities(name)")
+    .eq("org_id", args.orgId)
+    .eq("city_id", args.cityId)
+    .eq("priority", 1);
+  if (error) throw error;
+  return ((data ?? []) as unknown as CityFirstCastRow[]).map((r) => ({
+    castId: r.cast_id,
+    castName: r.cast?.name ?? "",
+    cityName: r.city?.name ?? "",
+  }));
+}
+
 export async function createMainCast(
   client: SupabaseClient<Database>,
   args: { orgId: string; name: string; artistIds: string[] },

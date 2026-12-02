@@ -40,7 +40,7 @@ function seed(dry: InvokeResult, send: InvokeResult = { data: { offers_created: 
 }
 
 const ORG = { id: "org-1", name: "Org", slug: "org", status: "active", is_demo: false, org_kind: "staffing" as const, org_kind_set_at: null };
-const TARGET: QuickStartDate = { id: "d1", showId: "s1", date: "2026-12-12", cityId: "c1", session1: "19:30", status: "scheduled" };
+const TARGET: QuickStartDate = { id: "d1", showId: "s1", date: "2026-12-12", cityId: "c1", session1: "19:30:00", status: "scheduled" };
 const CANDIDATES = { data: { candidates: [{ id: "a1", name: "Lena" }, { id: "a2", name: "Mo" }], excluded: {} }, error: null };
 
 function renderStep() {

@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchActiveArtistOptions } from "@/data/artists";
+import { fetchCityFirstCasts, type CityFirstCast } from "@/data/quickStart";
 import { useCreateMainCast } from "@/hooks/useQuickStart";
 import { useTierCastMap } from "@/hooks/useTierLadder";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,27 @@ function AlreadySet({ target }: { target: QuickStartDate | null }): JSX.Element 
   const first = tiers.data?.find((r) => r.tier === 1)?.casts ?? [];
   const castName = first.map(displayName).join(", ");
   return <p className="text-control font-medium text-foreground">{t("mainCast.alreadySet", { castName })}</p>;
+}
+
+/** The target city already ranks a cast first, but nobody in it is active. Saving here
+ *  would not help: `create_main_cast` never touches a city that has a first cast, so the
+ *  step would stay open and each save would leave another unranked cast behind. */
+function FirstCastUnstaffed({ casts }: { casts: CityFirstCast[] }): JSX.Element {
+  const { t } = useTranslation("quickStart");
+  const displayName = useCastDisplayName();
+  const castName = casts.map((c) => displayName({ id: c.castId, name: c.castName })).join(", ");
+  const city = casts[0]?.cityName ?? "";
+  return (
+    <div className="space-y-1.5 rounded-card border border-border p-3">
+      <p className="text-control font-medium text-foreground">{t("mainCast.unstaffed", { castName, city })}</p>
+      <p className="text-xs leading-snug text-muted-foreground">
+        {t("mainCast.unstaffedHint", { city })}{" "}
+        <Link to={CASTS_LINK} className="font-medium text-accent-600 underline-offset-2 hover:underline">
+          {t("mainCast.unstaffedLink")}
+        </Link>
+      </p>
+    </div>
+  );
 }
 
 /**
@@ -57,8 +79,16 @@ export function MainCastStep({
     enabled: !!orgId && !done,
     queryFn: () => fetchActiveArtistOptions(supabase, orgId),
   });
+  const cityId = target?.cityId ?? null;
+  const firstCasts = useQuery({
+    queryKey: ["quick-start", "city-first-casts", orgId, cityId],
+    enabled: !!orgId && !!cityId && !done,
+    queryFn: () => fetchCityFirstCasts(supabase, { orgId: orgId!, cityId: cityId! }),
+  });
 
   if (done) return <AlreadySet target={target} />;
+  if (firstCasts.isLoading) return <Skeleton className="h-20 w-full" />;
+  if ((firstCasts.data ?? []).length > 0) return <FirstCastUnstaffed casts={firstCasts.data ?? []} />;
 
   const value = name ?? t("mainCast.defaultName");
   const canSave = value.trim().length > 0 && picked.length > 0 && !create.isPending;

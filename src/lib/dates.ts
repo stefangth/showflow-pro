@@ -66,6 +66,13 @@ export function formatTimeShort(input: string): string {
   return new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(new Date(input));
 }
 
+/** A Postgres `time` value (`19:30:00`) as the clock time people read (`19:30`). Session
+ *  times are wall-clock values with no date or zone, so this is a plain cut, not a
+ *  timezone conversion. */
+export function formatClockTime(time: string): string {
+  return time.slice(0, 5);
+}
+
 /** Format with weekday + dd/MM/yyyy, e.g. `Mon, 23/04/2026` (`Mo, 23/04/2026` in German). */
 export function formatDateWithWeekday(input: string | Date): string {
   const d = typeof input === 'string' ? parseDateOnly(input) : input;

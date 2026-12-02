@@ -60,4 +60,21 @@ describe('get-running step coverage', () => {
       expect(HELP_ITEMS.find((i) => i.id === id), `missing help item ${id}`).toBeTruthy();
     }
   });
+
+  it('spells the brand ShowFlow everywhere', () => {
+    for (const i of HELP_ITEMS) {
+      const text = [i.q.en, i.q.de, i.a.en, i.a.de].join(' ');
+      expect(text, i.id).not.toMatch(/Showflow/);
+    }
+  });
+
+  it('A3.20 names the automatic team the same way in its question and answer', () => {
+    const item = HELP_ITEMS.find((i) => i.id === 'A3.20')!;
+    expect(item.q.en).toContain('"Everyone"');
+    expect(item.a.en).toContain('"Everyone"');
+    expect(item.q.de).toContain('„Alle“');
+    expect(item.a.de).toContain('„Alle“');
+    expect(item.q.de).not.toContain('Gruppe');
+    expect(item.a.en).not.toMatch(/staffing workspace/);
+  });
 });

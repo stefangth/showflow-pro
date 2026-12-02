@@ -84,13 +84,36 @@ describe("useQuickStart visible", () => {
     expect(result.current.visible).toBe(false);
   });
 
-  it("send done and not dismissed stays visible; dismissed hides", async () => {
+  it("an org that had already asked before this browser saw the card never sees it", async () => {
+    base({ bookings: { data: [{ id: "b1" }], error: null } });
+    const { result } = render("admin");
+    await waitFor(() => expect(result.current.model?.firstAskSent).toBe(true));
+    expect(result.current.visible).toBe(false);
+  });
+
+  it("seen unsent, then sent: stays visible until dismissed", async () => {
+    const first = render("admin");
+    await settled(first.result);
+    expect(first.result.current.visible).toBe(true);
+    first.unmount();
+
     base({ bookings: { data: [{ id: "b1" }], error: null } });
     const { result } = render("admin");
     await waitFor(() => expect(result.current.model?.firstAskSent).toBe(true));
     expect(result.current.visible).toBe(true);
     act(() => result.current.dismiss());
     await waitFor(() => expect(result.current.visible).toBe(false));
+  });
+
+  it("the seen-unsent mark is per org", async () => {
+    const first = render("admin");
+    await settled(first.result);
+    first.unmount();
+
+    base({ bookings: { data: [{ id: "b1" }], error: null } });
+    const { result } = render("admin", { ...ORG, id: "org-2" });
+    await waitFor(() => expect(result.current.model?.firstAskSent).toBe(true));
+    expect(result.current.visible).toBe(false);
   });
 
   it("send not done and dismissed stays visible", async () => {

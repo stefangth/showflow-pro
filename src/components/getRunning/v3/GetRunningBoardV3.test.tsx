@@ -545,6 +545,29 @@ describe("the quick start card", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Get running");
   });
 
+  it("hides the board's first-ask gate while the card shows", () => {
+    quickStartVisible(true);
+    mockModel(composeGetRunningV3({ ...base, datesSource: null, booking: booking({ slots: false }), hire: hire({ terms: false }) }));
+    renderBoard();
+    expect(screen.queryByText(/your first ask is shut/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/your first contract is shut/i)).toBeInTheDocument();
+  });
+
+  it("drops the still-shut card when the first ask was its only gate", () => {
+    quickStartVisible(true);
+    mockModel(composeGetRunningV3({ ...base, datesSource: null, booking: booking({ slots: false }) }));
+    renderBoard();
+    expect(screen.queryByTestId("still-shut-card")).not.toBeInTheDocument();
+    expect(screen.queryByText(/nothing else here is shut/i)).not.toBeInTheDocument();
+  });
+
+  it("keeps the first-ask gate when the card is not visible", () => {
+    quickStartVisible(false);
+    mockModel(composeGetRunningV3({ ...base, datesSource: null, booking: booking({ slots: false }) }));
+    renderBoard();
+    expect(screen.getByText(/your first ask is shut/i)).toBeInTheDocument();
+  });
+
   it("is not rendered inside the Settings mirror", () => {
     quickStartVisible(true);
     mockModel(composeGetRunningV3({ ...base, feeDone: false }));

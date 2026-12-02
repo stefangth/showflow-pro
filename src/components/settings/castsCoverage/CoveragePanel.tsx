@@ -150,7 +150,11 @@ export function CoveragePanel({ orgId, onOpenCast }: CoveragePanelProps) {
   const casts = useMemo(() => castsQ.data ?? [], [castsQ.data]);
   const everyoneRow = casts.find((c) => autoSyncById.get(c.id));
   const castCounts = useMemo(() => castCountsQ.data ?? {}, [castCountsQ.data]);
-  const castsById = useMemo(() => new Map(casts.map((c) => [c.id, { id: c.id, name: c.name }])), [casts]);
+  // Display names, so the automatic team reads "Everyone" in the viewer's language here too.
+  const castsById = useMemo(
+    () => new Map(casts.map((c) => [c.id, { id: c.id, name: castDisplayName(c) }])),
+    [casts, castDisplayName],
+  );
 
   const orgPriorityRows = useMemo(() => orgPriorityQ.data ?? [], [orgPriorityQ.data]);
   const orgPriorities = useMemo(
@@ -321,8 +325,8 @@ export function CoveragePanel({ orgId, onOpenCast }: CoveragePanelProps) {
   };
 
   const castOptions = useMemo(
-    () => casts.map((c) => ({ id: c.id, name: c.name, memberCount: castCounts[c.id] ?? 0 })),
-    [casts, castCounts],
+    () => casts.map((c) => ({ id: c.id, name: castDisplayName(c), memberCount: castCounts[c.id] ?? 0 })),
+    [casts, castCounts, castDisplayName],
   );
 
   const overriddenCount = effectiveShowId
@@ -449,9 +453,9 @@ export function CoveragePanel({ orgId, onOpenCast }: CoveragePanelProps) {
                           className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-field px-2 py-2 text-left text-sm"
                         >
                           <span className="min-w-0 flex-1">
-                            <span className="flex items-center gap-2">
-                              <span className="block truncate font-medium text-foreground">{castDisplayName(c)}</span>
-                              <AutomaticCastPill autoSync={autoSync} />
+                            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <span className="min-w-0 break-words font-medium text-foreground">{castDisplayName(c)}</span>
+                              <AutomaticCastPill autoSync={autoSync} inInteractive />
                             </span>
                             <span className="block text-xs text-muted-foreground">
                               {t('coverage.castMemberSummary', { count: castCounts[c.id] ?? 0 })} ·{" "}
@@ -471,8 +475,8 @@ export function CoveragePanel({ orgId, onOpenCast }: CoveragePanelProps) {
                                 <MoreHorizontal className="h-4 w-4" aria-hidden />
                               </button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem onSelect={() => setConfirmStopEveryone(true)}>
+                            <DropdownMenuContent align="end" collisionPadding={16} className="max-w-xs">
+                              <DropdownMenuItem className="whitespace-normal" onSelect={() => setConfirmStopEveryone(true)}>
                                 {tQuick("everyone.stopMenu")}
                               </DropdownMenuItem>
                             </DropdownMenuContent>

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/features/auth/AuthContext";
@@ -28,6 +28,11 @@ export function useQuickStart(): {
   const { isLoading: capsLoading } = useResolvedCapabilities();
   const { features, isLoading: entitlementsLoading } = useEntitlements();
   const [dismissed, dismiss] = useRailDismissed("quick-start", orgId);
+  // Per browser and org: did this viewer ever get the card while nothing was asked yet?
+  // Only then is "First ask sent" news. An org that had already asked before the quick
+  // start shipped (or before this browser looked) never gets the sent card at all. Same
+  // localStorage store as the dismissal, under its own namespace.
+  const [seenUnsent, markSeenUnsent] = useRailDismissed("quickStartSeenUnsent", orgId);
 
   const isAdmin = hasRole("admin");
   const isProducer = hasRole("producer");
@@ -45,7 +50,11 @@ export function useQuickStart(): {
 
   const model = useMemo(() => (q.data ? composeQuickStart(q.data, today) : null), [q.data, today]);
   const sendDone = model?.steps.find((s) => s.key === "send")?.done ?? false;
-  const visible = eligible && model !== null && (!sendDone || !dismissed);
+  const showsUnsent = eligible && model !== null && !sendDone;
+  useEffect(() => {
+    if (showsUnsent && !seenUnsent) markSeenUnsent();
+  }, [showsUnsent, seenUnsent, markSeenUnsent]);
+  const visible = eligible && model !== null && (!sendDone || (seenUnsent && !dismissed));
 
   return { model, visible, isLoading: entitlementsLoading || capsPending || (eligible && q.isLoading), dismiss };
 }

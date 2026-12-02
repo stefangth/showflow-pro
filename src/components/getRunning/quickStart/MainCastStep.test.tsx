@@ -66,6 +66,28 @@ describe("MainCastStep", () => {
     expect(rpc?.args[0]).toEqual({ p_org: "org-1", p_name: "Main cast", p_artist_ids: ["a1", "a3"] });
   });
 
+  it("points at the unstaffed first cast instead of creating another one", async () => {
+    seed({
+      artists: { data: [{ id: "a1", name: "Ines Vermeer" }], error: null },
+      cast_city_priority: {
+        data: [{ cast_id: "cast-1", cast: { id: "cast-1", name: "Ensemble A" }, city: { name: "Hamburg" } }],
+        error: null,
+      },
+    });
+    renderStep({ done: false });
+    expect(
+      await screen.findByText("Ensemble A is asked first in Hamburg but has nobody active yet."),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Continue" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open the ranking" })).toHaveAttribute(
+      "href",
+      "/settings?tab=casts-coverage",
+    );
+    const read = calls().find((c) => c.table === "cast_city_priority");
+    expect(read).toBeDefined();
+  });
+
   it("shows the cast already ranked first when the step is done", async () => {
     seed({
       show_cast_eligibility: { data: [], error: null },

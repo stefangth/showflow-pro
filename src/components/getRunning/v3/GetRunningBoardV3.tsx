@@ -464,7 +464,7 @@ export function GetRunningBoardV3({ context }: { context: "page" | "settings" })
       ) : (
         <>
           <HeroCard model={model} onOpenNext={handleOpenStep} onSeeAll={handleSeeAll} />
-          <StillShutCard model={model} />
+          <StillShutCard model={model} hideFirstAsk={showQuickStart} />
         </>
       )}
 

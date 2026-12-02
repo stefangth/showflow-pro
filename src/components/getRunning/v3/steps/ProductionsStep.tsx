@@ -37,11 +37,29 @@ import { showIdentityLabel } from "@/types";
  *
  * Portals its Continue into `WizardFooterContext`'s slot, same pattern as the other v3 step
  * bodies.
+ *
+ * The quick start reuses this body for its first step: it passes `onCatalogChanged` so a
+ * production saved here re-reads its own model (it does not read `["shows"]`), and
+ * `showAddDate={false}` because dates have their own step there, and `continueEnabled`
+ * because its first step is done with one production, not with parts and dates.
  */
-export function ProductionsStep({ orgId, onDone }: { orgId: string | null; onDone: () => void }): JSX.Element {
+export function ProductionsStep({
+  orgId,
+  onDone,
+  onCatalogChanged,
+  showAddDate = true,
+  continueEnabled,
+}: {
+  orgId: string | null;
+  onDone: () => void;
+  onCatalogChanged?: () => void;
+  showAddDate?: boolean;
+  /** Overrides the board's own Continue gate; the parts/dates hints go with it. */
+  continueEnabled?: boolean;
+}): JSX.Element {
   const { t } = useTranslation("getRunningV3");
   const canManage = useCan("manage_productions");
-  const canManageDates = useCan("manage_show_dates");
+  const canManageDates = useCan("manage_show_dates") && showAddDate;
   const canSchedule = useCan("edit_scheduling");
 
   const shows = useShows();
@@ -57,7 +75,8 @@ export function ProductionsStep({ orgId, onDone }: { orgId: string | null; onDon
   // `cities`, whose body says "Go to productions": a loop with no way out.
   const hasAnyDates = list.some((s) => s.dateCount > 0);
   const slotsReady = list.some((s) => showSlots(s) != null);
-  const canContinue = slotsReady && hasAnyDates;
+  const hostGate = continueEnabled !== undefined;
+  const canContinue = hostGate ? continueEnabled : slotsReady && hasAnyDates;
 
   // True only in the one branch that renders `EmptyState` with its own "Add a production"
   // action: a settled, successful, empty read for a viewer who may create one.
@@ -175,16 +194,18 @@ export function ProductionsStep({ orgId, onDone }: { orgId: string | null; onDon
       {/* Name the reason that actually applies. Nothing in this step's copy mentioned dates
           before, so an org with configured breakdowns and no dates had no way to tell why
           Continue was off. */}
-      {list.length > 0 && !slotsReady && (
+      {!hostGate && list.length > 0 && !slotsReady && (
         <p className="text-xs text-muted-foreground">{t("body.productions.incomplete")}</p>
       )}
-      {list.length > 0 && slotsReady && !hasAnyDates && (
+      {!hostGate && list.length > 0 && slotsReady && !hasAnyDates && (
         <p className="text-xs text-muted-foreground">{t("body.productions.noDates")}</p>
       )}
 
       <WizardFooterAction>{continueButton}</WizardFooterAction>
 
-      {canManage && <ShowFormDialog open={formOpen} onOpenChange={setFormOpen} allShows={list} />}
+      {canManage && (
+        <ShowFormDialog open={formOpen} onOpenChange={setFormOpen} allShows={list} onSaved={() => onCatalogChanged?.()} />
+      )}
       {canManageDates && (
         <ShowDateFormDialog
           open={dateOpen}
@@ -202,7 +223,10 @@ export function ProductionsStep({ orgId, onDone }: { orgId: string | null; onDon
           orgId={orgId}
           showId={partsShow.id}
           showLabel={showIdentityLabel(partsShow)}
-          onSaved={() => setPartsShow(null)}
+          onSaved={() => {
+            setPartsShow(null);
+            onCatalogChanged?.();
+          }}
         />
       )}
     </div>
