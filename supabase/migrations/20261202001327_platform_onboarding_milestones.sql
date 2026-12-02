@@ -47,7 +47,13 @@ begin
       (select min(sd.created_at) from public.show_dates sd where sd.org_id = o.id),
       (select min(a.created_at)  from public.artists a     where a.org_id = o.id),
       (select min(i.accepted_at) from public.org_invitations i where i.org_id = o.id and i.role = 'artist'),
-      (select min(coalesce(b.offered_at, b.created_at)) from public.bookings b where b.org_id = o.id),
+      -- Any booking history row proves a booking existed, so an ask went out. The audit log
+      -- outlives deleted bookings (booking_id ON DELETE SET NULL), and reading it here keeps
+      -- first_ask_at <= first_yes_at.
+      least(
+        (select min(coalesce(b.offered_at, b.created_at)) from public.bookings b where b.org_id = o.id),
+        (select min(l.created_at) from public.booking_audit_log l where l.org_id = o.id)
+      ),
       least(
         (select min(l.created_at) from public.booking_audit_log l
           where l.org_id = o.id and l.new_status in ('soft_booked', 'confirmed')),

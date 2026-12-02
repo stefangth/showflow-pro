@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { OrganizationsTab } from "@/components/platform/OrganizationsTab";
+import { OnboardingTab } from "@/components/platform/OnboardingTab";
 import { UsersTab } from "@/components/platform/UsersTab";
 import { PlatformAdminsTab } from "@/components/platform/PlatformAdminsTab";
 import { PlatformDefaultsTab } from "@/components/platform/PlatformDefaultsTab";
@@ -19,12 +20,14 @@ export default function PlatformPage() {
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="orgs">Organizations</TabsTrigger>
+          <TabsTrigger value="onboarding">Onboarding</TabsTrigger>
           <TabsTrigger value="users">Users</TabsTrigger>
           <TabsTrigger value="admins">Platform Admins</TabsTrigger>
           <TabsTrigger value="defaults">Platform Defaults</TabsTrigger>
           <TabsTrigger value="health">System Health</TabsTrigger>
         </TabsList>
         <TabsContent value="orgs" className="mt-4"><OrganizationsTab /></TabsContent>
+        <TabsContent value="onboarding" className="mt-4"><OnboardingTab /></TabsContent>
         <TabsContent value="users" className="mt-4"><UsersTab /></TabsContent>
         <TabsContent value="admins" className="mt-4"><PlatformAdminsTab /></TabsContent>
         <TabsContent value="defaults" className="mt-4"><PlatformDefaultsTab /></TabsContent>

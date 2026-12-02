@@ -23,7 +23,7 @@ function KindStrip({ funnel }: { funnel: KindFunnel }) {
       </div>
       <div className="mt-2 grid grid-cols-9 gap-1">
         {funnel.cells.map((c) => (
-          <div key={c.key} className="relative overflow-hidden rounded-chip bg-well-tint px-1 py-1.5 text-center">
+          <div key={c.key} className="relative overflow-hidden rounded-chip border border-border px-1 py-1.5 text-center">
             <span aria-hidden="true" className={cn("absolute inset-0 bg-accent-tint", shadeClass(c.share))} />
             <span className="relative block"><Metric size="body" className="font-semibold">{c.reached}</Metric></span>
             <span className="relative block text-muted-foreground"><Metric>{`${Math.round(c.share * 100)}%`}</Metric></span>

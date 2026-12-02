@@ -4,7 +4,7 @@
 -- Spec: docs/superpowers/specs/2026-12-02-onboarding-funnel-by-workspace-type-design.md
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(18);
+SELECT plan(20);
 
 SET session_replication_role = replica;
 INSERT INTO auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at) VALUES
@@ -18,7 +18,8 @@ INSERT INTO public.organizations (id, name, slug, org_kind, is_demo, status, cre
   ('cccccccc-0000-4000-a000-000000000003','ob-legacy','ob-legacy','production',false,'active','2026-01-01T00:00:00Z'),
   ('cccccccc-0000-4000-a000-000000000004','ob-demo','ob-demo','production',true,'active','2026-01-01T00:00:00Z'),
   ('cccccccc-0000-4000-a000-000000000005','ob-susp','ob-susp','production',false,'suspended','2026-01-01T00:00:00Z'),
-  ('cccccccc-0000-4000-a000-000000000006','ob-off','ob-off','production',false,'active','2026-01-01T00:00:00Z');
+  ('cccccccc-0000-4000-a000-000000000006','ob-off','ob-off','production',false,'active','2026-01-01T00:00:00Z'),
+  ('cccccccc-0000-4000-a000-000000000007','ob-history','ob-history','production',false,'active','2026-01-01T00:00:00Z');
 
 INSERT INTO public.org_entitlements (org_id, feature, enabled) VALUES
   ('cccccccc-0000-4000-a000-000000000001','hire_orders',true),
@@ -58,6 +59,10 @@ INSERT INTO public.booking_audit_log (org_id, booking_id, action, old_status, ne
 INSERT INTO public.hire_orders (org_id, order_no, status, data, issued_at, created_at) VALUES
   ('cccccccc-0000-4000-a000-000000000001','OB-1','issued','{}','2026-01-11T00:00:00Z','2026-01-10T00:00:00Z'),
   ('cccccccc-0000-4000-a000-000000000001','OB-2','draft','{}',NULL,'2026-01-09T00:00:00Z');
+-- ob-history: its bookings were deleted later; only the audit history (booking_id null) remains.
+INSERT INTO public.booking_audit_log (org_id, booking_id, action, old_status, new_status, created_at) VALUES
+  ('cccccccc-0000-4000-a000-000000000007',NULL,'created',NULL,'suggested','2026-02-01T00:00:00Z'),
+  ('cccccccc-0000-4000-a000-000000000007',NULL,'status_change','suggested','soft_booked','2026-02-02T00:00:00Z');
 SET session_replication_role = DEFAULT;
 
 CREATE OR REPLACE FUNCTION pg_temp.act_as(_uid text) RETURNS void LANGUAGE plpgsql AS $$
@@ -79,7 +84,7 @@ CREATE TEMP TABLE m AS SELECT * FROM public.platform_onboarding_milestones();
 RESET ROLE;
 
 SELECT is((SELECT count(*)::int FROM m WHERE name IN ('ob-demo','ob-susp')), 0, 'demo and suspended orgs are excluded');
-SELECT is((SELECT count(*)::int FROM m WHERE name LIKE 'ob-%'), 4, 'the four in-scope orgs are returned');
+SELECT is((SELECT count(*)::int FROM m WHERE name LIKE 'ob-%'), 5, 'the five in-scope orgs are returned');
 
 -- ob-full: each step is its earliest real proof.
 SELECT is((SELECT org_created_at   FROM m WHERE name='ob-full'), '2026-01-01T00:00:00Z'::timestamptz, 'org_created_at');
@@ -104,6 +109,10 @@ SELECT is((SELECT admin_in_at FROM m WHERE name='ob-legacy'), '2026-01-03T00:00:
 
 -- ob-off: module flags.
 SELECT ok((SELECT NOT booking_flow_enabled AND NOT contracts_enabled FROM m WHERE name='ob-off'), 'disabled modules are reported');
+
+-- ob-history: a yes always implies an earlier ask, even when only the history survives.
+SELECT is((SELECT first_ask_at FROM m WHERE name='ob-history'), '2026-02-01T00:00:00Z'::timestamptz, 'first_ask_at reads booking history when the bookings are gone');
+SELECT is((SELECT first_yes_at FROM m WHERE name='ob-history'), '2026-02-02T00:00:00Z'::timestamptz, 'first_yes_at reads booking history when the bookings are gone');
 
 SELECT * FROM finish();
 ROLLBACK;
