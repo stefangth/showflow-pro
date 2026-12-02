@@ -47,6 +47,15 @@ export function stepLabel(key: StepKey, kind: OrgKind): string {
   return vocabKey ? `First ${VOCABULARY[kind].en[vocabKey]}` : FIXED_LABELS[key]!;
 }
 
+/** Extra explanation for steps whose label alone could mislead; null for the rest. */
+const STEP_HINTS: Partial<Record<StepKey, string>> = {
+  first_yes: "An offer was accepted or a booking was confirmed, whoever did it.",
+};
+
+export function stepHint(key: StepKey): string | null {
+  return STEP_HINTS[key] ?? null;
+}
+
 export interface MilestoneRow {
   org_id: string;
   name: string;

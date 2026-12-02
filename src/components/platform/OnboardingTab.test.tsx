@@ -81,6 +81,14 @@ describe("OnboardingTab", () => {
     expect(within(prod).getByRole("group", { name: "First date" })).not.toHaveTextContent("of");
   });
 
+  it("explains the First yes caption on focus", async () => {
+    seed([stuckProduction]);
+    renderWithProviders(<OnboardingTab />);
+    const prod = await screen.findByRole("region", { name: "Live production" });
+    fireEvent.focus(within(prod).getByText("First yes"));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("An offer was accepted or a booking was confirmed, whoever did it.");
+  });
+
   it("leaves out a kind with no orgs", async () => {
     seed([stuckProduction]);
     renderWithProviders(<OnboardingTab />);

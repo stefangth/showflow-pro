@@ -5,6 +5,7 @@ import {
   currentDotTone,
   daysText,
   stepDateText,
+  stepHint,
   funnelByKind,
   orgProgress,
   sortProgress,
@@ -190,5 +191,14 @@ describe("currentDotTone", () => {
     expect(currentDotTone(at(1))).toBe("waiting");
     expect(currentDotTone(at(5))).toBe("waiting");
     expect(currentDotTone(at(20))).toBe("risk");
+  });
+});
+
+describe("stepHint", () => {
+  it("explains that First yes counts an accepted offer as well as a confirmation", () => {
+    expect(stepHint("first_yes")).toBe("An offer was accepted or a booking was confirmed, whoever did it.");
+  });
+  it("has no hint for self-explanatory steps", () => {
+    expect(stepHint("first_date")).toBeNull();
   });
 });

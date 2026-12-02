@@ -1,7 +1,8 @@
 import { useId } from "react";
 import { Metric } from "@/components/ui/metric";
 import { ORG_KIND_LABELS } from "@/lib/orgKind";
-import type { KindFunnel } from "@/lib/platform/onboardingFunnel";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { stepHint, type KindFunnel } from "@/lib/platform/onboardingFunnel";
 import { cn } from "@/lib/utils";
 
 /** Background strength of a step box: stronger the more orgs reached it. */
@@ -10,6 +11,26 @@ function shadeClass(share: number): string {
   if (share >= 0.4) return "opacity-70";
   if (share > 0) return "opacity-40";
   return "opacity-0";
+}
+
+const CAPTION = "text-center text-caption leading-tight text-muted-foreground";
+
+/** A step's caption; steps with a hint get a dotted underline and explain themselves on hover or focus. */
+function Caption({ label, hint }: { label: string; hint: string | null }) {
+  if (!hint) return <span className={CAPTION}>{label}</span>;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          tabIndex={0}
+          className={cn(CAPTION, "cursor-help underline decoration-dotted underline-offset-2 rounded-chip focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}
+        >
+          {label}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{hint}</TooltipContent>
+    </Tooltip>
+  );
 }
 
 function KindStrip({ funnel }: { funnel: KindFunnel }) {
@@ -47,7 +68,7 @@ function KindStrip({ funnel }: { funnel: KindFunnel }) {
                   </>
                 )}
               </div>
-              <span className="text-center text-caption leading-tight text-muted-foreground">{c.label}</span>
+              <Caption label={c.label} hint={stepHint(c.key)} />
             </div>
           ))}
         </div>
