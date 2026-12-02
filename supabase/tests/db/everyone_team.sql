@@ -3,7 +3,7 @@
 -- Spec: docs/superpowers/specs/2026-12-02-quick-start-per-workspace-type-design.md
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(30);
+SELECT plan(35);
 
 SET session_replication_role = replica;
 INSERT INTO auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at) VALUES
@@ -58,6 +58,9 @@ SELECT ok(pg_get_functiondef('public.ensure_everyone_team(uuid)'::regprocedure)
   'the Everyone insert tolerates a concurrent insert of the same team');
 SELECT ok(NOT has_function_privilege('authenticated', 'public.ensure_everyone_team(uuid)', 'execute'),
   'authenticated still cannot call ensure_everyone_team');
+SELECT ok(pg_get_functiondef('public.everyone_sync_artist()'::regprocedure)
+  ~* 'pg_advisory_xact_lock',
+  'two first artists in one org serialize on a per-org lock');
 SELECT ok(has_function_privilege('service_role', 'public.ensure_everyone_team(uuid)', 'execute'),
   'service_role can still call ensure_everyone_team');
 
@@ -140,6 +143,23 @@ SELECT lives_ok($$SELECT public.set_everyone_manual('cccccccc-0000-4000-a000-000
 RESET ROLE;
 SELECT is((SELECT auto_sync FROM public.casts WHERE auto_kind='everyone' AND org_id='cccccccc-0000-4000-a000-0000000000a3'),
   false, 'auto_sync is off after the switch');
+
+-- The switch is one-way: the client cannot write the auto flags directly, only rename.
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($$UPDATE public.casts SET auto_sync = true
+  WHERE auto_kind='everyone' AND org_id='cccccccc-0000-4000-a000-0000000000a3'$$,
+  '42501', NULL, 'a client cannot turn the sync back on');
+SELECT throws_ok($$UPDATE public.casts SET auto_kind = NULL
+  WHERE auto_kind='everyone' AND org_id='cccccccc-0000-4000-a000-0000000000a3'$$,
+  '42501', NULL, 'a client cannot clear auto_kind');
+SELECT throws_ok($$INSERT INTO public.casts (org_id, name, auto_sync)
+  VALUES ('cccccccc-0000-4000-a000-0000000000a3', 'Sneaky', true)$$,
+  '42501', NULL, 'a client cannot create a syncing cast');
+UPDATE public.casts SET name = 'Alle'
+  WHERE auto_kind='everyone' AND org_id='cccccccc-0000-4000-a000-0000000000a3';
+RESET ROLE;
+SELECT is((SELECT name FROM public.casts WHERE auto_kind='everyone' AND org_id='cccccccc-0000-4000-a000-0000000000a3'),
+  'Alle', 'a client can still rename Everyone');
 INSERT INTO public.artists (id, org_id, name, status) VALUES
   ('ffffffff-0000-4000-a000-0000000000c2','cccccccc-0000-4000-a000-0000000000a3','Jo','active');
 SELECT is((SELECT count(*)::int FROM public.cast_members WHERE artist_id='ffffffff-0000-4000-a000-0000000000c2'),
