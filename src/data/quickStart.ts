@@ -11,6 +11,7 @@ import type { QuickStartInput } from "@/lib/getRunning/quickStart";
 
 export interface CastAutoRow {
   id: string;
+  name: string;
   auto_kind: "everyone" | null;
   auto_sync: boolean;
 }
@@ -85,7 +86,7 @@ export async function fetchCastAutoFlags(
   client: SupabaseClient<Database>,
   args: { orgId: string },
 ): Promise<CastAutoRow[]> {
-  const { data, error } = await client.from("casts").select("id, auto_kind, auto_sync").eq("org_id", args.orgId);
+  const { data, error } = await client.from("casts").select("id, name, auto_kind, auto_sync").eq("org_id", args.orgId);
   if (error) throw error;
   return (data ?? []) as unknown as CastAutoRow[];
 }

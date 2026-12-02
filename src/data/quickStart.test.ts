@@ -69,7 +69,7 @@ describe("fetchQuickStartInput", () => {
 
 describe("fetchCastAutoFlags", () => {
   it("reads auto flags for the org", async () => {
-    const rows = [{ id: "k1", auto_kind: "everyone", auto_sync: true }];
+    const rows = [{ id: "k1", name: "Everyone", auto_kind: "everyone", auto_sync: true }];
     const fake = createFakeSupabase({ casts: { data: rows, error: null } });
     const out = await fetchCastAutoFlags(asSupabase(fake), { orgId: ORG });
     expect(out).toEqual(rows);

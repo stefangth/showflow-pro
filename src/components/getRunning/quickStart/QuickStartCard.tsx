@@ -60,7 +60,7 @@ export function QuickStartCard(): JSX.Element | null {
   return (
     <div data-testid="quick-start-card" className="rounded-card border border-accent-200 bg-accent-tint p-4">
       <Eyebrow tone="accent">{t("card.eyebrow")}</Eyebrow>
-      <h2 className="mt-1 text-title-sm font-semibold tracking-[-0.2px] text-foreground">
+      <h2 className="mt-1 text-title-sm font-semibold tracking-tight text-foreground">
         <Trans
           t={t}
           i18nKey="card.title"

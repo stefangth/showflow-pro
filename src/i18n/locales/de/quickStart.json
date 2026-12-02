@@ -69,8 +69,7 @@
     },
     "checking": "Prüfe, wer gefragt werden kann",
     "blocked": {
-      "title": "Noch kann niemand gefragt werden",
-      "fix": "Reihenfolge korrigieren"
+      "title": "Noch kann niemand gefragt werden"
     },
     "excluded": {
       "blocked": "an diesem Tag blockiert",
@@ -85,7 +84,24 @@
     "notYet": "Noch nicht",
     "sentToast_one": "{{count}} {{artist}} gefragt.",
     "sentToast_other": "{{count}} {{artists}} gefragt.",
-    "failed": "Die Anfrage konnte nicht gesendet werden."
+    "failed": "Die Anfrage konnte nicht gesendet werden.",
+    "reason": {
+      "flowOff": "Dein Buchungsablauf ist aus, daher gehen keine Anfragen raus. Schalte ihn ein, um deine erste Anfrage zu senden.",
+      "directBooking": "Dein Buchungsablauf bucht {{artists}} direkt, daher gibt es keine Anfrage zu senden.",
+      "noTime": "Es fehlt noch eine Uhrzeit. Trag sie zuerst ein.",
+      "noCity": "Es fehlt noch eine Stadt. Trag sie zuerst ein.",
+      "noParts": "Es steht noch nicht fest, wie viele {{artists}} gebraucht werden.",
+      "nobodyRanked": "In dieser Stadt steht noch niemand an erster Stelle.",
+      "emptyCast": "Was an erster Stelle steht, hat noch keine Mitglieder.",
+      "noActive": "An erster Stelle ist niemand aktiv.",
+      "allExcluded": "Alle an erster Stelle sind schon gefragt, blockiert oder passen nicht."
+    },
+    "fix": {
+      "ranking": "Reihenfolge korrigieren",
+      "skills": "{{Skills}} prüfen",
+      "available": "Sehen, wer verfügbar ist",
+      "flow": "Buchungsablauf öffnen"
+    }
   },
   "wizard": {
     "collapse": "Schließen",

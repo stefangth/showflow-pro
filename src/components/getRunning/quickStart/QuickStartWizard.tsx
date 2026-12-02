@@ -17,7 +17,9 @@ import { MainCastStep } from "./MainCastStep";
 import { SendFirstAskStep } from "./SendFirstAskStep";
 
 /** First date: the existing date dialog, plus the org's city catalog in place so a city can
- *  be added without leaving the quick start (the dialog's own city field only picks). */
+ *  be added without leaving the quick start (the dialog's own city field only picks). The
+ *  dialog's "start asking now" side effect is switched off: the first ask is only ever sent
+ *  from the Send first ask step, after its dry run. */
 function FirstDateBody({ orgId, onClosed }: { orgId: string | null; onClosed: () => void }): JSX.Element {
   const { t } = useTranslation("quickStart");
   const [open, setOpen] = useState(false);
@@ -31,6 +33,7 @@ function FirstDateBody({ orgId, onClosed }: { orgId: string | null; onClosed: ()
       <ShowDateFormDialog
         open={open}
         mode="create"
+        allowOpenOffers={false}
         onOpenChange={(o) => {
           setOpen(o);
           if (!o) onClosed();

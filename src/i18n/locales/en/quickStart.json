@@ -67,8 +67,7 @@
     },
     "checking": "Checking who can be asked",
     "blocked": {
-      "title": "Nobody can be asked yet",
-      "fix": "Fix the ranking"
+      "title": "Nobody can be asked yet"
     },
     "excluded": {
       "blocked": "blocked on this {{showDate}}",
@@ -83,7 +82,24 @@
     "notYet": "Not yet",
     "sentToast_one": "Asked {{count}} {{artist}}.",
     "sentToast_other": "Asked {{count}} {{artists}}.",
-    "failed": "The ask could not be sent."
+    "failed": "The ask could not be sent.",
+    "reason": {
+      "flowOff": "Your booking flow is off, so no asks go out. Turn it on to send your first ask.",
+      "directBooking": "Your booking flow books {{artists}} directly, so there is no ask to send.",
+      "noTime": "This {{showDate}} has no time yet. Add one first.",
+      "noCity": "This {{showDate}} has no city yet. Add one first.",
+      "noParts": "This {{production}} does not say yet how many {{artists}} it needs.",
+      "nobodyRanked": "No {{cast}} is ranked first in this city.",
+      "emptyCast": "The {{cast}} ranked first has no members yet.",
+      "noActive": "Nobody in the {{cast}} ranked first is active.",
+      "allExcluded": "Everyone in the {{cast}} ranked first is already asked, blocked, or does not qualify."
+    },
+    "fix": {
+      "ranking": "Fix the ranking",
+      "skills": "Check {{skills}}",
+      "available": "See who is available",
+      "flow": "Open the booking flow"
+    }
   },
   "wizard": {
     "collapse": "Close",

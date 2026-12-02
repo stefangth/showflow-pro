@@ -14,16 +14,29 @@ import { Eyebrow } from "@/components/ui/eyebrow";
 import { Metric } from "@/components/ui/metric";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WizardFooterAction } from "@/components/getRunning/v3/WizardFooterAction";
-import { ROUTES } from "@/config/app.config";
 import { showTitle } from "@/lib/autopilot/today";
 import { describeTonightStandalone } from "@/lib/bookings/timingCopy";
 import { formatDateWithWeekday } from "@/lib/dates";
+import { readEdgeError } from "@/lib/edgeErrors";
 import { toErrorMessage } from "@/lib/errors";
 import { resolveNextOfferTarget } from "@/lib/offerTarget";
 import type { QuickStartDate } from "@/lib/getRunning/quickStart";
 import { useCastDisplayName } from "./useCastDisplayName";
+import { FIX_LINKS, fixFor, sendReasonKey } from "./sendReasons";
 
-const RANKING_LINK = `${ROUTES.SETTINGS}?tab=casts-coverage`;
+/** supabase-js hides a non-2xx body behind a generic message; read the engine's own reason
+ *  back out so it can be mapped to copy (a 409 "Booking flow is off" is not a retry case). */
+async function withEdgeReason<T>(call: () => Promise<T>): Promise<T> {
+  let failure: unknown;
+  try {
+    return await call();
+  } catch (e) {
+    failure = e;
+  }
+  // Rethrown as a plain Error carrying the engine's sentence: the caller only ever reads the
+  // message, and the original husk says nothing but "non-2xx status code".
+  throw new Error(await readEdgeError(failure));
+}
 
 /** Exclusion counts from the dry run, in the order they are worth reading. */
 const EXCLUSIONS = [
@@ -48,7 +61,8 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
  * ranked first in its city), what happens next (narrated from the org's real booking flow),
  * and the one call that sends it, `open-offer-tier` at tier 1, the same call the date
  * cockpit makes. Every other prerequisite is left to that function: its dry run runs first,
- * and with nobody to ask the button stays disabled with the engine's own reason.
+ * and with nobody to ask the button stays disabled with the engine's reason, in the app's own
+ * words where the message is known (`sendReasons.ts`), plus a link to the matching fix.
  */
 export function SendFirstAskStep({
   orgId,
@@ -80,15 +94,15 @@ export function SendFirstAskStep({
   const dry = useQuery({
     queryKey: ["quick-start", "dry-run", target?.id],
     enabled: !!target,
-    queryFn: () => dryRunOfferTier(supabase, { showDateId: target!.id, tier: 1 }),
+    queryFn: () => withEdgeReason(() => dryRunOfferTier(supabase, { showDateId: target!.id, tier: 1 })),
   });
 
   const send = useMutation({
-    mutationFn: () => openOfferTier(supabase, { showDateId: target!.id, tier: 1 }),
+    mutationFn: () => withEdgeReason(() => openOfferTier(supabase, { showDateId: target!.id, tier: 1 })),
     onSuccess: (res) => {
       // A call that created nothing is not a sent ask: say why and stay on the step.
       if (res.offersCreated < 1) {
-        toast.error(res.message ?? t("send.failed"));
+        toast.error(localise(res.message) ?? t("send.failed"));
         return;
       }
       toast.success(t("send.sentToast", { count: res.offersCreated }));
@@ -96,8 +110,14 @@ export function SendFirstAskStep({
       qc.invalidateQueries({ queryKey: ["quick-start"] });
       onSent();
     },
-    onError: (e) => toast.error(toErrorMessage(e, t("send.failed"))),
+    onError: (e) => toast.error(localise(toErrorMessage(e, t("send.failed"))) ?? t("send.failed")),
   });
+
+  /** The engine's sentence in the app's own words when known, else as sent. */
+  function localise(message: string | null | undefined): string | null {
+    const key = sendReasonKey(message);
+    return key ? t(`send.reason.${key}`) : (message ?? null);
+  }
 
   if (!target) return <p className="text-control text-muted-foreground">{t("send.noDate")}</p>;
 
@@ -108,7 +128,14 @@ export function SendFirstAskStep({
   const tierOneCasts = tiers.data?.find((r) => r.tier === 1)?.casts ?? [];
 
   const candidates = dry.data?.candidates.length ?? 0;
-  const nobody = !!dry.data && candidates === 0;
+  // A refusal (409: flow off, direct booking) arrives as an error but is a known reason, not
+  // a failure to retry. Only an unknown error gets the generic retry line.
+  const errorReason = dry.isError ? sendReasonKey(toErrorMessage(dry.error, "")) : null;
+  const nobody = (!!dry.data && candidates === 0) || errorReason !== null;
+  const engineMessage = dry.data && candidates === 0 ? dry.data.message : null;
+  const reason = errorReason ?? sendReasonKey(engineMessage);
+  const reasonText = reason ? t(`send.reason.${reason}`) : engineMessage;
+  const fix = nobody ? fixFor(reason, dry.data?.excluded) : null;
   const canSend = !!dry.data && candidates > 0 && !send.isPending;
   const narration = times ? describeTonightStandalone(times, flow, tBooking) : null;
 
@@ -147,31 +174,35 @@ export function SendFirstAskStep({
       </dl>
 
       {dry.isLoading && <p className="text-xs text-muted-foreground">{t("send.checking")}</p>}
-      {dry.isError && <p className="text-xs text-destructive">{t("send.dryRunFailed")}</p>}
+      {dry.isError && !errorReason && <p className="text-xs text-destructive">{t("send.dryRunFailed")}</p>}
 
-      {nobody && dry.data && (
+      {nobody && (
         <div data-testid="quick-start-nobody" className="space-y-1.5 rounded-card border border-border p-3">
           <p className="text-control font-semibold text-foreground">{t("send.blocked.title")}</p>
-          {dry.data.message && <p className="text-xs text-muted-foreground">{dry.data.message}</p>}
-          <ul className="space-y-0.5 text-xs text-muted-foreground">
-            {EXCLUSIONS.filter(([field]) => dry.data.excluded[field] > 0).map(([field, key]) => (
-              <li key={field}>
-                <Metric size="inline">{dry.data.excluded[field]}</Metric> {t(`send.excluded.${key}`)}
-              </li>
-            ))}
-          </ul>
-          <Link to={RANKING_LINK} className="text-xs font-medium text-accent-600 underline-offset-2 hover:underline">
-            {t("send.blocked.fix")}
-          </Link>
+          {reasonText && <p className="text-xs text-muted-foreground">{reasonText}</p>}
+          {dry.data && (
+            <ul className="space-y-0.5 text-xs text-muted-foreground">
+              {EXCLUSIONS.filter(([field]) => dry.data.excluded[field] > 0).map(([field, key]) => (
+                <li key={field}>
+                  <Metric size="inline">{dry.data.excluded[field]}</Metric> {t(`send.excluded.${key}`)}
+                </li>
+              ))}
+            </ul>
+          )}
+          {fix && (
+            <Link to={FIX_LINKS[fix]} className="text-xs font-medium text-accent-600 underline-offset-2 hover:underline">
+              {t(`send.fix.${fix}`)}
+            </Link>
+          )}
         </div>
       )}
 
       {flow && (narration || flow.artist_acceptance) && (
         <div className="space-y-1 rounded-card border border-accent-200 bg-accent-tint p-3">
           <Eyebrow tone="accent">{t("send.next.title")}</Eyebrow>
-          {narration && <p className="text-xs leading-[17px] text-foreground">{narration}</p>}
+          {narration && <p className="text-xs leading-snug text-foreground">{narration}</p>}
           {flow.artist_acceptance && (
-            <p className="text-xs leading-[17px] text-foreground">
+            <p className="text-xs leading-snug text-foreground">
               {flow.producer_confirmation ? t("send.next.held") : t("send.next.instant")}
             </p>
           )}

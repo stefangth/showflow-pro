@@ -80,16 +80,61 @@ describe("SendFirstAskStep", () => {
     expect(bodies[0]).toMatchObject({ name: "open-offer-tier", show_date_id: "d1", tier: 1, dry_run: true });
   });
 
-  it("disables Send with nobody to ask and shows the engine's reason and a fix link", async () => {
+  it("disables Send with nobody to ask, shows an unknown engine message as is, and links the ranking", async () => {
     seed({
-      data: { candidates: [], excluded: { blocked: 3 }, message: "Nobody is ranked first in Hamburg" },
+      data: { candidates: [], excluded: { not_eligible: 3 }, message: "Something the app has no copy for" },
       error: null,
     });
     renderStep();
-    expect(await screen.findByText("Nobody is ranked first in Hamburg")).toBeInTheDocument();
+    expect(await screen.findByText("Something the app has no copy for")).toBeInTheDocument();
     expect(screen.getByText("Nobody can be asked yet")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Fix the ranking" })).toHaveAttribute("href", "/settings?tab=casts-coverage");
     expect(screen.getByRole("button", { name: "Send the ask" })).toBeDisabled();
+  });
+
+  it("shows a known engine message in the app's own words", async () => {
+    seed({ data: { candidates: [], excluded: {}, message: "No casts configured at tier 1 for this city" }, error: null });
+    renderStep();
+    expect(await screen.findByText("No cast is ranked first in this city.")).toBeInTheDocument();
+    expect(screen.queryByText("No casts configured at tier 1 for this city")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Fix the ranking" })).toHaveAttribute("href", "/settings?tab=casts-coverage");
+  });
+
+  it("points at skills when missing skills is the main reason", async () => {
+    seed({
+      data: {
+        candidates: [],
+        excluded: { missing_skills: 3, blocked: 1 },
+        message: "All eligible artists already have offers, are blocked, or do not qualify",
+      },
+      error: null,
+    });
+    renderStep();
+    expect(await screen.findByRole("link", { name: "Check skills" })).toHaveAttribute("href", "/settings?tab=skills");
+  });
+
+  it("points at who is available when blocked dates are the main reason", async () => {
+    seed({ data: { candidates: [], excluded: { blocked: 4, missing_skills: 1 }, message: "x" }, error: null });
+    renderStep();
+    expect(await screen.findByRole("link", { name: "See who is available" })).toHaveAttribute("href", "/artists");
+  });
+
+  it("explains a 409 from the engine instead of asking to retry", async () => {
+    seed({
+      data: null,
+      error: { context: new Response(JSON.stringify({ error: "Booking flow is off for this organization." }), { status: 409 }) },
+    });
+    renderStep();
+    expect(await screen.findByText(/your booking flow is off/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open the booking flow" })).toHaveAttribute("href", "/settings?tab=booking");
+    expect(screen.queryByText(/could not check who can be asked/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send the ask" })).toBeDisabled();
+  });
+
+  it("asks to retry only when the failure is unknown", async () => {
+    seed({ data: null, error: new Error("Failed to fetch") });
+    renderStep();
+    expect(await screen.findByText(/could not check who can be asked/i)).toBeInTheDocument();
   });
 
   it("sends tier 1 for the target date", async () => {

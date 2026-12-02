@@ -114,8 +114,8 @@ export function MainCastStep({
       </div>
 
       <div className="space-y-1.5 rounded-card border border-accent-200 bg-accent-tint p-3">
-        <p className="text-xs leading-[17px] text-foreground">{t("mainCast.note")}</p>
-        <p className="text-xs leading-[17px] text-muted-foreground">
+        <p className="text-xs leading-snug text-foreground">{t("mainCast.note")}</p>
+        <p className="text-xs leading-snug text-muted-foreground">
           {t("mainCast.nudge")}{" "}
           <Link to={CASTS_LINK} className="font-medium text-accent-600 underline-offset-2 hover:underline">
             {t("mainCast.link")}
