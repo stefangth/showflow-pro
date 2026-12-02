@@ -6,6 +6,7 @@ import type { HealthDay } from "@/lib/uptime";
 import { SYSTEM_HEALTH, type AppRole } from "@/config/app.config";
 import type { EntitlementRow, FeatureKey } from "@/lib/entitlements";
 import { coerceOrgKind, type OrgKind } from "@/lib/orgKind";
+import { ONBOARDING_STEPS, type MilestoneRow, type StepKey } from "@/lib/platform/onboardingFunnel";
 import {
   normalizeBookingFlowTemplates,
   type BookingFlowTemplates,
@@ -222,6 +223,23 @@ export async function fetchPlatformOrgStats(client: SupabaseClient<Database>): P
   return ((data ?? []) as unknown as OrgStat[]).map((row) => ({
     ...row,
     org_kind: coerceOrgKind(row.org_kind),
+  }));
+}
+
+type MilestoneRpcRow = Omit<MilestoneRow, "at" | "org_kind"> & { org_kind: string } & Record<`${StepKey}_at`, string | null>;
+
+/** Per-org onboarding milestones for the Platform → Onboarding tab (super-admin only, enforced in the RPC).
+ *  Called untyped like get_cron_health: the RPC is newer than the generated types. */
+export async function fetchOnboardingMilestones(client: SupabaseClient<Database>): Promise<MilestoneRow[]> {
+  const { data, error } = await client.rpc("platform_onboarding_milestones" as never);
+  if (error) throw error;
+  return ((data ?? []) as unknown as MilestoneRpcRow[]).map((r) => ({
+    org_id: r.org_id,
+    name: r.name,
+    org_kind: coerceOrgKind(r.org_kind),
+    booking_flow_enabled: r.booking_flow_enabled,
+    contracts_enabled: r.contracts_enabled,
+    at: Object.fromEntries(ONBOARDING_STEPS.map(({ key }) => [key, r[`${key}_at`] ?? null])) as MilestoneRow["at"],
   }));
 }
 

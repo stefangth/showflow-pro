@@ -5,7 +5,7 @@ import {
   setOrgStatus, updateOrg, fetchPlatformAdmins, addPlatformAdmin,
   removePlatformAdmin, savePlatformSetting,
   fetchPlatformBookingTemplates, savePlatformBookingTemplates,
-  exportOrgData, deleteOrg,
+  exportOrgData, deleteOrg, fetchOnboardingMilestones,
 } from "./platform";
 import { BOOKING_FLOW_TEMPLATE_DEFAULTS } from "@/lib/bookingFlow";
 
@@ -27,6 +27,39 @@ describe("data/platform", () => {
     const stats = [{ org_id: "o1", name: "A", slug: "a", status: "active", member_count: 1, active_artist_count: 0, bookings_30d: 0, last_activity_at: null }];
     const fake = createFakeSupabase({ "rpc:platform_org_stats": { data: stats, error: null } });
     expect(await fetchPlatformOrgStats(fake as never)).toEqual(stats.map((s) => ({ ...s, org_kind: "production" })));
+  });
+
+  describe("fetchOnboardingMilestones", () => {
+    const raw = {
+      org_id: "o1", name: "Acme", org_kind: "staffing", booking_flow_enabled: true, contracts_enabled: false,
+      org_created_at: "2026-01-01T00:00:00+00:00", admin_in_at: "2026-01-02T00:00:00+00:00",
+      first_catalog_at: null, first_date_at: "2026-01-04T00:00:00+00:00", first_people_at: null,
+      first_login_at: null, first_ask_at: null, first_yes_at: null, first_contract_at: null,
+    };
+
+    it("maps each <step>_at column into at.<step>", async () => {
+      const fake = createFakeSupabase({ "rpc:platform_onboarding_milestones": { data: [raw], error: null } });
+      const [r] = await fetchOnboardingMilestones(fake as never);
+      expect(r).toEqual({
+        org_id: "o1", name: "Acme", org_kind: "staffing", booking_flow_enabled: true, contracts_enabled: false,
+        at: {
+          org_created: "2026-01-01T00:00:00+00:00", admin_in: "2026-01-02T00:00:00+00:00",
+          first_catalog: null, first_date: "2026-01-04T00:00:00+00:00", first_people: null,
+          first_login: null, first_ask: null, first_yes: null, first_contract: null,
+        },
+      });
+    });
+
+    it("coerces an unknown org_kind to production", async () => {
+      const fake = createFakeSupabase({ "rpc:platform_onboarding_milestones": { data: [{ ...raw, org_kind: "werkbank" }], error: null } });
+      expect((await fetchOnboardingMilestones(fake as never))[0].org_kind).toBe("production");
+    });
+
+    it("rejects with the rpc error", async () => {
+      const err = { message: "Forbidden: platform admin only", code: "42501" };
+      const fake = createFakeSupabase({ "rpc:platform_onboarding_milestones": { data: null, error: err } });
+      await expect(fetchOnboardingMilestones(fake as never)).rejects.toBe(err);
+    });
   });
 
   it("provisionOrg invokes the edge function with the mapped body and returns org_id", async () => {
