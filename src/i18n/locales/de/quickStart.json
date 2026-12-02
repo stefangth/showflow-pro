@@ -1,0 +1,262 @@
+{
+  "card": {
+    "eyebrow": "Schnellstart",
+    "title_one": "Sende deine erste Anfrage in <0>{{count}}</0> Schritt",
+    "title_other": "Sende deine erste Anfrage in <0>{{count}}</0> Schritten",
+    "line": "Etwa 5 Minuten. Alles andere kann warten, bis deine erste Anfrage raus ist.",
+    "continue": "Weiter: {{step}}",
+    "stepsLabel": "Schritte im Schnellstart",
+    "state": {
+      "done": "erledigt",
+      "current": "als Nächstes",
+      "todo": "offen"
+    }
+  },
+  "sent": {
+    "title": "Erste Anfrage gesendet. Die Antworten siehst du unter Heute.",
+    "link": "Heute öffnen",
+    "close": "Schnellstart schließen"
+  },
+  "board": {
+    "everythingElse": "Alles andere"
+  },
+  "everyone": {
+    "name": "Alle",
+    "noteTitle": "Alle, die du hinzufügst, landen in „{{teamName}}“",
+    "note": "Es steht in jeder Stadt an erster Stelle. So geht jede Anfrage an alle deine {{artists}} gleichzeitig. Neue {{artists}} kommen automatisch dazu, auch später.",
+    "nudge": "Sollen manche {{showDates}} zuerst an bestimmte Personen gehen? Lege dafür eigene {{casts}} an, zum Beispiel je {{production}} oder {{skill}}, und setze sie vor „{{teamName}}“. „{{teamName}}“ bleibt dann die Reserve und nimmt weiter neue {{artists}} auf.",
+    "link": "{{Casts}} einrichten",
+    "pill": "Automatisch",
+    "tooltip": "Neue {{artists}} kommen automatisch dazu, und neue Städte setzen es an die erste Stelle. Deine eigenen Reihenfolgen werden nie geändert.",
+    "stopMenu": "Neue Leute nicht mehr automatisch hinzufügen",
+    "stopTitle": "Neue Leute nicht mehr zu „{{teamName}}“ hinzufügen?",
+    "stopBody": "Neue {{artists}} kommen nicht mehr automatisch dazu, und neue Städte setzen es nicht mehr an die erste Stelle. Wer schon drin ist und deine Reihenfolgen bleiben, wie sie sind. Du kannst weiterhin per Hand Leute hinzufügen.",
+    "stopConfirm": "Nicht mehr automatisch hinzufügen",
+    "stopCancel": "Automatisch lassen",
+    "stopDone": "„{{teamName}}“ wird jetzt von Hand gepflegt.",
+    "stopFailed": "Die Umstellung auf manuell hat nicht geklappt. Versuch es noch einmal.",
+    "menuLabel": "Optionen für {{name}}",
+    "suggestTitle": "Richte deine eigenen {{casts}} ein",
+    "suggestBody": "Im Moment geht jede {{showDate}} an alle in „{{teamName}}“. Lege {{casts}} für bestimmte Personen an und setze sie davor, dann werden sie zuerst gefragt. Das ist ein Vorschlag, du kannst auch so alle fragen.",
+    "suggestLink": "{{Casts}} einrichten",
+    "suggestShowRanking": "Reihenfolge ansehen"
+  },
+  "firstDate": {
+    "needs": "Bevor jemand gefragt werden kann, braucht es eine Uhrzeit und eine Stadt.",
+    "add": "{{ShowDate}} anlegen"
+  },
+  "mainCast": {
+    "defaultName": "$t(quickStart:mainCast.defaultName_{{kind}})",
+    "defaultName_production": "Hauptbesetzung",
+    "defaultName_staffing": "Hauptteam",
+    "nameLabel": "Name",
+    "membersLabel": "Mitglieder",
+    "empty": "Noch keine aktiven {{artists}}. Füge sie im Schritt davor hinzu.",
+    "note": "Sie wird in jeder Stadt zuerst gefragt. Die Positionen neuer {{showDates}} gehen zuerst an diese {{artists}}. Werden sie nicht voll, kannst du die nächsten {{casts}} fragen.",
+    "nudge": "Hast du weitere {{casts}} oder je Stadt andere {{casts}}? Lege sie an und ordne sie je Stadt.",
+    "link": "{{Casts}} einrichten",
+    "alreadySet": "Schon festgelegt: {{castName}}",
+    "unstaffed": "{{castName}} wird in {{city}} zuerst gefragt, hat aber noch niemanden, der aktiv ist.",
+    "unstaffedHint": "Füge aktive {{artists}} hinzu oder ändere, wer in {{city}} zuerst gefragt wird.",
+    "unstaffedLink": "Reihenfolge öffnen",
+    "continue": "Weiter",
+    "saving": "Wird gespeichert",
+    "saved": "{{castName}} ist bereit.",
+    "saveFailed": "Konnte nicht gespeichert werden."
+  },
+  "send": {
+    "noDate": "Lege zuerst {{showDates}} mit Uhrzeit und Stadt an.",
+    "facts": {
+      "production": "{{Production}}",
+      "date": "{{ShowDate}}",
+      "time": "Uhrzeit",
+      "city": "Stadt",
+      "needed": "Benötigte {{artists}}",
+      "asked": "Zuerst gefragt",
+      "activeMembers_one": "{{artist}} aktiv",
+      "activeMembers_other": "{{artists}} aktiv",
+      "nobodyRanked": "In {{city}} steht niemand an erster Stelle"
+    },
+    "next": {
+      "title": "Wie es weitergeht",
+      "held": "{{Artists}}, die zusagen, werden vorgemerkt, nicht gebucht. Du bestätigst sie.",
+      "instant": "Eine Zusage bucht sofort."
+    },
+    "checking": "Prüfe, wer gefragt werden kann",
+    "blocked": {
+      "title": "Noch kann niemand gefragt werden"
+    },
+    "excluded": {
+      "blocked": "an diesem Tag blockiert",
+      "missingSkills": "ohne alle benötigten {{skills}}",
+      "notEligible": "nicht in den zuerst gefragten {{casts}}",
+      "inactive": "nicht aktiv",
+      "alreadyBooked": "schon gefragt oder gebucht"
+    },
+    "dryRunFailed": "Konnte nicht prüfen, wer gefragt werden kann. Versuch es noch einmal.",
+    "send": "Anfrage senden",
+    "sending": "Wird gesendet",
+    "notYet": "Noch nicht",
+    "sentToast_one": "{{count}} {{artist}} gefragt.",
+    "sentToast_other": "{{count}} {{artists}} gefragt.",
+    "failed": "Die Anfrage konnte nicht gesendet werden.",
+    "reason": {
+      "flowOff": "Dein Buchungsablauf ist aus, daher gehen keine Anfragen raus. Schalte ihn ein, um deine erste Anfrage zu senden.",
+      "directBooking": "Dein Buchungsablauf bucht {{artists}} direkt, daher gibt es keine Anfrage zu senden.",
+      "noTime": "Es fehlt noch eine Uhrzeit. Trag sie zuerst ein.",
+      "noCity": "Es fehlt noch eine Stadt. Trag sie zuerst ein.",
+      "noParts": "Es steht noch nicht fest, wie viele {{artists}} gebraucht werden.",
+      "nobodyRanked": "In dieser Stadt steht noch niemand an erster Stelle.",
+      "emptyCast": "Was an erster Stelle steht, hat noch keine Mitglieder.",
+      "noActive": "An erster Stelle ist niemand aktiv.",
+      "allExcluded": "Alle an erster Stelle sind schon gefragt, blockiert oder passen nicht."
+    },
+    "fix": {
+      "ranking": "Reihenfolge korrigieren",
+      "skills": "{{Skills}} prüfen",
+      "available": "Sehen, wer verfügbar ist",
+      "flow": "Buchungsablauf öffnen"
+    }
+  },
+  "wizard": {
+    "collapse": "Schließen",
+    "stepOf": "Schritt {{step}} von {{total}}",
+    "stepOfRich": "Schritt <0>{{step}}</0> von <1>{{total}}</1>",
+    "finishLater": "Später fertig machen",
+    "footerNote": "Änderungen hier werden laufend gespeichert.",
+    "howThisWorks": "So funktioniert das",
+    "stepsNav": "Schritte im Schnellstart",
+    "helpCenter": "Hilfe-Center",
+    "continue": "Weiter",
+    "stepsDropped_one": "{{count}} Schritt entfällt",
+    "stepsDropped_other": "{{count}} Schritte entfallen"
+  },
+  "phases": {
+    "quick_start": {
+      "name": "Schnellstart"
+    }
+  },
+  "steps": {
+    "first_catalog": {
+      "title": "$t(quickStart:steps.first_catalog.title_{{kind}})",
+      "title_production": "Erste Produktion",
+      "title_staffing": "Erster Kunde",
+      "hint": "Wofür du {{artists}} buchst"
+    },
+    "first_date": {
+      "title": "$t(quickStart:steps.first_date.title_{{kind}})",
+      "title_production": "Erster Termin",
+      "title_staffing": "Erste Schicht",
+      "hint": "Mit Uhrzeit und Stadt"
+    },
+    "parts": {
+      "title": "$t(quickStart:steps.parts.title_{{kind}})",
+      "title_production": "Positionen pro {{show}}",
+      "title_staffing": "{{Artists}} pro {{showDate}}",
+      "hint": "Wie viele {{artists}} gebraucht werden"
+    },
+    "people": {
+      "title": "{{Artists}} hinzufügen",
+      "hint": "Wer gefragt werden kann"
+    },
+    "main_cast": {
+      "title": "$t(quickStart:steps.main_cast.title_{{kind}})",
+      "title_production": "Hauptbesetzung",
+      "title_staffing": "Hauptteam",
+      "hint": "In jeder Stadt zuerst gefragt"
+    },
+    "send": {
+      "title": "Erste Anfrage senden",
+      "hint": "Prüfen und senden"
+    }
+  },
+  "body": {
+    "first_catalog": {
+      "heading": "Wofür buchst du {{artists}}?",
+      "sub": "Ein Eintrag genügt für den Anfang. Den Rest kannst du später ergänzen."
+    },
+    "first_date": {
+      "heading": "$t(quickStart:body.first_date.heading_{{kind}})",
+      "heading_production": "Wann ist dein erster Termin?",
+      "heading_staffing": "Wann ist deine erste Schicht?",
+      "sub": "Wähle {{production}}, Tag, Uhrzeit und Stadt."
+    },
+    "parts": {
+      "heading": "Wie viele {{artists}} braucht es?",
+      "sub": "Lege die Hauptzahl je {{production}} fest. {{Understudies}} können warten."
+    },
+    "people": {
+      "heading": "Wer kann deine {{showDates}} übernehmen?",
+      "sub": "Füge jetzt ein paar hinzu. Den Rest kannst du später importieren."
+    },
+    "main_cast": {
+      "heading": "$t(quickStart:body.main_cast.heading_{{kind}})",
+      "heading_production": "Wer ist in deiner Hauptbesetzung?",
+      "heading_staffing": "Wer ist in deinem Hauptteam?",
+      "sub": "Gib einen Namen und hake die Mitglieder an."
+    },
+    "send": {
+      "heading": "Bereit für deine erste Anfrage",
+      "sub": "Prüfe, wer gefragt wird, und sende dann."
+    }
+  },
+  "guide": {
+    "first_catalog": {
+      "title": "Fang klein an",
+      "body": "Für {{productions}} buchst du {{artists}}. Für die erste Anfrage genügt ein Eintrag.",
+      "points": [
+        "Die Details kannst du jederzeit bearbeiten.",
+        "Das ganze Board unten hilft dir, den Rest anzulegen."
+      ]
+    },
+    "first_date": {
+      "title": "Uhrzeit und Stadt zählen",
+      "body": "Anfragen gehen an die {{casts}}, die in der Stadt an erster Stelle stehen. Ohne Stadt kann niemand gefragt werden.",
+      "points": [
+        "Vergangene {{showDates}} zählen nie.",
+        "Eine neue Stadt kannst du direkt hier anlegen."
+      ]
+    },
+    "parts": {
+      "title": "Die Zahl bestimmt, wann es voll ist",
+      "body": "Die Hauptzahl sagt, wie viele {{artists}} gebraucht werden. Sind so viele bestätigt, ist es voll.",
+      "points": [
+        "Einmal je {{production}} festlegen.",
+        "{{Understudies}} sind optional und können warten."
+      ]
+    },
+    "people": {
+      "title": "Anfragen gehen der Reihe nach raus",
+      "body": "Jede Stadt ordnet ihre {{casts}}. Wer an erster Stelle steht, wird zuerst gefragt.",
+      "points": [
+        "Füge jetzt ein paar hinzu. Den Rest kannst du später importieren."
+      ],
+      "points_staffing": [
+        "Solange es nur „Alle“ gibt, erreicht eine Anfrage alle deine {{artists}}.",
+        "Deine eigenen {{casts}} davor werden zuerst gefragt. „Alle“ bleibt die Reserve.",
+        "Es nimmt weiter neue {{artists}} auf, bis du dort in den Einstellungen Neue Personen nicht mehr automatisch hinzufügen wählst.",
+        "Reihenfolgen, die du selbst festlegst, werden nie für dich geändert."
+      ],
+      "points_production": [
+        "{{Artists}}, die du hinzufügst, kommen nicht von selbst in {{casts}}.",
+        "Als Nächstes legst du fest, wer in deiner Hauptbesetzung ist."
+      ]
+    },
+    "main_cast": {
+      "title": "In jeder Stadt zuerst gefragt",
+      "body": "{{Artists}}, die du später hinzufügst, kommen nicht von selbst in {{casts}}. Wähle sie hier oder in den Einstellungen.",
+      "points": [
+        "Sie steht nur in Städten an erster Stelle, in denen noch niemand an erster Stelle steht.",
+        "Reihenfolgen, die du selbst festlegst, werden nie geändert."
+      ]
+    },
+    "send": {
+      "title": "Was Senden bewirkt",
+      "body": "Gefragt wird, wer in der Stadt an erster Stelle steht. Alles Weitere folgt deinem Buchungsablauf.",
+      "points": [
+        "Nichts geht raus, bevor du Anfrage senden drückst.",
+        "Jede Antwort verfolgst du unter Heute."
+      ]
+    }
+  }
+}

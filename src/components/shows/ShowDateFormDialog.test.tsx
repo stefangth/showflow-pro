@@ -89,6 +89,50 @@ describe("ShowDateFormDialog", () => {
     expect(screen.getByRole("checkbox", { name: /start asking now/i })).not.toBeChecked();
   });
 
+  // The quick start sends the first ask only from its own last step, so it opts out of the
+  // dialog's tier-1 side effect. Default callers keep it.
+  describe("allowOpenOffers", () => {
+    const seeded = {
+      id: "seed", show_id: "s1", date: "2026-12-12",
+      session_1: "19:00:00", session_2: null, session_3: null,
+      venue: null, city_id: "c1", notes: null,
+      airtable_record_id: null, status: "open",
+    };
+
+    it("hides the start-asking box when false", () => {
+      mockFlow = { ...BOOKING_FLOW_DEFAULTS, auto_open_tier1: true, artist_acceptance: true };
+      renderWithProviders(<ShowDateFormDialog open onOpenChange={() => {}} mode="create" defaultShowId="s1" allowOpenOffers={false} />);
+      expect(screen.queryByRole("checkbox", { name: /start asking now/i })).not.toBeInTheDocument();
+    });
+
+    it("opens tier 1 on create by default", async () => {
+      mockFlow = { ...BOOKING_FLOW_DEFAULTS, auto_open_tier1: true, artist_acceptance: true };
+      renderWithProviders(<ShowDateFormDialog open onOpenChange={() => {}} mode="create" showDate={seeded} />);
+      fireEvent.click(screen.getByRole("button", { name: /create date/i }));
+      await waitFor(() => expect(openOfferTier).toHaveBeenCalledWith(expect.anything(), { showDateId: "d-new", tier: 1 }));
+    });
+
+    it("never opens tier 1 on create when false", async () => {
+      mockFlow = { ...BOOKING_FLOW_DEFAULTS, auto_open_tier1: true, artist_acceptance: true };
+      renderWithProviders(<ShowDateFormDialog open onOpenChange={() => {}} mode="create" showDate={seeded} allowOpenOffers={false} />);
+      fireEvent.click(screen.getByRole("button", { name: /create date/i }));
+      await waitFor(() => expect(createShowDate).toHaveBeenCalled());
+      expect(openOfferTier).not.toHaveBeenCalled();
+    });
+
+    it("never auto-opens tier 1 on an edit save when false", async () => {
+      mockFlow = { ...BOOKING_FLOW_DEFAULTS, auto_open_tier1: true, artist_acceptance: true };
+      renderWithProviders(
+        <ShowDateFormDialog open onOpenChange={() => {}} mode="edit" allowOpenOffers={false}
+          showDate={{ ...seeded, id: "d1", session_1: null }} />,
+      );
+      fireEvent.change(screen.getByLabelText(/session 1/i), { target: { value: "19:00" } });
+      fireEvent.click(screen.getByRole("button", { name: /save date/i }));
+      await waitFor(() => expect(updateShowDate).toHaveBeenCalled());
+      expect(openOfferTier).not.toHaveBeenCalled();
+    });
+  });
+
   it("create requires a production and a date", async () => {
     renderWithProviders(<ShowDateFormDialog open onOpenChange={() => {}} mode="create" />);
     fireEvent.click(screen.getByRole("button", { name: /create date/i }));

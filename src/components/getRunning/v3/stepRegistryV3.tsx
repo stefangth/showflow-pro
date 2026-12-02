@@ -1,4 +1,5 @@
 import { useBookingSetupStatus } from "@/hooks/useBookingSetup";
+import { OwnCastSuggestion } from "@/components/getRunning/quickStart/OwnCastSuggestion";
 import { FlowStep } from "@/components/bookings/setup/FlowStep";
 import { TimingStep } from "@/components/bookings/setup/TimingStep";
 import { PeoplePanelBody } from "@/components/getRunning/panels/PeoplePanelBody";
@@ -91,11 +92,13 @@ export function StepBodyV3({
       // Neither needs a heading from here: each half already labels itself ("Cities with
       // dates" / "Coverage by production").
       return (
-        <div className="space-y-5">
-          <LadderPanelBody coverage={coverage} orgId={orgId} onDone={onDone} showUnlocks={false} />
-          <div className="border-t border-border" />
-          <EligibilityPanelBody coverage={coverage} orgId={orgId} onDone={onDone} showCastList={false} />
-        </div>
+        <OwnCastSuggestion>
+          <div className="space-y-5">
+            <LadderPanelBody coverage={coverage} orgId={orgId} onDone={onDone} showUnlocks={false} />
+            <div className="border-t border-border" />
+            <EligibilityPanelBody coverage={coverage} orgId={orgId} onDone={onDone} showCastList={false} />
+          </div>
+        </OwnCastSuggestion>
       );
     case "flow":
       return <FlowStep orgId={orgId} onDone={onDone} />;

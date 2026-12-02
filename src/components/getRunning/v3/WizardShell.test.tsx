@@ -1,4 +1,5 @@
 import { it, expect, vi } from "vitest";
+import i18n from "@/i18n";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { WizardShell } from "./WizardShell";
@@ -243,4 +244,60 @@ it("never shows two primary actions at once when the open step changes", () => {
     </MemoryRouter>
   );
   expect(within(screen.getByTestId("wizard-footer")).getAllByRole("button", { name: /^continue$/i })).toHaveLength(1);
+});
+
+// The quick start reuses the shell with its own phase key and i18n namespace. The namespace
+// file ships later, so the test registers a minimal bundle for it.
+it("renders a quick start wizard from its own namespace with no phase number pill", () => {
+  i18n.addResourceBundle(
+    "en",
+    "quickStart",
+    {
+      wizard: {
+        stepOf: "Step {{step}} of {{total}}",
+        stepOfRich: "Step <0></0> of <1></1>",
+        collapse: "Collapse",
+        finishLater: "Finish later",
+        footerNote: "Note",
+        howThisWorks: "How this works",
+        stepsNav: "Steps",
+        helpCenter: "Help center",
+      },
+      phases: { quick_start: { name: "Quick start" } },
+      steps: {
+        casts: { title: "Casts title", hint: "Casts hint" },
+        people: { title: "People title", hint: "People hint" },
+      },
+      body: { casts: { heading: "Casts heading", sub: "Casts sub" }, people: { heading: "People heading", sub: "People sub" } },
+      guide: {
+        casts: { title: "Casts guide", body: "Casts guide body", points: ["Point one"], article: "Casts article" },
+        people: { title: "People guide", body: "People guide body", points: ["Point two"], article: "People article" },
+      },
+    },
+    true,
+    true,
+  );
+  const qsSteps = [
+    { key: "casts", done: false },
+    { key: "people", done: false },
+  ];
+  render(
+    <MemoryRouter>
+      <WizardShell
+        phaseKey="quick_start"
+        i18nNs="quickStart"
+        steps={qsSteps}
+        activeKey="casts"
+        onSelectStep={vi.fn()}
+        onCollapse={vi.fn()}
+      >
+        <div>BODY</div>
+      </WizardShell>
+    </MemoryRouter>,
+  );
+  expect(screen.getByRole("heading", { name: "Casts heading" })).toBeInTheDocument();
+  expect(screen.getByText("Quick start")).toBeInTheDocument();
+  expect(screen.getByLabelText(/step 1 of 2/i)).toBeInTheDocument();
+  // No phase number pill: the only round pill in the header is the numbered one.
+  expect(document.querySelector(".rounded-full.bg-primary")).toBeNull();
 });

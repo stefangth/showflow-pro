@@ -27,6 +27,7 @@ import type enOnboarding from './locales/en/onboarding.json';
 import type enFlowCopy from './locales/en/flowCopy.json';
 import type enBookingCopy from './locales/en/bookingCopy.json';
 import type enGetRunning from './locales/en/getRunning.json';
+import type enQuickStart from './locales/en/quickStart.json';
 import type enToday from './locales/en/today.json';
 import type enDemo from './locales/en/demo.json';
 
@@ -64,6 +65,7 @@ declare module 'react-i18next' {
       flowCopy: typeof enFlowCopy;
       bookingCopy: typeof enBookingCopy;
       getRunning: typeof enGetRunning;
+      quickStart: typeof enQuickStart;
       today: typeof enToday;
       demo: typeof enDemo;
     };

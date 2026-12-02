@@ -54,13 +54,17 @@ interface EditDate {
 }
 
 export function ShowDateFormDialog({
-  open, onOpenChange, mode, showDate, defaultShowId,
+  open, onOpenChange, mode, showDate, defaultShowId, allowOpenOffers = true,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   mode: "create" | "edit";
   showDate?: EditDate | null;
   defaultShowId?: string | null;
+  /** False hides the "start asking now" box and never opens tier 1 on save, in either mode.
+   *  The quick start passes it: there the first ask is only ever sent from its own last
+   *  step, after a dry run, never as a side effect of adding the date. */
+  allowOpenOffers?: boolean;
 }) {
   const { t } = useTranslation("showsDetail");
   const { t: tAction } = useTranslation("bookingCopy");
@@ -162,7 +166,7 @@ export function ShowDateFormDialog({
         // A saved edit can newly satisfy the auto-open conditions (e.g. sessions just
         // filled in). Wrapped in its own try/catch so a failed auto-open never breaks
         // the save the user already succeeded at.
-        if (flow) {
+        if (flow && allowOpenOffers) {
           try {
             const hasSession = Boolean(v.session1 || v.session2 || v.session3);
             const openedTiers = await fetchOpenedTiers(supabase, showDate.id);
@@ -185,7 +189,7 @@ export function ShowDateFormDialog({
           session1: orNull(v.session1), session2: orNull(v.session2), session3: orNull(v.session3),
           venue: orNull(v.venue), cityId: orNull(v.cityId), notes: orNull(v.notes),
         });
-        if (openOffers && slotsConfigured) {
+        if (allowOpenOffers && openOffers && slotsConfigured) {
           try {
             const res = await openOfferTier(supabase, { showDateId: id, tier: 1 });
             // Same convention as the edit-path auto-open: bust the bookings prefix
@@ -345,7 +349,7 @@ export function ShowDateFormDialog({
             <Textarea id="notes" {...form.register("notes")} />
           </div>
 
-          {mode === "create" && !(flow && !flow.artist_acceptance) && (
+          {mode === "create" && allowOpenOffers && !(flow && !flow.artist_acceptance) && (
             <div className="space-y-1.5">
               <div className="flex items-center gap-2 text-sm">
                 <Checkbox id="open-offers" checked={openOffers} disabled={!slotsConfigured} onCheckedChange={(c) => { offersTouched.current = true; setOpenOffers(!!c); }} />

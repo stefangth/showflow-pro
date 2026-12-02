@@ -16,6 +16,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import type { LadderCoverageInputs } from "@/lib/bookings/setupStatus";
 import { UnlocksNote } from "./UnlocksNote";
 import { CastRosterList } from "./CastRosterList";
+import { AutomaticCastPill } from "@/components/getRunning/quickStart/AutomaticCastPill";
+import { useCastDisplayName } from "@/components/getRunning/quickStart/useCastDisplayName";
+import { useCastAutoFlags } from "@/hooks/useQuickStart";
 
 interface CastOption {
   id: string;
@@ -81,10 +84,16 @@ export function LadderPanelBody({
   const castCounts = useMemo(() => castCountsQ.data ?? {}, [castCountsQ.data]);
 
   const cityNameById = useMemo(() => new Map(cities.map((c) => [c.id, c.name])), [cities]);
-  const castNameById = useMemo(() => new Map(casts.map((c) => [c.id, c.name])), [casts]);
+  const castDisplayName = useCastDisplayName();
+  const { data: autoFlags } = useCastAutoFlags();
+  const autoSyncCastIds = useMemo(
+    () => new Set((autoFlags ?? []).filter((f) => f.auto_kind === "everyone" && f.auto_sync).map((f) => f.id)),
+    [autoFlags],
+  );
+  const castNameById = useMemo(() => new Map(casts.map((c) => [c.id, castDisplayName(c)])), [casts, castDisplayName]);
   const castOptions: CastOption[] = useMemo(
-    () => casts.map((c) => ({ id: c.id, name: c.name, memberCount: castCounts[c.id] ?? 0 })),
-    [casts, castCounts],
+    () => casts.map((c) => ({ id: c.id, name: castDisplayName(c), memberCount: castCounts[c.id] ?? 0 })),
+    [casts, castCounts, castDisplayName],
   );
 
   const futurePairs = useMemo(() => coverage?.futurePairs ?? [], [coverage]);
@@ -283,6 +292,7 @@ export function LadderPanelBody({
                 {tier1 ? (
                   <>
                     <Badge variant={tier1Unstaffed ? "risk" : "accent"}>{castNameById.get(tier1.castId) ?? ""}</Badge>
+                    <AutomaticCastPill autoSync={autoSyncCastIds.has(tier1.castId)} />
                     <CastPicker
                       label={t("panel.body.ladder.addTierN", { n: maxPriority + 1 })}
                       options={castOptions}

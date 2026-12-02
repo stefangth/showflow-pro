@@ -52,3 +52,49 @@ export const REALTIME_INVALIDATIONS: Array<{ table: string; keys: unknown[][] }>
   // which fetchTierLadderCounts reads — same rationale as show_date_required_skills above.
   { table: 'show_date_skill_drops',      keys: [['eligibility'], ['tier-ladder']] },
 ];
+
+/**
+ * Collapses bursts of realtime events into one invalidation per query key.
+ *
+ * Every invalidation cancels the matching in-flight refetch and starts a new one. A demo
+ * reset or a bulk import emits hundreds of row events over a few seconds, so invalidating
+ * per event can keep a heavy query (the Today board) restarting until the burst ends,
+ * showing the old data the whole time. Batching flushes once the stream has been quiet for
+ * `quietMs`, and at least every `maxWaitMs` while it keeps going, so each refetch gets
+ * time to finish and the screen still updates during a long stream.
+ */
+export function createInvalidationBatcher(
+  invalidate: (key: unknown[]) => void,
+  { quietMs = 250, maxWaitMs = 2000 }: { quietMs?: number; maxWaitMs?: number } = {},
+) {
+  const pending = new Map<string, unknown[]>();
+  let quietTimer: ReturnType<typeof setTimeout> | null = null;
+  let maxTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const clear = () => {
+    if (quietTimer) clearTimeout(quietTimer);
+    if (maxTimer) clearTimeout(maxTimer);
+    quietTimer = null;
+    maxTimer = null;
+  };
+
+  const flush = () => {
+    clear();
+    const keys = Array.from(pending.values());
+    pending.clear();
+    keys.forEach(invalidate);
+  };
+
+  return {
+    push(keys: unknown[][]) {
+      keys.forEach((k) => pending.set(JSON.stringify(k), k));
+      if (quietTimer) clearTimeout(quietTimer);
+      quietTimer = setTimeout(flush, quietMs);
+      if (!maxTimer) maxTimer = setTimeout(flush, maxWaitMs);
+    },
+    dispose() {
+      clear();
+      pending.clear();
+    },
+  };
+}

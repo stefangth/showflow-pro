@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import i18n from "@/i18n";
-import { parseDateOnly, formatDateDMY, formatTimestampDMY, formatTimestampLocal, formatDateWithWeekday, toDateKey, isPastDate, PAST_DATE_TINT, pastRowClassName, weekdayShort, weekdayShortLabels, weekdayNarrow, formatDayMonthShortYear, formatMonthYear, formatDayMonthYear, formatFullWeekdayDate, berlinDateKey } from "./dates";
+import { parseDateOnly, formatDateDMY, formatTimestampDMY, formatTimestampLocal, formatDateWithWeekday, toDateKey, isPastDate, PAST_DATE_TINT, pastRowClassName, weekdayShort, weekdayShortLabels, weekdayNarrow, formatDayMonthShortYear, formatMonthYear, formatDayMonthYear, formatFullWeekdayDate, berlinDateKey, formatClockTime } from "./dates";
 
 describe("parseDateOnly", () => {
   it("parses a YYYY-MM-DD string at local midnight (no UTC drift)", () => {
@@ -186,5 +186,15 @@ describe("berlinDateKey", () => {
     // runtimes agree on "today" for the booking engine's Berlin-anchored reads.
     expect(berlinDateKey(new Date("2026-01-15T05:00:00.000Z"))).toBe("2026-01-15");
     expect(berlinDateKey(new Date("2026-01-14T22:30:00.000Z"))).toBe("2026-01-14");
+  });
+});
+
+describe("formatClockTime", () => {
+  it("drops the seconds Postgres adds to a time column", () => {
+    expect(formatClockTime("19:30:00")).toBe("19:30");
+  });
+
+  it("leaves an HH:MM value as it is", () => {
+    expect(formatClockTime("09:05")).toBe("09:05");
   });
 });

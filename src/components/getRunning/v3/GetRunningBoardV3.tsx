@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useOrgAdminNames } from "@/hooks/useOrgAdminNames";
 import { useGetRunningV3 } from "@/hooks/useGetRunningV3";
+import { useQuickStart } from "@/hooks/useQuickStart";
+import { QuickStartCard } from "@/components/getRunning/quickStart/QuickStartCard";
 import { HeroCard } from "@/components/getRunning/v3/board/HeroCard";
 import { StillShutCard } from "@/components/getRunning/v3/board/StillShutCard";
 import { PhaseIconRail } from "@/components/getRunning/v3/board/PhaseIconRail";
@@ -184,10 +186,15 @@ function firstStepForPhase(steps: GetRunningStep[]): GetRunningStepKey {
  */
 export function GetRunningBoardV3({ context }: { context: "page" | "settings" }): JSX.Element {
   const { t } = useTranslation("getRunningV3");
+  const { t: tQuick } = useTranslation("quickStart");
   const { currentOrg, hasRole } = useAuth();
   const orgId = currentOrg?.id ?? null;
   const role: "admin" | "producer" = hasRole("admin") ? "admin" : "producer";
   const { model, isLoading } = useGetRunningV3();
+  // The quick start card sits above the board on the standalone page only; while it shows,
+  // the board below it is "everything else".
+  const quickStart = useQuickStart();
+  const showQuickStart = context === "page" && quickStart.visible;
 
   // Only a producer viewer ever names an admin ("waits on {admin}" below) — skipped
   // entirely for an admin viewer, same gating shape as v1's GetRunningPage.
@@ -347,6 +354,8 @@ export function GetRunningBoardV3({ context }: { context: "page" | "settings" })
   if (model.complete && context === "page") {
     return (
       <div data-testid="get-running-board-v3" className="flex flex-col gap-5 p-6">
+        {/* A finished board does not mean an ask went out; the card still leads. */}
+        {showQuickStart && <QuickStartCard />}
         <RetiredBoardV3 model={model} orgId={orgId} context={context} />
       </div>
     );
@@ -423,9 +432,13 @@ export function GetRunningBoardV3({ context }: { context: "page" | "settings" })
       data-testid="get-running-board-v3"
       className={context === "page" ? "flex flex-col gap-5 p-6" : "flex flex-col gap-5"}
     >
+      {showQuickStart && <QuickStartCard />}
+
       <div>
         <Eyebrow tone="accent">{t("header.eyebrow", { org: currentOrg?.name ?? "" })}</Eyebrow>
-        <h1 className="mt-2 text-display-sm font-semibold tracking-[-0.4px] text-foreground">{t("header.title")}</h1>
+        <h1 className="mt-2 text-display-sm font-semibold tracking-[-0.4px] text-foreground">
+          {showQuickStart ? tQuick("board.everythingElse") : t("header.title")}
+        </h1>
         <div className="mt-3 flex items-center gap-3">
           <div className="flex flex-1 gap-[3px]">
             {Array.from({ length: model.totalCount }, (_, i) => i < model.doneCount).map((filled, i) => (
@@ -451,7 +464,7 @@ export function GetRunningBoardV3({ context }: { context: "page" | "settings" })
       ) : (
         <>
           <HeroCard model={model} onOpenNext={handleOpenStep} onSeeAll={handleSeeAll} />
-          <StillShutCard model={model} />
+          <StillShutCard model={model} hideFirstAsk={showQuickStart} />
         </>
       )}
 

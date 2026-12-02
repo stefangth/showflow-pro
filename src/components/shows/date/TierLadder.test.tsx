@@ -50,6 +50,7 @@ function renderLadder(overrides: Partial<TierLadderProps> = {}) {
       onCloseTier={onCloseTier}
       {...overrides}
     />,
+    { authOverrides: {} },
   );
   return { ...utils, onCloseTier };
 }

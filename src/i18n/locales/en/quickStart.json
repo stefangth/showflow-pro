@@ -1,0 +1,250 @@
+{
+  "card": {
+    "eyebrow": "Quick start",
+    "title_one": "Send your first ask in <0>{{count}}</0> step",
+    "title_other": "Send your first ask in <0>{{count}}</0> steps",
+    "line": "About 5 minutes. Everything else can wait until your first {{showDate}} is asked.",
+    "continue": "Continue: {{step}}",
+    "stepsLabel": "Quick start steps",
+    "state": {
+      "done": "done",
+      "current": "next",
+      "todo": "to do"
+    }
+  },
+  "sent": {
+    "title": "First ask sent. See answers on Today.",
+    "link": "Open Today",
+    "close": "Close the quick start"
+  },
+  "board": {
+    "everythingElse": "Everything else"
+  },
+  "everyone": {
+    "name": "Everyone",
+    "noteTitle": "Everyone you add joins the {{cast}} \"{{teamName}}\"",
+    "note": "It is ranked first in every city, so each {{showDate}} is offered to all your {{artists}} at once. New {{artists}} join it automatically, also later.",
+    "nudge": "Want some {{showDates}} to go to certain people first? Create a {{cast}}, for example for one {{production}} or a {{skill}}, and rank it above \"{{teamName}}\". \"{{teamName}}\" then stays as the fallback and keeps collecting new {{artists}}.",
+    "link": "Set up {{casts}}",
+    "pill": "Automatic",
+    "tooltip": "New {{artists}} join automatically, and new cities rank it first. Your own rankings are never changed.",
+    "stopMenu": "Stop adding new people automatically",
+    "stopTitle": "Stop adding new people to \"{{teamName}}\"?",
+    "stopBody": "New {{artists}} will no longer join it, and new cities will no longer rank it first. People already in it and your rankings stay as they are. You can still add people by hand.",
+    "stopConfirm": "Stop adding automatically",
+    "stopCancel": "Keep it automatic",
+    "stopDone": "\"{{teamName}}\" is now managed by hand.",
+    "stopFailed": "Could not switch it to manual. Try again.",
+    "menuLabel": "Options for {{name}}",
+    "suggestTitle": "Set up your own {{casts}}",
+    "suggestBody": "Right now every {{showDate}} goes to everyone in \"{{teamName}}\". Create {{casts}} for certain people and rank them above it, so they are asked first. This is a suggestion, you can ask everyone as it is.",
+    "suggestLink": "Set up {{casts}}",
+    "suggestShowRanking": "Review the ranking"
+  },
+  "firstDate": {
+    "needs": "A {{showDate}} needs a time and a city before anyone can be asked.",
+    "add": "Add a {{showDate}}"
+  },
+  "mainCast": {
+    "defaultName": "Main {{cast}}",
+    "nameLabel": "Name",
+    "membersLabel": "Members",
+    "empty": "No active {{artists}} yet. Add them in the step before.",
+    "note": "Your main {{cast}} is asked first in every city. When a {{showDate}} opens, its parts are offered to these {{artists}} first. If they do not fill it, you can ask the next {{cast}}.",
+    "nudge": "Have a second {{cast}} or a different {{cast}} per city? Add it and rank it per city.",
+    "link": "Set up {{casts}}",
+    "alreadySet": "Already set: {{castName}}",
+    "unstaffed": "{{castName}} is asked first in {{city}} but has nobody active yet.",
+    "unstaffedHint": "Add active {{artists}} to it, or change who is asked first in {{city}}.",
+    "unstaffedLink": "Open the ranking",
+    "continue": "Continue",
+    "saving": "Saving",
+    "saved": "{{castName}} is ready.",
+    "saveFailed": "The {{cast}} could not be saved."
+  },
+  "send": {
+    "noDate": "Add a {{showDate}} with a time and a city first.",
+    "facts": {
+      "production": "{{Production}}",
+      "date": "{{ShowDate}}",
+      "time": "Time",
+      "city": "City",
+      "needed": "{{Artists}} needed",
+      "asked": "Asked first",
+      "activeMembers_one": "active {{artist}}",
+      "activeMembers_other": "active {{artists}}",
+      "nobodyRanked": "Nobody is ranked first in {{city}}"
+    },
+    "next": {
+      "title": "What happens next",
+      "held": "{{Artists}} who say yes are held, not booked. You confirm them.",
+      "instant": "A yes books that {{artist}} straight away."
+    },
+    "checking": "Checking who can be asked",
+    "blocked": {
+      "title": "Nobody can be asked yet"
+    },
+    "excluded": {
+      "blocked": "blocked on this {{showDate}}",
+      "missingSkills": "missing a required {{skill}}",
+      "notEligible": "not in the {{cast}} asked first",
+      "inactive": "not active",
+      "alreadyBooked": "already asked or booked"
+    },
+    "dryRunFailed": "Could not check who can be asked. Try again.",
+    "send": "Send the ask",
+    "sending": "Sending",
+    "notYet": "Not yet",
+    "sentToast_one": "Asked {{count}} {{artist}}.",
+    "sentToast_other": "Asked {{count}} {{artists}}.",
+    "failed": "The ask could not be sent.",
+    "reason": {
+      "flowOff": "Your booking flow is off, so no asks go out. Turn it on to send your first ask.",
+      "directBooking": "Your booking flow books {{artists}} directly, so there is no ask to send.",
+      "noTime": "This {{showDate}} has no time yet. Add one first.",
+      "noCity": "This {{showDate}} has no city yet. Add one first.",
+      "noParts": "This {{production}} does not say yet how many {{artists}} it needs.",
+      "nobodyRanked": "No {{cast}} is ranked first in this city.",
+      "emptyCast": "The {{cast}} ranked first has no members yet.",
+      "noActive": "Nobody in the {{cast}} ranked first is active.",
+      "allExcluded": "Everyone in the {{cast}} ranked first is already asked, blocked, or does not qualify."
+    },
+    "fix": {
+      "ranking": "Fix the ranking",
+      "skills": "Check {{skills}}",
+      "available": "See who is available",
+      "flow": "Open the booking flow"
+    }
+  },
+  "wizard": {
+    "collapse": "Close",
+    "stepOf": "Step {{step}} of {{total}}",
+    "stepOfRich": "Step <0>{{step}}</0> of <1>{{total}}</1>",
+    "finishLater": "Finish later",
+    "footerNote": "Changes here are saved as you go.",
+    "howThisWorks": "How this works",
+    "stepsNav": "Quick start steps",
+    "helpCenter": "Help center",
+    "continue": "Continue",
+    "stepsDropped_one": "{{count}} step no longer applies",
+    "stepsDropped_other": "{{count}} steps no longer apply"
+  },
+  "phases": {
+    "quick_start": {
+      "name": "Quick start"
+    }
+  },
+  "steps": {
+    "first_catalog": {
+      "title": "First {{production}}",
+      "hint": "What you book {{artists}} for"
+    },
+    "first_date": {
+      "title": "First {{showDate}}",
+      "hint": "With a time and a city"
+    },
+    "parts": {
+      "title": "$t(quickStart:steps.parts.title_{{kind}})",
+      "title_production": "Parts per {{show}}",
+      "title_staffing": "{{Artists}} per {{showDate}}",
+      "hint": "How many {{artists}} it needs"
+    },
+    "people": {
+      "title": "Add {{artists}}",
+      "hint": "Who can be asked"
+    },
+    "main_cast": {
+      "title": "Main {{cast}}",
+      "hint": "Asked first in every city"
+    },
+    "send": {
+      "title": "Send first ask",
+      "hint": "Check and send"
+    }
+  },
+  "body": {
+    "first_catalog": {
+      "heading": "What do you book {{artists}} for?",
+      "sub": "Add your first {{production}}. You can add the rest later."
+    },
+    "first_date": {
+      "heading": "When is your first {{showDate}}?",
+      "sub": "Pick a {{production}}, a day, a time and a city."
+    },
+    "parts": {
+      "heading": "How many {{artists}} does it need?",
+      "sub": "Set the main count for each {{production}}. {{Understudies}} can wait."
+    },
+    "people": {
+      "heading": "Who can work your {{showDates}}?",
+      "sub": "Add a few now. You can import the rest later."
+    },
+    "main_cast": {
+      "heading": "Who is in your main {{cast}}?",
+      "sub": "Name it and tick its members."
+    },
+    "send": {
+      "heading": "Ready to send your first ask",
+      "sub": "Check who will be asked, then send."
+    }
+  },
+  "guide": {
+    "first_catalog": {
+      "title": "Start with one",
+      "body": "A {{production}} is what you book {{artists}} for. One is enough to send your first ask.",
+      "points": [
+        "You can edit its details any time.",
+        "The full board below helps you add the rest."
+      ]
+    },
+    "first_date": {
+      "title": "Time and city matter",
+      "body": "Asks go to the {{cast}} ranked first in the city of the {{showDate}}, so a {{showDate}} without a city cannot be asked.",
+      "points": [
+        "{{ShowDates}} in the past never count.",
+        "You can add a new city right here."
+      ]
+    },
+    "parts": {
+      "title": "The count decides when it is full",
+      "body": "The main count says how many {{artists}} a {{showDate}} needs. Once that many are confirmed, it is full.",
+      "points": [
+        "Set it once per {{production}}.",
+        "{{Understudies}} are optional and can wait."
+      ]
+    },
+    "people": {
+      "title": "Asks go out {{cast}} by {{cast}}",
+      "body": "Each city ranks its {{casts}}. The {{cast}} ranked first is asked first.",
+      "points": [
+        "Add a few now. You can import the rest later."
+      ],
+      "points_staffing": [
+        "With only \"Everyone\", one ask reaches all your {{artists}}.",
+        "Your own {{casts}} ranked above it are asked first. \"Everyone\" stays the fallback.",
+        "It keeps adding new {{artists}} until you choose Stop adding new people automatically on it in Settings.",
+        "Rankings you set yourself are never changed for you."
+      ],
+      "points_production": [
+        "{{Artists}} you add are not put in a {{cast}} on their own.",
+        "Next you choose who is in your main {{cast}}."
+      ]
+    },
+    "main_cast": {
+      "title": "Asked first in every city",
+      "body": "{{Artists}} you add later are not added to a {{cast}} on their own. Choose them here or in Settings.",
+      "points": [
+        "It is ranked first only in cities that have no first {{cast}} yet.",
+        "Rankings you set yourself are never changed."
+      ]
+    },
+    "send": {
+      "title": "What sending does",
+      "body": "The {{cast}} ranked first in the city of the {{showDate}} is asked. Everything after that follows your booking flow.",
+      "points": [
+        "Nothing goes out until you press Send the ask.",
+        "You can follow every answer on Today."
+      ]
+    }
+  }
+}
