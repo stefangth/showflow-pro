@@ -4,7 +4,7 @@
 -- Spec: docs/superpowers/specs/2026-12-02-onboarding-funnel-by-workspace-type-design.md
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(20);
+SELECT plan(21);
 
 SET session_replication_role = replica;
 INSERT INTO auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at) VALUES
@@ -38,7 +38,8 @@ INSERT INTO public.org_invitations (org_id, email, role, token, status, expires_
   ('cccccccc-0000-4000-a000-000000000001','p1@full.test','producer','ob-t3','accepted','2027-01-01','2026-01-01','2026-01-03T00:00:00Z'),
   ('cccccccc-0000-4000-a000-000000000001','r1@full.test','artist','ob-t4','accepted','2027-01-01','2026-01-01','2026-01-06T00:00:00Z'),
   ('cccccccc-0000-4000-a000-000000000001','r2@full.test','artist','ob-t5','pending','2027-01-01','2026-01-01',NULL),
-  ('cccccccc-0000-4000-a000-000000000002','a1@bare.test','admin','ob-t6','pending','2027-01-01','2026-01-01',NULL);
+  ('cccccccc-0000-4000-a000-000000000002','a1@bare.test','admin','ob-t6','pending','2027-01-01','2026-01-01',NULL),
+  ('cccccccc-0000-4000-a000-000000000003','late@legacy.test','admin','ob-t7','pending','2027-01-01','2026-06-01',NULL);
 
 INSERT INTO public.shows (id, org_id, program, created_at) VALUES
   ('dddddddd-0000-4000-a000-000000000001','cccccccc-0000-4000-a000-000000000001','Show B','2026-01-04T00:00:00Z'),
@@ -106,6 +107,7 @@ SELECT is((SELECT org_kind FROM m WHERE name='ob-bare'), 'staffing', 'org_kind i
 
 -- ob-legacy: no admin invitation at all, so the admin membership is the only evidence.
 SELECT is((SELECT admin_in_at FROM m WHERE name='ob-legacy'), '2026-01-03T00:00:00Z'::timestamptz, 'legacy org falls back to the admin membership');
+SELECT ok((SELECT count(*) = 1 FROM public.org_invitations WHERE token = 'ob-t7'), 'legacy org has a later pending admin invite, which must not undo admin_in');
 
 -- ob-off: module flags.
 SELECT ok((SELECT NOT booking_flow_enabled AND NOT contracts_enabled FROM m WHERE name='ob-off'), 'disabled modules are reported');

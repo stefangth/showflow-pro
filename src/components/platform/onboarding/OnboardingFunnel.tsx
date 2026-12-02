@@ -23,10 +23,25 @@ function KindStrip({ funnel }: { funnel: KindFunnel }) {
       </div>
       <div className="mt-2 grid grid-cols-9 gap-1">
         {funnel.cells.map((c) => (
-          <div key={c.key} className="relative overflow-hidden rounded-chip border border-border px-1 py-1.5 text-center">
-            <span aria-hidden="true" className={cn("absolute inset-0 bg-accent-tint", shadeClass(c.share))} />
-            <span className="relative block"><Metric size="body" className="font-semibold">{c.reached}</Metric></span>
-            <span className="relative block text-muted-foreground"><Metric>{`${Math.round(c.share * 100)}%`}</Metric></span>
+          <div
+            key={c.key}
+            role="group"
+            aria-label={c.label}
+            className="relative overflow-hidden rounded-chip border border-border px-1 py-1.5 text-center"
+          >
+            {c.eligible === 0 ? (
+              // No org of this kind has the step's module on: not a drop-off, so no number.
+              <span className="block py-1 text-caption text-muted-foreground">Not in use</span>
+            ) : (
+              <>
+                <span aria-hidden="true" className={cn("absolute inset-0 bg-accent-tint", shadeClass(c.share))} />
+                <span className="relative block"><Metric size="body" className="font-semibold">{c.reached}</Metric></span>
+                <span className="relative block text-muted-foreground">
+                  {/* Name the denominator when it is not the whole kind (module off for some orgs). */}
+                  <Metric>{c.eligible === funnel.orgCount ? `${Math.round(c.share * 100)}%` : `${Math.round(c.share * 100)}% of ${c.eligible}`}</Metric>
+                </span>
+              </>
+            )}
           </div>
         ))}
       </div>

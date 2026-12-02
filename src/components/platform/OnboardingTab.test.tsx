@@ -63,6 +63,20 @@ describe("OnboardingTab", () => {
     expect(within(staff).getByText("First shift")).toBeInTheDocument();
   });
 
+  it("says when a step is not in use and names a smaller denominator", async () => {
+    const noContracts = { ...stuckStaffing, contracts_enabled: false };
+    const prodNoContracts = { ...stuckProduction, contracts_enabled: false };
+    seed([noContracts, prodNoContracts, finished]);
+    renderWithProviders(<OnboardingTab />);
+    const staff = await screen.findByRole("region", { name: "Staffing agency" });
+    const staffContract = within(staff).getByRole("group", { name: "First work order" });
+    expect(staffContract).toHaveTextContent("Not in use");
+    expect(staffContract).not.toHaveTextContent("%");
+    const prod = screen.getByRole("region", { name: "Live production" });
+    expect(within(prod).getByRole("group", { name: "First contract" })).toHaveTextContent("of 1");
+    expect(within(prod).getByRole("group", { name: "First date" })).not.toHaveTextContent("of");
+  });
+
   it("leaves out a kind with no orgs", async () => {
     seed([stuckProduction]);
     renderWithProviders(<OnboardingTab />);

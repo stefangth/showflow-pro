@@ -5,8 +5,10 @@
 --
 -- A milestone is the earliest row that proves it, never an absence of counter-evidence.
 -- org_memberships rows are written when an invite is SENT (PR #239), so membership dates are
--- not evidence that anyone signed in. The one exception: an org with no admin invitation at
--- all (bootstrap or legacy orgs) falls back to its earliest admin membership for admin_in_at.
+-- not evidence that anyone signed in. The one exception: an admin membership created before
+-- the org's first admin invitation (bootstrap or legacy admins) counts for admin_in_at.
+-- The service_role grant follows house rule only: auth.uid() is null for service_role, so the
+-- guard refuses it. Do not wire a cron to this function.
 
 create or replace function public.platform_onboarding_milestones()
 returns table (
@@ -38,11 +40,17 @@ begin
       public.is_feature_enabled(o.id, 'booking_flow'),
       public.is_feature_enabled(o.id, 'hire_orders'),
       o.created_at,
-      case
-        when exists (select 1 from public.org_invitations i where i.org_id = o.id and i.role = 'admin')
-          then (select min(i.accepted_at) from public.org_invitations i where i.org_id = o.id and i.role = 'admin')
-        else (select min(m.created_at) from public.org_memberships m where m.org_id = o.id and m.role = 'admin')
-      end,
+      -- Earliest accepted admin invite, or an admin membership that predates every admin
+      -- invitation (bootstrap/legacy admins). Memberships written at or after an invite was
+      -- sent are not evidence, and a later invite can never undo an earlier admin.
+      least(
+        (select min(i.accepted_at) from public.org_invitations i where i.org_id = o.id and i.role = 'admin'),
+        (select min(m.created_at) from public.org_memberships m
+          where m.org_id = o.id and m.role = 'admin'
+            and m.created_at < coalesce(
+              (select min(i.created_at) from public.org_invitations i where i.org_id = o.id and i.role = 'admin'),
+              'infinity'::timestamptz))
+      ),
       (select min(s.created_at)  from public.shows s       where s.org_id = o.id),
       (select min(sd.created_at) from public.show_dates sd where sd.org_id = o.id),
       (select min(a.created_at)  from public.artists a     where a.org_id = o.id),
