@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchOnboardingMilestones, fetchPlatformOrgStats, type OrgStat } from "@/data/platform";
 import { daysText, funnelByKind, orgProgress, sortProgress, stepLabel } from "@/lib/platform/onboardingFunnel";
@@ -35,7 +36,13 @@ export function OnboardingTab() {
     return <Alert variant="destructive"><AlertDescription>{(milestones.error as Error).message}</AlertDescription></Alert>;
   }
 
-  const open = (orgId: string) => setEditing(stats.data?.find((s) => s.org_id === orgId) ?? null);
+  const open = (orgId: string) => {
+    if (!stats.data) {
+      toast.error(stats.isError ? (stats.error as Error).message : "Org details are still loading. Try again in a moment.");
+      return;
+    }
+    setEditing(stats.data.find((s) => s.org_id === orgId) ?? null);
+  };
 
   return (
     <div className="space-y-4">
@@ -49,14 +56,18 @@ export function OnboardingTab() {
         </TableHeader>
         <TableBody>
           {progress.map((p) => (
-            <TableRow
-              key={p.row.org_id}
-              className="cursor-pointer"
-              tabIndex={0}
-              onClick={() => open(p.row.org_id)}
-              onKeyDown={(e) => { if (e.key === "Enter") open(p.row.org_id); }}
-            >
-              <TableCell className="font-medium">{p.row.name}</TableCell>
+            // The whole row opens the org on click; the org name is the keyboard path
+            // (a real button: one tab stop per row, Enter and Space work natively).
+            <TableRow key={p.row.org_id} className="cursor-pointer" onClick={() => open(p.row.org_id)}>
+              <TableCell>
+                <button
+                  type="button"
+                  className="rounded-chip text-left font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={(e) => { e.stopPropagation(); open(p.row.org_id); }}
+                >
+                  {p.row.name}
+                </button>
+              </TableCell>
               <TableCell className="text-muted-foreground">{ORG_KIND_LABELS[p.row.org_kind].en.title}</TableCell>
               <TableCell><OnboardingDots progress={p} /></TableCell>
               <TableCell>

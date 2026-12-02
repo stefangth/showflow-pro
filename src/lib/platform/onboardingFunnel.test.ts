@@ -1,7 +1,10 @@
 import { describe, it, expect } from "vitest";
+import { formatDateDMY } from "@/lib/dates";
 import {
   ONBOARDING_STEPS,
+  currentDotTone,
   daysText,
+  stepDateText,
   funnelByKind,
   orgProgress,
   sortProgress,
@@ -159,5 +162,33 @@ describe("funnelByKind", () => {
 describe("daysText", () => {
   it("says day for one and days otherwise", () => {
     expect([0, 1, 23].map(daysText)).toEqual(["0 days", "1 day", "23 days"]);
+  });
+});
+
+describe("Berlin calendar days", () => {
+  const morning = new Date("2026-12-02T09:00:00Z"); // 10:00 Berlin, Dec 2
+
+  it("counts a step at 23:30 Berlin yesterday as 1 day, not 0", () => {
+    const p = orgProgress(row({ reached: { org_created: "2026-12-01T22:30:00Z" } }), morning);
+    expect(p.daysStuck).toBe(1);
+  });
+
+  it("counts a step at 00:30 Berlin today as 0 days although it was yesterday in UTC", () => {
+    const p = orgProgress(row({ reached: { org_created: "2026-12-01T23:30:00Z" } }), morning);
+    expect(p.daysStuck).toBe(0);
+  });
+
+  it("dates a tooltip by the Berlin day", () => {
+    expect(stepDateText("2026-11-08T23:30:00Z")).toBe(formatDateDMY("2026-11-09"));
+    expect(stepDateText("2026-11-08T12:00:00Z")).toBe(formatDateDMY("2026-11-08"));
+  });
+});
+
+describe("currentDotTone", () => {
+  it("matches the For pill once it turns amber or red, and is amber before that", () => {
+    const at = (d: number) => orgProgress(row({ reached: { org_created: daysAgo(d) } }), NOW);
+    expect(currentDotTone(at(1))).toBe("waiting");
+    expect(currentDotTone(at(5))).toBe("waiting");
+    expect(currentDotTone(at(20))).toBe("risk");
   });
 });

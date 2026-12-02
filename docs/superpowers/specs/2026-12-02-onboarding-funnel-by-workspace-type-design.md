@@ -127,13 +127,19 @@ step 9.
 
 **Builder's calls, stated to the owner without objection (owner may still change):**
 
-- *Current step* = the lowest-numbered step not yet reached. "For" = whole days since the
-  latest timestamp among reached steps (or since `org_created` if only step 1 is reached).
+- *Current step* = the lowest-numbered step not yet reached. "For" = calendar days
+  (Europe/Berlin) since the latest timestamp among reached steps (or since `org_created` if
+  only step 1 is reached). Tooltip dates use the Berlin calendar day too.
 - "For" uses `StatusPill` tones from `TONES`: neutral under 3 days, amber (waiting) from 3,
-  red (risk) from 14.
+  red (risk) from 14. The current step's dot matches the pill once it is amber or red, and is
+  amber before that.
 - Sort: stuck orgs by "for" descending, then finished orgs ("All steps done") at the bottom.
 - In scope: `is_demo = false` and `status <> 'suspended'`.
 - Clicking a row opens the existing `EditOrgDialog` for that org (members, resend invites).
+  The org name is a button and the row's only tab stop; the dots are out of the tab order
+  (hover tooltips only) and never open the dialog. A click before org details load says so.
+- The funnel wraps into rows of three on narrow containers (container query), each caption
+  under its box.
 - English only, no new `PageMini` step, no help-center entry. The Platform console already has
   one page mini (`src/lib/minis/pages/platform.ts`, four steps); a new tab does not need its
   own, and there is no customer-facing angle. No changelog entry (super-admin surfaces never go in

@@ -4,6 +4,7 @@
 
 import { ORG_KINDS, VOCABULARY, type OrgKind, type VocabKey } from "@/lib/orgKind";
 import type { Tone } from "@/components/ui/tones";
+import { berlinDateKey, formatDateDMY } from "@/lib/dates";
 
 export type StepKey =
   | "org_created" | "admin_in" | "first_catalog" | "first_date" | "first_people"
@@ -63,7 +64,7 @@ export interface OrgProgress {
   steps: { key: StepKey; state: StepState; at: string | null }[];
   /** The lowest step in use that is not reached; null when finished. */
   current: StepKey | null;
-  /** Whole days since the latest reached step; null when finished. */
+  /** Calendar days (Europe/Berlin) since the latest reached step; null when finished. */
   daysStuck: number | null;
   tone: Tone;
   finished: boolean;
@@ -73,6 +74,21 @@ export interface OrgProgress {
 export const WAITING_DAYS = 3;
 export const RISK_DAYS = 14;
 const DAY_MS = 86_400_000;
+
+/** Days since the epoch of the Europe/Berlin calendar day `d` falls on. */
+function berlinDayNumber(d: Date): number {
+  return Date.parse(`${berlinDateKey(d)}T00:00:00Z`) / DAY_MS;
+}
+
+/** A step's date as the app shows dates (day/month/year), on the Europe/Berlin calendar. */
+export function stepDateText(iso: string): string {
+  return formatDateDMY(berlinDateKey(new Date(iso)));
+}
+
+/** The current step's dot matches the "For" pill once it is amber or red; amber before that. */
+export function currentDotTone(p: OrgProgress): Tone {
+  return p.tone === "neutral" ? "waiting" : p.tone;
+}
 
 function inUse(row: MilestoneRow, module: StepModule | undefined): boolean {
   if (module === "booking_flow") return row.booking_flow_enabled;
@@ -94,7 +110,7 @@ export function orgProgress(row: MilestoneRow, now: Date): OrgProgress {
 
   const latest = Math.max(...steps.filter((s) => s.state === "done").map((s) => Date.parse(s.at!)));
   const since = Number.isFinite(latest) ? latest : Date.parse(row.at.org_created ?? now.toISOString());
-  const daysStuck = Math.max(0, Math.floor((now.getTime() - since) / DAY_MS));
+  const daysStuck = Math.max(0, berlinDayNumber(now) - berlinDayNumber(new Date(since)));
   const tone: Tone = daysStuck >= RISK_DAYS ? "risk" : daysStuck >= WAITING_DAYS ? "waiting" : "neutral";
   return { row, steps, current, daysStuck, tone, finished: false };
 }

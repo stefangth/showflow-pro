@@ -3,8 +3,11 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import type { MilestoneRow, StepKey } from "@/lib/platform/onboardingFunnel";
 import { ONBOARDING_STEPS } from "@/lib/platform/onboardingFunnel";
+import { TONES } from "@/components/ui/tones";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+const toastError = vi.fn();
+vi.mock("sonner", () => ({ toast: { error: (...a: unknown[]) => toastError(...a), success: vi.fn() } }));
 vi.mock("./EditOrgDialog", () => ({
   EditOrgDialog: ({ org }: { org: { name: string } | null }) => (org ? <div role="dialog">{`editing ${org.name}`}</div> : null),
 }));
@@ -49,6 +52,7 @@ describe("OnboardingTab", () => {
     vi.setSystemTime(NOW);
     fetchOnboardingMilestonesSpy.mockReset();
     fetchPlatformOrgStatsSpy.mockReset();
+    toastError.mockReset();
   });
   afterEach(() => vi.useRealTimers());
 
@@ -105,11 +109,47 @@ describe("OnboardingTab", () => {
     expect(await screen.findByRole("tooltip")).toHaveTextContent("First people added · waiting 23 days");
   });
 
-  it("opens the org dialog when a row is clicked", async () => {
+  it("opens the org dialog from the org name button, which is the row's only tab stop", async () => {
     seed([stuckProduction]);
     renderWithProviders(<OnboardingTab />);
-    fireEvent.click(await screen.findByText("Theater am Fluss"));
+    const name = await screen.findByRole("button", { name: "Theater am Fluss" });
+    expect(name.tagName).toBe("BUTTON");
+    expect(screen.getAllByRole("row")[1]).not.toHaveAttribute("tabindex");
+    for (const dot of screen.getAllByRole("button", { name: /, / })) expect(dot).toHaveAttribute("tabindex", "-1");
+    fireEvent.click(name);
     expect(await screen.findByRole("dialog")).toHaveTextContent("editing Theater am Fluss");
+  });
+
+  it("still opens the dialog when the row itself is clicked", async () => {
+    seed([stuckProduction]);
+    renderWithProviders(<OnboardingTab />);
+    fireEvent.click((await screen.findAllByRole("cell"))[1]);
+    expect(await screen.findByRole("dialog")).toHaveTextContent("editing Theater am Fluss");
+  });
+
+  it("does not open the dialog from Enter or a click on a dot", async () => {
+    seed([stuckProduction]);
+    renderWithProviders(<OnboardingTab />);
+    const dot = await screen.findByRole("button", { name: /^Admin signed in, waiting/ });
+    fireEvent.keyDown(dot, { key: "Enter" });
+    fireEvent.click(dot);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("says so instead of doing nothing when org details are not loaded yet", async () => {
+    fetchOnboardingMilestonesSpy.mockResolvedValue([stuckProduction]);
+    fetchPlatformOrgStatsSpy.mockReturnValue(new Promise(() => {}));
+    renderWithProviders(<OnboardingTab />);
+    fireEvent.click(await screen.findByRole("button", { name: "Theater am Fluss" }));
+    expect(toastError).toHaveBeenCalledWith("Org details are still loading. Try again in a moment.");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("colours the current dot like the For pill once it is red", async () => {
+    seed([stuckStaffing]);
+    renderWithProviders(<OnboardingTab />);
+    const dot = await screen.findByRole("button", { name: "First people added, waiting 23 days" });
+    expect(dot.className).toContain(TONES.risk.dot);
   });
 
   it("shows the error message when the milestones cannot load", async () => {
