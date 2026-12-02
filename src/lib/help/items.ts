@@ -242,6 +242,30 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     },
   },
   {
+    id: 'A3.19', role: 'admin', stage: 3, status: 'new', surface: 'Get running board, Quick start', updated: '2026-12-02',
+    q: { en: 'How do I send my first ask as fast as possible?', de: 'Wie schicke ich meine erste Anfrage so schnell wie möglich?' },
+    a: {
+      en: 'Open Get running. A new workspace starts with the Quick start card on top: a short list of the few steps that must happen before the first ask can go out, about 5 minutes in all. Everything else on the board waits under Everything else until your first {{showDate}} has been asked. The last step names who will be asked and what happens next, and one button sends the ask. Once it is sent, answers appear on Today.',
+      de: 'Öffne Get running. Ein neuer Arbeitsbereich beginnt mit der Karte Schnellstart ganz oben: eine kurze Liste der wenigen Schritte, die nötig sind, bevor die erste Anfrage rausgehen kann, insgesamt etwa 5 Minuten. Alles andere auf dem Board wartet unter Alles andere, bis für dein erstes {{showDate}} gefragt wurde. Der letzte Schritt zeigt, wer gefragt wird und was danach passiert, und ein Button schickt die Anfrage ab. Danach erscheinen die Antworten auf Heute.',
+    },
+  },
+  {
+    id: 'A3.20', role: 'admin', stage: 3, status: 'new', surface: 'Get running board, Quick start · Settings, Casts and coverage', updated: '2026-12-02',
+    q: { en: 'What is the {{cast}} called Everyone, and how do I stop it filling itself?', de: 'Was ist die Gruppe Alle, und wie verhindere ich, dass sie sich selbst füllt?' },
+    a: {
+      en: 'In a staffing workspace, Showflow creates one {{cast}} called Everyone as soon as your first active {{artist}} is added, if you have no {{casts}} yet. Every active {{artist}} joins it, also later, and every city ranks it first, so each {{showDate}} is offered to all of them at once. It only ever adds: your own rankings and members are never changed or removed. To set up your own teams, create a {{cast}} in Settings under {{Casts}} and coverage and rank it above Everyone. Everyone then stays as the fallback. To stop the automation, open the menu on Everyone and choose Stop adding new people automatically. People already in it and your rankings stay, and you manage it by hand from then on. It also stops by itself if your workspace type changes away from staffing.',
+      de: 'In einem Arbeitsbereich für Personalvermittlung legt Showflow eine {{cast}} namens Alle an, sobald dein erster aktiver {{artist}} hinzugefügt wird, falls du noch keine {{casts}} hast. Jeder aktive {{artist}} kommt hinein, auch später, und jede Stadt reiht sie an erster Stelle, daher wird jedes {{showDate}} allen gleichzeitig angeboten. Sie fügt nur hinzu: Deine eigenen Reihungen und Mitglieder werden nie verändert oder entfernt. Für eigene Teams legst du in den Einstellungen unter {{Casts}} und Abdeckung eine {{cast}} an und reihst sie über Alle. Alle bleibt dann als Auffangnetz bestehen. Um die Automatik zu stoppen, öffne das Menü bei Alle und wähle Neue Leute nicht mehr automatisch hinzufügen. Wer schon drin ist und deine Reihungen bleiben, und du pflegst sie ab dann von Hand. Sie stoppt auch von selbst, wenn sich der Typ deines Arbeitsbereichs von Personalvermittlung weg ändert.',
+    },
+  },
+  {
+    id: 'A3.21', role: 'admin', stage: 3, status: 'new', surface: 'Get running board, Quick start · main cast step', updated: '2026-12-02',
+    q: { en: 'What is the main {{cast}} in the Quick start of a {{production}} workspace?', de: 'Was ist die Hauptgruppe im Schnellstart eines Arbeitsbereichs für Produktionen?' },
+    a: {
+      en: 'It is the {{cast}} that is asked first. In the Quick start you name it and pick which {{artists}} belong to it, and Showflow ranks it first in every city that does not have a first choice yet. Cities where you already ranked a {{cast}} stay exactly as they are. When a {{showDate}} opens, its parts are offered to your main {{cast}} first, and you can ask the next {{cast}} if it does not fill. You can add more {{casts}} and rank them per city any time in Settings under {{Casts}} and coverage.',
+      de: 'Es ist die {{cast}}, die zuerst gefragt wird. Im Schnellstart gibst du ihr einen Namen und wählst, welche {{artists}} dazugehören, und Showflow reiht sie in jeder Stadt an erste Stelle, die noch keine erste Wahl hat. Städte, in denen du schon eine {{cast}} gereiht hast, bleiben genau, wie sie sind. Wenn ein {{showDate}} sich öffnet, werden seine Positionen zuerst deiner Hauptgruppe angeboten, und du kannst die nächste {{cast}} fragen, falls es nicht voll wird. Weitere {{casts}} kannst du jederzeit in den Einstellungen unter {{Casts}} und Abdeckung anlegen und pro Stadt reihen.',
+    },
+  },
+  {
     id: 'A4.1', role: 'admin', stage: 4, status: 'new', surface: 'Notifications', updated: '2026-08-14',
     q: { en: 'Why does clicking a notification do nothing?', de: 'Warum passiert nichts, wenn ich auf eine Benachrichtigung klicke?' },
     a: {

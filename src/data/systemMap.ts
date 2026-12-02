@@ -839,6 +839,23 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
       Cite: "20260714103537_settings_audit_log.sql",
     },
   },
+  {
+    id: "d_everyone",
+    column: "db",
+    kind: "db",
+    label: "casts: Everyone team",
+    sub: "automatic, staffing orgs, add-only",
+    subsystems: ["booking"],
+    detail: {
+      Triggers:
+        "everyone_sync_artist (artists AFTER INSERT / UPDATE OF status): an active artist joins Everyone while auto_sync is on; the first active artist of a staffing org with no casts creates it via ensure_everyone_team · everyone_sync_city (cities AFTER INSERT): ranks Everyone priority 1 only where the city has no priority 1 · everyone_stop_on_kind_change (organizations AFTER UPDATE OF org_kind): staffing to anything else sets auto_sync=false",
+      Guard:
+        "ADD-ONLY: inserts cast_members and cast_city_priority with NOT EXISTS / ON CONFLICT DO NOTHING; never updates or deletes a ranking or member. The only UPDATE is auto_sync=false",
+      Rpcs: "set_everyone_manual (admin or casts manager) stops the sync · create_main_cast (production Quick start) is add-only on rankings too",
+      Backfill: "one-time in the migration: staffing orgs with active artists, no casts, no bookings and no booking_audit_log rows; orgs with booking history are skipped",
+      Cite: "20261202011748_everyone_team.sql · 20261202012411_create_main_cast.sql",
+    },
+  },
   // ---- effects (13)
   {
     id: "e_offerdig",
