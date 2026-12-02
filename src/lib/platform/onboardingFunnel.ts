@@ -99,6 +99,11 @@ export function orgProgress(row: MilestoneRow, now: Date): OrgProgress {
   return { row, steps, current, daysStuck, tone, finished: false };
 }
 
+/** "1 day", "23 days". */
+export function daysText(days: number): string {
+  return days === 1 ? "1 day" : `${days} days`;
+}
+
 /** Stuck orgs first (longest first, then by name), finished orgs last. */
 export function sortProgress(list: OrgProgress[]): OrgProgress[] {
   return [...list].sort((a, b) => {

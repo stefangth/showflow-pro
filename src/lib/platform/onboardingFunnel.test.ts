@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   ONBOARDING_STEPS,
+  daysText,
   funnelByKind,
   orgProgress,
   sortProgress,
@@ -152,5 +153,11 @@ describe("funnelByKind", () => {
 
   it("returns nothing for no rows", () => {
     expect(funnelByKind([])).toEqual([]);
+  });
+});
+
+describe("daysText", () => {
+  it("says day for one and days otherwise", () => {
+    expect([0, 1, 23].map(daysText)).toEqual(["0 days", "1 day", "23 days"]);
   });
 });
