@@ -3,7 +3,7 @@
 -- Spec: docs/superpowers/specs/2026-12-02-quick-start-per-workspace-type-design.md
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(26);
+SELECT plan(30);
 
 SET session_replication_role = replica;
 INSERT INTO auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at) VALUES
@@ -47,6 +47,19 @@ SELECT is((SELECT count(*)::int FROM public.cast_members m JOIN public.casts c O
 SELECT is((SELECT count(*)::int FROM public.cast_city_priority p JOIN public.casts c ON c.id=p.cast_id
   WHERE c.auto_kind='everyone' AND c.org_id='cccccccc-0000-4000-a000-0000000000a1' AND p.priority=1),
   2, 'Everyone is priority 1 in each existing city');
+
+-- Two first artists inserted at once both reach the insert; the loser must get the
+-- winner's id back instead of failing on casts_one_everyone_per_org.
+SELECT is(public.ensure_everyone_team('cccccccc-0000-4000-a000-0000000000a1'),
+  (SELECT id FROM public.casts WHERE org_id='cccccccc-0000-4000-a000-0000000000a1' AND auto_kind='everyone'),
+  'ensure_everyone_team returns the existing Everyone id without error');
+SELECT ok(pg_get_functiondef('public.ensure_everyone_team(uuid)'::regprocedure)
+  ~* 'insert into public\.casts[^;]*on conflict do nothing',
+  'the Everyone insert tolerates a concurrent insert of the same team');
+SELECT ok(NOT has_function_privilege('authenticated', 'public.ensure_everyone_team(uuid)', 'execute'),
+  'authenticated still cannot call ensure_everyone_team');
+SELECT ok(has_function_privilege('service_role', 'public.ensure_everyone_team(uuid)', 'execute'),
+  'service_role can still call ensure_everyone_team');
 
 INSERT INTO public.artists (id, org_id, name, status) VALUES
   ('ffffffff-0000-4000-a000-0000000000a2','cccccccc-0000-4000-a000-0000000000a1','Ben','active');
