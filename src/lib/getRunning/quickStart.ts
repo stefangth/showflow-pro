@@ -31,12 +31,12 @@ export interface QuickStartModel {
   firstAskSent: boolean;
 }
 
-/** Earliest upcoming, non-cancelled date that has a city or a session time. `today` is a Berlin date key. */
+/** Earliest upcoming, non-cancelled date that has both a city and a session time. `today` is a Berlin date key. */
 export function pickTargetDate(dates: QuickStartDate[], today: string): QuickStartDate | null {
   let best: QuickStartDate | null = null;
   for (const d of dates) {
     if (d.status === "cancelled" || d.date < today) continue;
-    if (d.cityId === null && !d.session1) continue;
+    if (d.cityId === null || !d.session1) continue;
     if (best === null || d.date < best.date) best = d;
   }
   return best;

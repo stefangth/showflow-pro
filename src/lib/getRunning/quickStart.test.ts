@@ -15,7 +15,7 @@ function d(over: Partial<QuickStartDate> = {}): QuickStartDate {
     showId: "s1",
     date: "2026-12-10",
     cityId: "c1",
-    session1: null,
+    session1: "19:30",
     status: "open",
     ...over,
   };
@@ -42,9 +42,17 @@ describe("pickTargetDate", () => {
     expect(pickTargetDate([d({ date: "2026-12-01" })], TODAY)).toBeNull();
     expect(pickTargetDate([d({ date: TODAY })], TODAY)?.id).toBe("d1");
   });
-  it("skips dates with no city and no session1", () => {
+  it("requires both a city and a session1 time", () => {
+    expect(pickTargetDate([d({ cityId: "c1", session1: null })], TODAY)).toBeNull();
+    expect(pickTargetDate([d({ cityId: null, session1: "19:30" })], TODAY)).toBeNull();
     expect(pickTargetDate([d({ cityId: null, session1: null })], TODAY)).toBeNull();
-    expect(pickTargetDate([d({ cityId: null, session1: "19:30" })], TODAY)?.id).toBe("d1");
+  });
+  it("skips an earlier incomplete date in favour of a later complete one", () => {
+    const r = pickTargetDate(
+      [d({ id: "early", date: "2026-12-03", session1: null }), d({ id: "late", date: "2026-12-09" })],
+      TODAY,
+    );
+    expect(r?.id).toBe("late");
   });
   it("picks the earliest remaining", () => {
     const r = pickTargetDate(
