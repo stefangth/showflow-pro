@@ -8,17 +8,36 @@ import { Metric } from "@/components/ui/metric";
 import { StatusPill } from "@/components/ui/status-pill";
 import { StatusDot } from "@/components/ui/status-dot";
 import { ROUTES } from "@/config/app.config";
-import type { GetRunningStep, GetRunningStepKey, GetRunningPhaseKey } from "@/lib/getRunning/steps";
+import type { GetRunningStepKey, GetRunningPhaseKey, StepBlock } from "@/lib/getRunning/steps";
 import { stepHelpLink } from "@/lib/getRunning/stepHelp";
 import { WizardFooterContext } from "./WizardFooterContext";
 
 const PHASE_ORDER: GetRunningPhaseKey[] = ["get_dates", "bookable", "paperwork"];
 
-export interface WizardShellProps {
-  phaseKey: GetRunningPhaseKey;
-  steps: GetRunningStep[]; // the phase's steps, for the left rail
-  activeKey: GetRunningStepKey; // which step body shows
-  onSelectStep: (key: GetRunningStepKey) => void;
+/** The slice of a step the shell reads. Both `GetRunningStep` and the quick start's steps
+ *  satisfy it. `adminOnly` and `actionableByViewer` are optional: absent means "no chip". */
+export interface WizardShellStep<K extends string> {
+  key: K;
+  done: boolean;
+  block?: StepBlock;
+  hidden?: boolean;
+  adminOnly?: boolean;
+  actionableByViewer?: boolean;
+}
+
+/** Translation function for a namespace chosen at runtime. The typed `t` only knows
+ *  literal keys of a literal namespace, so the one place keys are built from `i18nNs`
+ *  goes through this loose signature. */
+type LooseT = (key: string, options?: Record<string, unknown>) => string;
+
+export interface WizardShellProps<K extends string = GetRunningStepKey> {
+  /** `"quick_start"` is the quick start card: it renders no phase number pill. */
+  phaseKey: GetRunningPhaseKey | "quick_start";
+  /** i18n namespace for `wizard.*`, `phases.*`, `steps.*`, `body.*` and `guide.*`. */
+  i18nNs?: string;
+  steps: WizardShellStep<K>[]; // the phase's steps, for the left rail
+  activeKey: K; // which step body shows
+  onSelectStep: (key: K) => void;
   onCollapse: () => void; // header "Collapse"/close and footer "Finish later"
   /** Advance to the next outstanding step. Backs the shell's own generic Continue, which
    *  only renders for a step whose body supplies no primary action of its own. */
@@ -57,8 +76,9 @@ function StepDot({ done, current }: { done: boolean; current: boolean }): JSX.El
  * consume via `WizardFooterContext`, mirroring v1 `TaskPanel`'s now-retired footer-portal
  * pattern).
  */
-export function WizardShell({
+export function WizardShell<K extends string = GetRunningStepKey>({
   phaseKey,
+  i18nNs = "getRunningV3",
   steps: incomingSteps,
   activeKey,
   onSelectStep,
@@ -68,8 +88,9 @@ export function WizardShell({
   subKey,
   pointsKey,
   children,
-}: WizardShellProps): JSX.Element {
-  const { t } = useTranslation("getRunningV3");
+}: WizardShellProps<K>): JSX.Element {
+  // Deliberate cast: `i18nNs` is dynamic, so keys cannot be checked against one namespace.
+  const t = useTranslation(i18nNs).t as unknown as LooseT;
   const [footerSlotEl, setFooterSlotEl] = useState<HTMLDivElement | null>(null);
   // Whether the open step's body supplies its own primary action. Eight of the sixteen
   // bodies do (they gate Continue on their own validity); the other eight are components
@@ -86,10 +107,10 @@ export function WizardShell({
   const steps = useMemo(() => incomingSteps.filter((step) => !step.hidden), [incomingSteps]);
 
   const activeIndex = useMemo(() => steps.findIndex((step) => step.key === activeKey), [steps, activeKey]);
-  const activeStep: GetRunningStep | undefined = activeIndex >= 0 ? steps[activeIndex] : steps[0];
+  const activeStep: WizardShellStep<K> | undefined = activeIndex >= 0 ? steps[activeIndex] : steps[0];
   const stepNumber = activeIndex >= 0 ? activeIndex + 1 : 1;
   const totalSteps = steps.length;
-  const phaseOrder = PHASE_ORDER.indexOf(phaseKey) + 1;
+  const phaseOrder = phaseKey === "quick_start" ? 0 : PHASE_ORDER.indexOf(phaseKey) + 1;
   // The header counter renders a bare "N / M" (through <Metric>, numbers are always Metric
   // per the design system) with the localized sentence attached only via aria-label so
   // assistive tech still hears a real sentence rather than a slash-separated pair of digits.
@@ -129,17 +150,19 @@ export function WizardShell({
           accent-100 text in dark) rather than the fixed `bg-accent-50` scale stop, whose
           hex never flips and would leave light `text-foreground` unreadable in dark. */}
       <div className="flex flex-wrap items-center gap-3 border-b border-border bg-accent px-4 py-3">
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-          <Metric size="inline" className="text-primary-foreground">
-            {phaseOrder}
-          </Metric>
-        </span>
+        {phaseOrder > 0 && (
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <Metric size="inline" className="text-primary-foreground">
+              {phaseOrder}
+            </Metric>
+          </span>
+        )}
         <div className="text-title-sm font-semibold tracking-[-0.2px] text-accent-foreground">
           {t(`phases.${phaseKey}.name`)}
         </div>
         {blocksFirstAsk && <StatusPill tone="risk">{t("wizard.blocksFirstAsk")}</StatusPill>}
         {activeStep?.adminOnly && <StatusPill tone="neutral">{t("wizard.adminOnly")}</StatusPill>}
-        {activeStep && !activeStep.actionableByViewer && (
+        {activeStep && activeStep.actionableByViewer === false && (
           <StatusPill tone="waiting">{t("wizard.waitsOnAdmin")}</StatusPill>
         )}
         <div className="flex-1" />
@@ -240,7 +263,7 @@ export function WizardShell({
             </div>
             <p className="text-xs leading-[17px] text-muted-foreground">{t(`guide.${activeStep.key}.body`)}</p>
             <ul className="flex flex-col gap-1 pl-4 text-xs leading-[17px] text-muted-foreground">
-              {(t(pointsKey ?? `guide.${activeStep.key}.points`, { returnObjects: true }) as string[]).map((point) => (
+              {(t(pointsKey ?? `guide.${activeStep.key}.points`, { returnObjects: true }) as unknown as string[]).map((point) => (
                 <li key={point} className="list-disc">
                   {point}
                 </li>
@@ -250,12 +273,14 @@ export function WizardShell({
                 this step, not to the settings page where you would go to DO the thing.
                 It used to resolve through `stepFeatureLink`, which is why "Read more
                 about the Airtable connection" opened /dates. */}
-            <Link
-              to={stepHelpLink(activeStep.key)}
-              className="text-xs font-medium text-accent-600 underline-offset-2 hover:underline"
-            >
-              {t(`guide.${activeStep.key}.article`)}
-            </Link>
+            {phaseKey !== "quick_start" && (
+              <Link
+                to={stepHelpLink(activeStep.key as unknown as GetRunningStepKey)}
+                className="text-xs font-medium text-accent-600 underline-offset-2 hover:underline"
+              >
+                {t(`guide.${activeStep.key}.article`)}
+              </Link>
+            )}
             <Link to={ROUTES.HELP} className="text-xs font-medium text-accent-600 underline-offset-2 hover:underline">
               {t("wizard.helpCenter")}
             </Link>
@@ -274,7 +299,8 @@ export function WizardShell({
             rule, exactly like the header counter. */}
         <span className="text-xs text-muted-foreground">
           <Trans
-            t={t}
+            t={t as never}
+            ns={i18nNs}
             i18nKey="wizard.stepOfRich"
             values={{ step: stepNumber, total: totalSteps }}
             components={[
