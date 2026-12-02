@@ -34,8 +34,18 @@ vi.mock("@/components/setup/useRailDismissed", () => ({
 // same way the step-body suites in this folder spy it rather than rendering a Toaster.
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }));
 
+// The quick start card has its own suite (quickStart/QuickStartCard.test.tsx). Here only its
+// placement matters, so the card is a stub and the hook defaults to "not visible".
+vi.mock("@/hooks/useQuickStart", () => ({
+  useQuickStart: vi.fn(() => ({ model: null, visible: false, isLoading: false, dismiss: vi.fn() })),
+}));
+vi.mock("@/components/getRunning/quickStart/QuickStartCard", () => ({
+  QuickStartCard: () => <div data-testid="quick-start-card" />,
+}));
+
 import { toast } from "sonner";
 import { useGetRunningV3 } from "@/hooks/useGetRunningV3";
+import { useQuickStart } from "@/hooks/useQuickStart";
 import { GetRunningBoardV3 } from "./GetRunningBoardV3";
 
 const TEST_ORG = { id: "org-1", name: "Nordstadt Produktionen", slug: "nordstadt", status: "active", is_demo: false, org_kind: "production" as const, org_kind_set_at: null };
@@ -510,5 +520,36 @@ describe("a finished board", () => {
     renderBoardAt("settings", "/settings?tab=get-running");
 
     expect(screen.queryByText(/is shut until this is done/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("the quick start card", () => {
+  function quickStartVisible(visible: boolean) {
+    vi.mocked(useQuickStart).mockReturnValue({ model: null, visible, isLoading: false, dismiss: vi.fn() });
+  }
+
+  it("sits above the board on the page and renames the board heading", () => {
+    quickStartVisible(true);
+    mockModel(composeGetRunningV3({ ...base, feeDone: false }));
+    renderBoard();
+    const card = screen.getByTestId("quick-start-card");
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading).toHaveTextContent("Everything else");
+    expect(card.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("keeps the usual heading when the card is not visible", () => {
+    quickStartVisible(false);
+    mockModel(composeGetRunningV3({ ...base, feeDone: false }));
+    renderBoard();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Get running");
+  });
+
+  it("is not rendered inside the Settings mirror", () => {
+    quickStartVisible(true);
+    mockModel(composeGetRunningV3({ ...base, feeDone: false }));
+    renderBoardAt("settings", "/settings?tab=get-running");
+    expect(screen.queryByTestId("quick-start-card")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Get running");
   });
 });
