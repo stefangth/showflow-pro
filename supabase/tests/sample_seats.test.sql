@@ -10,7 +10,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(23);
+select plan(24);
 
 set session_replication_role = replica;
 insert into auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -119,13 +119,17 @@ values ('5a3e0000-0000-0000-0000-0000000000d3', '5a3e0000-0000-0000-0001-0000000
 select set_config('showflow.sample_write', 'off', true);
 select is(public.cleanup_sample_seats(), 1, 'cleanup_sample_seats removes the expired seat and returns 1');
 
--- super-admin
+-- super-admin (not a member of d1: opening "from" d1 must not stamp d1's funnel)
+update public.organizations set sample_opened_at = null where id = '5a3e0000-0000-0000-0000-0000000000d1';
 select set_config('request.jwt.claims', '{"sub":"5a3e0000-0000-0000-0001-000000000003","role":"authenticated"}', true);
 set local role authenticated;
 select lives_ok($$ select public.open_sample('5a3e0000-0000-0000-0000-0000000000d1', 'en') $$,
   'a super-admin can open a sample');
 select lives_ok($$ select public.leave_sample() $$, 'a super-admin can leave a sample');
 reset role;
+select is(
+  (select sample_opened_at from public.organizations where id = '5a3e0000-0000-0000-0000-0000000000d1'),
+  null, 'a super-admin opening from a foreign org does not stamp it');
 select ok(public.is_super_admin('5a3e0000-0000-0000-0001-000000000003'), 'super-admin keeps is_super_admin');
 
 select * from finish();

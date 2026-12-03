@@ -67,6 +67,8 @@ declare
   v_story_date uuid;
   v_topup int;
   v_aid int;
+  v_elig int[];
+  v_crew int[] := array[]::int[];
   s jsonb;
   i int;
   j int;
@@ -147,6 +149,19 @@ begin
   perform set_config('showflow.demo_seeding', 'on', true);
 
   for i in 1..4 loop
+    -- Who may work this client: artists (never Mila, index 1) holding at least one skill a
+    -- slot of the show requires. Every booking below is drawn from this list, so no shift
+    -- is staffed by someone without its skill.
+    select array_agg(x.idx order by x.idx) into v_elig
+      from generate_subscripts(v_artist_ids, 1) as x(idx)
+     where x.idx <> 1
+       and exists (
+         select 1
+           from public.artist_skills ask
+           join public.show_slot_required_skills r on r.skill_id = ask.skill_id
+           join public.show_slots sl on sl.id = r.slot_id
+          where sl.show_id = v_show_ids[i] and ask.artist_id = v_artist_ids[x.idx]);
+
     for j in 0..5 loop
       v_k := v_k + 1;
       insert into public.show_dates (org_id, show_id, date, city_id, venue, status, session_1, duration_minutes)
@@ -167,13 +182,15 @@ begin
       end;
 
       if v_role = 'filled' then
-        -- 3 main + 1 understudy confirmed. The first date has Mila (her one confirmed
-        -- booking); every later date rotates over the other 15 artists, never Mila.
+        -- 3 main + 1 understudy confirmed. The first date has Mila (a Host, her one
+        -- confirmed booking); every later date rotates over the show's skilled artists,
+        -- never Mila. Four consecutive picks from a list of eight or more are distinct.
         for m in 0..3 loop
           if v_k = 1 then
-            v_aid := 1 + m;
+            v_aid := case when m = 0 then 1 else v_elig[m] end;
+            v_crew := v_crew || v_aid;
           else
-            v_aid := 2 + (((v_filled - 1) * 4 + m) % 15);
+            v_aid := v_elig[1 + (((v_filled - 1) * 4 + m) % cardinality(v_elig))];
           end if;
           insert into public.bookings (org_id, show_date_id, artist_id, status, is_understudy, confirmed_at)
           values (p_org, v_date_id, v_artist_ids[v_aid], 'confirmed', m = 3, now());
@@ -186,9 +203,9 @@ begin
       elsif v_role = 'lapse' then
         -- One confirmed; one offer nobody answered, lapsing at 17:00 Berlin.
         insert into public.bookings (org_id, show_date_id, artist_id, status, is_understudy, offer_tier, confirmed_at)
-        values (p_org, v_date_id, v_artist_ids[case when i = 2 then 7 else 8 end], 'confirmed', false, 1, now());
+        values (p_org, v_date_id, v_artist_ids[case when i = 2 then 7 else 11 end], 'confirmed', false, 1, now());
         insert into public.bookings (org_id, show_date_id, artist_id, status, offer_tier, offered_at, offer_expires_at)
-        values (p_org, v_date_id, v_artist_ids[case when i = 2 then 3 else 4 end], 'suggested', 1, v_asked_at, v_lapse_deadline);
+        values (p_org, v_date_id, v_artist_ids[case when i = 2 then 3 else 15 end], 'suggested', 1, v_asked_at, v_lapse_deadline);
 
       elsif v_role = 'mila_offer' then
         insert into public.bookings (org_id, show_date_id, artist_id, status, is_understudy, offer_tier, confirmed_at)
@@ -215,6 +232,7 @@ begin
         select p_org, v_date_id, a.id, 'suggested', false, 1, v_asked_at, v_asked_expiry
         from public.artists a
         where a.org_id = p_org and a.id <> v_artist_ids[1]
+          and a.id = any (select v_artist_ids[e] from unnest(v_elig) as e)
           and not exists (
             select 1 from public.bookings b2
             where b2.show_date_id = v_date_id and b2.artist_id = a.id and b2.status <> 'cancelled')
@@ -232,14 +250,15 @@ begin
   perform set_config('showflow.demo_seeding', v_prev_seeding, true);
 
   -- Three issued hire orders, unlinked (no PDFs); `data` carries the display payload.
+  -- They name the three crew booked beside Mila on the first date.
   insert into public.hire_orders (org_id, order_no, status, data, fee_amount, fee_currency)
   values
     (p_org, 'HO-SAMPLE-0001', 'issued',
-     jsonb_build_object('artist_name', v_names[2], 'show', v_clients[1], 'date', to_char(v_today + 3, 'YYYY-MM-DD')), 180.00, 'EUR'),
+     jsonb_build_object('artist_name', v_names[v_crew[2]], 'show', v_clients[1], 'date', to_char(v_today + 3, 'YYYY-MM-DD')), 180.00, 'EUR'),
     (p_org, 'HO-SAMPLE-0002', 'issued',
-     jsonb_build_object('artist_name', v_names[3], 'show', v_clients[1], 'date', to_char(v_today + 3, 'YYYY-MM-DD')), 160.00, 'EUR'),
+     jsonb_build_object('artist_name', v_names[v_crew[3]], 'show', v_clients[1], 'date', to_char(v_today + 3, 'YYYY-MM-DD')), 160.00, 'EUR'),
     (p_org, 'HO-SAMPLE-0003', 'issued',
-     jsonb_build_object('artist_name', v_names[4], 'show', v_clients[1], 'date', to_char(v_today + 3, 'YYYY-MM-DD')), 170.00, 'EUR');
+     jsonb_build_object('artist_name', v_names[v_crew[4]], 'show', v_clients[1], 'date', to_char(v_today + 3, 'YYYY-MM-DD')), 170.00, 'EUR');
 
   -- One chat thread, written by the sample artist login when there is one.
   if v_sample_user is not null then
@@ -251,12 +270,24 @@ begin
            else 'Welcome. Everything is ready for the shift.' end);
   end if;
 
-  -- Three artists with one declared blocked date each.
+  -- Three artists with one declared blocked date each. A blocked date may not sit on an
+  -- active booking (enforce_blocked_date_no_active_booking), so each takes the preferred
+  -- artist or, if they work that day, the next free one (never Mila).
   insert into public.blocked_dates (org_id, artist_id, date, reason)
-  values
-    (p_org, v_artist_ids[5],  v_today + 40, case when v_de then 'Urlaub' else 'Holiday' end),
-    (p_org, v_artist_ids[9],  v_today + 45, case when v_de then 'Urlaub' else 'Holiday' end),
-    (p_org, v_artist_ids[14], v_today + 50, case when v_de then 'Urlaub' else 'Holiday' end);
+  select p_org, v_artist_ids[c.idx], v_today + b.off, case when v_de then 'Urlaub' else 'Holiday' end
+    from (values (5, 40), (9, 45), (14, 50)) as b(pref, off)
+    cross join lateral (
+      select 2 + ((b.pref - 2 + g) % 15) as idx
+        from generate_series(0, 14) as g
+       where not exists (
+         select 1
+           from public.bookings bk
+           join public.show_dates sd on sd.id = bk.show_date_id
+          where bk.artist_id = v_artist_ids[2 + ((b.pref - 2 + g) % 15)]
+            and sd.date = v_today + b.off
+            and bk.status <> 'cancelled')
+       order by g
+       limit 1) as c;
 
   -- Hire-order settings so the sample can issue an order out of the box.
   insert into public.app_settings (org_id, key, value) values

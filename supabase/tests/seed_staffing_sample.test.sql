@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(22);
+select plan(23);
 
 set session_replication_role = replica;
 insert into auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -101,6 +101,20 @@ select is(
   (select string_agg(program, ',' order by sort_order) from public.shows where org_id = '5a3e0000-0000-0000-0000-0000000000a1'),
   (select string_agg(program, ',' order by sort_order) from public.shows where org_id = '5a3e0000-0000-0000-0000-0000000000a2'),
   'show names read the same in both languages');
+
+-- Every active booking is staffed by someone holding a skill the show requires.
+select is(
+  (select count(*)::int
+     from public.bookings b
+     join public.show_dates sd on sd.id = b.show_date_id
+    where b.org_id in ('5a3e0000-0000-0000-0000-0000000000a1', '5a3e0000-0000-0000-0000-0000000000a2')
+      and b.status in ('confirmed', 'suggested', 'soft_booked')
+      and not exists (
+        select 1
+          from public.artist_skills ask
+          join public.show_required_skills r on r.skill_id = ask.skill_id
+         where ask.artist_id = b.artist_id and r.show_id = sd.show_id)),
+  0, 'no booking goes to an artist without a skill the show requires');
 
 select * from finish();
 rollback;

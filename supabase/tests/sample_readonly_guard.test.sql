@@ -19,7 +19,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(31);
+select plan(33);
 
 -- ── Fixtures ────────────────────────────────────────────────────────────────
 set session_replication_role = replica;
@@ -118,12 +118,18 @@ select throws_ok(
 select throws_ok(
   $$ select public.remove_org_member('5a3e0000-0000-0000-0000-0000000000a1', '5a3e0000-0000-0000-0001-000000000002') $$,
   'P0001', 'sample_read_only', 'remove_org_member (security definer) is refused for the sample');
--- A visitor cannot kick another visitor out with a direct write.
+-- A visitor cannot kick another visitor out with a direct write. Other visitors' seats
+-- are not even visible (20261203120400), so the delete matches nothing; the guard would
+-- refuse it anyway. Checked as postgres below.
+delete from public.org_memberships
+ where org_id = '5a3e0000-0000-0000-0000-0000000000a1'
+   and user_id = '5a3e0000-0000-0000-0001-000000000003';
+
+-- Not through a definer function either (I1): set_org_member_role runs as its owner.
 select throws_ok(
-  $$ delete from public.org_memberships
-      where org_id = '5a3e0000-0000-0000-0000-0000000000a1'
-        and user_id = '5a3e0000-0000-0000-0001-000000000003' $$,
-  'P0001', 'sample_read_only', 'visitor cannot directly delete another visitor''s seat');
+  $$ select public.set_org_member_role('5a3e0000-0000-0000-0000-0000000000a1',
+       '5a3e0000-0000-0000-0001-000000000003', 'admin', 'remove') $$,
+  'P0001', 'sample_read_only', 'set_org_member_role cannot remove another visitor''s seat');
 
 -- With the switch on the same insert passes (the sample functions set it).
 select set_config('showflow.sample_write', 'on', true);
@@ -134,6 +140,11 @@ select set_config('showflow.sample_write', 'off', true);
 
 reset role;
 select set_config('request.jwt.claims', null, true);
+
+select is(
+  (select count(*)::int from public.org_memberships
+    where org_id = '5a3e0000-0000-0000-0000-0000000000a1' and user_id = '5a3e0000-0000-0000-0001-000000000003'),
+  1, 'a visitor''s direct delete of another visitor''s seat removes nothing');
 
 -- ── 3. Superuser / service-level writes are refused too ─────────────────────
 select throws_ok(
@@ -212,12 +223,12 @@ select is(
 -- A visitor may drop their own seat.
 select set_config('request.jwt.claims', '{"sub":"5a3e0000-0000-0000-0001-000000000001","role":"authenticated"}', true);
 set local role authenticated;
-select lives_ok(
-  $$ delete from public.org_memberships
-      where org_id = '5a3e0000-0000-0000-0000-0000000000a1'
-        and user_id = '5a3e0000-0000-0000-0001-000000000001' $$,
-  'a visitor can remove their own seat');
+select lives_ok($$ select public.leave_sample() $$, 'a visitor can leave (remove their own seat)');
 reset role;
+select is(
+  (select count(*)::int from public.org_memberships
+    where org_id = '5a3e0000-0000-0000-0000-0000000000a1' and user_id = '5a3e0000-0000-0000-0001-000000000001'),
+  0, 'the leaving visitor''s seat is gone');
 select set_config('request.jwt.claims', null, true);
 
 select * from finish();

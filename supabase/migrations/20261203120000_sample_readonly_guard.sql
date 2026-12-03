@@ -13,9 +13,10 @@
 -- triggers (same-timing triggers fire in name order) and sees the final org_id.
 --
 -- Ruling R2: one raise inside a set-wide statement aborts that statement for every org.
---   (a) Removing a visitor's seat (sample_until is not null) is never blocked for
---       definer functions, the service key, FK cascades (deleting the visitor's account)
---       or the visitor themself. A visitor deleting someone else's seat is still refused.
+--   (a) Removing a visitor's seat (sample_until is not null) is never blocked when no end
+--       user is behind the statement (FK cascade from deleting the account, pg_cron, the
+--       service key) or for the visitor themself. Anyone else removing someone else's seat
+--       is refused unless the switch is on.
 --   (b) The set-wide SQL jobs that could touch sample rows skip sample orgs:
 --       expire_soft_bookings(), prune_email_log() and the airtable record log prune.
 --       Their bodies are verbatim copies of the newest definitions with the single
@@ -96,14 +97,17 @@ begin
       v_hit := new.sample_kind is not null;
     end if;
   else
-    -- R2(a): a visitor's seat can always be removed by a definer function, the service
-    -- key, an FK cascade (account deletion) or the visitor themself. current_user is the
-    -- definer / table owner in those paths, and the end-user role only for direct writes.
+    -- R2(a): a visitor's seat can be removed when there is no end user behind the
+    -- statement (auth.uid() is null: an FK cascade from deleting the account, pg_cron, the
+    -- service key) or by the visitor themself. Everyone else needs the switch, which the
+    -- sample functions and account anonymization set. Not current_user: inside any
+    -- SECURITY DEFINER function that is the owner, so set_org_member_role could otherwise
+    -- remove another visitor's seat.
     -- (Nested ifs: PL/pgSQL parses a statement when first reached, so a column that only
     -- org_memberships has must sit in a statement only org_memberships reaches.)
     if tg_table_name = 'org_memberships' and tg_op = 'DELETE' then
       if old.sample_until is not null
-         and (current_user not in ('authenticated', 'anon') or old.user_id = auth.uid()) then
+         and (auth.uid() is null or old.user_id = auth.uid()) then
         return old;
       end if;
     end if;

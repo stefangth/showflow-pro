@@ -70,9 +70,13 @@ begin
 
   perform set_config('showflow.sample_write', v_prev, true);
 
+  -- Only the visitor's own org gets the funnel stamp: a super-admin opening a sample
+  -- "from" an org they do not belong to must not mark that org.
   update public.organizations
      set sample_opened_at = coalesce(sample_opened_at, now())
-   where id = p_from_org;
+   where id = p_from_org
+     and exists (select 1 from public.org_memberships
+                  where org_id = p_from_org and user_id = v_uid);
 
   return v_sample;
 end;
@@ -110,9 +114,14 @@ set search_path = public
 as $$
 declare
   v_deleted int;
+  v_prev text := coalesce(current_setting('showflow.sample_write', true), 'off');
 begin
+  -- The guard already lets pg_cron (no auth.uid()) remove seats; the switch keeps this
+  -- working for any other caller too.
+  perform set_config('showflow.sample_write', 'on', true);
   delete from public.org_memberships where sample_until < now();
   get diagnostics v_deleted = row_count;
+  perform set_config('showflow.sample_write', v_prev, true);
   return v_deleted;
 end;
 $$;
