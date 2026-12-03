@@ -28,6 +28,7 @@ function row(over: Partial<MilestoneRow> & { reached?: Partial<Record<StepKey, s
     org_kind: "production",
     booking_flow_enabled: true,
     contracts_enabled: true,
+    sample_opened_at: null,
     at,
     ...rest,
   };

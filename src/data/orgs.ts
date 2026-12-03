@@ -14,6 +14,9 @@ export interface Organization {
   org_kind: OrgKind;
   /** When the kind was explicitly chosen; null while still on the default. */
   org_kind_set_at: string | null;
+  /** Set on a shared read-only sample workspace; null or absent on a real org. */
+  sample_kind?: string | null;
+  sample_lang?: string | null;
 }
 
 export interface Membership {
@@ -29,7 +32,7 @@ export async function fetchMyMemberships(
 ): Promise<Membership[]> {
   const { data, error } = await client
     .from("org_memberships")
-    .select("org_id, role, organizations ( id, name, slug, status, is_demo, org_kind, org_kind_set_at )")
+    .select("org_id, role, organizations ( id, name, slug, status, is_demo, org_kind, org_kind_set_at, sample_kind, sample_lang )")
     .eq("user_id", userId);
   if (error) throw error;
   const rows = (data ?? []) as unknown as Membership[];

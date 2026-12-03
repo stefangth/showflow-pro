@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Check, ChevronsUpDown, Building2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { isOrgSuspended } from '@/lib/orgs';
+import { realOrgs } from '@/lib/sample';
 
 /**
  * Sidebar organization switcher. Renders nothing when there is no active org,
@@ -12,9 +13,11 @@ import { isOrgSuspended } from '@/lib/orgs';
 export function OrgSwitcher({ collapsed }: { collapsed?: boolean }) {
   const { orgs, currentOrg, switchOrg } = useAuth();
   if (!currentOrg) return null;
+  // Shared sample workspaces are entered from the sample card, never picked from here.
+  const switchable = realOrgs(orgs);
 
   // Single org → static label (collapsed: hidden to save space).
-  if (orgs.length <= 1) {
+  if (switchable.length <= 1) {
     if (collapsed) return null;
     return (
       <div className="flex items-center gap-2 rounded-field px-2.5 py-2 text-control font-medium text-sidebar-foreground/80">
@@ -53,7 +56,7 @@ export function OrgSwitcher({ collapsed }: { collapsed?: boolean }) {
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-56 p-1">
-        {orgs.map((o) => (
+        {switchable.map((o) => (
           <button
             key={o.id}
             onClick={() => switchOrg(o.id)}

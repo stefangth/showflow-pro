@@ -207,7 +207,7 @@ export async function fetchEmailHealth(
 export async function fetchAllOrgs(client: SupabaseClient<Database>): Promise<Organization[]> {
   const { data, error } = await client
     .from("organizations")
-    .select("id, name, slug, status, is_demo, org_kind, org_kind_set_at")
+    .select("id, name, slug, status, is_demo, org_kind, org_kind_set_at, sample_kind, sample_lang")
     .order("name");
   if (error) throw error;
   return ((data ?? []) as unknown as Organization[]).map((row) => ({
@@ -226,7 +226,7 @@ export async function fetchPlatformOrgStats(client: SupabaseClient<Database>): P
   }));
 }
 
-type MilestoneRpcRow = Omit<MilestoneRow, "at" | "org_kind"> & { org_kind: string } & Record<`${StepKey}_at`, string | null>;
+type MilestoneRpcRow = Omit<MilestoneRow, "at" | "org_kind" | "sample_opened_at"> & { org_kind: string; sample_opened_at: string | null } & Record<`${StepKey}_at`, string | null>;
 
 /** Per-org onboarding milestones for the Platform → Onboarding tab (super-admin only, enforced in the RPC).
  *  The generated type marks every timestamp non-null; the row interface restores the nulls. */
@@ -239,6 +239,7 @@ export async function fetchOnboardingMilestones(client: SupabaseClient<Database>
     org_kind: coerceOrgKind(r.org_kind),
     booking_flow_enabled: r.booking_flow_enabled,
     contracts_enabled: r.contracts_enabled,
+    sample_opened_at: r.sample_opened_at ?? null,
     at: Object.fromEntries(ONBOARDING_STEPS.map(({ key }) => [key, r[`${key}_at`] ?? null])) as MilestoneRow["at"],
   }));
 }

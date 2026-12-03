@@ -134,6 +134,21 @@ describe("ProtectedRoute", () => {
     expect(screen.getByText("No Org Screen")).toBeTruthy();
   });
 
+  it("shows the no-org screen when the only org is a shared sample", () => {
+    const sample = { ...ACTIVE_ORG, id: "s1", sample_kind: "staffing" };
+    vi.mocked(useAuth).mockReturnValue(partialMock<ReturnType<typeof useAuth>>({
+      user: partialMock<User>({ id: "user-1" }),
+      loading: false,
+      roles: [],
+      orgs: [sample],
+      currentOrg: sample,
+    }));
+
+    renderProtected();
+
+    expect(screen.getByText("No Org Screen")).toBeTruthy();
+  });
+
   it("shows the suspended screen when the active org is suspended", () => {
     vi.mocked(useAuth).mockReturnValue(partialMock<ReturnType<typeof useAuth>>({
       user: partialMock<User>({ id: "user-1" }),

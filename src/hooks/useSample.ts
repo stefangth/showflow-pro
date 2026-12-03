@@ -1,0 +1,57 @@
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/features/auth/AuthContext";
+import { useRuntimeLang } from "@/features/i18n/useRuntimeLang";
+import { ROUTES } from "@/config/app.config";
+import { fetchSampleInfo, leaveSample, openSample } from "@/data/sample";
+import { isSampleOrg, realOrgs, SAMPLE_RETURN_KEY } from "@/lib/sample";
+
+/** Enter the shared sample workspace from the current org, remembering where to come back to. */
+export function useOpenSample() {
+  const { currentOrg, refreshOrgs, switchOrg } = useAuth();
+  const lang = useRuntimeLang();
+  const navigate = useNavigate();
+  return useMutation({
+    mutationFn: async () => {
+      if (!currentOrg) throw new Error("No active organization");
+      localStorage.setItem(SAMPLE_RETURN_KEY, currentOrg.id);
+      const id = await openSample(supabase, { fromOrgId: currentOrg.id, lang: lang === "de" ? "de" : "en" });
+      await refreshOrgs();
+      await switchOrg(id);
+      navigate(ROUTES.DASHBOARD);
+      return id;
+    },
+  });
+}
+
+/** Leave the sample workspace and go back to the org the user came from (or the first real one). */
+export function useLeaveSample() {
+  const { orgs, refreshOrgs, switchOrg, setViewAsUser } = useAuth();
+  const navigate = useNavigate();
+  return useMutation({
+    mutationFn: async () => {
+      await leaveSample(supabase);
+      setViewAsUser(null);
+      const fresh = await refreshOrgs();
+      const pool = fresh.length > 0 ? fresh : orgs;
+      const stored = localStorage.getItem(SAMPLE_RETURN_KEY);
+      const target = (stored && pool.find((o) => o.id === stored && !isSampleOrg(o)))
+        ?? realOrgs(pool)[0];
+      if (target) await switchOrg(target.id);
+      localStorage.removeItem(SAMPLE_RETURN_KEY);
+      navigate(ROUTES.GET_RUNNING);
+    },
+  });
+}
+
+/** Facts about the sample workspace being viewed. Disabled outside a sample org. */
+export function useSampleInfo() {
+  const { currentOrg } = useAuth();
+  const orgId = currentOrg?.id ?? null;
+  return useQuery({
+    queryKey: ["sample", "info", orgId],
+    queryFn: () => fetchSampleInfo(supabase, { orgId: orgId! }),
+    enabled: !!orgId && isSampleOrg(currentOrg),
+  });
+}
