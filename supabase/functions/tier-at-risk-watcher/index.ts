@@ -4,6 +4,7 @@ import { realDeps, type Deps } from "../_shared/deps.ts";
 import { countAccepted, countPendingNotExpired, isFutureOrToday, requiredPrimarySlots } from "../_shared/tierFill.ts";
 import { checkFeature } from "../_shared/entitlements.ts";
 import { resolveBookingFlow, type BookingFlow } from "../_shared/bookingFlow.ts";
+import { isSampleOrg } from "../_shared/sample.ts";
 import { APP_URL } from "../_shared/app-url.ts";
 import type { OrgAdminRow, ProducerAssignmentRow, ResolveShowAssignmentsArgs, ShowJoin } from "../_shared/rows.ts";
 
@@ -111,6 +112,15 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       .maybeSingle()
     if (!sd) continue
     const sdRow = sd as unknown as TierShowDateRow
+
+    // Shared sample orgs are read-only; the scan spans every org, so skip them before any
+    // notification or email is attempted (the write guard would refuse it).
+    try {
+      if (await isSampleOrg(admin, sdRow.org_id)) continue
+    } catch (e) {
+      console.error('tier-at-risk-watcher: sample lookup failed, skipping tier', { tier: row.id, error: (e as Error).message })
+      continue
+    }
 
     // Gate on the org's booking flow: an org with at-risk alerts turned off, or in
     // direct-booking mode (no artist_acceptance → no offer tiers to be "at risk"), gets

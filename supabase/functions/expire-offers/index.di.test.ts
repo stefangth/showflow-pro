@@ -1877,3 +1877,34 @@ Deno.test("expire-offers: de-entitled org sends a German reminder with a de-DE e
   assertEquals(exp.includes("."), true, `expected de-DE dots in "${exp}"`);
   assertEquals(exp.includes("/"), false, `expected no en-GB slashes in "${exp}"`);
 });
+
+// ─── Sample orgs ─────────────────────────────────────────────────────────────
+
+Deno.test("expire-offers: an open tier on a sample org is skipped (no notification, no stamp, no invoke)", async () => {
+  const SAMPLE_ORG = "5a3e0000-0000-0000-0000-0000000000c1";
+  const { deps, calls } = makeFakeDeps({
+    tables: {
+      app_settings: appSettingsSeed(),
+      organizations: [
+        { when: { id: SAMPLE_ORG }, data: { sample_kind: "production" }, error: null },
+        { data: [{ id: "org-1" }], error: null },
+      ],
+      show_date_offer_tiers: { data: [OPEN_TIER], error: null },
+      show_dates: { data: { ...SHOW_DATE, org_id: SAMPLE_ORG }, error: null },
+      bookings: { data: [], error: null },
+      notifications: { data: null, error: null },
+      org_memberships: { data: [{ user_id: "admin-1" }], error: null },
+    },
+    rpcs: {
+      expire_soft_bookings: { data: null, error: null },
+      resolve_show_assignments: { data: [], error: null },
+    },
+    usersById: { "admin-1": { email: "admin@example.com" } },
+    now: FIXED_NOW,
+  });
+  const res = await handle(cronReq(), deps);
+  assertEquals(res.status, 200);
+  assertEquals((await res.json()).escalations, 0);
+  assertEquals(calls.some((c) => c.table === "notifications"), false);
+  assertEquals(calls.some((c) => c.table === "show_date_offer_tiers" && c.method === "update"), false);
+});

@@ -104,6 +104,8 @@ export interface FakeClientOptions {
    * test provides both (checked first in `rpc()` below).
    */
   authUsersByEmail?: Record<string, { id: string }>;
+  /** Seeded result for auth.admin.createUser (default: a new user with a sequential id `created-user-N`). */
+  createUserResult?: { data?: unknown; error?: unknown };
   /** Seeded result for auth.admin.updateUserById (default: success). */
   updateUserByIdResult?: { data?: unknown; error?: unknown };
   /** Seeded result for auth.resetPasswordForEmail (default: success, `{ data: {}, error: null }`). */
@@ -362,8 +364,17 @@ export function createFakeClient(opts: FakeClientOptions = {}) {
           calls.push({ table: "auth.admin.generateLink", method: "generate", args: [params] });
           return Promise.resolve(opts.generateLinkResult ?? { data: { properties: { action_link: "https://link.test/invite" } }, error: null });
         },
-        deleteUser: (_id: string) =>
-          Promise.resolve(opts.deleteUserResult ?? { data: { user: null }, error: null }),
+        // Records the attributes (email, ban_duration, password ...) so tests can assert them.
+        createUser: (attrs: unknown) => {
+          calls.push({ table: "auth.admin.createUser", method: "create", args: [attrs] });
+          if (opts.createUserResult) return Promise.resolve(opts.createUserResult);
+          const n = calls.filter((c) => c.table === "auth.admin.createUser").length;
+          return Promise.resolve({ data: { user: { id: `created-user-${n}`, email: (attrs as { email?: string })?.email ?? null } }, error: null });
+        },
+        deleteUser: (id: string) => {
+          calls.push({ table: "auth.admin.deleteUser", method: "delete", args: [id] });
+          return Promise.resolve(opts.deleteUserResult ?? { data: { user: null }, error: null });
+        },
       },
     },
     functions: { invoke: (_n: string, _o: unknown) => Promise.resolve({ data: null, error: null }) },

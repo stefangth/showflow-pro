@@ -305,7 +305,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     // artifact for the in-app "demo outbox" and short-circuit with a success shape
     // so every caller's emailWasSent(...) behaves exactly as for a real send.
     if (orgId) {
-      const { data: orgRow, error: orgErr } = await admin.from('organizations').select('is_demo').eq('id', orgId).maybeSingle()
+      const { data: orgRow, error: orgErr } = await admin.from('organizations').select('is_demo, sample_kind').eq('id', orgId).maybeSingle()
       // Fail CLOSED: if we can't determine whether this is a demo org, do NOT fall
       // through to Resend — that would deliver a real email from a possibly-demo org,
       // defeating the guardrail. Block the send instead (like every other lookup here).
@@ -313,6 +313,12 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         console.error('Demo guardrail org lookup failed — refusing to send', { orgId, error: orgErr })
         await logFailed(`Demo guardrail lookup failed: ${orgErr.message ?? 'unknown error'}`)
         return json({ error: 'Failed to verify demo status' }, 500)
+      }
+      // Sample guardrail: a shared sample org never sends mail, to anyone. Refused (not
+      // captured) so no real or synthetic recipient is ever contacted from it.
+      if ((orgRow as { sample_kind?: string | null } | null)?.sample_kind != null) {
+        await logFailed('Sample org: sends are refused')
+        return json({ error: 'sample_read_only' }, 403)
       }
       if ((orgRow as { is_demo?: boolean } | null)?.is_demo) {
         const { error: captureErr } = await admin.from('demo_captured_sends').insert({

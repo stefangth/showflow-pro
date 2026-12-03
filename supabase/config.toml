@@ -164,3 +164,9 @@ verify_jwt = false
 # response is a curated, display-safe snapshot (see index.ts).
 [functions.sandbox-view]
 verify_jwt = false
+
+# sample-ops: dispatched nightly by pg_cron with X-Cron-Secret (the sample-reseed job), or run
+# by a platform super-admin with a JWT. It self-authorizes (requireCronSecret or
+# requireSuperAdmin), so the gateway must not demand a JWT on the cron path.
+[functions.sample-ops]
+verify_jwt = false

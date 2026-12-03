@@ -56,3 +56,36 @@ Deno.test("flags a membership as pending when a matching pending invitation exis
   assertEquals(mems.find((m) => m.org_id === "o1")!.invitePending, true);
   assertEquals(mems.find((m) => m.org_id === "o2")!.invitePending, false);
 });
+
+Deno.test("omits sample memberships, hides the synthetic sample logins, keeps a visitor account", async () => {
+  const { deps } = makeFakeDeps({
+    authUser: { id: "sa" },
+    tables: {
+      platform_admins: { data: { user_id: "sa" }, error: null },
+      org_memberships: { data: [
+        { org_id: "o1", user_id: "u1", role: "admin" },
+        { org_id: "s1", user_id: "u1", role: "admin" },
+        { org_id: "s1", user_id: "synthetic", role: "artist" },
+        { org_id: "s1", user_id: "visitor", role: "admin", sample_until: "2026-12-04T00:00:00Z" },
+      ], error: null },
+      organizations: { data: [{ id: "o1", name: "Org One", sample_kind: null }, { id: "s1", name: "Theater am Ring", sample_kind: "production" }], error: null },
+      artists: { data: [], error: null },
+      profiles: { data: [], error: null },
+    },
+    authUsers: [
+      { id: "u1", email: "u1@test.com" },
+      { id: "synthetic", email: "sample-production-en@example.com" },
+      { id: "nomember", email: "nomember@test.com" },
+      { id: "visitor", email: "visitor@test.com" },
+    ],
+  });
+  const res = await handle(new Request("http://x", { method: "POST", headers: AUTH, body: "{}" }), deps);
+  const body = await res.json();
+  assertEquals(res.status, 200);
+  const ids = (body.users as Array<{ id: string }>).map((u) => u.id).sort();
+  assertEquals(ids, ["nomember", "u1", "visitor"]);
+  const u1 = body.users.find((u: { id: string }) => u.id === "u1");
+  assertEquals(u1.memberships.map((m: { org_id: string }) => m.org_id), ["o1"]);
+  const visitor = body.users.find((u: { id: string }) => u.id === "visitor");
+  assertEquals(visitor.memberships, []);
+});

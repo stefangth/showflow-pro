@@ -41,10 +41,14 @@ export async function resolveOrgSetting<T>(
   return chosen ? (chosen.value as T) : fallback;
 }
 
-/** Active organizations (status = 'active'). The set every cron loop iterates. */
+/**
+ * Active organizations (status = 'active'), excluding the shared read-only sample orgs.
+ * The set every cron loop iterates: samples are reseeded by sample-ops alone, never mailed,
+ * synced or expired by the engine crons.
+ */
 export async function getActiveOrgs(admin: SupabaseClient): Promise<Array<{ id: string }>> {
   const { data, error } = await admin
-    .from("organizations").select("id").eq("status", "active");
+    .from("organizations").select("id").eq("status", "active").is("sample_kind", null);
   if (error) throw error;
   return (data ?? []) as Array<{ id: string }>;
 }
