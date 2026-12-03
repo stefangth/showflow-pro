@@ -23,9 +23,6 @@ const SYNTHETIC_BAN = "876000h";
 
 interface ReseedBody { action?: string; force?: boolean }
 
-/** Not typed in the generated Database types for a nullable-free RPC surface: call through a thin shape. */
-type RpcClient = { rpc: (name: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }> };
-
 function randomPassword(): string {
   const bytes = new Uint8Array(32);
   crypto.getRandomValues(bytes);
@@ -47,7 +44,7 @@ async function ensureSyntheticUser(deps: Deps, kind: SampleKind, lang: SampleLan
 
   // Already registered (a previous provision failed after the user was created and the
   // cleanup did not run): reuse the user instead of failing forever.
-  const { data: existing } = await (deps.admin as unknown as RpcClient).rpc("get_user_id_by_email", { p_email: email });
+  const { data: existing } = await deps.admin.rpc("get_user_id_by_email", { p_email: email });
   if (typeof existing === "string" && existing) return existing;
   console.error("sample-ops: creating the synthetic user failed", { kind, lang, error: error?.message });
   return null;
@@ -67,8 +64,6 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (body?.action !== "reseed") return json({ error: "Unknown action" }, 400);
     const force = body.force === true;
 
-    const rpc = (deps.admin as unknown as RpcClient).rpc.bind(deps.admin);
-
     const { data: existingRows, error: listErr } = await deps.admin
       .from("organizations").select("sample_kind, sample_lang").not("sample_kind", "is", null) as unknown as {
         data: Array<{ sample_kind: string; sample_lang: string }> | null; error: { message: string } | null;
@@ -82,7 +77,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       if (have.has(`${kind}/${lang}`)) continue;
       const userId = await ensureSyntheticUser(deps, kind, lang);
       if (!userId) { failed += 1; continue; }
-      const { error } = await rpc("provision_sample_org", {
+      const { error } = await deps.admin.rpc("provision_sample_org", {
         p_kind: kind, p_lang: lang, p_artist_user_id: userId, p_features: [...FEATURE_KEYS],
       });
       if (error) {
@@ -95,7 +90,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       provisioned += 1;
     }
 
-    const { data: reseeded, error: reseedErr } = await rpc("reseed_sample_orgs", { p_force: force });
+    const { data: reseeded, error: reseedErr } = await deps.admin.rpc("reseed_sample_orgs", { p_force: force });
     if (reseedErr) {
       console.error("sample-ops: reseed_sample_orgs failed", { error: reseedErr.message });
       return json({ ok: false, provisioned, error: `reseed failed: ${reseedErr.message}` }, 500);
