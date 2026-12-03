@@ -229,9 +229,9 @@ export async function fetchPlatformOrgStats(client: SupabaseClient<Database>): P
 type MilestoneRpcRow = Omit<MilestoneRow, "at" | "org_kind"> & { org_kind: string } & Record<`${StepKey}_at`, string | null>;
 
 /** Per-org onboarding milestones for the Platform → Onboarding tab (super-admin only, enforced in the RPC).
- *  Called untyped like get_cron_health: the RPC is newer than the generated types. */
+ *  The generated type marks every timestamp non-null; the row interface restores the nulls. */
 export async function fetchOnboardingMilestones(client: SupabaseClient<Database>): Promise<MilestoneRow[]> {
-  const { data, error } = await client.rpc("platform_onboarding_milestones" as never);
+  const { data, error } = await client.rpc("platform_onboarding_milestones");
   if (error) throw error;
   return ((data ?? []) as unknown as MilestoneRpcRow[]).map((r) => ({
     org_id: r.org_id,

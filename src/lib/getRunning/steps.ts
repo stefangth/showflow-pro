@@ -230,7 +230,12 @@ export function composeGetRunningV3(input: GetRunningInputV3): GetRunningModelV3
       },
       {
         key: "skills",
-        done: input.skillGaps === 0,
+        // No gaps is only news once there is something to match: with no shows nothing
+        // requires a skill and with no artists nobody holds one, so a blank org would read
+        // "coherent" without anyone having touched the catalog.
+        done: input.skillGaps === 0
+          && (bookingStep(input.booking, "shows")?.done ?? false)
+          && (bookingStep(input.booking, "people")?.done ?? false),
         block: null,
         adminOnly: false,
         placeholder: false,

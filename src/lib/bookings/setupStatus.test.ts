@@ -357,4 +357,11 @@ describe("computeBookingSetupStatus", () => {
     const s = computeBookingSetupStatus({ ...base, dateCount: null });
     expect(s.hasAnyDates).toBe(false);
   });
+  it("keeps timing outstanding while the flow is off, even though provisioning owns the timing rows", () => {
+    const off = (key: string, input: typeof base) =>
+      computeBookingSetupStatus(input).steps.find((x) => x.key === key)!.done;
+    expect(off("timing", { ...base, flowChosen: false, timingChosen: true })).toBe(false);
+    expect(off("timing", { ...base, flowChosen: true, timingChosen: true })).toBe(true);
+    expect(off("timing", { ...base, flowChosen: true, timingChosen: false })).toBe(false);
+  });
 });

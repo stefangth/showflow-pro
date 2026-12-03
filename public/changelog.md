@@ -2,6 +2,20 @@
 
 What's new in ShowFlow, newest first.
 
+## 1.20.0 — December 3, 2026
+
+*A shorter way to your first ask*
+
+### New
+- **Quick start** — A new card on Get running takes a new workspace to its first ask in a few short steps: add your first production or client, add a date, say how many people it needs, add your people, and send the ask. Production workspaces also name their main cast on the way.
+- **An Everyone team for staffing agencies** — In a staffing workspace, the first person you add creates a team called Everyone. It is ranked first in every city, so one ask reaches all your staff. New people join it automatically, and you can switch that off in Teams.
+
+### Improved
+- **Screens keep up with big changes** — After a bulk import, Today and the other pages now show the new data within a few seconds instead of holding on to the old numbers.
+
+### Fixed
+- **Setup steps no longer look done too early** — In a brand new workspace, Get running showed Timing and Skills as done before anyone had set them up. They now stay open until there is something real to check.
+
 ## 1.19.0 — December 1, 2026
 
 *Today shows what just happened*

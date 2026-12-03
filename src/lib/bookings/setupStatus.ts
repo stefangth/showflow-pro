@@ -208,7 +208,10 @@ export function computeBookingSetupStatus(input: BookingSetupStatusInput): Booki
     eligibility: input.hasAnyShows && coverage
       ? futureCount === 0 || (coverage.uncoveredPairs.length === 0 && !coverage.hasNullCity)
       : false,
-    timing: input.timingChosen,
+    // Provisioning writes all three timing keys with the "off" template, so owning the rows
+    // alone is not a decision. Timing counts once the org runs a flow it chose, the same
+    // signal `flow` reads; until then the times belong to a flow nobody turned on.
+    timing: input.timingChosen && input.flowChosen,
   };
   const steps = STEP_ORDER.map((key) => ({
     key,

@@ -5,8 +5,8 @@ import type { QuickStartInput } from "@/lib/getRunning/quickStart";
 
 /**
  * Quick start data access. Every read filters on `org_id` explicitly (ADR-0003: RLS alone
- * does not narrow rows to the active org). The new casts columns and the two RPCs are not
- * in the generated types, so they go through explicit row interfaces / `as never` casts.
+ * does not narrow rows to the active org). Joined and narrowed rows go through explicit
+ * row interfaces, cast once at the query boundary.
  */
 
 export interface CastAutoRow {
@@ -131,15 +131,16 @@ export async function createMainCast(
   client: SupabaseClient<Database>,
   args: { orgId: string; name: string; artistIds: string[] },
 ): Promise<string> {
-  const { data, error } = await client.rpc(
-    "create_main_cast" as never,
-    { p_org: args.orgId, p_name: args.name, p_artist_ids: args.artistIds } as never,
-  );
+  const { data, error } = await client.rpc("create_main_cast", {
+    p_org: args.orgId,
+    p_name: args.name,
+    p_artist_ids: args.artistIds,
+  });
   if (error) throw error;
-  return data as unknown as string;
+  return data;
 }
 
 export async function setEveryoneManual(client: SupabaseClient<Database>, args: { orgId: string }): Promise<void> {
-  const { error } = await client.rpc("set_everyone_manual" as never, { p_org: args.orgId } as never);
+  const { error } = await client.rpc("set_everyone_manual", { p_org: args.orgId });
   if (error) throw error;
 }
