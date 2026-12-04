@@ -23,6 +23,13 @@
  *  satisfies it, but `acceptedMain`/`pendingMain` are optional so callers that
  *  only track confirmed fill (e.g. a Season cell) can pass just the two fields
  *  {@link unconfirmedSlots} needs. */
+/**
+ * How often a query that feeds `covering` re-reads booking counts. An ask counts while
+ * its deadline is ahead, and nothing in the database changes the moment it passes (the
+ * hourly expiry sweep cancels it later), so only a re-read drops a lapsed ask.
+ */
+export const COVERING_REFETCH_MS = 5 * 60_000;
+
 export interface SlotCounts {
   mainSlots: number;
   confirmedMain: number;

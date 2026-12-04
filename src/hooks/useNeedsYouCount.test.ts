@@ -62,6 +62,24 @@ describe("useNeedsYouCount", () => {
     expect(fetchShowDatesList).toHaveBeenCalledWith(expect.anything(), "org-1");
   });
 
+  it("re-reads the booking counts every few minutes, so a lapsed ask stops counting", async () => {
+    // Covering counts asks by deadline at fetch time; nothing in the database changes
+    // when a deadline passes, so only a re-read drops a lapsed ask.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { COVERING_REFETCH_MS } = await import("@/lib/calendar/slots");
+      vi.mocked(fetchShowDatesList).mockResolvedValue([cancelledUntold] as never);
+      renderHook(() => useNeedsYouCount({ orgId: "org-1", enabled: true, hireOrdersOn: false }), {
+        wrapper: wrapper(),
+      });
+      await waitFor(() => expect(fetchBookingCountsByDate).toHaveBeenCalledTimes(1));
+      await vi.advanceTimersByTimeAsync(COVERING_REFETCH_MS);
+      await waitFor(() => expect(fetchBookingCountsByDate).toHaveBeenCalledTimes(2));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("returns 0 and issues no reads when disabled", () => {
     const { result } = renderHook(
       () => useNeedsYouCount({ orgId: "org-1", enabled: false, hireOrdersOn: true }),

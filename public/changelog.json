@@ -1,5 +1,33 @@
 [
   {
+    "version": "1.21.0",
+    "date": "2026-12-04",
+    "dateLabel": "December 4, 2026",
+    "title": "One clear answer to what is at risk",
+    "changes": {
+      "new": [
+        {
+          "title": "Words explained where they stand",
+          "description": "On Today, tap At risk, Waiting on answers or filling on their own to read what it means, with a link to the full entry in Help."
+        },
+        {
+          "title": "Waiting on answers",
+          "description": "A date that new asks already cover now shows as a calm card on Today, with nothing for you to do until the people answer. It no longer counts as something that needs you."
+        }
+      ],
+      "improved": [
+        {
+          "title": "One rule for at risk",
+          "description": "Today, the Dates board and the hourly alert now agree on when a date is at risk: when fewer people are booked, said yes or still deciding than the date has main parts. Understudies count, and asks past their deadline do not. The rule is written in Help and next to the alert in Settings."
+        },
+        {
+          "title": "Expiring asks only when they matter",
+          "description": "Today flags an ask that runs out within a day only when the date needs that person."
+        }
+      ]
+    }
+  },
+  {
     "version": "1.20.0",
     "date": "2026-12-03",
     "dateLabel": "December 3, 2026",

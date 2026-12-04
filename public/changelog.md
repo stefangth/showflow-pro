@@ -2,6 +2,18 @@
 
 What's new in ShowFlow, newest first.
 
+## 1.21.0 — December 4, 2026
+
+*One clear answer to what is at risk*
+
+### New
+- **Words explained where they stand** — On Today, tap At risk, Waiting on answers or filling on their own to read what it means, with a link to the full entry in Help.
+- **Waiting on answers** — A date that new asks already cover now shows as a calm card on Today, with nothing for you to do until the people answer. It no longer counts as something that needs you.
+
+### Improved
+- **One rule for at risk** — Today, the Dates board and the hourly alert now agree on when a date is at risk: when fewer people are booked, said yes or still deciding than the date has main parts. Understudies count, and asks past their deadline do not. The rule is written in Help and next to the alert in Settings.
+- **Expiring asks only when they matter** — Today flags an ask that runs out within a day only when the date needs that person.
+
 ## 1.20.0 — December 3, 2026
 
 *A shorter way to your first ask*

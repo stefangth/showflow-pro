@@ -56,6 +56,7 @@ import { CalendarSurface } from '@/components/calendar/surface/CalendarSurface';
 import type { NeedsYouReceipt, NeedsYouReceiptKind } from '@/components/calendar/surface/NeedsYouLens';
 import { toProducerEntries } from '@/lib/calendar/producerData';
 import { buildNeedsYouQueue, needsYouCandidateDateIds } from '@/lib/calendar/needsYou';
+import { COVERING_REFETCH_MS } from '@/lib/calendar/slots';
 import { useBookingsWithArtist } from '@/hooks/useBookingsWithArtist';
 
 type ShowRef = {
@@ -278,6 +279,8 @@ function ProducerShowsBookings() {
   const { data: bookingCounts } = useQuery({
     queryKey: ['bookings', 'counts-by-date', currentOrg?.id],
     enabled: !!currentOrg,
+    // A lapsed ask stops counting toward covering only on a re-read.
+    refetchInterval: COVERING_REFETCH_MS,
     queryFn: () => fetchBookingCountsByDate(supabase, currentOrg?.id ?? null),
   });
 
