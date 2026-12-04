@@ -19,6 +19,8 @@ export const TERMS = {
   hireOrder:      { en: 'Contract',                 de: 'Engagementvertrag' },
   voidOrder:      { en: 'Void',                     de: 'Ungültig machen' },
   blockedDate:    { en: 'Not free',                 de: 'Nicht frei' },
+  atRisk:         { en: 'At risk',                  de: 'Gefährdet' },
+  waitingOnAnswers: { en: 'Waiting on answers',     de: 'Wartet auf Antworten' },
 } as const satisfies Record<string, Record<Lang, string>>;
 
 export type TermKey = keyof typeof TERMS;

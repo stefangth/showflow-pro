@@ -73,4 +73,18 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
       de: '{{ShowDates}}, die du als nicht frei markiert hast. Du wirst dazu nicht mehr gefragt. {{ShowDates}}, für die du schon gebucht bist, bleiben davon unberührt.',
     },
   },
+  {
+    term: 'atRisk',
+    def: {
+      en: 'A {{showDate}} where fewer people cover it than it has main parts. Covering means booked, said yes, or asked with the ask still running, from any step of who gets asked and booked by hand, {{understudies}} included. An ask past its deadline no longer counts. A {{showDate}} is also at risk when an ask on it runs out within 24 hours. Checked on Today, on {{ShowDates}}, and by the hourly alert.',
+      de: '{{ShowDates}}, bei denen weniger Leute dabei sind, als es Hauptpositionen gibt. Dabei zählen alle, die gebucht sind, zugesagt haben oder eine Anfrage haben, die noch läuft, aus jeder Stufe und von Hand gebucht, {{understudies}} eingeschlossen. Eine Anfrage nach ihrer Frist zählt nicht mehr. Gefährdet ist auch, wo eine Anfrage in den nächsten 24 Stunden ausläuft. Geprüft wird auf Heute, unter {{ShowDates}} und stündlich für die Benachrichtigung.',
+    },
+  },
+  {
+    term: 'waitingOnAnswers',
+    def: {
+      en: 'Covered only because the next {{cast}} was asked and their asks are still running. Nothing to do until they answer. If too few say yes, it turns at risk again.',
+      de: 'Abgedeckt nur, weil die nächste Gruppe gefragt wurde und ihre Anfragen noch laufen. Bis sie antworten, musst du nichts tun. Sagen zu wenige zu, ist es wieder gefährdet.',
+    },
+  },
 ] as const;
