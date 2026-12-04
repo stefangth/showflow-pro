@@ -19,10 +19,6 @@
  *  other to make cross-lens numbers line up.
  */
 
-/** Structural slot counts — a superset of `ProducerDateEntry`, so any entry
- *  satisfies it, but `acceptedMain`/`pendingMain` are optional so callers that
- *  only track confirmed fill (e.g. a Season cell) can pass just the two fields
- *  {@link unconfirmedSlots} needs. */
 /**
  * How often a query that feeds `covering` re-reads booking counts. An ask counts while
  * its deadline is ahead, and nothing in the database changes the moment it passes (the
@@ -30,6 +26,10 @@
  */
 export const COVERING_REFETCH_MS = 5 * 60_000;
 
+/** Structural slot counts — a superset of `ProducerDateEntry`, so any entry
+ *  satisfies it, but `acceptedMain`/`pendingMain` are optional so callers that
+ *  only track confirmed fill (e.g. a Season cell) can pass just the two fields
+ *  {@link unconfirmedSlots} needs. */
 export interface SlotCounts {
   mainSlots: number;
   confirmedMain: number;
