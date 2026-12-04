@@ -19,14 +19,14 @@ function renderTerm(onParentClick = vi.fn()) {
 describe('Term', () => {
   it('is a button named for the word it explains, keeping the word visible', () => {
     renderTerm();
-    const button = screen.getByRole('button', { name: 'Explain At risk' });
+    const button = screen.getByRole('button', { name: 'At risk (explain)' });
     expect(button).toHaveTextContent('At risk');
     expect(button).toHaveAttribute('type', 'button');
   });
 
   it('opens a short explanation with the vocabulary filled in and a link to Help', () => {
     renderTerm();
-    fireEvent.click(screen.getByRole('button', { name: 'Explain At risk' }));
+    fireEvent.click(screen.getByRole('button', { name: 'At risk (explain)' }));
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent('At risk');
     expect(dialog).toHaveTextContent('Fewer people cover this date than it has main parts.');
@@ -36,7 +36,7 @@ describe('Term', () => {
 
   it('opens from the keyboard', () => {
     renderTerm();
-    const button = screen.getByRole('button', { name: 'Explain At risk' });
+    const button = screen.getByRole('button', { name: 'At risk (explain)' });
     button.focus();
     fireEvent.keyDown(button, { key: 'Enter' });
     fireEvent.click(button); // a native button turns Enter into a click
@@ -45,13 +45,13 @@ describe('Term', () => {
 
   it('does not set off what the surrounding card does on click', () => {
     const parent = renderTerm();
-    fireEvent.click(screen.getByRole('button', { name: 'Explain At risk' }));
+    fireEvent.click(screen.getByRole('button', { name: 'At risk (explain)' }));
     expect(parent).not.toHaveBeenCalled();
   });
 
   it('keeps the look of the text around it, eyebrow case included', () => {
     renderTerm();
-    const cls = screen.getByRole('button', { name: 'Explain At risk' }).className;
+    const cls = screen.getByRole('button', { name: 'At risk (explain)' }).className;
     for (const c of ['text-inherit', '[font:inherit]', '[text-transform:inherit]', 'decoration-dotted']) expect(cls).toContain(c);
   });
 });

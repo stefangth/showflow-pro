@@ -58,7 +58,7 @@
     "signOut": "Sign out"
   },
   "term": {
-    "explain": "Explain {{label}}",
+    "explain": "explain",
     "moreInHelp": "More in Help"
   }
 }

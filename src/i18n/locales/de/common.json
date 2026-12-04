@@ -62,7 +62,7 @@
     "signOut": "Abmelden"
   },
   "term": {
-    "explain": "Erklärung: {{label}}",
+    "explain": "Erklärung",
     "moreInHelp": "Mehr in der Hilfe"
   }
 }

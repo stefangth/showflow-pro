@@ -40,11 +40,12 @@ export function Term({ term, children }: TermProps) {
     <Popover>
       <PopoverTrigger
         type="button"
-        aria-label={t('term.explain', { label })}
         onClick={(e) => e.stopPropagation()}
         className="cursor-help rounded-chip border-0 bg-transparent p-0 text-inherit underline decoration-dotted underline-offset-2 [font:inherit] [letter-spacing:inherit] [text-transform:inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {children}
+        {/* The name starts with the visible word (WCAG 2.5.3), then the hint. */}
+        <span className="sr-only"> ({t('term.explain')})</span>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72" onClick={(e) => e.stopPropagation()}>
         <p className="m-0 text-control font-semibold text-foreground">{label}</p>

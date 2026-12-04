@@ -301,8 +301,8 @@ describe("TodayPage: waiting on answers", () => {
 describe("TodayPage: words explained where they stand", () => {
   it("explains filling on their own in the header, inside the full sentence", () => {
     render(<TodayPage {...baseProps({ model: aModel({ items: [anAtRisk()], openCount: 1 }) })} />);
-    expect(screen.getByRole("button", { name: "Explain Filling on its own" })).toHaveTextContent("filling on their own");
-    expect(screen.getByText(/The other 12 are/)).toHaveTextContent(/^The other 12 are filling on their own\./);
+    expect(screen.getByRole("button", { name: "filling on their own (explain)" })).toHaveTextContent("filling on their own");
+    expect(screen.getByText(/The other 12 are/)).toHaveTextContent(/^The other 12 are filling on their own \(explain\)\./);
   });
 
   it("explains At risk on the at-risk card and Waiting on answers on the calm card", () => {
@@ -315,8 +315,8 @@ describe("TodayPage: words explained where they stand", () => {
       }],
     });
     render(<TodayPage {...baseProps({ model })} />);
-    expect(screen.getByRole("button", { name: "Explain At risk" })).toHaveTextContent("At risk");
+    expect(screen.getByRole("button", { name: "At risk (explain)" })).toHaveTextContent("At risk");
     expect(screen.getByText(/· 3 parts empty/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Explain Waiting on answers" })).toHaveTextContent("Waiting on answers");
+    expect(screen.getByRole("button", { name: "Waiting on answers (explain)" })).toHaveTextContent("Waiting on answers");
   });
 });
