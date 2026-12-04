@@ -5,8 +5,8 @@
     "headline_other": "{{count}} Dinge brauchen einen Menschen",
     "headlineDone": "Nichts braucht Dich",
     "sub_zero": "Gerade läuft sonst nichts. {{bookedText}}",
-    "sub_one": "Der andere eine füllt sich von selbst. {{bookedText}}",
-    "sub_other": "Die anderen {{count}} füllen sich von selbst. {{bookedText}}",
+    "sub_one": "Der andere eine <term>füllt sich von selbst</term>. {{bookedText}}",
+    "sub_other": "Die anderen {{count}} <term>füllen sich von selbst</term>. {{bookedText}}",
     "subDone": "Autopilot hat die Liste geleert. {{bookedText}}",
     "bookedOvernight_zero": "Es wurde niemand über Nacht gebucht.",
     "bookedOvernight_one": "Ein {{Artist}} wurde über Nacht gebucht.",
@@ -19,8 +19,8 @@
     "saidYesOvernightAdmin_other": "{{count}} {{Artists}} haben über Nacht zugesagt und warten darauf, dass ein Admin bucht."
   },
   "atRisk": {
-    "badge_one": "Gefährdet · {{count}} Position frei",
-    "badge_other": "Gefährdet · {{count}} Positionen frei",
+    "badge_one": "<term>Gefährdet</term> · {{count}} Position frei",
+    "badge_other": "<term>Gefährdet</term> · {{count}} Positionen frei",
     "body": "$t(today:atRisk.body_{{kind}})",
     "body_production": "Autopilot hat alle gefragt, die es gibt, und dem Termin fehlen noch {{count}}, {{days}} Tage im Voraus. Das braucht eine Entscheidung, die nur Du treffen kannst.",
     "body_staffing": "Autopilot hat alle gefragt, die es gibt, und der Schicht fehlen noch {{count}}, {{days}} Tage im Voraus. Das braucht eine Entscheidung, die nur Du treffen kannst.",

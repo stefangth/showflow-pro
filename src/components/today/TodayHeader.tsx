@@ -1,5 +1,6 @@
 import { format } from "date-fns";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
+import { Term } from "@/components/help/Term";
 import { dfLocale } from "@/lib/dates";
 import { Eyebrow } from "@/components/ui/eyebrow";
 
@@ -61,7 +62,15 @@ export function TodayHeader({
       <p className="m-0 mt-1.5 text-lead text-muted-foreground">
         {done
           ? t("header.subDone", { bookedText })
-          : t("header.sub", { count: fillingOnTheirOwn, bookedText })}
+          : (
+            // "filling on their own" is explained where it stands (<Term>).
+            <Trans
+              t={t}
+              i18nKey="header.sub"
+              values={{ count: fillingOnTheirOwn, bookedText }}
+              components={{ term: <Term term="fillingOnOwn">{null}</Term> }}
+            />
+          )}
       </p>
     </div>
   );

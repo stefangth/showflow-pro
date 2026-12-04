@@ -297,3 +297,26 @@ describe("TodayPage: waiting on answers", () => {
     expect(screen.getByText("Waiting on answers")).toBeInTheDocument();
   });
 });
+
+describe("TodayPage: words explained where they stand", () => {
+  it("explains filling on their own in the header, inside the full sentence", () => {
+    render(<TodayPage {...baseProps({ model: aModel({ items: [anAtRisk()], openCount: 1 }) })} />);
+    expect(screen.getByRole("button", { name: "Explain Filling on its own" })).toHaveTextContent("filling on their own");
+    expect(screen.getByText(/The other 12 are/)).toHaveTextContent(/^The other 12 are filling on their own\./);
+  });
+
+  it("explains At risk on the at-risk card and Waiting on answers on the calm card", () => {
+    const model = aModel({
+      items: [anAtRisk()],
+      openCount: 1,
+      waiting: [{
+        kind: "waiting", showDateId: "date-9", date: "2026-09-03", title: "Hamlet, Abend",
+        where: "Odeon", daysOut: 9, asksOut: 4, partsOpen: 1,
+      }],
+    });
+    render(<TodayPage {...baseProps({ model })} />);
+    expect(screen.getByRole("button", { name: "Explain At risk" })).toHaveTextContent("At risk");
+    expect(screen.getByText(/· 3 parts empty/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Explain Waiting on answers" })).toHaveTextContent("Waiting on answers");
+  });
+});

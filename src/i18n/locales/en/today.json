@@ -5,8 +5,8 @@
     "headline_other": "{{count}} things need a human",
     "headlineDone": "Nothing needs you",
     "sub_zero": "Nothing else is in flight right now. {{bookedText}}",
-    "sub_one": "The other one is filling on its own. {{bookedText}}",
-    "sub_other": "The other {{count}} are filling on their own. {{bookedText}}",
+    "sub_one": "The other one is <term>filling on its own</term>. {{bookedText}}",
+    "sub_other": "The other {{count}} are <term>filling on their own</term>. {{bookedText}}",
     "subDone": "Autopilot cleared the board. {{bookedText}}",
     "bookedOvernight_zero": "No {{artists}} were booked overnight.",
     "bookedOvernight_one": "One {{artist}} was booked overnight.",
@@ -19,8 +19,8 @@
     "saidYesOvernightAdmin_other": "{{count}} {{artists}} said yes overnight and are waiting on an admin to book them."
   },
   "atRisk": {
-    "badge_one": "At risk · {{count}} part empty",
-    "badge_other": "At risk · {{count}} parts empty",
+    "badge_one": "<term>At risk</term> · {{count}} part empty",
+    "badge_other": "<term>At risk</term> · {{count}} parts empty",
     "body": "Autopilot has asked everyone it can and the {{showDate}} is still {{count}} short, {{days}} days out. It needs a decision only you can make.",
     "bodyAdmin": "Autopilot has asked everyone it can and the {{showDate}} is still {{count}} short, {{days}} days out. It needs a decision an admin has to make.",
     "exhaustedBody": "Autopilot has nobody left it can ask for this {{showDate}}, {{days}} days out. It is still {{count}} short. Only you can find a way forward now.",

@@ -18,9 +18,9 @@ describe("WaitingDateCard", () => {
     expect(screen.getByText("Hamlet, Abend · Odeon")).toBeInTheDocument();
     expect(screen.getByText("4 asks are out for 1 open part. Nothing to do until they are answered.")).toBeInTheDocument();
 
-    const buttons = screen.getAllByRole("button");
-    expect(buttons).toHaveLength(1);
-    fireEvent.click(buttons[0]);
+    // Two buttons: the explainer for "Waiting on answers" and the one action.
+    expect(screen.getAllByRole("button")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Open the date" }));
     expect(onOpenDate).toHaveBeenCalledWith(item);
   });
 

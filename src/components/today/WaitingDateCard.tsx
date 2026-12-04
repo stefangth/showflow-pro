@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Eyebrow } from "@/components/ui/eyebrow";
+import { Term } from "@/components/help/Term";
 import type { WaitingDate } from "@/lib/autopilot/today";
 import { DateRail } from "./DateRail";
 
@@ -28,7 +29,7 @@ export function WaitingDateCard({ item, onOpenDate }: WaitingDateCardProps) {
       <DateRail dateKey={item.date} daysOut={item.daysOut} tone="accent" />
       <div className="min-w-0 flex-1 p-5">
         <Eyebrow tone="accent" className="mb-1">
-          {t("waiting.badge")}
+          <Term term="waitingOnAnswers">{t("waiting.badge")}</Term>
         </Eyebrow>
         <p className="m-0 text-title-sm font-semibold tracking-[-0.2px]">
           {item.title} · {item.where}

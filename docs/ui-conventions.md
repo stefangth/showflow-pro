@@ -131,6 +131,14 @@ word "to" in a range (D9). Enforced by `src/i18n/copyLint.test.ts`.
 "Waiting on you"; the identifier stays `hold`. `src/i18n/terms.ts` is the glossary and is
 the only place a user-facing term is decided.
 
+**[review]** A product word a new user might not know ("At risk", "Waiting on answers",
+"filling on their own") is wrapped in `<Term>` (`src/components/help/Term.tsx`) the first
+time it appears on a page. The word stays where it stands and opens a short explanation
+with a link to the Help glossary. Its label lives in `src/i18n/terms.ts`, its text in
+`src/lib/help/glossary.ts` (`short` for the popover). Inside a translated sentence, mark
+the word with `<term>…</term>` and render it through `Trans`. No hover-only tooltips for
+definitions: they cannot be reached by touch or keyboard.
+
 **[review]** Sentence case everywhere. Uppercase is the eyebrow, and only the eyebrow.
 
 **[review]** Empty states state the fact, then the next action. No apology.
