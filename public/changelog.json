@@ -1,5 +1,35 @@
 [
   {
+    "version": "1.20.0",
+    "date": "2026-12-03",
+    "dateLabel": "December 3, 2026",
+    "title": "A shorter way to your first ask",
+    "changes": {
+      "new": [
+        {
+          "title": "Quick start",
+          "description": "A new card on Get running takes a new workspace to its first ask in a few short steps: add your first production or client, add a date, say how many people it needs, add your people, and send the ask. Production workspaces also name their main cast on the way."
+        },
+        {
+          "title": "An Everyone team for staffing agencies",
+          "description": "In a staffing workspace, the first person you add creates a team called Everyone. It is ranked first in every city, so one ask reaches all your staff. New people join it automatically, and you can switch that off in Teams."
+        }
+      ],
+      "improved": [
+        {
+          "title": "Screens keep up with big changes",
+          "description": "After a bulk import, Today and the other pages now show the new data within a few seconds instead of holding on to the old numbers."
+        }
+      ],
+      "fixed": [
+        {
+          "title": "Setup steps no longer look done too early",
+          "description": "In a brand new workspace, Get running showed Timing and Skills as done before anyone had set them up. They now stay open until there is something real to check."
+        }
+      ]
+    }
+  },
+  {
     "version": "1.19.0",
     "date": "2026-12-01",
     "dateLabel": "December 1, 2026",

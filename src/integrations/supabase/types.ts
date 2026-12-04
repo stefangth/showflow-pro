@@ -653,6 +653,8 @@ export type Database = {
       }
       casts: {
         Row: {
+          auto_kind: string | null
+          auto_sync: boolean
           created_at: string
           created_by: string | null
           description: string | null
@@ -663,6 +665,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          auto_kind?: string | null
+          auto_sync?: boolean
           created_at?: string
           created_by?: string | null
           description?: string | null
@@ -672,6 +676,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          auto_kind?: string | null
+          auto_sync?: boolean
           created_at?: string
           created_by?: string | null
           description?: string | null
@@ -2743,6 +2749,10 @@ export type Database = {
         }
         Returns: string
       }
+      create_main_cast: {
+        Args: { p_artist_ids: string[]; p_name: string; p_org: string }
+        Returns: string
+      }
       cron_health_scan: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -2762,6 +2772,7 @@ export type Database = {
         Args: { p_window_minutes?: number }
         Returns: Json
       }
+      ensure_everyone_team: { Args: { p_org: string }; Returns: string }
       ensure_invitation_membership: {
         Args: { p_invitation: string; p_user: string }
         Returns: boolean
@@ -2895,6 +2906,25 @@ export type Database = {
         Args: { p_artist_id: string; p_org: string; p_user: string }
         Returns: undefined
       }
+      platform_onboarding_milestones: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          admin_in_at: string
+          booking_flow_enabled: boolean
+          contracts_enabled: boolean
+          first_ask_at: string
+          first_catalog_at: string
+          first_contract_at: string
+          first_date_at: string
+          first_login_at: string
+          first_people_at: string
+          first_yes_at: string
+          name: string
+          org_created_at: string
+          org_id: string
+          org_kind: string
+        }[]
+      }
       platform_org_stats: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -2983,10 +3013,16 @@ export type Database = {
         Returns: Json
       }
       seed_demo_org: {
-        Args: { p_actor?: string; p_org: string; p_volume?: string }
+        Args: {
+          p_actor?: string
+          p_lang?: string
+          p_org: string
+          p_volume?: string
+        }
         Returns: undefined
       }
       seed_org_starter_catalog: { Args: { _org: string }; Returns: undefined }
+      set_everyone_manual: { Args: { p_org: string }; Returns: undefined }
       set_org_airtable_key: {
         Args: { _key: string; _org: string }
         Returns: undefined
