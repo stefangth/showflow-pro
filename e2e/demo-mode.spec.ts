@@ -259,7 +259,7 @@ test("12. scene 3: after 17:00 the ladder opens Cast 2 and the date turns calm",
   await expect(toast().filter({ hasText: asked })).toBeVisible({ timeout: 15_000 });
   await expect(h1()).toHaveText(headline(4), { timeout: 15_000 });
   await expect(elisaCard).toHaveCount(0);
-  const calm = page.locator("div.shadow-elev2").filter({ hasText: today.waiting.badge }).filter({ hasText: title });
+  const calm = page.getByTestId("waiting-date-card").filter({ hasText: today.waiting.badge }).filter({ hasText: title });
   await expect(calm).toBeVisible();
   // No actions on the calm card: only the explainer for its badge and "Open the date".
   await expect(calm.getByRole("button")).toHaveCount(2);

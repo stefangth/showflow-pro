@@ -27,8 +27,8 @@ describe('Term', () => {
   it('opens a short explanation with the vocabulary filled in and a link to Help', () => {
     renderTerm();
     fireEvent.click(screen.getByRole('button', { name: 'At risk (explain)' }));
-    const dialog = screen.getByRole('dialog');
-    expect(dialog).toHaveTextContent('At risk');
+    // The popover is named by its title, so a screen reader says what opened.
+    const dialog = screen.getByRole('dialog', { name: 'At risk' });
     expect(dialog).toHaveTextContent('Fewer people cover this date than it has main parts.');
     expect(dialog).not.toHaveTextContent('{{');
     expect(screen.getByRole('link', { name: 'More in Help' })).toHaveAttribute('href', '/help#glossary-atRisk');

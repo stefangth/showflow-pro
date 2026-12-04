@@ -25,7 +25,10 @@ export function WaitingDateCard({ item, onOpenDate }: WaitingDateCardProps) {
   ].join(" ");
 
   return (
-    <div className="flex items-stretch overflow-hidden rounded-card border border-border bg-card shadow-elev2">
+    <div
+      data-testid="waiting-date-card"
+      className="flex items-stretch overflow-hidden rounded-card border border-border bg-card shadow-elev2"
+    >
       <DateRail dateKey={item.date} daysOut={item.daysOut} tone="accent" />
       <div className="min-w-0 flex-1 p-5">
         <Eyebrow tone="accent" className="mb-1">

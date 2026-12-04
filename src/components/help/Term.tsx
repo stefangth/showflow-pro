@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -35,6 +35,7 @@ export function Term({ term, children }: TermProps) {
   const entry = GLOSSARY.find((g) => g.term === term);
   const text = entry ? interpolateVocabulary((entry.short ?? entry.def)[lang], vocab as Vocabulary) : null;
   const href = `${ROUTES.HELP}#glossary-${term}`;
+  const titleId = useId();
 
   return (
     <Popover>
@@ -47,8 +48,13 @@ export function Term({ term, children }: TermProps) {
         {/* The name starts with the visible word (WCAG 2.5.3), then the hint. */}
         <span className="sr-only"> ({t('term.explain')})</span>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-72" onClick={(e) => e.stopPropagation()}>
-        <p className="m-0 text-control font-semibold text-foreground">{label}</p>
+      <PopoverContent
+        align="start"
+        className="w-72"
+        aria-labelledby={titleId}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <p id={titleId} className="m-0 text-control font-semibold text-foreground">{label}</p>
         {text && <p className="m-0 mt-1 text-control leading-relaxed text-muted-foreground">{text}</p>}
         {entry && (
           <p className="m-0 mt-2">
