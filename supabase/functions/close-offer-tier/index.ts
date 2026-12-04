@@ -2,6 +2,7 @@ import { preflight, json } from "../_shared/http.ts";
 import { isServiceRole, requireRole, requireOrgRole } from "../_shared/auth.ts";
 import { requireCapability } from "../_shared/capabilities.ts";
 import { requireFeature } from "../_shared/entitlements.ts";
+import { isSampleRefusal } from "../_shared/sample.ts";
 import { realDeps, type Deps } from "../_shared/deps.ts";
 
 /**
@@ -53,6 +54,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (!sd) return json({ error: "Show date not found" }, 404);
     const adminAuth = await requireOrgRole(deps, req, sd.org_id, ["admin"]);
     if (!adminAuth.ok) {
+      if (await isSampleRefusal(adminAuth.response)) return adminAuth.response;
       const producerAuth = await requireOrgRole(deps, req, sd.org_id, ["producer"]);
       if (!producerAuth.ok) return producerAuth.response;
       const capGate = await requireCapability(deps, sd.org_id, "producer_can_run_offer_engine");

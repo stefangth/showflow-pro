@@ -9,7 +9,7 @@ import { ROUTES, requiredFeatureForPath } from '@/config/app.config';
 import { DEFAULT_PAGE_ACCESS } from '@/features/editor/types';
 import { isImpersonating } from '@/features/auth/orgRoles';
 import { useEditorConfig } from '@/features/editor/EditorContext';
-import { realOrgs } from '@/lib/sample';
+import { isSampleOrg, realOrgs } from '@/lib/sample';
 import { useEntitlements } from '@/hooks/useEntitlements';
 
 interface ProtectedRouteProps {
@@ -76,7 +76,14 @@ export function ProtectedRoute({ children, requiredRoles }: ProtectedRouteProps)
   const effectiveRoles = configuredRoles ?? requiredRoles;
 
   if (effectiveRoles && effectiveRoles.length > 0) {
-    const hasRequired = effectiveRoles.some(r => roles.includes(r));
+    // Inside a shared sample, the visitor's admin seat is all they really hold, but in the
+    // artist view they are looking at the sample artist's pages (Availability, offers). Judge the route
+    // by that view (artist only, matching the nav), and only in a sample org; the org is read-only and RLS
+    // still governs every read. A real org never takes its roles from viewAsUser.
+    const routeRoles: AppRole[] = isSampleOrg(currentOrg) && viewAsUser?.roles.includes('artist')
+      ? ['artist']
+      : roles;
+    const hasRequired = effectiveRoles.some(r => routeRoles.includes(r));
     if (!hasRequired) {
       return <Navigate to={ROUTES.DASHBOARD} replace />;
     }

@@ -3079,6 +3079,10 @@ export type Database = {
         }
         Returns: Json
       }
+      sample_available: {
+        Args: { p_kind: string; p_lang: string }
+        Returns: boolean
+      }
       sample_info: {
         Args: { p_org: string }
         Returns: {
@@ -3089,6 +3093,7 @@ export type Database = {
         }[]
       }
       sample_seed_version: { Args: Record<PropertyKey, never>; Returns: number }
+      sample_stale_samples: { Args: Record<PropertyKey, never>; Returns: string[] }
       sample_write_allowed: { Args: Record<PropertyKey, never>; Returns: boolean }
       seed_demo_org: {
         Args: {

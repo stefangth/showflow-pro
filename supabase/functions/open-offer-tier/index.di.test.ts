@@ -108,6 +108,23 @@ Deno.test("open-offer-tier: authenticated but not a member of the date's org →
   );
 });
 
+Deno.test("open-offer-tier: an admin seat in a sample org gets the sample_read_only 403, not a plain Forbidden", async () => {
+  const { deps, calls } = makeFakeDeps({
+    envVars,
+    authUser: { id: "visitor" },
+    tables: {
+      show_dates: { data: { ...SHOW_DATE_OPEN, org_id: "sample-1" }, error: null },
+      org_memberships: { data: { role: "admin" }, error: null },
+      organizations: { data: { sample_kind: "production" }, error: null },
+      platform_admins: { data: null, error: null },
+    },
+  });
+  const res = await handle(makeRequest({ headers: { Authorization: "Bearer user" }, body: { show_date_id: "d1", tier: 1 } }), deps);
+  assertEquals(res.status, 403);
+  assertEquals(await res.json(), { error: "sample_read_only" });
+  assertEquals(calls.some((c) => c.table === "bookings" && c.method === "insert"), false);
+});
+
 Deno.test("open-offer-tier: producer of the date's org with the capability ON → past the org gate", async () => {
   const { deps } = makeFakeDeps({
     envVars,

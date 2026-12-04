@@ -41,3 +41,13 @@ export async function fetchSampleInfo(
     artistName: row.artist_name,
   };
 }
+
+/** Whether a seeded sample exists for this workspace type and language (English counts as a fallback). */
+export async function fetchSampleAvailable(
+  client: SupabaseClient<Database>,
+  args: { kind: OrgKind; lang: SampleLang },
+): Promise<boolean> {
+  const { data, error } = await client.rpc("sample_available", { p_kind: args.kind, p_lang: args.lang });
+  if (error) throw error;
+  return data === true;
+}

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createFakeSupabase } from "@/test/supabaseFake";
 import { asSupabase } from "@/test/castHelpers";
-import { openSample, leaveSample, fetchSampleInfo } from "./sample";
+import { openSample, leaveSample, fetchSampleInfo, fetchSampleAvailable } from "./sample";
 
 describe("sample data access", () => {
   it("openSample calls open_sample and returns the id", async () => {
@@ -30,5 +30,18 @@ describe("sample data access", () => {
   it("fetchSampleInfo returns null for no row", async () => {
     const fake = createFakeSupabase({ "rpc:sample_info": { data: [], error: null } });
     expect(await fetchSampleInfo(asSupabase(fake), { orgId: "s" })).toBeNull();
+  });
+  it("fetchSampleAvailable asks sample_available for the kind and language", async () => {
+    const fake = createFakeSupabase({ "rpc:sample_available": { data: true, error: null } });
+    expect(await fetchSampleAvailable(asSupabase(fake), { kind: "staffing", lang: "de" })).toBe(true);
+    expect(fake.calls).toContainEqual({ table: "rpc:sample_available", method: "rpc", args: [{ p_kind: "staffing", p_lang: "de" }] });
+  });
+  it("fetchSampleAvailable is false for anything but true", async () => {
+    const fake = createFakeSupabase({ "rpc:sample_available": { data: null, error: null } });
+    expect(await fetchSampleAvailable(asSupabase(fake), { kind: "production", lang: "en" })).toBe(false);
+  });
+  it("fetchSampleAvailable throws on error", async () => {
+    const fake = createFakeSupabase({ "rpc:sample_available": { data: null, error: { message: "boom" } } });
+    await expect(fetchSampleAvailable(asSupabase(fake), { kind: "production", lang: "en" })).rejects.toBeTruthy();
   });
 });

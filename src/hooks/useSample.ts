@@ -4,7 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useRuntimeLang } from "@/features/i18n/useRuntimeLang";
 import { ROUTES } from "@/config/app.config";
-import { fetchSampleInfo, leaveSample, openSample } from "@/data/sample";
+import { fetchSampleAvailable, fetchSampleInfo, leaveSample, openSample } from "@/data/sample";
+import { useOrgKind } from "@/hooks/useOrgKind";
 import { isSampleOrg, realOrgs, SAMPLE_RETURN_KEY } from "@/lib/sample";
 
 /** Enter the shared sample workspace from the current org, remembering where to come back to. */
@@ -56,5 +57,20 @@ export function useSampleInfo() {
     queryKey: ["sample", "info", orgId],
     queryFn: () => fetchSampleInfo(supabase, { orgId: orgId! }),
     enabled: !!orgId && isSampleOrg(currentOrg),
+  });
+}
+
+/**
+ * Whether the sample entry card should show: a seeded sample exists for this workspace type
+ * and language. Until sample-ops has run (a fresh deploy) there is none, and opening would only fail.
+ */
+export function useSampleAvailable(enabled: boolean) {
+  const kind = useOrgKind();
+  const lang = useRuntimeLang() === "de" ? "de" : "en";
+  return useQuery({
+    queryKey: ["sample", "available", kind, lang],
+    queryFn: () => fetchSampleAvailable(supabase, { kind, lang }),
+    enabled,
+    staleTime: 5 * 60 * 1000,
   });
 }

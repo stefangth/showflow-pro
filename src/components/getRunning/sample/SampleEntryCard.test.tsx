@@ -15,7 +15,7 @@ import { SampleEntryCard } from "./SampleEntryCard";
 type Role = "admin" | "producer" | "artist";
 
 function setup(opts: { role: Role; sample?: boolean; seed?: Record<string, unknown> }) {
-  const fake = createFakeSupabase({ "rpc:open_sample": { data: "sample-org", error: null }, ...opts.seed } as never);
+  const fake = createFakeSupabase({ "rpc:open_sample": { data: "sample-org", error: null }, "rpc:sample_available": { data: true, error: null }, ...opts.seed } as never);
   for (const k of Object.keys(client)) delete client[k];
   Object.assign(client, fake);
   renderWithProviders(
@@ -54,10 +54,31 @@ describe("SampleEntryCard", () => {
     expect(screen.queryByTestId("sample-entry-card")).toBeNull();
   });
 
-  it("shows for a producer", () => {
+  it("shows for a producer", async () => {
     setup({ role: "producer" });
-    expect(screen.getByText("See a finished example")).toBeInTheDocument();
+    expect(await screen.findByText("See a finished example")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Open the sample" })).toBeInTheDocument();
+  });
+
+  it("is hidden when no sample exists yet for this workspace type and language", async () => {
+    const fake = setup({ role: "admin", seed: { "rpc:sample_available": { data: false, error: null } } });
+    await waitFor(() => expect(fake.calls.some((c) => c.table === "rpc:sample_available")).toBe(true));
+    expect(fake.calls).toContainEqual(
+      expect.objectContaining({ table: "rpc:sample_available", args: [{ p_kind: "production", p_lang: "en" }] }),
+    );
+    expect(screen.queryByTestId("sample-entry-card")).toBeNull();
+  });
+
+  it("is hidden while the availability check is loading and when it fails", async () => {
+    const fake = setup({ role: "admin", seed: { "rpc:sample_available": { data: null, error: { message: "boom" } } } });
+    expect(screen.queryByTestId("sample-entry-card")).toBeNull();
+    await waitFor(() => expect(fake.calls.some((c) => c.table === "rpc:sample_available")).toBe(true));
+    expect(screen.queryByTestId("sample-entry-card")).toBeNull();
+  });
+
+  it("does not ask for availability for an artist or inside a sample", () => {
+    const a = setup({ role: "artist" });
+    expect(a.calls.some((c) => c.table === "rpc:sample_available")).toBe(false);
   });
 
   it("opens the sample with the current org and the rendered language, not the browser's", async () => {
@@ -65,7 +86,7 @@ describe("SampleEntryCard", () => {
     // The app renders English (as AppLayout forces when language_packages is off) while the browser prefers German.
     const fake = setup({ role: "admin" });
     await act(async () => { await i18n.changeLanguage("en"); });
-    fireEvent.click(screen.getByRole("button", { name: "Open the sample" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open the sample" }));
     await waitFor(() => {
       expect(fake.calls).toContainEqual(
         expect.objectContaining({ table: "rpc:open_sample", args: [{ p_from_org: "org-1", p_lang: "en" }] }),
@@ -75,13 +96,13 @@ describe("SampleEntryCard", () => {
 
   it("disables the button while opening", async () => {
     setup({ role: "admin" });
-    fireEvent.click(screen.getByRole("button", { name: "Open the sample" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open the sample" }));
     await waitFor(() => expect(screen.getByRole("button")).toBeDisabled());
   });
 
   it("toasts an error when opening fails", async () => {
     setup({ role: "admin", seed: { "rpc:open_sample": { data: null, error: { message: "boom" } } } });
-    fireEvent.click(screen.getByRole("button", { name: "Open the sample" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open the sample" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
   });
 });

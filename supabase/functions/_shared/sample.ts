@@ -26,3 +26,18 @@ export async function isSampleOrg(admin: SupabaseClient, orgId: string): Promise
   const row = data as { sample_kind?: string | null } | null;
   return !!row && row.sample_kind != null;
 }
+
+/**
+ * True when an auth refusal is the sample read-only 403. Endpoints that try a second role
+ * after an admin check use this to return it as is: a sample visitor holds an admin seat
+ * only, so falling through to the producer check would turn the calm refusal into "Forbidden".
+ */
+export async function isSampleRefusal(res: Response): Promise<boolean> {
+  if (res.status !== 403) return false;
+  try {
+    const body = await res.clone().json() as { error?: unknown };
+    return body?.error === SAMPLE_READ_ONLY;
+  } catch {
+    return false;
+  }
+}

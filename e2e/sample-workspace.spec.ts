@@ -55,6 +55,13 @@ test.describe("Shared sample workspace", () => {
     await page.getByRole("radio", { name: /^artist view$/i }).click();
     await expect(page.getByText("Waiting on you").first()).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("button", { name: /^yes, i can do it/i }).first()).toBeVisible();
+
+    // Artist-only pages open in the artist view too (the route gate follows the view, not the
+    // admin seat). Use the sidebar: a full page load would drop the in-memory artist view.
+    await page.locator("aside").getByRole("link", { name: "Availability" }).click();
+    await expect(page).toHaveURL(/\/availability/);
+    await expect(page.getByText("Your calendar").first()).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(/\/availability/);
     await page.getByRole("radio", { name: sample.adminView }).click();
 
     // One write is refused with exactly one calm toast.

@@ -29,6 +29,14 @@ function randomPassword(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/**
+ * Every module is on in a sample, but language_packages only for the German samples: an
+ * English sample that carried it would let a German browser flip the UI to German over
+ * English content.
+ */
+const featuresFor = (lang: SampleLang): string[] =>
+  FEATURE_KEYS.filter((k) => lang === "de" || k !== "language_packages");
+
 const syntheticEmail = (kind: SampleKind, lang: SampleLang) => `sample-${kind}-${lang}@example.com`;
 
 /** Create (or, after an earlier half-finished run, find) the banned login for one pair. */
@@ -78,7 +86,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       const userId = await ensureSyntheticUser(deps, kind, lang);
       if (!userId) { failed += 1; continue; }
       const { error } = await deps.admin.rpc("provision_sample_org", {
-        p_kind: kind, p_lang: lang, p_artist_user_id: userId, p_features: [...FEATURE_KEYS],
+        p_kind: kind, p_lang: lang, p_artist_user_id: userId, p_features: featuresFor(lang),
       });
       if (error) {
         console.error("sample-ops: provision_sample_org failed", { kind, lang, error: error.message });
@@ -96,6 +104,20 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       return json({ ok: false, provisioned, error: `reseed failed: ${reseedErr.message}` }, 500);
     }
     const reseededCount = typeof reseeded === "number" ? reseeded : 0;
+
+    // reseed_sample_orgs swallows a per-org failure so one broken sample cannot stop the
+    // others. Ask which samples are still not from today (or the current seed version), so
+    // a failed reseed reaches cron health instead of leaving a stale sample behind a 200.
+    const { data: staleRows, error: staleErr } = await deps.admin.rpc("sample_stale_samples");
+    if (staleErr) {
+      console.error("sample-ops: stale check failed", { error: staleErr.message });
+      return json({ ok: false, provisioned, reseeded: reseededCount, error: `stale check failed: ${staleErr.message}` }, 500);
+    }
+    const stale = Array.isArray(staleRows) ? (staleRows as string[]) : [];
+    if (stale.length > 0) {
+      console.error("sample-ops: samples left stale after the reseed", { stale });
+      return json({ ok: false, provisioned, reseeded: reseededCount, stale }, 500);
+    }
 
     // A pair that could not be provisioned must reach the health console: a 500 shows as
     // a failing cron, while the work that did succeed above stays done.

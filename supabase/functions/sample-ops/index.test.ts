@@ -59,8 +59,16 @@ Deno.test("sample-ops: cron secret on an empty database provisions four samples,
     return `${a.p_kind}-${a.p_lang}`;
   }).sort();
   assertEquals(pairs, ["production-de", "production-en", "staffing-de", "staffing-en"]);
-  // every entitlement is passed through
-  assertEquals((prov[0].args[0] as { p_features: string[] }).p_features, [...FEATURE_KEYS]);
+  // every entitlement is passed through, but language_packages only for the German samples
+  const featuresByPair = new Map(prov.map((c) => {
+    const a = c.args[0] as { p_kind: string; p_lang: string; p_features: string[] };
+    return [`${a.p_kind}-${a.p_lang}`, a.p_features] as const;
+  }));
+  const withoutLang = [...FEATURE_KEYS].filter((k) => k !== "language_packages");
+  assertEquals(featuresByPair.get("production-en"), withoutLang);
+  assertEquals(featuresByPair.get("staffing-en"), withoutLang);
+  assertEquals(featuresByPair.get("production-de"), [...FEATURE_KEYS]);
+  assertEquals(featuresByPair.get("staffing-de"), [...FEATURE_KEYS]);
 
   const reseed = rpcCalls(calls, "reseed_sample_orgs");
   assertEquals(reseed.length, 1);
@@ -151,6 +159,49 @@ Deno.test("sample-ops: a failed provision deletes the orphan user, reports 500 a
 Deno.test("sample-ops: a failing reseed RPC is a 500", async () => {
   const { deps } = makeFakeDeps({
     rpcs: { get_cron_secret: { data: SECRET }, reseed_sample_orgs: { data: null, error: { message: "nope" } } },
+    tables: { organizations: { data: FOUR, error: null } },
+  });
+  const res = await handle(cronReq(), deps);
+  assertEquals(res.status, 500);
+});
+
+Deno.test("sample-ops: a sample left stale after the reseed is a 500 that names it, and keeps the partial success", async () => {
+  const { deps } = makeFakeDeps({
+    rpcs: {
+      get_cron_secret: { data: SECRET },
+      reseed_sample_orgs: { data: 3, error: null },
+      sample_stale_samples: { data: ["staffing/de"], error: null },
+    },
+    tables: { organizations: { data: FOUR, error: null } },
+  });
+  const res = await handle(cronReq(), deps);
+  assertEquals(res.status, 500);
+  assertEquals(await res.json(), { ok: false, provisioned: 0, reseeded: 3, stale: ["staffing/de"] });
+});
+
+Deno.test("sample-ops: no stale sample after the reseed stays a 200", async () => {
+  const { deps, calls } = makeFakeDeps({
+    rpcs: {
+      get_cron_secret: { data: SECRET },
+      reseed_sample_orgs: { data: 4, error: null },
+      sample_stale_samples: { data: [], error: null },
+    },
+    tables: { organizations: { data: FOUR, error: null } },
+  });
+  const res = await handle(cronReq(), deps);
+  assertEquals(res.status, 200);
+  // the stale check comes after the reseed
+  const order = calls.map((c) => c.table).filter((t) => t === "rpc:reseed_sample_orgs" || t === "rpc:sample_stale_samples");
+  assertEquals(order, ["rpc:reseed_sample_orgs", "rpc:sample_stale_samples"]);
+});
+
+Deno.test("sample-ops: a failing stale check is a 500 (fails closed)", async () => {
+  const { deps } = makeFakeDeps({
+    rpcs: {
+      get_cron_secret: { data: SECRET },
+      reseed_sample_orgs: { data: 4, error: null },
+      sample_stale_samples: { data: null, error: { message: "nope" } },
+    },
     tables: { organizations: { data: FOUR, error: null } },
   });
   const res = await handle(cronReq(), deps);
