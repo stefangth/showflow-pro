@@ -1,5 +1,6 @@
 import type { AppRole } from "@/config/app.config";
 import type { Lang } from "@/i18n/config";
+import { isDemoAnchor, type DemoAnchor } from "./anchors";
 
 /** The run of show can live in its own browser window (the "pop-out") so the
  *  prospect never sees the script on a screen share. The two windows talk over a
@@ -23,7 +24,10 @@ export type DemoMsg =
   /** The app window asks whether a pop-out is already open (after a reload). */
   | { type: "ping" }
   /** The app window's language, so the pop-out's script and Reset match what the prospect sees. */
-  | { type: "lang"; lang: Lang };
+  | { type: "lang"; lang: Lang }
+  /** Point the shared app window at a spot: a scene's subject, or the rows a cue changed. */
+  | { type: "highlight"; spot: DemoAnchor; ids: string[]; label: string | null; kind: "scene" | "cue" }
+  | { type: "clearHighlight" };
 
 const ROLES: ReadonlyArray<AppRole | null> = ["admin", "producer", "artist", null];
 
@@ -41,6 +45,15 @@ export function isDemoMsg(x: unknown): x is DemoMsg {
       return m.lang === "en" || m.lang === "de";
     case "showSend":
       return m.orderNo === null || typeof m.orderNo === "string";
+    case "highlight":
+      return (
+        isDemoAnchor(m.spot) &&
+        Array.isArray(m.ids) &&
+        m.ids.every((id) => typeof id === "string") &&
+        (m.label === null || typeof m.label === "string") &&
+        (m.kind === "scene" || m.kind === "cue")
+      );
+    case "clearHighlight":
     case "openNotifications":
     case "refresh":
     case "popoutOpen":

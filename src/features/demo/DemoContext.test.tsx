@@ -276,3 +276,54 @@ describe("DemoContext dock back", () => {
     popout.close();
   });
 });
+
+describe("DemoContext highlights", () => {
+  function SceneProbe() {
+    const { goToScene, reset } = useDemo();
+    return (
+      <div>
+        <button onClick={() => goToScene("build-routing")}>go-routing</button>
+        <button onClick={() => goToScene("leave-sandbox")}>go-leave</button>
+        <button onClick={reset}>reset</button>
+      </div>
+    );
+  }
+  const seen: Array<{ type: string; detail: unknown }> = [];
+  const onHighlight = (e: Event) => seen.push({ type: "highlight", detail: (e as CustomEvent).detail });
+  const onClear = () => seen.push({ type: "clear", detail: null });
+
+  beforeEach(async () => {
+    const { DEMO_HIGHLIGHT_EVENT, DEMO_CLEAR_HIGHLIGHT_EVENT } = await import("@/lib/demo/events");
+    seen.length = 0;
+    demoStateRow = null;
+    demoStateLoading = false;
+    window.addEventListener(DEMO_HIGHLIGHT_EVENT, onHighlight);
+    window.addEventListener(DEMO_CLEAR_HIGHLIGHT_EVENT, onClear);
+  });
+  afterEach(async () => {
+    const { DEMO_HIGHLIGHT_EVENT, DEMO_CLEAR_HIGHLIGHT_EVENT } = await import("@/lib/demo/events");
+    window.removeEventListener(DEMO_HIGHLIGHT_EVENT, onHighlight);
+    window.removeEventListener(DEMO_CLEAR_HIGHLIGHT_EVENT, onClear);
+  });
+
+  it("goToScene dispatches the scene spot in the app window", () => {
+    render(<SceneProbe />, { authOverrides: { currentOrg: demoOrg }, demoNavigate: vi.fn() });
+    fireEvent.click(screen.getByText("go-routing"));
+    expect(seen).toContainEqual({
+      type: "highlight",
+      detail: { spot: "bookings.needsYou", ids: [], label: null, kind: "scene" },
+    });
+  });
+
+  it("goToScene on a spotless scene clears", () => {
+    render(<SceneProbe />, { authOverrides: { currentOrg: demoOrg }, demoNavigate: vi.fn() });
+    fireEvent.click(screen.getByText("go-leave"));
+    expect(seen).toEqual([{ type: "clear", detail: null }]);
+  });
+
+  it("reset clears the highlight", () => {
+    render(<SceneProbe />, { authOverrides: { currentOrg: demoOrg }, demoNavigate: vi.fn() });
+    fireEvent.click(screen.getByText("reset"));
+    expect(seen).toEqual([{ type: "clear", detail: null }]);
+  });
+});
