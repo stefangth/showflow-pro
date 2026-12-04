@@ -57,6 +57,15 @@
     "lapsed_one": "Anfrage um {{time}} verfallen. {{names}} hat nicht geantwortet.",
     "lapsed_other": "Anfragen um {{time}} verfallen. {{names}} haben nicht geantwortet."
   },
+  "waiting": {
+    "badge": "Wartet auf Antworten",
+    "asks_one": "{{count}} Anfrage ist raus",
+    "asks_other": "{{count}} Anfragen sind raus",
+    "parts_one": "für {{count}} freie Position.",
+    "parts_other": "für {{count}} freie Positionen.",
+    "nothingToDo_one": "Bis sie beantwortet ist, musst Du nichts tun.",
+    "nothingToDo_other": "Bis sie beantwortet sind, musst Du nichts tun."
+  },
   "cancelled": {
     "badge": "Abgesagt · {{Cast}} nicht informiert",
     "body": "$t(today:cancelled.body_{{kind}})",

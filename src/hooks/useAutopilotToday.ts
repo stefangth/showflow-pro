@@ -15,7 +15,7 @@ import {
   fetchCancelledUntoldDates,
   fetchLapsedOffers,
 } from "@/data/autopilot";
-import { computeToday, type TodayModel } from "@/lib/autopilot/today";
+import { computeToday, fillingOnTheirOwnCount, needsHumanDateIds, type TodayModel } from "@/lib/autopilot/today";
 
 const DEFAULT_FLOW_TIMES: FlowTimes = {
   windowHours: BOOKING_ENGINE_DEFAULTS.offer_response_window_hours,
@@ -60,7 +60,8 @@ export interface UseAutopilotTodayResult {
  * data-access query outside this task's authorized scope, both are
  * approximated from data already fetched here:
  *  - `fillingOnTheirOwn` = dates with an open offer tier, minus the ones
- *    flagged at-risk — i.e. tiers quietly filling on their own. Not a full
+ *    a human has to act on (`fillingOnTheirOwnCount`), so calm "waiting on
+ *    answers" dates count as filling on their own. Not a full
  *    season count (that needs a fetcher this task doesn't add).
  *  - `bookedOvernight` = the number of ARTISTS who accepted overnight, summed
  *    per "book" row. It used to count the ROWS, i.e. the dates with an
@@ -122,16 +123,16 @@ export function useAutopilotToday(options?: UseAutopilotTodayOptions): UseAutopi
         fetchAutopilotFeed(supabase, { orgId, since }),
       ]);
 
-      const atRiskShowDateIds = Array.from(
-        new Set(computeTierAttention(tierAttentionRows, now).map((a) => a.showDateId)),
-      );
+      // Facts for every card (at risk and waiting); lapsed offers only explain
+      // at-risk cards.
+      const attentionIds = computeTierAttention(tierAttentionRows, now).map((a) => a.showDateId);
+      const atRiskShowDateIds = needsHumanDateIds(tierAttentionRows, now);
       const [atRiskFacts, lapsedOffers] = await Promise.all([
-        fetchAtRiskDateFacts(supabase, { orgId, showDateIds: atRiskShowDateIds }),
+        fetchAtRiskDateFacts(supabase, { orgId, showDateIds: attentionIds }),
         fetchLapsedOffers(supabase, { orgId, showDateIds: atRiskShowDateIds, since }),
       ]);
 
-      const distinctOpenTierDates = new Set(tierAttentionRows.map((r) => r.showDateId));
-      const fillingOnTheirOwn = Math.max(0, distinctOpenTierDates.size - atRiskShowDateIds.length);
+      const fillingOnTheirOwn = fillingOnTheirOwnCount(tierAttentionRows, now);
       const bookedOvernight = feed
         .filter((row) => row.kind === "book")
         .reduce((total, row) => total + (flow.producer_confirmation ? row.waitingCount : row.count), 0);

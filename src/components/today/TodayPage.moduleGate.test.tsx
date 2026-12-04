@@ -35,6 +35,7 @@ import TodayContainer from "./TodayPage";
 function aModel(overrides: Partial<TodayModel> = {}): TodayModel {
   return {
     items: [],
+    waiting: [],
     bounced: [],
     feed: [],
     openCount: 0,

@@ -5,7 +5,7 @@
 // src/data/autopilot.ts for the data-access layer that populates TodayInput.
 
 import { parseDateOnly } from "@/lib/dates";
-import { computeTierAttention, type TierAttentionInput } from "@/lib/bookingCockpit";
+import { computeTierAttention, type TierAttentionInput, type TierAttentionItem } from "@/lib/bookingCockpit";
 import type { BookingFlow, FlowTimes } from "@/lib/bookingFlow";
 
 export type TodayItemKind = "at_risk" | "cancelled_untold";
@@ -47,6 +47,24 @@ export interface CancelledUntoldDate {
 }
 
 export type TodayItem = AtRiskDate | CancelledUntoldDate;
+
+/**
+ * A date that is covered only because asks from a later step are out: the
+ * calm "Waiting on answers" card. Nothing for a human to do until they are
+ * answered, so it is not one of `items` and not in `openCount`.
+ */
+export interface WaitingDate {
+  kind: "waiting";
+  showDateId: string;
+  date: string;
+  title: string;
+  where: string;
+  daysOut: number;
+  /** Running asks from steps above 1. */
+  asksOut: number;
+  /** Main parts still open if none of those asks is answered with a yes. */
+  partsOpen: number;
+}
 
 export interface BouncedAsk {
   artistId: string;
@@ -102,6 +120,8 @@ export interface FeedRow extends FeedRowDetail {
 
 export interface TodayModel {
   items: TodayItem[];
+  /** Calm cards, soonest first. Not counted in `openCount`. */
+  waiting: WaitingDate[];
   bounced: BouncedAsk[];
   feed: FeedRow[];
   /** items.length + (bounced.length ? 1 : 0) — drives the headline and nav badge. */
@@ -338,18 +358,42 @@ export function canUndoFeedRow(
   return false;
 }
 
+const needsHuman = (a: TierAttentionItem): boolean => a.atRisk || a.expiresSoon;
+
+/** Show dates a human has to act on (the at-risk cards), soonest first. */
+export function needsHumanDateIds(rows: TierAttentionInput[], now: Date): string[] {
+  return computeTierAttention(rows, now).filter(needsHuman).map((a) => a.showDateId);
+}
+
+/** Dates with an open ask step that need nobody: the calm cards included. */
+export function fillingOnTheirOwnCount(rows: TierAttentionInput[], now: Date): number {
+  const openDates = new Set(rows.map((r) => r.showDateId));
+  return Math.max(0, openDates.size - needsHumanDateIds(rows, now).length);
+}
+
 export function computeToday(input: TodayInput, now: Date): TodayModel {
   const todayKey = berlinDayKey(now.toISOString());
   const factsByDate = new Map(input.atRiskFacts.map((f) => [f.showDateId, f]));
   const lapsedByDate = new Map(input.lapsedOffers.map((l) => [l.showDateId, l]));
 
   const atRiskItems: AtRiskDate[] = [];
-  const seenDates = new Set<string>();
+  const waiting: WaitingDate[] = [];
   for (const attention of computeTierAttention(input.tierAttention, now)) {
-    if (seenDates.has(attention.showDateId)) continue;
     const facts = factsByDate.get(attention.showDateId);
     if (!facts) continue; // no basis to render the card — drop it rather than guess
-    seenDates.add(attention.showDateId);
+    if (!needsHuman(attention)) {
+      waiting.push({
+        kind: "waiting",
+        showDateId: attention.showDateId,
+        date: attention.date,
+        title: showTitle(attention.program, attention.subProgram),
+        where: facts.where,
+        daysOut: daysBetween(attention.date, todayKey),
+        asksOut: attention.laterAsks,
+        partsOpen: attention.partsOpenWithoutLaterAsks,
+      });
+      continue;
+    }
     const lapsed = lapsedByDate.get(attention.showDateId);
     atRiskItems.push({
       kind: "at_risk",
@@ -402,6 +446,7 @@ export function computeToday(input: TodayInput, now: Date): TodayModel {
 
   return {
     items,
+    waiting,
     bounced: input.bounced,
     feed,
     openCount: items.length + (input.bounced.length > 0 ? 1 : 0),

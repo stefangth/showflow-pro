@@ -55,6 +55,7 @@ function aFeedRow(overrides: Partial<FeedRow> = {}): FeedRow {
 function aModel(overrides: Partial<TodayModel> = {}): TodayModel {
   return {
     items: [],
+    waiting: [],
     bounced: [],
     feed: [],
     openCount: 0,
@@ -277,5 +278,22 @@ describe("TodayPage: arrivals", () => {
   it("does not mark at-risk dates that were there when the board loaded", () => {
     render(<TodayPage {...baseProps({ model: aModel({ items: [anAtRisk()], openCount: 1 }) })} />);
     expect(screen.queryByText("Just now")).not.toBeInTheDocument();
+  });
+});
+
+describe("TodayPage: waiting on answers", () => {
+  it("shows a calm card that does not count as a thing that needs a human", () => {
+    const model = aModel({
+      items: [],
+      openCount: 0,
+      waiting: [{
+        kind: "waiting", showDateId: "date-9", date: "2026-09-03", title: "Hamlet, Abend",
+        where: "Odeon", daysOut: 9, asksOut: 4, partsOpen: 1,
+      }],
+    });
+    render(<TodayPage {...baseProps({ model })} />);
+
+    expect(screen.getByRole("heading", { name: "Nothing needs you" })).toBeInTheDocument();
+    expect(screen.getByText("Waiting on answers")).toBeInTheDocument();
   });
 });
