@@ -7,6 +7,7 @@ import { BrowserRouter, Route, Routes, Navigate, useNavigate } from "react-route
 import { ThemeProvider } from "next-themes";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
+import { SampleRefusalGuard } from "@/features/sample/SampleRefusalGuard";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AuthProvider } from "@/features/auth/AuthContext";
@@ -90,6 +91,7 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
+      <SampleRefusalGuard />
       <BrowserRouter>
         <LanguageProvider>
         <ConsentProvider>
