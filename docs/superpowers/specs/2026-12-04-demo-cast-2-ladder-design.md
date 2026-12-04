@@ -79,6 +79,10 @@ the end of the Say line:
 ## Left to the builder
 
 - Whether the e2e click needs a wait for the `open-offer-tier` round trip.
+- Note (found while planning): the click itself resolves the date's risk, so
+  after it the Today count is one lower (5 → 4, and 3 after the fill cue).
+  That is correct behaviour; the seed promises describe the state before any
+  click. The e2e check runs as its own last test so the walk keeps its numbers.
 - Confirm in the local stack that `open-offer-tier` runs for a demo org
   (booking_flow is on in demo orgs) and that the click does not shift the
   Today counts the later cues and e2e tests expect.
