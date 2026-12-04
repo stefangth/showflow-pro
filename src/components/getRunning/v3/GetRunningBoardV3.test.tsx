@@ -483,6 +483,14 @@ describe("GetRunningBoardV3", () => {
     expect(screen.getByTestId("get-running-v3-nothing")).toBeInTheDocument();
     expect(screen.queryByTestId(/phase-row-/)).not.toBeInTheDocument();
   });
+
+  it("still offers the sample entry card when neither module is on", () => {
+    mockModel(composeGetRunningV3({ ...base, bookingOn: false, hireOrdersOn: false, booking: null, hire: null }));
+
+    renderBoard();
+
+    expect(screen.getByTestId("sample-entry-card")).toBeInTheDocument();
+  });
 });
 
 describe("a finished board", () => {

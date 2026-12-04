@@ -16,5 +16,6 @@
     "button": "Open the sample",
     "opening": "Opening",
     "error": "Could not open the sample. Try again."
-  }
+  },
+  "reopenError": "Could not open the sample. Try again."
 }

@@ -343,6 +343,7 @@ export function GetRunningBoardV3({ context }: { context: "page" | "settings" })
         className={context === "page" ? "flex flex-col gap-5 p-6" : "flex flex-col gap-5"}
       >
         <NothingToSetUpV3 />
+        <SampleEntryCard />
       </div>
     );
   }

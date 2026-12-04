@@ -16,5 +16,6 @@
     "button": "Beispiel öffnen",
     "opening": "Wird geöffnet",
     "error": "Das Beispiel ließ sich nicht öffnen. Versuch es noch einmal."
-  }
+  },
+  "reopenError": "Das Beispiel ließ sich nicht öffnen. Versuch es nochmal."
 }

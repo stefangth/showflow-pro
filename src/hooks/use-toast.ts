@@ -1,4 +1,5 @@
 import * as React from "react";
+import { isSampleRefusalText } from "@/features/sample/sampleToastGuard";
 
 import type { ToastActionElement, ToastProps } from "@/components/ui/toast";
 
@@ -134,6 +135,11 @@ type Toast = Omit<ToasterToast, "id">;
 
 function toast({ ...props }: Toast) {
   const id = genId();
+
+  // A raw sample refusal never reaches the screen: the app shows one calm toast instead.
+  if (isSampleRefusalText(props.title, props.description)) {
+    return { id, dismiss: () => {}, update: (_next: ToasterToast) => {} };
+  }
 
   const update = (props: ToasterToast) =>
     dispatch({

@@ -8,17 +8,13 @@ export interface SampleRefusalApi {
   show: (message: string, id: string) => void;
 }
 
-// Long enough for a caller's own onError/catch toast to land first (react-query settles a
-// mutation across several ticks), so the dismissal below always sweeps it away.
-const SETTLE_MS = 150;
-
 function schedule(api: SampleRefusalApi, message: string): void {
   // Deferred so component-level onError toasts fire first and are then cleared:
   // the visitor sees exactly one calm toast.
   setTimeout(() => {
     api.dismissAll();
     api.show(message, SAMPLE_REFUSAL_TOAST_ID);
-  }, SETTLE_MS);
+  }, 0);
 }
 
 /** Turns a refused write into one calm toast. Returns false for any other error. */

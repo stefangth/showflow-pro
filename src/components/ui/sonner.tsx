@@ -1,12 +1,29 @@
 import { useTheme } from "next-themes";
-import { Toaster as Sonner, toast } from "sonner";
+import { useEffect } from "react";
+import { Toaster as Sonner, toast, useSonner } from "sonner";
+import { isSampleRefusalText } from "@/features/sample/sampleToastGuard";
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
+
+/** Drops any toast whose text is a raw sample refusal the moment it mounts. */
+function SampleRefusalGuard() {
+  const { toasts } = useSonner();
+  useEffect(() => {
+    for (const t of toasts) {
+      if (typeof t.title === "string" || typeof t.description === "string") {
+        if (isSampleRefusalText(t.title, t.description)) toast.dismiss(t.id);
+      }
+    }
+  }, [toasts]);
+  return null;
+}
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme();
 
   return (
+    <>
+    <SampleRefusalGuard />
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
@@ -21,6 +38,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       {...props}
     />
+    </>
   );
 };
 

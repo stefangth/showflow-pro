@@ -13,10 +13,13 @@ export function useOpenSample() {
   const lang = useRuntimeLang();
   const navigate = useNavigate();
   return useMutation({
-    mutationFn: async () => {
-      if (!currentOrg) throw new Error("No active organization");
-      localStorage.setItem(SAMPLE_RETURN_KEY, currentOrg.id);
-      const id = await openSample(supabase, { fromOrgId: currentOrg.id, lang: lang === "de" ? "de" : "en" });
+    // `fromOrgId` lets the left state reopen from the stored return org, since there the
+    // current org is the sample itself. A sample is never a valid origin and never parked.
+    mutationFn: async (fromOrgId?: string) => {
+      const from = fromOrgId ?? (isSampleOrg(currentOrg) ? undefined : currentOrg?.id);
+      if (!from) throw new Error("No active organization");
+      const id = await openSample(supabase, { fromOrgId: from, lang: lang === "de" ? "de" : "en" });
+      localStorage.setItem(SAMPLE_RETURN_KEY, from);
       await refreshOrgs();
       await switchOrg(id);
       navigate(ROUTES.DASHBOARD);

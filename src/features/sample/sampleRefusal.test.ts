@@ -40,18 +40,18 @@ describe("routeSampleRefusal", () => {
       context: new Response(JSON.stringify({ error: "sample_read_only" }), { status: 403 }),
     });
     await routeSampleRefusal(err, a, "msg");
-    await new Promise((r) => setTimeout(r, 300));
+    await new Promise((r) => setTimeout(r, 20));
     expect(a.show).toHaveBeenCalledWith("msg", "sample-read-only");
   });
 
   it("stays quiet for an unrelated edge error", async () => {
-    vi.useRealTimers();
     const a = api();
     const err = Object.assign(new Error("x"), {
       context: new Response(JSON.stringify({ error: "forbidden" }), { status: 403 }),
     });
     await routeSampleRefusal(err, a, "msg");
-    await new Promise((r) => setTimeout(r, 5));
+    await vi.advanceTimersByTimeAsync(1000);
     expect(a.show).not.toHaveBeenCalled();
+    expect(a.dismissAll).not.toHaveBeenCalled();
   });
 });
