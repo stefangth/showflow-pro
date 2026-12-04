@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeftToLine, Check, CheckCircle2, ExternalLink, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
@@ -16,9 +16,11 @@ import { useAuth } from "@/features/auth/AuthContext";
 import { useDemo } from "@/features/demo/DemoContext";
 import { useResetDemo, useRunCue } from "@/hooks/useDemo";
 import { useRuntimeLang } from "@/features/i18n/useRuntimeLang";
-import { CUE_PREREQ, cueLabel, sceneSay, sceneTitle, type CueId } from "@/lib/demo/scenes";
+import { CUE_PREREQ, CUE_SPOTS, cueLabel, sceneSay, sceneTitle, type CueId } from "@/lib/demo/scenes";
 import { cn } from "@/lib/utils";
-import { DemoOpsError } from "@/data/demo";
+import { DemoOpsError, fetchCueHighlightIds } from "@/data/demo";
+import { supabase } from "@/integrations/supabase/client";
+import { DEMO_SPOT_CUE_MS } from "@/components/demo/DemoSpotlight";
 
 /** How long the "Sent ... Open the email" toast stays up (sonner's default is 4s). */
 const ISSUE_TOAST_MS = 12_000;
@@ -67,6 +69,22 @@ export function RunOfShowRail({ variant = "docked" }: { variant?: "docked" | "wi
     setLabelDraft(prospectLabel ?? "");
   }
 
+  // What the shared window is pointing at right now, so the presenter can clear it.
+  // It lapses with the app window's own timer (DEMO_SPOT_CUE_MS).
+  const [onScreen, setOnScreen] = useState<string | null>(null);
+  const onScreenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showOnScreen = (text: string | null) => {
+    if (onScreenTimer.current) clearTimeout(onScreenTimer.current);
+    onScreenTimer.current = null;
+    setOnScreen(text);
+    if (text) onScreenTimer.current = setTimeout(() => setOnScreen(null), DEMO_SPOT_CUE_MS);
+  };
+  useEffect(
+    () => () => {
+      if (onScreenTimer.current) clearTimeout(onScreenTimer.current);
+    },
+    [],
+  );
   if (!isDemoOrg || !canOperate) return null;
   // Docked: hidden with the demo bar, and while the run of show lives in the pop-out.
   if (!inWindow && (isBarHidden || isPoppedOut)) return null;
@@ -86,9 +104,30 @@ export function RunOfShowRail({ variant = "docked" }: { variant?: "docked" | "wi
   const total = scenes.length;
   const next = scenes[currentIndex + 1];
 
+  const clearOnScreen = () => {
+    relay({ type: "clearHighlight" });
+    showOnScreen(null);
+  };
+
+  const pickScene = (id: string) => {
+    goToScene(id);
+    const scene = scenes.find((s) => s.id === id);
+    showOnScreen(scene?.spot ? sceneTitle(scene, lang) : null);
+  };
+
   const handleNextScene = () => {
     if (!next) return;
-    goToScene(next.id);
+    pickScene(next.id);
+  };
+
+  // Point the shared window at the rows a cue changed. A failed id lookup still rings
+  // the spot (no ids): the presenter gets less precision, never an error mid-demo.
+  const highlightCue = async (cueId: CueId, orgId: string, gen: number) => {
+    const ids = await fetchCueHighlightIds(supabase, orgId, cueId).catch(() => [] as string[]);
+    if (reseedGen.current !== gen) return;
+    const label = t("highlight.changedBy", { cue: cueLabel(cueId, lang) });
+    relay({ type: "highlight", spot: CUE_SPOTS[cueId], ids, label, kind: "cue" });
+    showOnScreen(label);
   };
 
   // Drop a cue from a Set (no-op if absent, stable identity preserved otherwise).
@@ -121,6 +160,7 @@ export function RunOfShowRail({ variant = "docked" }: { variant?: "docked" | "wi
           if (result.affected > 0) {
             setDoneCues((prev) => new Set(prev).add(cueId));
             refreshApp();
+            void highlightCue(cueId, currentOrg.id, gen);
             if (cueId === "issue_hire_order") {
               // Make the send visible: name the order and the artist, and offer the
               // captured email itself (DemoOutbox listens for the event).
@@ -188,6 +228,7 @@ export function RunOfShowRail({ variant = "docked" }: { variant?: "docked" | "wi
     // generation and clear pending too, so a cue that was in flight across the reseed neither
     // repaints its badge (guarded in handleCue) nor leaves the buttons stuck disabled.
     reseedGen.current += 1;
+    clearOnScreen();
     setDoneCues(new Set());
     setFailedCues(new Set());
     setPendingCue(null);
@@ -241,7 +282,7 @@ export function RunOfShowRail({ variant = "docked" }: { variant?: "docked" | "wi
             <div key={scene.id} className={cn("border-b-[0.5px] border-border px-4 py-2.5", active && "bg-primary/10")}>
               <button
                 type="button"
-                onClick={() => goToScene(scene.id)}
+                onClick={() => pickScene(scene.id)}
                 className="flex w-full items-start gap-2 text-left"
               >
                 <Metric
@@ -270,6 +311,17 @@ export function RunOfShowRail({ variant = "docked" }: { variant?: "docked" | "wi
                     <span className="font-semibold">Say: </span>
                     {sceneSay(scene, lang)}
                   </p>
+                  {onScreen && (
+                    <div className="flex items-center gap-2">
+                      <div className="min-w-0 flex-1">
+                        <Eyebrow>{t("highlight.onScreen")}</Eyebrow>
+                        <p className="m-0 truncate text-control text-foreground">{onScreen}</p>
+                      </div>
+                      <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-eyebrow" onClick={clearOnScreen}>
+                        {t("highlight.clear")}
+                      </Button>
+                    </div>
+                  )}
                   {scene.cues.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {scene.cues.map((cueId) => {
