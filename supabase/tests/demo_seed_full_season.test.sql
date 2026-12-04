@@ -87,10 +87,12 @@ select is(
       and not exists (select 1 from public.show_cast_eligibility e where e.show_id = s.id and e.cast_id = c.id)),
   0, 'every (show, cast) pair has an eligibility row');
 select is(
-  (select count(*)::int from public.show_dates d join public.casts c on c.org_id = d.org_id
+  -- Some cast is first choice for every date. Since Cast 2 joined the ladder at
+  -- priority 2, not every cast is: that is the ladder.
+  (select count(*)::int from public.show_dates d
     where d.org_id = '5eedf011-0000-0000-0000-0000000000f0'
       and not exists (select 1 from public.show_cast_eligibility e
-        where e.show_id = d.show_id and e.city_id = d.city_id and e.cast_id = c.id and e.priority = 1)),
+        where e.show_id = d.show_id and e.city_id = d.city_id and e.priority = 1)),
   0, 'every date (show, city) has a priority-1 eligibility row');
 select is(
   (select count(*)::int from public.cities ci cross join public.casts c

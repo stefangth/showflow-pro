@@ -25,7 +25,7 @@ values ('5a3e0000-0000-0000-0000-0000000000c1', '5a3e0000-0000-0000-0001-0000000
 select set_config('showflow.sample_write', 'off', true);
 
 select has_table('public', 'sample_state', 'sample_state exists');
-select is(public.sample_seed_version(), 1, 'sample_seed_version is 1');
+select is(public.sample_seed_version(), 2, 'sample_seed_version is 2');
 select is(
   (select relrowsecurity from pg_class where oid = 'public.sample_state'::regclass), true,
   'sample_state has RLS on');
@@ -37,7 +37,7 @@ select is(
 select public.reseed_sample_org('5a3e0000-0000-0000-0000-0000000000c1');
 
 select is((select count(*)::int from public.show_dates where org_id = '5a3e0000-0000-0000-0000-0000000000c1'), 24, '24 show dates');
-select is((select count(*)::int from public.artists where org_id = '5a3e0000-0000-0000-0000-0000000000c1'), 16, '16 artists');
+select is((select count(*)::int from public.artists where org_id = '5a3e0000-0000-0000-0000-0000000000c1'), 20, '20 artists (16 + 4 in Cast 2)');
 select is(
   (select user_id from public.artists where org_id = '5a3e0000-0000-0000-0000-0000000000c1' and name = 'Lena Hoffmann'),
   '5a3e0000-0000-0000-0001-000000000001'::uuid,
@@ -54,7 +54,7 @@ select is(
 
 select public.reseed_sample_org('5a3e0000-0000-0000-0000-0000000000c1');
 select is((select count(*)::int from public.show_dates where org_id = '5a3e0000-0000-0000-0000-0000000000c1'), 24, 'second reseed: still 24 dates');
-select is((select count(*)::int from public.artists where org_id = '5a3e0000-0000-0000-0000-0000000000c1'), 16, 'second reseed: still 16 artists');
+select is((select count(*)::int from public.artists where org_id = '5a3e0000-0000-0000-0000-0000000000c1'), 20, 'second reseed: still 20 artists');
 
 select is(public.reseed_sample_orgs(false), 0, 'nothing to do when seeded today at the current version');
 update public.sample_state set seed_version = 0 where org_id = '5a3e0000-0000-0000-0000-0000000000c1'
