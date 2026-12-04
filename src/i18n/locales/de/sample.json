@@ -8,5 +8,13 @@
   "refusal": "Das ist ein Beispiel. Änderungen sind aus.",
   "left": "Du hast das Beispiel verlassen.",
   "openAgain": "Wieder öffnen",
-  "backToGetRunning": "Zurück zu Loslegen"
+  "backToGetRunning": "Zurück zu Loslegen",
+  "card": {
+    "eyebrow": "Beispiel",
+    "title": "Sieh Dir ein fertiges Beispiel an",
+    "body": "Öffne einen Beispiel-Workspace für {{Show}} und sieh Dich als Admin oder als eine*r der {{artists}} um. Nichts, was Du dort tust, ändert etwas.",
+    "button": "Beispiel öffnen",
+    "opening": "Wird geöffnet",
+    "error": "Das Beispiel ließ sich nicht öffnen. Versuch es noch einmal."
+  }
 }

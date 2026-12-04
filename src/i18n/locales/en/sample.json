@@ -8,5 +8,13 @@
   "refusal": "This is a sample. Changes are off.",
   "left": "You left the sample.",
   "openAgain": "Open it again",
-  "backToGetRunning": "Back to Get running"
+  "backToGetRunning": "Back to Get running",
+  "card": {
+    "eyebrow": "Sample",
+    "title": "See a finished example",
+    "body": "Open a sample {{Show}} workspace and look around as an admin or as one of the {{artists}}. Nothing you do there changes anything.",
+    "button": "Open the sample",
+    "opening": "Opening",
+    "error": "Could not open the sample. Try again."
+  }
 }
