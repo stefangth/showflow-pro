@@ -63,8 +63,8 @@
     "asks_other": "{{count}} Anfragen sind raus",
     "parts_one": "für {{count}} freie Position.",
     "parts_other": "für {{count}} freie Positionen.",
-    "nothingToDo_one": "Bis sie beantwortet ist, musst Du nichts tun.",
-    "nothingToDo_other": "Bis sie beantwortet sind, musst Du nichts tun."
+    "nothingToDo_one": "Bis sie beantwortet ist, musst du nichts tun.",
+    "nothingToDo_other": "Bis sie beantwortet sind, musst du nichts tun."
   },
   "cancelled": {
     "badge": "Abgesagt · {{Cast}} nicht informiert",
