@@ -60,6 +60,7 @@ const counts = new Map<string, DateBookingCounts>([
       pendingMain: 1,
       pendingUs: 0,
       total: 6,
+      covering: 6,
     },
   ],
 ]);
@@ -175,6 +176,7 @@ describe('producerData', () => {
             pendingMain: 0,
             pendingUs: 0,
             total: 6,
+      covering: 6,
           },
         ],
       ]);
@@ -202,8 +204,8 @@ describe('producerData', () => {
         show: { ...rows[0].show, main_cast_slots: 4, understudy_slots: 0 },
       };
       const sameDayCounts = new Map<string, DateBookingCounts>([
-        ['sd-a', { confirmedMain: 4, confirmedUs: 0, acceptedMain: 0, acceptedUs: 0, pendingMain: 0, pendingUs: 0, total: 4 }], // deficit 2
-        ['sd-b', { confirmedMain: 3, confirmedUs: 0, acceptedMain: 0, acceptedUs: 0, pendingMain: 0, pendingUs: 0, total: 3 }], // deficit 1
+        ['sd-a', { confirmedMain: 4, confirmedUs: 0, acceptedMain: 0, acceptedUs: 0, pendingMain: 0, pendingUs: 0, total: 4, covering: 4 }], // deficit 2
+        ['sd-b', { confirmedMain: 3, confirmedUs: 0, acceptedMain: 0, acceptedUs: 0, pendingMain: 0, pendingUs: 0, total: 3, covering: 3 }], // deficit 1
       ]);
       const entries = toProducerEntries([rowA, rowB], sameDayCounts);
       const anchor = new Date(2026, 7, 1);

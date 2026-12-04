@@ -45,7 +45,7 @@ export interface NeedsYouItem {
   people: NeedsYouPerson[];
   /** Non-null only when the item is grouped `expires-today`. */
   earliestExpiry: Date | null;
-  /** `mainSlots - (confirmedMain + acceptedMain + pendingMain)`, floored at 0.
+  /** Main parts not covered by anyone (`openToOfferSlots`), floored at 0.
    *  Meaningful for `at-risk`; still well-defined (and computed) for every group. */
   openMainSlots: number;
   /** Calendar-day distance from today (Berlin) to `entry.date`; can be negative

@@ -46,6 +46,7 @@ describe("bookings list reads are org-scoped", () => {
       acceptedMain: 1, acceptedUs: 0,
       pendingMain: 0, pendingUs: 0,
       total: 3,
+      covering: 3,
     });
     expect(res.has("d9")).toBe(false);
     expect(fake.calls).toContainEqual({ table: "bookings", method: "eq", args: ["org_id", ORG] });

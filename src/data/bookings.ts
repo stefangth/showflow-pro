@@ -524,25 +524,31 @@ export interface DateBookingCounts {
   acceptedMain: number; acceptedUs: number;   // soft_booked, waiting on producer confirm
   pendingMain: number; pendingUs: number;      // suggested, awaiting artist response
   total: number;                                // all non-cancelled
+  /** Everyone covering the date for the at-risk rule, shared with Today and the
+   *  server alert (`_shared/tierFill.ts`): booked, said yes, or asked with the
+   *  ask still running; understudies included, asks past their deadline not. */
+  covering: number;
 }
 
 /** Per-show-date booking tallies for the bookings grid + row peek (non-cancelled only). */
 export async function fetchBookingCountsByDate(
   client: SupabaseClient<Database>,
   orgId: string | null,
+  now: Date = new Date(),
 ): Promise<Map<string, DateBookingCounts>> {
   const map = new Map<string, DateBookingCounts>();
   if (!orgId) return map;
   const { data, error } = await client
     .from("bookings")
-    .select("show_date_id, status, is_understudy")
+    .select("show_date_id, status, is_understudy, offer_expires_at")
     .eq("org_id", orgId)
     .neq("status", "cancelled");
   if (error) throw error;
-  interface CountRow { show_date_id: string; status: string; is_understudy: boolean }
+  interface CountRow { show_date_id: string; status: string; is_understudy: boolean; offer_expires_at?: string | null }
   const zero = (): DateBookingCounts => ({
-    confirmedMain: 0, confirmedUs: 0, acceptedMain: 0, acceptedUs: 0, pendingMain: 0, pendingUs: 0, total: 0,
+    confirmedMain: 0, confirmedUs: 0, acceptedMain: 0, acceptedUs: 0, pendingMain: 0, pendingUs: 0, total: 0, covering: 0,
   });
+  const nowMs = now.getTime();
   for (const b of (data ?? []) as unknown as CountRow[]) {
     // The .neq() above already excludes cancelled rows server-side; this guard is
     // a defensive backstop so the tally is correct even if a caller's client omits it.
@@ -553,6 +559,8 @@ export async function fetchBookingCountsByDate(
     if (b.status === "confirmed") { if (us) cur.confirmedUs++; else cur.confirmedMain++; }
     else if (b.status === "soft_booked") { if (us) cur.acceptedUs++; else cur.acceptedMain++; }
     else if (b.status === "suggested") { if (us) cur.pendingUs++; else cur.pendingMain++; }
+    const liveAsk = b.status === "suggested" && (!b.offer_expires_at || new Date(b.offer_expires_at).getTime() > nowMs);
+    if (b.status === "confirmed" || b.status === "soft_booked" || liveAsk) cur.covering += 1;
     map.set(b.show_date_id, cur);
   }
   return map;

@@ -314,3 +314,15 @@ describe('needsYouCandidateDateIds', () => {
     expect(needsYouCandidateDateIds(entries)).toEqual(['open', 'cancelled-untold']);
   });
 });
+
+describe('buildNeedsYouQueue: the shared at-risk rule', () => {
+  it('does not list a date whose understudy covers the last main part', () => {
+    const entry = makeEntry({
+      id: 'd-us', date: new Date(2026, 7, 27), status: 'partially_filled',
+      mainSlots: 3, confirmedMain: 2, acceptedMain: 0, pendingMain: 0,
+      understudySlots: 1, confirmedUs: 1, covering: 3,
+    });
+    const queue = buildNeedsYouQueue({ entries: [entry], people: [], readyIds: new Set(), now: NOW });
+    expect(queue.countByGroup['at-risk']).toBe(0);
+  });
+});
