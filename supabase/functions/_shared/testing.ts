@@ -65,7 +65,7 @@ export interface FakeClientOptions {
   rpcs?: Record<string, { data?: unknown; error?: unknown }>;
   authUser?: { id: string } | null;
   claims?: { sub: string } | null;
-  usersById?: Record<string, { email?: string }>;
+  usersById?: Record<string, { email?: string; app_metadata?: Record<string, unknown> }>;
   /** Seeded result for auth.admin.inviteUserByEmail (default: a new user). */
   inviteResult?: { data?: unknown; error?: unknown };
   /** Seeded result for auth.admin.generateLink (default: an invite action link). */

@@ -47,13 +47,27 @@ async function ensureSyntheticUser(deps: Deps, kind: SampleKind, lang: SampleLan
     password: randomPassword(),
     email_confirm: true,
     ban_duration: SYNTHETIC_BAN,
+    app_metadata: { showflow_sample: true },
   });
   if (!error && data?.user?.id) return data.user.id;
 
   // Already registered (a previous provision failed after the user was created and the
-  // cleanup did not run): reuse the user instead of failing forever.
+  // cleanup did not run): reuse the user instead of failing forever, but ONLY a login this
+  // function created (marked in app_metadata, which users cannot edit). Anyone else holding
+  // the address, e.g. a person invited to it by mistake, is never linked or banned.
   const { data: existing } = await deps.admin.rpc("get_user_id_by_email", { p_email: email });
-  if (typeof existing === "string" && existing) return existing;
+  if (typeof existing === "string" && existing) {
+    const { data: found } = await deps.admin.auth.admin.getUserById(existing);
+    const meta = (found?.user as { app_metadata?: Record<string, unknown> } | null)?.app_metadata;
+    if (meta?.showflow_sample === true) {
+      const { error: banErr } = await deps.admin.auth.admin.updateUserById(existing, { ban_duration: SYNTHETIC_BAN });
+      if (!banErr) return existing;
+      console.error("sample-ops: re-banning the synthetic user failed", { kind, lang, error: banErr.message });
+      return null;
+    }
+    console.error("sample-ops: the synthetic address belongs to a login this function did not create", { kind, lang });
+    return null;
+  }
   console.error("sample-ops: creating the synthetic user failed", { kind, lang, error: error?.message });
   return null;
 }

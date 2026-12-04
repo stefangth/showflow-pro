@@ -207,3 +207,42 @@ Deno.test("sample-ops: a failing stale check is a 500 (fails closed)", async () 
   const res = await handle(cronReq(), deps);
   assertEquals(res.status, 500);
 });
+
+Deno.test("sample-ops: synthetic users are marked as sample logins", async () => {
+  const { deps, calls } = makeFakeDeps({
+    rpcs: { get_cron_secret: { data: SECRET } },
+    tables: { organizations: { data: [], error: null } },
+  });
+  await handle(cronReq(), deps);
+  const creates = calls.filter((c) => c.table === "auth.admin.createUser").map((c) => c.args[0] as Record<string, unknown>);
+  for (const c of creates) assertEquals(c.app_metadata, { showflow_sample: true });
+});
+
+Deno.test("sample-ops: reuses an existing sample login and bans it again", async () => {
+  const { deps, calls } = makeFakeDeps({
+    rpcs: { get_cron_secret: { data: SECRET }, get_user_id_by_email: { data: "old-sample" } },
+    createUserResult: { data: null, error: { message: "already registered" } },
+    usersById: { "old-sample": { app_metadata: { showflow_sample: true } } },
+    tables: { organizations: { data: [], error: null } },
+  });
+  await handle(cronReq(), deps);
+  const prov = rpcCalls(calls, "provision_sample_org").map((c) => (c.args[0] as { p_artist_user_id: string }).p_artist_user_id);
+  assertEquals(prov.length, 4);
+  assertEquals(prov.every((id) => id === "old-sample"), true);
+  const bans = calls.filter((c) => c.table === "auth.admin.updateUserById");
+  assertEquals(bans.length >= 1, true);
+  assertEquals((bans[0].args[1] as { ban_duration: string }).ban_duration, "876000h");
+});
+
+Deno.test("sample-ops: never reuses a login that is not a sample login", async () => {
+  const { deps, calls } = makeFakeDeps({
+    rpcs: { get_cron_secret: { data: SECRET }, get_user_id_by_email: { data: "real-person" } },
+    createUserResult: { data: null, error: { message: "already registered" } },
+    usersById: { "real-person": { app_metadata: {} } },
+    tables: { organizations: { data: [], error: null } },
+  });
+  const res = await handle(cronReq(), deps);
+  assertEquals(rpcCalls(calls, "provision_sample_org").length, 0);
+  assertEquals(calls.filter((c) => c.table === "auth.admin.updateUserById").length, 0);
+  assertEquals(res.status >= 500, true);
+});
