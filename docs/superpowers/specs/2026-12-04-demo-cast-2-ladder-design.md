@@ -14,10 +14,13 @@ and the ladder cannot be shown.
 
 - A second cast, "Cast 2", sits at priority 2 in every city and for every show.
 - After the 17:00 cue, the at-risk cards for Elisa's and Marco's dates offer
-  "Ask Cast 2" (the existing `onOpenNextCast` button on `AtRiskDateCard`), with
-  a free count of 4.
-- One click runs the real `open-offer-tier` for tier 2; the asks land in the
-  outbox like any other demo send.
+  "Open it up to Cast 2" / "Cast 2 mit dazu holen" (the existing
+  `onOpenNextCast` action on `AtRiskDateCard`), noting 4 free.
+- One click runs the real `open-offer-tier` for tier 2: four tier 2 offers are
+  created and the card and feed update. With the default `offer_delivery`
+  (digest) the emails wait for the evening digest, which the card's own note
+  already says ("They would be asked tonight at 19:00"). No outbox send is
+  promised.
 
 ## Non-goals and anti-goals
 
@@ -30,9 +33,9 @@ and the ladder cannot be shown.
 
 | | Approach | Verdict |
 |---|---|---|
-| A | Seed Cast 2 at priority 2, presenter clicks the real "Ask Cast 2" | **Picked**: real product, counts unchanged |
+| A | Seed Cast 2 at priority 2, presenter clicks the real "Open it up to Cast 2" | **Picked**: real product, counts unchanged |
 | B | Seed tier 2 already open with Cast 2 offers out | Rejected: nothing happens live, counts would shift |
-| C | New cue "Ask Cast 2" in the run of show | Rejected: most work, copies what the real button does |
+| C | New cue for tier 2 in the run of show | Rejected: most work, copies what the real button does |
 
 ## Design
 
@@ -59,8 +62,8 @@ definition in `20261203120100_sample_reseed.sql`) with these changes only:
 Script (`src/lib/demo/scenes.ts`, scene `holds-expire`), one sentence added at
 the end of the Say line:
 
-- en: "And the ladder knows who is next: one click asks Cast 2."
-- de: "Und die Leiter weiß, wer als Nächstes dran ist: Ein Klick fragt Cast 2."
+- en: "And the ladder knows who is next: one click opens these dates up to Cast 2."
+- de: "Und die Leiter weiß, wer als Nächstes dran ist: Ein Klick holt Cast 2 mit dazu."
 
 ## Tests
 
@@ -70,12 +73,12 @@ the end of the Say line:
   existing counts (24 dates, 16 filled, tier 1 rows on 8) still hold.
 - Existing pgTAP for the demo seed and sample reseed stay green.
 - E2E (`e2e/demo-mode.spec.ts`, test 4): after the 17:00 cue an at-risk card
-  shows the "Ask Cast 2" action; clicking it on one card adds a tier 2 step
-  and a captured send in the outbox.
+  shows "Open it up to Cast 2"; clicking it on one card creates tier 2 offers
+  (the card no longer offers Cast 2, the feed shows the new asks).
 
 ## Left to the builder
 
 - Whether the e2e click needs a wait for the `open-offer-tier` round trip.
 - Confirm in the local stack that `open-offer-tier` runs for a demo org
-  (booking_flow is on in demo orgs; sends are captured by
-  `send-transactional-email`).
+  (booking_flow is on in demo orgs) and that the click does not shift the
+  Today counts the later cues and e2e tests expect.
