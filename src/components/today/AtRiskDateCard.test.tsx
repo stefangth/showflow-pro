@@ -154,3 +154,15 @@ describe("AtRiskDateCard: just arrived", () => {
     expect(container.querySelector(".arrive-slide")).toBeNull();
   });
 });
+
+describe("AtRiskDateCard: demo anchor", () => {
+  it("card carries its show date as demo id", () => {
+    const item = anAtRisk();
+    const { container } = render(
+      <AtRiskDateCard item={item} askTimeLabel="19:00" canAsk canBook onOpenNextCast={vi.fn()} onOpenDate={vi.fn()} />,
+    );
+    const card = container.querySelector('[data-demo-anchor="today.atRisk"]');
+    expect(card).not.toBeNull();
+    expect(card!.getAttribute("data-demo-ids")).toBe(item.showDateId);
+  });
+});

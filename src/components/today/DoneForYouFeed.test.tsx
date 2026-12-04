@@ -63,3 +63,13 @@ describe("DoneForYouFeed: book copy follows booking status", () => {
     expect(screen.getByText(/Anna K\. said yes to Faust, 21 Jul\. Book them/)).toBeInTheDocument();
   });
 });
+
+describe("DoneForYouFeed: demo anchors", () => {
+  it("feed rows carry their booking ids as demo ids", () => {
+    const { container } = render(<DoneForYouFeed {...baseProps} feed={[aBookRow({ bookingIds: ["b1", "b2"] })]} />);
+    const row = container.querySelector('[data-demo-anchor="today.feedRow"]');
+    expect(row).not.toBeNull();
+    expect(row!.getAttribute("data-demo-ids")).toBe("b1 b2");
+    expect(container.querySelector('[data-demo-anchor="today.feed"]')).not.toBeNull();
+  });
+});

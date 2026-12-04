@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import type { AtRiskDate } from "@/lib/autopilot/today";
 import { DateRail } from "./DateRail";
 import { joinNames } from "./joinNames";
+import { anchorProps } from "@/lib/demo/anchors";
 
 interface AtRiskDateCardProps {
   item: AtRiskDate;
@@ -117,6 +118,7 @@ export function AtRiskDateCard({
 
   return (
     <div
+      {...anchorProps("today.atRisk", [item.showDateId])}
       className={cn(
         "flex items-stretch overflow-hidden rounded-card border border-border bg-card shadow-elev3",
         arriving && "arrive-slide",

@@ -13,6 +13,7 @@ import { Eyebrow } from '@/components/ui/eyebrow';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { FillMeter } from './FillMeter';
 import { QueueRail, type QueueShortlistArtist } from './QueueRail';
+import { anchorProps } from '@/lib/demo/anchors';
 
 type TF = TFunction<'bookings'>;
 
@@ -255,7 +256,7 @@ export function NeedsYouLens({
   const visibleGroups = filterNeedsYouQueueByScope(queue, scope).groups;
 
   return (
-    <div data-testid="needs-you-lens" className={cn('flex flex-col gap-5', className)}>
+    <div data-testid="needs-you-lens" {...anchorProps('bookings.needsYou')} className={cn('flex flex-col gap-5', className)}>
       {visibleGroups.map((group) => {
         const bulk = BULK_ACTION[group.key];
         const bulkGate = bulk ? actionGates?.[bulk.gateKey] : undefined;

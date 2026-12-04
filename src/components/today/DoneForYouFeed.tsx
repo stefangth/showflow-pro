@@ -6,6 +6,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { JUST_NOW_MS, useJustArrived } from "@/hooks/useJustArrived";
 import { canUndoFeedRow, type FeedKind, type FeedRow } from "@/lib/autopilot/today";
 import { feedRowText } from "./feedRowText";
+import { anchorProps } from "@/lib/demo/anchors";
 
 interface DoneForYouFeedProps {
   feed: FeedRow[];
@@ -62,7 +63,7 @@ export function DoneForYouFeed({
   const fresh = useJustArrived(rowIds, JUST_NOW_MS);
 
   return (
-    <div className="overflow-hidden rounded-card border border-border bg-card">
+    <div {...anchorProps("today.feed")} className="overflow-hidden rounded-card border border-border bg-card">
       <div className="flex items-center gap-2.5 border-b border-border px-[18px] py-3.5">
         <Eyebrow className="flex-1">
           {t("feed.title", { day: sinceLabel })}
@@ -76,6 +77,7 @@ export function DoneForYouFeed({
           <div
             key={row.id}
             data-feed-row
+            {...anchorProps("today.feedRow", row.bookingIds)}
             className={cn(
               "flex items-center gap-3.5 border-b border-border px-[18px] py-3 last:border-b-0",
               moving.has(row.id) && "arrive",
