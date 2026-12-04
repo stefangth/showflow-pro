@@ -21,3 +21,18 @@ describe('glossary: the at-risk rule', () => {
     expect(def('waitingOnAnswers')?.de).toBeTruthy();
   });
 });
+
+describe('glossary: short texts for inline explainers', () => {
+  it('has Filling on its own', () => {
+    expect(termLabel('fillingOnOwn', 'en')).toBe('Filling on its own');
+    expect(termLabel('fillingOnOwn', 'de')).toBe('Füllt sich von selbst');
+  });
+
+  it('gives the Today words a short popover text in both languages', () => {
+    for (const term of ['atRisk', 'waitingOnAnswers', 'fillingOnOwn']) {
+      const entry = GLOSSARY.find((g) => g.term === term);
+      expect(entry && 'short' in entry ? entry.short.en : '', term).toBeTruthy();
+      expect(entry && 'short' in entry ? entry.short.de : '', term).toBeTruthy();
+    }
+  });
+});

@@ -21,6 +21,7 @@ export const TERMS = {
   blockedDate:    { en: 'Not free',                 de: 'Nicht frei' },
   atRisk:         { en: 'At risk',                  de: 'Gefährdet' },
   waitingOnAnswers: { en: 'Waiting on answers',     de: 'Wartet auf Antworten' },
+  fillingOnOwn:   { en: 'Filling on its own',       de: 'Füllt sich von selbst' },
 } as const satisfies Record<string, Record<Lang, string>>;
 
 export type TermKey = keyof typeof TERMS;

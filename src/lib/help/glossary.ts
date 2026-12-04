@@ -75,6 +75,10 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   },
   {
     term: 'atRisk',
+    short: {
+      en: 'Fewer people cover this {{showDate}} than it has main parts. Booked, said yes, and asks still running count, {{understudies}} too.',
+      de: 'Weniger Leute sind dabei, als es Hauptpositionen gibt. Gebucht, zugesagt und laufende Anfragen zählen, {{understudies}} auch.',
+    },
     def: {
       en: 'A {{showDate}} where fewer people cover it than it has main parts. Covering means booked, said yes, or asked with the ask still running, from any step of who gets asked and booked by hand, {{understudies}} included. An ask past its deadline no longer counts. The hourly alert and Today use this count, and so does Needs you on {{ShowDates}} for the next 30 days. Today also flags a {{showDate}} when an ask it needs runs out within 24 hours.',
       de: '{{ShowDates}}, bei denen weniger Leute dabei sind, als es Hauptpositionen gibt. Dabei zählen alle, die gebucht sind, zugesagt haben oder eine Anfrage haben, die noch läuft, aus jeder Stufe und von Hand gebucht, {{understudies}} eingeschlossen. Eine Anfrage nach ihrer Frist zählt nicht mehr. So zählen die stündliche Benachrichtigung und Heute, und unter {{ShowDates}} auch Zu erledigen für die nächsten 30 Tage. Heute zeigt außerdem, wo eine nötige Anfrage in den nächsten 24 Stunden ausläuft.',
@@ -82,9 +86,24 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   },
   {
     term: 'waitingOnAnswers',
+    short: {
+      en: 'Covered only because the next {{cast}} was asked. Nothing to do until they answer.',
+      de: 'Abgedeckt nur, weil die nächste Gruppe gefragt wurde. Bis sie antworten, musst du nichts tun.',
+    },
     def: {
       en: 'Covered only because the next {{cast}} was asked and their asks are still running. Nothing to do until they answer. If too few say yes, it turns at risk again.',
       de: 'Abgedeckt nur, weil die nächste Gruppe gefragt wurde und ihre Anfragen noch laufen. Bis sie antworten, musst du nichts tun. Sagen zu wenige zu, ist es wieder gefährdet.',
+    },
+  },
+  {
+    term: 'fillingOnOwn',
+    short: {
+      en: 'Enough asks are out or answered to cover the main parts. Nothing to do unless it turns at risk.',
+      de: 'Genug Anfragen sind raus oder beantwortet, um die Hauptpositionen abzudecken. Du musst nichts tun, außer es wird gefährdet.',
+    },
+    def: {
+      en: 'A {{showDate}} where enough asks are out or answered to cover its main parts. Nothing to do unless it turns at risk; then Today lists it.',
+      de: '{{ShowDates}}, bei denen genug Anfragen raus oder beantwortet sind, um die Hauptpositionen abzudecken. Du musst nichts tun, außer sie werden gefährdet. Dann erscheinen sie auf Heute.',
     },
   },
 ] as const;
