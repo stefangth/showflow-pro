@@ -374,7 +374,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
       Writes: "organizations, org_memberships, org_entitlements, sample_state and the seeded catalogue, only through provision_sample_org and reseed_sample_orgs",
       Guard: "idempotent: provisions only missing (kind, language) pairs, then reseeds stale ones. The synthetic artist login is banned for about 100 years with a random password nobody sees. language_packages is on for the German samples only",
       Failure: "after the reseed it asks sample_stale_samples(); any sample not from today's Berlin date answers 500 so cron-health-watcher marks the job failing",
-      Refusal: "requireOrgRole and requireCronOrRole return 403 sample_read_only for a sample org, getActiveOrgs skips sample orgs, send-transactional-email refuses them",
+      Refusal: "requireOrgRole and requireCronOrRole return 403 sample_read_only for a sample org, getActiveOrgs skips sample orgs, send-transactional-email refuses them. Exception: generate-hire-orders preview is allowed for a member of the sample org (on-the-fly watermarked PDF, nothing stored or sent); draft, issue, sign and download-url still refuse",
       Cite: "sample-ops/index.ts",
     },
   },

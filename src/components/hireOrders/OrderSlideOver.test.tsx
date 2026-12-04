@@ -231,3 +231,38 @@ describe("OrderSlideOver capability gates", () => {
     expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
   });
 });
+
+describe("OrderSlideOver viewing an issued contract", () => {
+  async function clickDownload(isSample: boolean) {
+    seedClient({
+      app_settings: { data: [], error: null },
+      "fn:generate-hire-orders": { data: { url: "https://signed.example/x.pdf", pdf_base64: "JVBERg==" }, error: null },
+    });
+    vi.spyOn(window, "open").mockReturnValue(null);
+    URL.createObjectURL = vi.fn(() => "blob:pdf");
+    URL.revokeObjectURL = vi.fn();
+    renderWithProviders(
+      <OrderSlideOver
+        order={order({ id: "ho-1", status: "issued" })}
+        open
+        onOpenChange={() => {}}
+        orgId="org-1"
+        isSample={isSample}
+      />,
+    );
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /download/i }));
+    await waitFor(() => expect(window.open).toHaveBeenCalled());
+    const calls = (client.calls ?? []) as { table: string; method: string; args: unknown[] }[];
+    return calls
+      .filter((c) => c.table === "fn:generate-hire-orders" && c.method === "invoke")
+      .map((c) => (c.args[0] as { action?: string }).action);
+  }
+
+  it("asks for download-url in a real workspace", async () => {
+    expect(await clickDownload(false)).toEqual(["download-url"]);
+  });
+
+  it("asks for the preview inside a sample workspace", async () => {
+    expect(await clickDownload(true)).toEqual(["preview"]);
+  });
+});

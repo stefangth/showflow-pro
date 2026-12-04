@@ -151,6 +151,27 @@ describe("HireOrderDetailPage", () => {
     });
   });
 
+  it("inside a sample workspace the document is built with the preview action, not download-url", async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      currentOrg: { id: "org-1", name: "Sample", slug: "sample", sample_kind: "production" },
+      hasRole: (r: string) => r === "admin",
+      roles: ["admin"],
+    } as never);
+    seedClient({
+      hire_orders: { data: order({ pdf_path: null }), error: null },
+      "fn:generate-hire-orders": { data: { pdf_base64: "JVBERg==" }, error: null },
+    });
+    renderPage();
+    const frame = await screen.findByTitle(/contract document/i);
+    expect(frame).toHaveAttribute("src", "data:application/pdf;base64,JVBERg==");
+    const calls = (client.calls ?? []) as { table: string; method: string; args: unknown[] }[];
+    const actions = calls
+      .filter((c) => c.table === "fn:generate-hire-orders" && c.method === "invoke")
+      .map((c) => (c.args[0] as { action?: string }).action);
+    expect(actions).toContain("preview");
+    expect(actions).not.toContain("download-url");
+  });
+
   it("renders the five-step timeline, Seen included", async () => {
     authAs("producer");
     renderPage();

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Download, Eye, Pencil, Send } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { openViewedOrder, viewOrderRequest } from "@/lib/hireOrders/viewOrder";
 import { useTranslation } from "react-i18next";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -32,6 +33,8 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   orgId: string;
+  /** Inside a shared sample workspace: view a contract through the on-the-fly preview. */
+  isSample?: boolean;
 }
 
 /**
@@ -52,7 +55,7 @@ interface Props {
  * the panel keeps showing its real content while it animates closed, instead
  * of the content going blank one tick before the panel itself disappears.
  */
-export function OrderSlideOver({ order, open, onOpenChange, orgId }: Props) {
+export function OrderSlideOver({ order, open, onOpenChange, orgId, isSample = false }: Props) {
   const { t, i18n } = useTranslation("hireOrdersPages");
   const navigate = useNavigate();
   const action = useHireOrderAction();
@@ -113,9 +116,7 @@ export function OrderSlideOver({ order, open, onOpenChange, orgId }: Props) {
   async function handleDownload() {
     if (!displayOrder) return;
     try {
-      const res = await action.mutateAsync({ action: "download-url", org_id: orgId, order_id: displayOrder.id });
-      const url = (res as { url?: string } | null)?.url;
-      if (url) window.open(url, "_blank", "noopener,noreferrer");
+      openViewedOrder(await action.mutateAsync(viewOrderRequest(isSample, orgId, displayOrder.id)));
     } catch {
       // useHireOrderAction already toasts the failure.
     }

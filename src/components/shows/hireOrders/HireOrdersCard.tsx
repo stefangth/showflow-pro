@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { isSampleOrg } from "@/lib/sample";
+import { openViewedOrder, viewOrderRequest } from "@/lib/hireOrders/viewOrder";
 import { useTranslation } from "react-i18next";
 import { FileText } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -56,9 +58,7 @@ function ArtistHireOrders({ showDateId }: Props) {
 
   function handleDownload() {
     void (async () => {
-      const res = await action.mutateAsync({ action: "download-url", org_id: orgId, order_id: order!.id });
-      const url = (res as { url?: string } | null)?.url;
-      if (url) window.open(url, "_blank", "noopener,noreferrer");
+      openViewedOrder(await action.mutateAsync(viewOrderRequest(isSampleOrg(currentOrg), orgId, order!.id)));
     })().catch(() => {
       /* useHireOrderAction toasts the failure */
     });
@@ -116,9 +116,7 @@ function ProducerHireOrders({ showDateId, showDate, bookings, canManage }: Props
 
   function handleDownload(orderId: string) {
     void (async () => {
-      const res = await action.mutateAsync({ action: "download-url", org_id: orgId, order_id: orderId });
-      const url = (res as { url?: string } | null)?.url;
-      if (url) window.open(url, "_blank", "noopener,noreferrer");
+      openViewedOrder(await action.mutateAsync(viewOrderRequest(isSampleOrg(currentOrg), orgId, orderId)));
     })().catch(() => {
       /* useHireOrderAction toasts the failure */
     });

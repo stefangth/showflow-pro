@@ -5969,3 +5969,123 @@ Deno.test("snapshot re-render keeps the frozen staffing copy (no re-substitution
     `re-render must stay frozen on staffing, got ${captured!.copy?.party_cast_reference}`,
   );
 });
+
+// ── shared sample org: preview is the only action allowed ──────────────────
+
+const SAMPLE_ORG_ROW = { sample_kind: "production", org_kind: "production" };
+const ISSUED_ORDER = {
+  id: "o-1",
+  org_id: ORG,
+  order_no: "HO-7",
+  data: {},
+  terms_variant: null,
+  status: "issued",
+  artist_id: "a-1",
+  pdf_path: null,
+  signed_pdf_path: null,
+};
+
+const WRITE_METHODS = ["insert", "update", "upsert", "delete"];
+
+Deno.test("sample org: a member can preview an ISSUED order, and nothing is persisted", async () => {
+  const { deps, calls } = makeFakeDeps({
+    authUser: { id: "u-visitor" },
+    tables: {
+      org_memberships: { data: { role: "admin" } },
+      organizations: { data: SAMPLE_ORG_ROW },
+      hire_orders: { data: ISSUED_ORDER },
+      app_settings: [{ when: { key: "hire_order_defaults" }, data: [DEFAULTS] }, { data: [] }],
+    },
+  });
+  let captured: RenderInput | null = null;
+  deps.renderHireOrderPdf = (a) => {
+    captured = a as RenderInput;
+    return Promise.resolve(new Uint8Array([0x25, 0x50, 0x44, 0x46]));
+  };
+  const res = await handle(
+    makeRequest({ headers: JWT, body: { action: "preview", org_id: ORG, order_id: "o-1" } }),
+    deps,
+  );
+  assertEquals(res.status, 200);
+  assertEquals((await res.json()).pdf_base64, "JVBERg==");
+  assertEquals((captured as unknown as RenderInput).orderNo, "HO-7");
+  assertEquals((captured as unknown as RenderInput).status, "preview");
+  assertEquals(calls.filter((c) => WRITE_METHODS.includes(c.method)).length, 0);
+  assertEquals(calls.filter((c) => c.table.startsWith("storage")).length, 0);
+});
+
+Deno.test("sample org: a NON-member is still refused on preview", async () => {
+  const { deps } = makeFakeDeps({
+    authUser: { id: "u-stranger" },
+    tables: {
+      org_memberships: { data: null },
+      platform_admins: { data: null },
+      organizations: { data: SAMPLE_ORG_ROW },
+    },
+  });
+  const res = await handle(
+    makeRequest({ headers: JWT, body: { action: "preview", org_id: ORG, order_id: "o-1" } }),
+    deps,
+  );
+  assertEquals(res.status, 403);
+  assertEquals((await res.json()).error, "Forbidden");
+});
+
+for (const action of ["draft", "draft-manual", "issue", "resend", "upload-agent-signature"]) {
+  Deno.test(`sample org: ${action} is still refused with sample_read_only`, async () => {
+    const { deps, calls } = makeFakeDeps({
+      authUser: { id: "u-visitor" },
+      tables: {
+        org_memberships: { data: { role: "admin" } },
+        organizations: { data: SAMPLE_ORG_ROW },
+      },
+    });
+    const res = await handle(
+      makeRequest({
+        headers: JWT,
+        body: { action, org_id: ORG, order_id: "o-1", show_date_id: "sd-1" },
+      }),
+      deps,
+    );
+    assertEquals(res.status, 403);
+    assertEquals((await res.json()).error, "sample_read_only");
+    assertEquals(calls.filter((c) => WRITE_METHODS.includes(c.method)).length, 0);
+  });
+}
+
+Deno.test("sample org: download-url is refused with sample_read_only", async () => {
+  const { deps } = makeFakeDeps({
+    authUser: { id: "u-visitor" },
+    tables: {
+      org_memberships: { data: { role: "admin" } },
+      organizations: { data: SAMPLE_ORG_ROW },
+      hire_orders: { data: ISSUED_ORDER },
+    },
+  });
+  const res = await handle(
+    makeRequest({ headers: JWT, body: { action: "download-url", org_id: ORG, order_id: "o-1" } }),
+    deps,
+  );
+  assertEquals(res.status, 403);
+  assertEquals((await res.json()).error, "sample_read_only");
+});
+
+Deno.test("sample org: sign is refused with sample_read_only", async () => {
+  const { deps } = makeFakeDeps({
+    authUser: { id: "u-visitor" },
+    tables: {
+      organizations: { data: SAMPLE_ORG_ROW },
+      hire_orders: { data: ISSUED_ORDER },
+      artists: { data: { id: "a-1" } },
+    },
+  });
+  const res = await handle(
+    makeRequest({
+      headers: JWT,
+      body: { action: "sign", org_id: ORG, order_id: "o-1", method: "typed", typed_name: "A", consent: true },
+    }),
+    deps,
+  );
+  assertEquals(res.status, 403);
+  assertEquals((await res.json()).error, "sample_read_only");
+});

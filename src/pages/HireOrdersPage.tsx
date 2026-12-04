@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { isSampleOrg } from "@/lib/sample";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useModuleGate } from "@/hooks/useEntitlements";
 import { useHireOrders, useDatesReadyForHireOrder } from "@/hooks/useHireOrders";
@@ -208,6 +209,7 @@ export default function HireOrdersPage() {
         open={!!slideOverId}
         onOpenChange={(open) => { if (!open) setSlideOverId(null); }}
         orgId={orgId ?? ""}
+        isSample={isSampleOrg(currentOrg)}
       />
 
       <NewOrderWizard open={wizardOpen} onOpenChange={setWizardOpen} orgId={orgId} />
