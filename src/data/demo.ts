@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { provisionOrg } from "@/data/platform";
 import { edgeResponseContext } from "@/lib/edgeErrors";
+import type { CueId } from "@/lib/demo/scenes";
 
 export interface CapturedSend {
   id: string;
@@ -153,6 +154,8 @@ export interface DemoStateRow {
   script_id: string | null;
   /** Berlin calendar day the demo data was last seeded (`YYYY-MM-DD`). */
   seeded_on: string;
+  /** Rows the seed staged for each cue, written by `seed_demo_org` (booking or show_date ids). */
+  cue_targets?: Record<string, unknown> | null;
   updated_at: string;
 }
 
@@ -168,6 +171,54 @@ export async function fetchDemoState(
     .maybeSingle();
   if (error) throw error;
   return data as unknown as DemoStateRow | null;
+}
+
+const asIds = (value: unknown): string[] =>
+  (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === "string" && v !== "");
+
+/** The booking and show date ids a cue acts on, read from `demo_state.cue_targets`. */
+export function cueTargetSeeds(
+  cue: CueId,
+  targets: Record<string, unknown> | null,
+): { bookingIds: string[]; showDateIds: string[] } {
+  const t = targets ?? {};
+  switch (cue) {
+    case "artist_accepts_offer":
+      return { bookingIds: asIds(t.artist_accepts_offer), showDateIds: [] };
+    case "run_clock_to_1700":
+      return { bookingIds: asIds(t.lapse_offers), showDateIds: [] };
+    case "fill_date":
+      return { bookingIds: [], showDateIds: asIds(t.fill_date) };
+    default:
+      return { bookingIds: [], showDateIds: [] };
+  }
+}
+
+/**
+ * Every id a cue's highlight should match: its staged bookings and dates, plus the
+ * dates of those bookings and the bookings on those dates. Feed rows carry booking
+ * ids and date cards carry show date ids, so the union covers both. Read only.
+ */
+export async function fetchCueHighlightIds(
+  client: SupabaseClient<Database>,
+  orgId: string,
+  cue: CueId,
+): Promise<string[]> {
+  const state = await fetchDemoState(client, orgId);
+  const { bookingIds, showDateIds } = cueTargetSeeds(cue, state?.cue_targets ?? null);
+  if (bookingIds.length === 0 && showDateIds.length === 0) return [];
+  const filters = [
+    ...(bookingIds.length ? [`id.in.(${bookingIds.join(",")})`] : []),
+    ...(showDateIds.length ? [`show_date_id.in.(${showDateIds.join(",")})`] : []),
+  ];
+  const { data, error } = await client
+    .from("bookings")
+    .select("id, show_date_id")
+    .eq("org_id", orgId)
+    .or(filters.join(","));
+  if (error) throw error;
+  const rows = (data ?? []) as unknown as { id: string; show_date_id: string }[];
+  return [...new Set([...bookingIds, ...showDateIds, ...rows.flatMap((r) => [r.id, r.show_date_id])])];
 }
 
 /** Upsert a demo org's simulation state (org-admin action, drives the demo rail). */

@@ -418,3 +418,45 @@ describe("fetchSandboxSnapshot", () => {
     expect(result).toEqual({ ok: false, reason: "not_found" });
   });
 });
+
+describe("cueTargetSeeds", () => {
+  const targets = { artist_accepts_offer: "b1", lapse_offers: ["b2", "b3"], fill_date: "d9" };
+
+  it("maps each cue", async () => {
+    const { cueTargetSeeds } = await import("@/data/demo");
+    expect(cueTargetSeeds("artist_accepts_offer", targets)).toEqual({ bookingIds: ["b1"], showDateIds: [] });
+    expect(cueTargetSeeds("run_clock_to_1700", targets)).toEqual({ bookingIds: ["b2", "b3"], showDateIds: [] });
+    expect(cueTargetSeeds("fill_date", targets)).toEqual({ bookingIds: [], showDateIds: ["d9"] });
+    expect(cueTargetSeeds("drop_notifications", targets)).toEqual({ bookingIds: [], showDateIds: [] });
+    expect(cueTargetSeeds("issue_hire_order", targets)).toEqual({ bookingIds: [], showDateIds: [] });
+  });
+
+  it("drops junk", async () => {
+    const { cueTargetSeeds } = await import("@/data/demo");
+    expect(cueTargetSeeds("run_clock_to_1700", { lapse_offers: [1, "b2", null] })).toEqual({ bookingIds: ["b2"], showDateIds: [] });
+    expect(cueTargetSeeds("fill_date", null)).toEqual({ bookingIds: [], showDateIds: [] });
+    expect(cueTargetSeeds("artist_accepts_offer", { artist_accepts_offer: 7 })).toEqual({ bookingIds: [], showDateIds: [] });
+  });
+});
+
+describe("fetchCueHighlightIds", () => {
+  it("unions bookings and dates", async () => {
+    const { fetchCueHighlightIds } = await import("@/data/demo");
+    const fake = createFakeSupabase({
+      demo_state: { data: { org_id: "o1", cue_targets: { lapse_offers: ["b2", "b3"] } }, error: null },
+      bookings: { data: [{ id: "b2", show_date_id: "d1" }, { id: "b3", show_date_id: "d2" }], error: null },
+    });
+    const ids = await fetchCueHighlightIds(fake as never, "o1", "run_clock_to_1700");
+    expect([...ids].sort()).toEqual(["b2", "b3", "d1", "d2"]);
+    expect(fake.calls).toContainEqual({ table: "bookings", method: "eq", args: ["org_id", "o1"] });
+  });
+
+  it("skips the bookings read for spot-only cues", async () => {
+    const { fetchCueHighlightIds } = await import("@/data/demo");
+    const fake = createFakeSupabase({
+      demo_state: { data: { org_id: "o1", cue_targets: { lapse_offers: ["b2"] } }, error: null },
+    });
+    expect(await fetchCueHighlightIds(fake as never, "o1", "drop_notifications")).toEqual([]);
+    expect(fake.calls.some((c) => c.table === "bookings")).toBe(false);
+  });
+});
