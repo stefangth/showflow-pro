@@ -1,5 +1,6 @@
 import { ROUTES } from '@/config/app.config';
 import type { Lang } from '@/i18n/config';
+import type { DemoAnchor } from './anchors';
 
 /**
  * The cues the demo engine supports (`run_demo_cue` RPC + demo-ops `cue` action).
@@ -33,6 +34,8 @@ export interface Scene {
   say: Bilingual;
   cues: CueId[];
   estMin: number;
+  /** Where the demo highlight points when this scene opens. */
+  spot?: DemoAnchor;
 }
 
 /**
@@ -51,6 +54,7 @@ export const SEASON_HANDOVER: Scene[] = [
     },
     cues: [],
     estMin: 2,
+    spot: 'today.header',
   },
   {
     id: 'build-routing',
@@ -63,6 +67,7 @@ export const SEASON_HANDOVER: Scene[] = [
     },
     cues: [],
     estMin: 3,
+    spot: 'bookings.needsYou',
   },
   {
     id: 'holds-expire',
@@ -75,6 +80,7 @@ export const SEASON_HANDOVER: Scene[] = [
     },
     cues: ['artist_accepts_offer', 'run_clock_to_1700', 'drop_notifications'],
     estMin: 4,
+    spot: 'today.feed',
   },
   {
     id: 'artists-side',
@@ -87,6 +93,7 @@ export const SEASON_HANDOVER: Scene[] = [
     },
     cues: [],
     estMin: 3,
+    spot: 'availability.asks',
   },
   {
     id: 'hire-order',
@@ -99,6 +106,7 @@ export const SEASON_HANDOVER: Scene[] = [
     },
     cues: ['fill_date', 'issue_hire_order'],
     estMin: 4,
+    spot: 'today.feed',
   },
   {
     id: 'your-rules',
@@ -111,6 +119,7 @@ export const SEASON_HANDOVER: Scene[] = [
     },
     cues: [],
     estMin: 2,
+    spot: 'settings.responseWindow',
   },
   {
     id: 'leave-sandbox',
@@ -125,6 +134,15 @@ export const SEASON_HANDOVER: Scene[] = [
     estMin: 1,
   },
 ];
+
+/** What each cue's highlight points at; the rows it changed narrow it by id. */
+export const CUE_SPOTS: Record<CueId, DemoAnchor> = {
+  artist_accepts_offer: 'today.feedRow',
+  run_clock_to_1700: 'today.atRisk',
+  drop_notifications: 'nav.bell',
+  fill_date: 'today.feedRow',
+  issue_hire_order: 'demo.outbox',
+};
 
 /** Cues that only work after another cue ran: the toast names the prior one. */
 export const CUE_PREREQ: Partial<Record<CueId, CueId>> = { issue_hire_order: 'fill_date' };
