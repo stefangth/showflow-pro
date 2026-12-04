@@ -44,7 +44,8 @@ vi.mock("@/hooks/useDemo", async (importOriginal) => {
 const fetchCueHighlightIds = vi.fn();
 vi.mock("@/data/demo", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/data/demo")>();
-  return { ...actual, fetchCueHighlightIds: (...args: unknown[]) => fetchCueHighlightIds(...args) };
+  // Default to no ids, so tests that only run a cue need not stub it.
+  return { ...actual, fetchCueHighlightIds: (...args: unknown[]) => fetchCueHighlightIds(...args) ?? Promise.resolve([]) };
 });
 
 const DEMO_ORG = { id: "o1", name: "n", slug: "s", status: "active" as const, is_demo: true, org_kind: "production" as const, org_kind_set_at: null };

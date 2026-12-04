@@ -123,7 +123,12 @@ export function RunOfShowRail({ variant = "docked" }: { variant?: "docked" | "wi
   // Point the shared window at the rows a cue changed. A failed id lookup still rings
   // the spot (no ids): the presenter gets less precision, never an error mid-demo.
   const highlightCue = async (cueId: CueId, orgId: string, gen: number) => {
-    const ids = await fetchCueHighlightIds(supabase, orgId, cueId).catch(() => [] as string[]);
+    let ids: string[];
+    try {
+      ids = (await fetchCueHighlightIds(supabase, orgId, cueId)) ?? [];
+    } catch {
+      ids = [];
+    }
     if (reseedGen.current !== gen) return;
     const label = t("highlight.changedBy", { cue: cueLabel(cueId, lang) });
     relay({ type: "highlight", spot: CUE_SPOTS[cueId], ids, label, kind: "cue" });
