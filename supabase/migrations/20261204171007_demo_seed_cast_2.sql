@@ -8,7 +8,13 @@
 --     outright, so both are needed);
 --   * four artists in both volumes, members of Cast 2 only, not in
 --     v_artist_ids (index map and filled rotation unchanged);
---   * the tier 1 top-up never picks a Cast 2 artist, so they stay free.
+--   * the tier 1 top-up never picks a Cast 2 artist, so they stay free;
+--   * the shared at-risk rule (Today, Needs you, the hourly alert) counts
+--     everyone covering a date, understudies included, against the main parts
+--     only (spec: docs/superpowers/specs/2026-12-04-today-at-risk-aligned-design.md),
+--     so the top-ups now match the 3 main parts (0 / 1 / 3, were 1 / 2 / 4)
+--     and the fill target starts with no understudy (an understudy would cover
+--     its third main part). The fill cue still fills it to 3 + 1.
 -- Every documented count is unchanged: 24 dates, 16 fully filled, tier 1 on 8,
 -- Today at risk 3 / 5 / 4 across the cues.
 -- sample_seed_version() goes to 2 so the shared production samples, which
@@ -193,7 +199,7 @@ begin
         when i = 1 and j = 0 then 'accept'      -- Yasmin's offer, today+3
         when i = 2 and j = 0 then 'holds'       -- Elisa's lapsing offer + Lena's hold, today+9
         when i = 1 and j = 1 then 'hold'        -- Marco's lapsing offer, today+25
-        when i = v_fill_show and j = 0 then 'fill'  -- 2 of 3 main + understudy, today+12
+        when i = v_fill_show and j = 0 then 'fill'  -- 2 of 3 main, no understudy, today+12
         when i = 2 and j = 1 then 'lena_offer'  -- Lena's offer, today+30
         when v_k > v_total - 3 then 'offers'
         else 'filled'
@@ -232,8 +238,7 @@ begin
         v_fill_target := v_date_id;
         insert into public.bookings (org_id, show_date_id, artist_id, status, is_understudy, offer_tier, confirmed_at)
         values (p_org, v_date_id, v_artist_ids[8], 'confirmed', false, 1, now()),
-               (p_org, v_date_id, v_artist_ids[9], 'confirmed', false, 1, now()),
-               (p_org, v_date_id, v_artist_ids[10], 'confirmed', true, 1, now());
+               (p_org, v_date_id, v_artist_ids[9], 'confirmed', false, 1, now());
 
       elsif v_role = 'lena_offer' then
         insert into public.bookings (org_id, show_date_id, artist_id, status, is_understudy, offer_tier, confirmed_at)
@@ -260,12 +265,12 @@ begin
         end if;
       end if;
 
-      -- Top-up offers so Autopilot fills these dates on its own: pending +
-      -- accepted in tier 1 reaches the slot total (3 main + 1 understudy). Never
+      -- Top-up offers so Autopilot fills these dates on its own: everyone
+      -- covering the date reaches the 3 main parts (the at-risk rule). Never
       -- Lena or Yasmin (their staged offers are the only suggested rows the
       -- scenes name), and never an artist already active on the date (the
       -- unique index, which also keeps Elisa and Marco off their own dates).
-      v_topup := case v_role when 'holds' then 1 when 'hold' then 2 when 'offers' then 4 else 0 end;
+      v_topup := case v_role when 'holds' then 0 when 'hold' then 1 when 'offers' then 3 else 0 end;
       if v_topup > 0 then
         insert into public.bookings
           (org_id, show_date_id, artist_id, status, is_understudy, offer_tier, offered_at, offer_expires_at)

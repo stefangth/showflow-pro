@@ -72,17 +72,18 @@ the end of the Say line:
   show/city pair; it has exactly 4 members; none of them has a booking; the
   existing counts (24 dates, 16 filled, tier 1 rows on 8) still hold.
 - Existing pgTAP for the demo seed and sample reseed stay green.
-- E2E (`e2e/demo-mode.spec.ts`, test 4): after the 17:00 cue an at-risk card
+- E2E (`e2e/demo-mode.spec.ts`, test 12): after the 17:00 cue an at-risk card
   shows "Open it up to Cast 2"; clicking it on one card shows the success
   toast and the card no longer offers Cast 2.
 
 ## Left to the builder
 
 - Whether the e2e click needs a wait for the `open-offer-tier` round trip.
-- Note (found while building): the click does NOT clear the card or lower the
-  Today count. At risk is judged per tier (`computeTierAttention`), and tier 1
-  stays short after the 17:00 lapse even with Cast 2's tier 2 asks out. What
-  changes: a "Asked Cast 2 about ..." toast, and the card stops offering Cast 2.
+- Note (found while building, then changed): at first the click did not
+  clear the card, because at risk was judged per tier. The owner then picked
+  one at-risk rule for every surface
+  (`2026-12-04-today-at-risk-aligned-design.md`): after the click Elisa's date
+  turns into a calm "Waiting on answers" card and the Today count drops by one.
   The e2e check runs as its own last test so the walk keeps its numbers.
 - Confirm in the local stack that `open-offer-tier` runs for a demo org
   (booking_flow is on in demo orgs) and that the click does not shift the
