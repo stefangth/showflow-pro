@@ -117,12 +117,22 @@ describe("computeTierAttention", () => {
   it("does not mark a date covered by first-step asks as waiting", () => {
     expect(computeTierAttention([{ ...base, bookings: [yes(), ask(1)] }], NOW)).toHaveLength(0);
   });
-  it("flags an ask due within 24h in any step, boundary included", () => {
-    const covered = [yes(), yes()];
-    expect(computeTierAttention([{ ...base, bookings: [...covered, ask(2, "2026-07-16T12:00:00Z")] }], NOW)[0])
-      .toMatchObject({ atRisk: false, expiresSoon: true });
-    expect(computeTierAttention([{ ...base, bookings: [...covered, ask(1, "2026-07-16T12:00:01Z")] }], NOW))
+  it("flags an ask due within 24h in any step when the date needs it, boundary included", () => {
+    expect(computeTierAttention([{ ...base, bookings: [yes(), ask(2, "2026-07-16T12:00:00Z")] }], NOW)[0])
+      .toMatchObject({ atRisk: false, expiresSoon: true, partsAtStake: 1 });
+    expect(computeTierAttention([{ ...base, bookings: [yes(), ask(1, "2026-07-16T12:00:01Z")] }], NOW))
       .toHaveLength(0);
+  });
+  it("does not flag a covered date whose expiring ask is a spare", () => {
+    // 2 main parts, 2 yeses: the ask running out tomorrow is not needed.
+    expect(computeTierAttention([{ ...base, bookings: [yes(), yes(), ask(1, "2026-07-16T08:00:00Z")] }], NOW))
+      .toHaveLength(0);
+  });
+  it("keeps two open steps and a lapsed first-step ask as one item", () => {
+    const bookings = [yes(), ask(1, "2026-07-15T11:00:00Z"), ask(2)];
+    const items = computeTierAttention([{ ...base, tier: 1, bookings }, { ...base, tier: 2, bookings }], NOW);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ filled: 2, atRisk: false, waitingOnAnswers: true, laterAsks: 1 });
   });
   it("drops unconfigured dates and ignores cancelled bookings", () => {
     const items = computeTierAttention([

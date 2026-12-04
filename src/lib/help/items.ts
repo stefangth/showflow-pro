@@ -455,8 +455,8 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     id: 'P4.2', role: 'producer', stage: 4, status: 'new', surface: 'Tier at risk notification and email', updated: '2026-12-04',
     q: { en: 'One {{showDate}} is at risk. What am I supposed to do about it?', de: '{{ShowDates}} sind gefährdet. Was soll ich dagegen tun?' },
     a: {
-      en: 'The message now suggests two recoveries: opening it up to the next {{cast}}, or direct booking, instead of only stating the maths. There is also an email for it, sent once per newly at-risk {{showDate}} and recipient rather than on every run. What counts as at risk is the same on Today, on {{ShowDates}}, and in the alert: see At risk in the glossary.',
-      de: 'Die Meldung schlägt jetzt zwei Auswege vor: für die nächste Gruppe öffnen, oder direkt buchen, statt nur die Rechnung aufzumachen. Es gibt auch eine E-Mail dazu, verschickt einmal je Fall und Empfänger statt bei jedem Durchlauf. Was als gefährdet gilt, ist auf Heute, unter {{ShowDates}} und in der Warnung gleich: siehe Gefährdet im Glossar.',
+      en: 'The message now suggests two recoveries: opening it up to the next {{cast}}, or direct booking, instead of only stating the maths. There is also an email for it, sent once per newly at-risk {{showDate}} and recipient rather than on every run. Today, {{ShowDates}}, and the alert count who covers a {{showDate}} the same way: see At risk in the glossary.',
+      de: 'Die Meldung schlägt jetzt zwei Auswege vor: für die nächste Gruppe öffnen, oder direkt buchen, statt nur die Rechnung aufzumachen. Es gibt auch eine E-Mail dazu, verschickt einmal je Fall und Empfänger statt bei jedem Durchlauf. Heute, {{ShowDates}} und die Warnung zählen gleich, wer abdeckt: siehe Gefährdet im Glossar.',
     },
   },
   {

@@ -246,8 +246,9 @@ hourly `tier-at-risk-watcher` (`_shared/tierFill.ts`): a date is at risk when th
 people covering it are fewer than `main_cast_slots`. Covering counts every
 non-cancelled booking on the date, whatever its tier and whether booked by hand,
 understudies included: `confirmed`, `soft_booked`, or `suggested` with no
-`offer_expires_at` or one still in the future. Today also flags a date with an
-ask due within 24 hours, and shows a calm "Waiting on answers" card for a date
+`offer_expires_at` or one still in the future. Today also flags a date when an
+ask it needs is due within 24 hours (a spare ask on a covered date is not
+flagged), and shows a calm "Waiting on answers" card for a date
 that is covered only because asks from a tier above 1 are out; that card is not
 counted as needing a human. The user-facing wording lives in the Help glossary
 (`atRisk`, `waitingOnAnswers`).

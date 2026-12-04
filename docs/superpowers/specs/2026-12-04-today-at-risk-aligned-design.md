@@ -24,7 +24,7 @@ A date is at risk when the people covering it are fewer than its main parts.
   (`soft_booked`), or asked with the ask still running (`suggested` with no
   deadline or a deadline in the future). This is exactly the server's math
   (`_shared/tierFill.ts`), so the server does not change.
-- Still flagged: a date with an ask due within 24 hours ("expires soon"),
+- Still flagged on Today: a date with an ask it needs due within 24 hours ("expires soon"; a spare ask on a covered date is not flagged),
   any step.
 - Only dates with an open ask step on Today are judged (unchanged input:
   `fetchTierAttention`).
@@ -37,9 +37,11 @@ without the asks of steps above 1 would be short), Today shows it as
 link. It does not count in "N things need a human" or the nav badge; it
 counts in "filling on their own".
 
-- en eyebrow: "Waiting on answers"; body: "{{castName}} was asked. {{count}}
-  asks out for {{parts}} open parts." (plural forms), plus the existing
-  digest note when the asks wait for the evening email.
+- en eyebrow: "Waiting on answers"; body: "{{count}} asks are out for
+  {{parts}} open parts. Nothing to do until they are answered." (plural forms).
+  Built without the cast name and the evening email note: the model has no
+  reliable source for which cast a later ask came from or whether its email
+  went out yet (builder's call).
 - de eyebrow: "Wartet auf Antworten"; body in Du form, no dashes.
 
 ## Needs you (Dates board)

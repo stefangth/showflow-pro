@@ -545,13 +545,15 @@ describe("computeToday: waiting on answers", () => {
     }]);
   });
 
-  it("keeps a waiting date with an ask due within 24h as a thing that needs a human", () => {
+  it("keeps a waiting date with a needed ask due within 24h as a thing that needs a human", () => {
     const soon = {
       ...waitingRow,
-      bookings: [...waitingRow.bookings.slice(0, 3), { status: "suggested", offer_tier: 2, offer_expires_at: "2026-07-16T08:00:00Z" }],
+      bookings: [waitingRow.bookings[0], { status: "suggested", offer_tier: 2, offer_expires_at: "2026-07-16T08:00:00Z" }],
     };
     const model = computeToday(buildInput({ tierAttention: [soon], atRiskFacts: [factsBase] }), NOW);
     expect(model.items.map((i) => i.kind)).toEqual(["at_risk"]);
+    // Covered for now, but 1 part rides on the ask that runs out: never "0 parts empty".
+    expect(model.items[0]).toMatchObject({ placesEmpty: 1 });
     expect(model.waiting).toEqual([]);
   });
 });

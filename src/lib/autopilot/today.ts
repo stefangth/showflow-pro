@@ -401,7 +401,9 @@ export function computeToday(input: TodayInput, now: Date): TodayModel {
       date: attention.date,
       title: showTitle(attention.program, attention.subProgram),
       where: facts.where,
-      placesEmpty: Math.max(0, attention.required - attention.filled),
+      // Short now: the empty parts. Covered but riding on asks that run out
+      // within 24h: the parts at stake, so the card never says "0 parts empty".
+      placesEmpty: attention.atRisk ? attention.required - attention.filled : attention.partsAtStake,
       daysOut: daysBetween(attention.date, todayKey),
       exhausted: !facts.hasUnopenedTier && facts.unaskedEligibleCount === 0,
       nextCastName: facts.nextCastName,

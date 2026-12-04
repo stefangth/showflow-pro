@@ -76,8 +76,8 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     term: 'atRisk',
     def: {
-      en: 'A {{showDate}} where fewer people cover it than it has main parts. Covering means booked, said yes, or asked with the ask still running, from any step of who gets asked and booked by hand, {{understudies}} included. An ask past its deadline no longer counts. A {{showDate}} is also at risk when an ask on it runs out within 24 hours. Checked on Today, on {{ShowDates}}, and by the hourly alert.',
-      de: '{{ShowDates}}, bei denen weniger Leute dabei sind, als es Hauptpositionen gibt. Dabei zählen alle, die gebucht sind, zugesagt haben oder eine Anfrage haben, die noch läuft, aus jeder Stufe und von Hand gebucht, {{understudies}} eingeschlossen. Eine Anfrage nach ihrer Frist zählt nicht mehr. Gefährdet ist auch, wo eine Anfrage in den nächsten 24 Stunden ausläuft. Geprüft wird auf Heute, unter {{ShowDates}} und stündlich für die Benachrichtigung.',
+      en: 'A {{showDate}} where fewer people cover it than it has main parts. Covering means booked, said yes, or asked with the ask still running, from any step of who gets asked and booked by hand, {{understudies}} included. An ask past its deadline no longer counts. The hourly alert and Today use this count, and so does Needs you on {{ShowDates}} for the next 30 days. Today also flags a {{showDate}} when an ask it needs runs out within 24 hours.',
+      de: '{{ShowDates}}, bei denen weniger Leute dabei sind, als es Hauptpositionen gibt. Dabei zählen alle, die gebucht sind, zugesagt haben oder eine Anfrage haben, die noch läuft, aus jeder Stufe und von Hand gebucht, {{understudies}} eingeschlossen. Eine Anfrage nach ihrer Frist zählt nicht mehr. So zählen die stündliche Benachrichtigung und Heute, und unter {{ShowDates}} auch Zu erledigen für die nächsten 30 Tage. Heute zeigt außerdem, wo eine nötige Anfrage in den nächsten 24 Stunden ausläuft.',
     },
   },
   {

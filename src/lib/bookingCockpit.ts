@@ -118,6 +118,9 @@ export interface TierAttentionItem {
   laterAsks: number;
   /** Main parts still open when those later asks are left out. */
   partsOpenWithoutLaterAsks: number;
+  /** Main parts that would be open if every ask due within 24h ran out
+   *  unanswered: what an "expires soon" card counts, never 0 when it shows. */
+  partsAtStake: number;
 }
 
 const EXPIRES_SOON_MS = 24 * 60 * 60 * 1000;
@@ -129,7 +132,7 @@ const EXPIRES_SOON_MS = 24 * 60 * 60 * 1000;
  * non-cancelled booking on the date, whatever the step and whether booked by
  * hand, understudies included: booked, said yes, or asked with the ask still
  * running (an ask past its deadline no longer counts). A date is also flagged
- * when any ask on it runs out within 24h. A date covered only because a later
+ * when an ask it needs runs out within 24h. A date covered only because a later
  * step's asks are out is returned as `waitingOnAnswers` (the calm card).
  * Dates without slot config are skipped. One item per date, soonest first.
  * Spec: docs/superpowers/specs/2026-12-04-today-at-risk-aligned-design.md
@@ -153,16 +156,19 @@ export function computeTierAttention(rows: TierAttentionInput[], now: Date): Tie
     const laterAsks = liveAsks.filter((b) => (b.offer_tier ?? 0) > 1).length;
     const atRisk = filled < required;
     const partsOpenWithoutLaterAsks = Math.max(0, required - (filled - laterAsks));
-    const expiresSoon = liveAsks.some((b) => {
-      if (!b.offer_expires_at) return false;
-      return new Date(b.offer_expires_at).getTime() - nowMs <= EXPIRES_SOON_MS;
-    });
+    // An ask running out within 24h only matters when the date needs it: a
+    // spare ask on a covered date is no reason to call a human.
+    const expiringSoon = liveAsks.filter(
+      (b) => !!b.offer_expires_at && new Date(b.offer_expires_at).getTime() - nowMs <= EXPIRES_SOON_MS,
+    ).length;
+    const partsAtStake = Math.max(0, required - (filled - expiringSoon));
+    const expiresSoon = expiringSoon > 0 && partsAtStake > 0;
     const waitingOnAnswers = !atRisk && partsOpenWithoutLaterAsks > 0;
     if (!atRisk && !expiresSoon && !waitingOnAnswers) continue;
     items.push({
       showDateId: r.showDateId, date: r.date, program: r.program, subProgram: r.subProgram,
       custom: r.custom, tier: r.tier, filled, required, atRisk, expiresSoon,
-      waitingOnAnswers, laterAsks, partsOpenWithoutLaterAsks,
+      waitingOnAnswers, laterAsks, partsOpenWithoutLaterAsks, partsAtStake,
     });
   }
   return items.sort((a, b) => a.date.localeCompare(b.date));
