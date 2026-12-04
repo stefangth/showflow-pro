@@ -77,7 +77,9 @@ export function DoneForYouFeed({
           <div
             key={row.id}
             data-feed-row
-            {...anchorProps("today.feedRow", row.bookingIds)}
+            // Only a row that just arrived carries ids, so a demo cue rings the row it
+            // produced, not an older row about the same booking.
+            {...anchorProps("today.feedRow", fresh.has(row.id) ? row.bookingIds : [])}
             className={cn(
               "flex items-center gap-3.5 border-b border-border px-[18px] py-3 last:border-b-0",
               moving.has(row.id) && "arrive",
