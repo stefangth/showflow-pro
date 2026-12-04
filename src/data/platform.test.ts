@@ -41,7 +41,7 @@ describe("data/platform", () => {
       const fake = createFakeSupabase({ "rpc:platform_onboarding_milestones": { data: [raw], error: null } });
       const [r] = await fetchOnboardingMilestones(fake as never);
       expect(r).toEqual({
-        org_id: "o1", name: "Acme", org_kind: "staffing", booking_flow_enabled: true, contracts_enabled: false,
+        org_id: "o1", name: "Acme", org_kind: "staffing", booking_flow_enabled: true, contracts_enabled: false, sample_opened_at: null,
         at: {
           org_created: "2026-01-01T00:00:00+00:00", admin_in: "2026-01-02T00:00:00+00:00",
           first_catalog: null, first_date: "2026-01-04T00:00:00+00:00", first_people: null,

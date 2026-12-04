@@ -150,3 +150,93 @@ Deno.test("isServiceRole returns false when the service key env var is unset", (
   const { deps } = makeFakeDeps({ envVars: {} });
   assertEquals(isServiceRole(deps, makeRequest({ headers: { Authorization: "Bearer " } })), false);
 });
+
+// ── Sample orgs: edge refusal ──────────────────────────────────────────────
+Deno.test("requireOrgRole refuses an admin of a sample org with 403 sample_read_only", async () => {
+  const { deps } = makeFakeDeps({
+    authUser: { id: "u1" },
+    tables: {
+      org_memberships: { data: { role: "admin" }, error: null },
+      organizations: { data: { sample_kind: "production" }, error: null },
+    },
+  });
+  const out = await requireOrgRole(deps, makeRequest({ headers: { Authorization: "Bearer jwt" } }), "org-1", ["admin"]);
+  assertEquals(out.ok, false);
+  if (!out.ok) {
+    assertEquals(out.response.status, 403);
+    assertEquals(await out.response.json(), { error: "sample_read_only" });
+  }
+});
+
+Deno.test("requireOrgRole on a sample org still gives a non-member the plain 403 Forbidden", async () => {
+  const { deps } = makeFakeDeps({
+    authUser: { id: "u1" },
+    tables: {
+      org_memberships: { data: null, error: null },
+      organizations: { data: { sample_kind: "production" }, error: null },
+    },
+  });
+  const out = await requireOrgRole(deps, makeRequest({ headers: { Authorization: "Bearer jwt" } }), "org-1", ["admin"]);
+  assertEquals(out.ok, false);
+  if (!out.ok) assertEquals(await out.response.json(), { error: "Forbidden" });
+});
+
+Deno.test("requireOrgRole on a sample org keeps the 401 for a missing token", async () => {
+  const { deps } = makeFakeDeps({ tables: { organizations: { data: { sample_kind: "production" }, error: null } } });
+  const out = await requireOrgRole(deps, makeRequest({ headers: {} }), "org-1", ["admin"]);
+  assertEquals(out.ok, false);
+  if (!out.ok) assertEquals(out.response.status, 401);
+});
+
+Deno.test("requireOrgRole accepts an admin of a real org (sample_kind null)", async () => {
+  const { deps } = makeFakeDeps({
+    authUser: { id: "u1" },
+    tables: {
+      org_memberships: { data: { role: "admin" }, error: null },
+      organizations: { data: { sample_kind: null }, error: null },
+    },
+  });
+  const out = await requireOrgRole(deps, makeRequest({ headers: { Authorization: "Bearer jwt" } }), "org-1", ["admin"]);
+  assertEquals(out.ok, true);
+});
+
+Deno.test("requireOrgRole fails closed (500) when the sample lookup errors", async () => {
+  const { deps } = makeFakeDeps({
+    authUser: { id: "u1" },
+    tables: {
+      org_memberships: { data: { role: "admin" }, error: null },
+      organizations: { data: null, error: { message: "boom" } },
+    },
+  });
+  const out = await requireOrgRole(deps, makeRequest({ headers: { Authorization: "Bearer jwt" } }), "org-1", ["admin"]);
+  assertEquals(out.ok, false);
+  if (!out.ok) assertEquals(out.response.status, 500);
+});
+
+Deno.test("requireCronOrRole JWT path refuses a caller whose only matching seats are in sample orgs", async () => {
+  const { deps } = makeFakeDeps({
+    authUser: { id: "u1" },
+    tables: {
+      org_memberships: { data: [{ role: "admin", org_id: "s1" }], error: null },
+      organizations: { data: [{ id: "s1" }], error: null },
+    },
+  });
+  const out = await requireCronOrRole(deps, makeRequest({ headers: { Authorization: "Bearer jwt" } }), ["admin"]);
+  assertEquals(out.ok, false);
+  if (!out.ok) {
+    assertEquals(out.response.status, 403);
+    assertEquals(await out.response.json(), { error: "sample_read_only" });
+  }
+});
+
+Deno.test("requireCronOrRole JWT path accepts a caller with a seat in a real org", async () => {
+  const { deps } = makeFakeDeps({
+    authUser: { id: "u1" },
+    tables: {
+      org_memberships: { data: [{ role: "admin", org_id: "real" }], error: null },
+      organizations: { data: [], error: null },
+    },
+  });
+  const out = await requireCronOrRole(deps, makeRequest({ headers: { Authorization: "Bearer jwt" } }), ["admin"]);
+  assertEquals(out.ok, true);
+});

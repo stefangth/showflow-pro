@@ -1802,6 +1802,7 @@ export type Database = {
           id: string
           org_id: string
           role: Database["public"]["Enums"]["app_role"]
+          sample_until: string | null
           user_id: string
         }
         ComputedFields: never
@@ -1810,6 +1811,7 @@ export type Database = {
           id?: string
           org_id: string
           role: Database["public"]["Enums"]["app_role"]
+          sample_until?: string | null
           user_id: string
         }
         Update: {
@@ -1817,6 +1819,7 @@ export type Database = {
           id?: string
           org_id?: string
           role?: Database["public"]["Enums"]["app_role"]
+          sample_until?: string | null
           user_id?: string
         }
         Relationships: [
@@ -1838,6 +1841,9 @@ export type Database = {
           name: string
           org_kind: string
           org_kind_set_at: string | null
+          sample_kind: string | null
+          sample_lang: string | null
+          sample_opened_at: string | null
           slug: string
           status: string
           updated_at: string
@@ -1851,6 +1857,9 @@ export type Database = {
           name: string
           org_kind?: string
           org_kind_set_at?: string | null
+          sample_kind?: string | null
+          sample_lang?: string | null
+          sample_opened_at?: string | null
           slug: string
           status?: string
           updated_at?: string
@@ -1863,6 +1872,9 @@ export type Database = {
           name?: string
           org_kind?: string
           org_kind_set_at?: string | null
+          sample_kind?: string | null
+          sample_lang?: string | null
+          sample_opened_at?: string | null
           slug?: string
           status?: string
           updated_at?: string
@@ -1943,6 +1955,39 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      sample_state: {
+        Row: {
+          artist_name: string
+          artist_user_id: string | null
+          org_id: string
+          seed_version: number
+          seeded_on: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          artist_name: string
+          artist_user_id?: string | null
+          org_id: string
+          seed_version?: number
+          seeded_on?: string | null
+        }
+        Update: {
+          artist_name?: string
+          artist_user_id?: string | null
+          org_id?: string
+          seed_version?: number
+          seeded_on?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sample_state_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: true
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       settings_audit_log: {
         Row: {
@@ -2730,6 +2775,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      cleanup_sample_seats: { Args: Record<PropertyKey, never>; Returns: number }
       clear_removed_member: {
         Args: { p_org: string; p_user: string }
         Returns: undefined
@@ -2862,7 +2908,9 @@ export type Database = {
         Returns: boolean
       }
       is_org_member: { Args: { _org: string; _uid: string }; Returns: boolean }
+      is_sample_org: { Args: { p_org: string }; Returns: boolean }
       is_super_admin: { Args: { _uid: string }; Returns: boolean }
+      leave_sample: { Args: Record<PropertyKey, never>; Returns: undefined }
       list_org_admin_names: { Args: { p_org: string }; Returns: string[] }
       list_org_members: {
         Args: { p_org: string }
@@ -2905,6 +2953,10 @@ export type Database = {
         Returns: undefined
       }
       my_has_password: { Args: Record<PropertyKey, never>; Returns: boolean }
+      open_sample: {
+        Args: { p_from_org: string; p_lang: string }
+        Returns: string
+      }
       platform_link_artist: {
         Args: { p_artist_id: string; p_org: string; p_user: string }
         Returns: undefined
@@ -2926,6 +2978,7 @@ export type Database = {
           org_created_at: string
           org_id: string
           org_kind: string
+          sample_opened_at: string
         }[]
       }
       platform_org_stats: {
@@ -2966,6 +3019,15 @@ export type Database = {
         }
         Returns: Json
       }
+      provision_sample_org: {
+        Args: {
+          p_artist_user_id: string
+          p_features?: string[]
+          p_kind: string
+          p_lang: string
+        }
+        Returns: string
+      }
       prune_email_log: { Args: Record<PropertyKey, never>; Returns: number }
       recompute_show_slot_derivations: {
         Args: { p_show_id: string }
@@ -2981,6 +3043,8 @@ export type Database = {
         Returns: undefined
       }
       renew_invitation_for_resend: { Args: { p_id: string }; Returns: string }
+      reseed_sample_org: { Args: { p_org: string }; Returns: undefined }
+      reseed_sample_orgs: { Args: { p_force?: boolean }; Returns: number }
       resolve_show_assignments: {
         Args: {
           p_city_id: string
@@ -3015,6 +3079,22 @@ export type Database = {
         }
         Returns: Json
       }
+      sample_available: {
+        Args: { p_kind: string; p_lang: string }
+        Returns: boolean
+      }
+      sample_info: {
+        Args: { p_org: string }
+        Returns: {
+          artist_name: string
+          artist_user_id: string
+          kind: string
+          lang: string
+        }[]
+      }
+      sample_seed_version: { Args: Record<PropertyKey, never>; Returns: number }
+      sample_stale_samples: { Args: Record<PropertyKey, never>; Returns: string[] }
+      sample_write_allowed: { Args: Record<PropertyKey, never>; Returns: boolean }
       seed_demo_org: {
         Args: {
           p_actor?: string
@@ -3025,6 +3105,10 @@ export type Database = {
         Returns: undefined
       }
       seed_org_starter_catalog: { Args: { _org: string }; Returns: undefined }
+      seed_staffing_sample: {
+        Args: { p_lang?: string; p_org: string }
+        Returns: undefined
+      }
       set_everyone_manual: { Args: { p_org: string }; Returns: undefined }
       set_org_airtable_key: {
         Args: { _key: string; _org: string }

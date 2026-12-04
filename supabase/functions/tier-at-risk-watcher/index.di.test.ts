@@ -1738,3 +1738,22 @@ Deno.test("tier-at-risk-watcher DI: the same recipient's email is looked up once
   const emailCalls = invokeCalls.filter((c) => c.name === "send-transactional-email");
   assertEquals(emailCalls.length, 2, "each at-risk tier still emails the recipient");
 });
+
+Deno.test("tier-at-risk-watcher DI: a tier on a sample org is skipped (no notification, not counted)", async () => {
+  const SAMPLE_ORG = "5a3e0000-0000-0000-0000-0000000000c1";
+  const { deps, calls } = makeFakeDeps({
+    tables: {
+      app_settings: makeBaseSettings(),
+      organizations: { data: { sample_kind: "production" }, error: null },
+      show_date_offer_tiers: { data: [makeTier("tier-s", "sd-s")], error: null },
+      notifications: { data: [], error: null },
+      show_dates: { data: makeShowDate("sd-s", "MusicalA", "MainShow", "2026-07-01", SAMPLE_ORG), error: null },
+      bookings: { data: [{ status: "suggested" }], error: null },
+    },
+    rpcs: { resolve_show_assignments: { data: [{ producer_user_id: "prod-1" }], error: null } },
+  });
+  const res = await handle(makeRequest({ headers: CRON_OK }), deps);
+  assertEquals(res.status, 200);
+  assertEquals((await res.json()).at_risk_count, 0);
+  assertEquals(calls.some((c) => c.table === "notifications" && c.method === "insert"), false);
+});

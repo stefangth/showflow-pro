@@ -3,6 +3,7 @@ import { requireCronOrRole } from "../_shared/auth.ts";
 import { realDeps, emailWasSent, type Deps } from "../_shared/deps.ts";
 import { berlinDateKey, countAccepted, countPendingNotExpired, isFutureOrToday, requiredPrimarySlots } from "../_shared/tierFill.ts";
 import { getActiveOrgs } from "../_shared/settings.ts";
+import { isSampleOrg } from "../_shared/sample.ts";
 import { retryOnError, retryOnThrow } from "../_shared/retry.ts";
 import { resolveOrgLocale } from "../_shared/orgLocale.ts";
 import { filterEntitledOrgs } from "../_shared/entitlements.ts";
@@ -252,6 +253,16 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       .maybeSingle()
     if (!sd) continue
     const sdRow = sd as unknown as ShowDateWithShow
+
+    // Shared sample orgs are read-only and reseeded nightly. The scan spans every org
+    // (activeOrgIds only gates the AUTO path), so a sample tier must be skipped before the
+    // manual escalation notification and its idempotency stamp, which the guard would refuse.
+    try {
+      if (await isSampleOrg(admin, sdRow.org_id)) continue
+    } catch (e) {
+      console.error('expire-offers: sample lookup failed, skipping tier', { tier: row.id, error: (e as Error).message })
+      continue
+    }
 
     const program = sdRow.show?.program
     const subProgram = sdRow.show?.sub_program

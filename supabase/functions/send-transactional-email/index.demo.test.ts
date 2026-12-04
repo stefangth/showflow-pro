@@ -278,3 +278,31 @@ Deno.test("send-transactional-email: no org_id sends via Resend as normal (unaff
   const captured = calls.filter((c) => c.table === "demo_captured_sends");
   assertEquals(captured.length, 0, "no capture rows without an org_id");
 });
+
+Deno.test("send-transactional-email: a sample org is refused 403 and never reaches Resend", async () => {
+  const { fetchImpl, resendCalled } = recordingFetch();
+  const { deps, calls } = makeFakeDeps({
+    envVars: ENV,
+    fetchImpl,
+    tables: baseTables({
+      organizations: { data: { is_demo: false, sample_kind: "production" }, error: null },
+    }),
+  });
+
+  const res = await handle(
+    authedReq({
+      body: {
+        template_name: KNOWN_TEMPLATE,
+        recipient_email: "artist@example.com",
+        org_id: "org-sample-1",
+        templateData: {},
+      },
+    }),
+    deps,
+  );
+
+  assertEquals(res.status, 403);
+  assertEquals(await res.json(), { error: "sample_read_only" });
+  assertEquals(resendCalled(), false);
+  assertEquals(calls.some((c) => c.table === "demo_captured_sends"), false);
+});

@@ -134,6 +134,21 @@ describe("ProtectedRoute", () => {
     expect(screen.getByText("No Org Screen")).toBeTruthy();
   });
 
+  it("shows the no-org screen when the only org is a shared sample", () => {
+    const sample = { ...ACTIVE_ORG, id: "s1", sample_kind: "staffing" };
+    vi.mocked(useAuth).mockReturnValue(partialMock<ReturnType<typeof useAuth>>({
+      user: partialMock<User>({ id: "user-1" }),
+      loading: false,
+      roles: [],
+      orgs: [sample],
+      currentOrg: sample,
+    }));
+
+    renderProtected();
+
+    expect(screen.getByText("No Org Screen")).toBeTruthy();
+  });
+
   it("shows the suspended screen when the active org is suspended", () => {
     vi.mocked(useAuth).mockReturnValue(partialMock<ReturnType<typeof useAuth>>({
       user: partialMock<User>({ id: "user-1" }),
@@ -171,6 +186,56 @@ describe("ProtectedRoute", () => {
     renderProtected({ requiredRoles: ["admin", "producer"] });
 
     expect(screen.getByText("Protected Content")).toBeTruthy();
+  });
+
+  describe("sample artist view", () => {
+    const SAMPLE = { ...ACTIVE_ORG, id: "s1", sample_kind: "production" };
+    const REAL = { ...ACTIVE_ORG, id: "r1" };
+    const base = { user: partialMock<User>({ id: "user-1" }), loading: false, roles: ["admin" as const] };
+
+    it("lets the sample artist view open an artist-only page", () => {
+      vi.mocked(useAuth).mockReturnValue(partialMock<ReturnType<typeof useAuth>>({
+        ...base, orgs: [REAL, SAMPLE], currentOrg: SAMPLE,
+        viewAsUser: { id: "lena", email: "", roles: ["artist"] },
+      }));
+      renderProtected({ requiredRoles: ["artist"] });
+      expect(screen.getByText("Protected Content")).toBeTruthy();
+    });
+
+    it("still refuses an admin-only page in the artist view", () => {
+      vi.mocked(useAuth).mockReturnValue(partialMock<ReturnType<typeof useAuth>>({
+        ...base, orgs: [REAL, SAMPLE], currentOrg: SAMPLE,
+        viewAsUser: { id: "lena", email: "", roles: ["artist"] },
+      }));
+      renderProtected({ requiredRoles: ["admin"] });
+      expect(screen.getByText("Dashboard")).toBeTruthy();
+    });
+
+    it("does not grant the artist role from the admin view of a sample", () => {
+      vi.mocked(useAuth).mockReturnValue(partialMock<ReturnType<typeof useAuth>>({
+        ...base, orgs: [REAL, SAMPLE], currentOrg: SAMPLE, viewAsUser: null,
+      }));
+      renderProtected({ requiredRoles: ["artist"] });
+      expect(screen.getByText("Dashboard")).toBeTruthy();
+    });
+
+    it("never widens a real org through viewAsUser", () => {
+      vi.mocked(useAuth).mockReturnValue(partialMock<ReturnType<typeof useAuth>>({
+        ...base, orgs: [REAL, SAMPLE], currentOrg: REAL,
+        viewAsUser: { id: "someone", email: "", roles: ["artist"] },
+      }));
+      renderProtected({ requiredRoles: ["artist"] });
+      expect(screen.getByText("Dashboard")).toBeTruthy();
+    });
+
+    it("grants only the artist role, whatever the view-as user claims", () => {
+      vi.mocked(useAuth).mockReturnValue(partialMock<ReturnType<typeof useAuth>>({
+        ...base, orgs: [REAL, SAMPLE], currentOrg: SAMPLE,
+        viewAsUser: { id: "lena", email: "", roles: ["artist", "admin"] },
+      }));
+      renderProtected({ requiredRoles: ["producer"] });
+      expect(screen.getByText("Dashboard")).toBeTruthy();
+    });
   });
 
   it("redirects to /today when user lacks required role", () => {

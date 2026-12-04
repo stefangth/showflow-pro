@@ -29,7 +29,7 @@ export interface SystemMapEdge {
 }
 
 export const SYSTEM_MAP_NODES: SystemMapNode[] = [
-  // ---- triggers: crons (9)
+  // ---- triggers: crons (12)
   {
     id: "c_poll",
     column: "trigger",
@@ -157,6 +157,33 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
       Fires: "DELETE from airtable_sync_record_log older than 30 days — direct SQL, no net.http_post",
       Note: "bounds a table that airtable-poll appends to every poll; invisible to cron-health-watcher, check cron.job_run_details for liveness",
       Cite: "20260901120000_prune_airtable_sync_record_log.sql",
+    },
+  },
+  {
+    id: "c_sample_reseed",
+    column: "trigger",
+    kind: "cron",
+    label: "sample-reseed clock",
+    sub: "41 3 * * * — daily 03:41",
+    subsystems: ["platform"],
+    detail: {
+      Fires: "sample-ops (action reseed)",
+      Auth: "X-Cron-Secret from Vault via private.cron_secret(), same dispatch idiom as health-rollup (90s timeout, cron_health_dispatch row)",
+      Note: "provisions any missing shared sample workspace, then rewrites every sample whose content is not from today's Berlin date or the current seed version",
+      Cite: "20261203120500_sample_reseed_cron.sql",
+    },
+  },
+  {
+    id: "c_sample_seats",
+    column: "trigger",
+    kind: "cron",
+    label: "sample-seat-cleanup clock",
+    sub: "23 * * * * — hourly at :23, no edge fn",
+    subsystems: ["platform"],
+    detail: {
+      Fires: "public.cleanup_sample_seats() — direct SQL, no net.http_post",
+      Note: "deletes the temporary org_memberships seats (sample_until in the past) that open_sample gave visitors; invisible to cron-health-watcher, check cron.job_run_details for liveness",
+      Cite: "20261203120300_sample_seats.sql",
     },
   },
   // ---- triggers: user groups (4)
@@ -332,6 +359,23 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
       Writes: "hire_orders insert (draft, per-booking try/catch, order_no collision retried x20) / insert (draft-manual, single row, no booking_id, org-wide sequence base) / insert (draft-batch, one parent per artist plus ordered hire_order_dates aggregate links) / ready->issued + pdf_path + issued_pdf_sha256 (issue) / last_sent_at only after provider acceptance (issue and resend) / countersign_mode+documenso_envelope_id (issue, documenso mode + successful Documenso call only; falls back to countersign_mode='manual' on failure, the issued stamp is never rolled back) · Storage hire-orders/<org>/<order_no>.pdf (issue; resend reads its stored PDF bytes, preferring the signed copy) · notifications hire_orders_ready (draft, notify:true) / hire_order_issued (issue) · countersign-test writes nothing · on sign: hire_order_signatures insert (audit row) + hire_orders issued->countersigned with signed_pdf_path/countersign_mode='electronic' · Storage hire-orders/<org>/<order_no>-signed.pdf (sign) + hire-orders/<org>/signatures/<order_no>.png (sign, drawn method only)",
       Effects: "hire-order-issued email with PDF attachment, best-effort (issue and resend); resend derives the issued mode from immutable issue_snapshot.countersign_mode (legacy fallback: stored countersign_mode, then manual) · electronic issue and resend deliveries lead with a Review and sign CTA before the document/download link, using the order detail page as signing_url · Documenso issue delivery also carries its recipient-token signing_url; resend cannot reconstruct that credential from the retained envelope id, so legacy Documenso resends safely use manual email copy until an immutable signing URL is persisted · Documenso REST API create->recipient->distribute (issue, documenso mode only, via _shared/documenso.ts) -- a failure is contained: logged, reported as a documenso_failed warning, order stays issued · countersign-test: one read-only Documenso list call, token from the DOCUMENSO_API_TOKEN edge secret, never returned to the client · the Documenso instance URL (issue + countersign-test) is resolved ONLY from the DOCUMENSO_BASE_URL edge secret (default https://app.documenso.com, must be https), never a per-org setting or request body -- the token is shared instance-wide, so an org-controlled URL would let an org admin exfiltrate it to an attacker host · sign: hire-order-countersigned email with the signed PDF to the artist, and to producers too when email_producers_on_countersign is set (opt-in org setting) · sign: in-app hire_order_countersigned notifications to the order's producers (resolve_show_assignments, fallback org admins) and to the signing artist, deduped",
       Cite: "generate-hire-orders/index.ts · _shared/documenso.ts · 20260717161030_fully_filled_hire_order_dispatch.sql",
+    },
+  },
+  {
+    id: "f_sample_ops",
+    column: "fn",
+    kind: "fn",
+    label: "sample-ops",
+    sub: "cron secret or super-admin",
+    subsystems: ["platform"],
+    detail: {
+      Trigger: "sample-reseed cron nightly at 03:41; a super-admin may run it by hand",
+      Auth: "requireCronSecret when X-Cron-Secret is sent, else requireSuperAdmin · verify_jwt=false",
+      Writes: "organizations, org_memberships, org_entitlements, sample_state and the seeded catalogue, only through provision_sample_org and reseed_sample_orgs",
+      Guard: "idempotent: provisions only missing (kind, language) pairs, then reseeds stale ones. The synthetic artist login is banned for about 100 years with a random password nobody sees. language_packages is on for the German samples only",
+      Failure: "after the reseed it asks sample_stale_samples(); any sample not from today's Berlin date answers 500 so cron-health-watcher marks the job failing",
+      Refusal: "requireOrgRole and requireCronOrRole return 403 sample_read_only for a sample org, getActiveOrgs skips sample orgs, send-transactional-email refuses them. Exception: generate-hire-orders preview is allowed for a member of the sample org (on-the-fly watermarked PDF, nothing stored or sent); draft, issue, sign and download-url still refuse",
+      Cite: "sample-ops/index.ts",
     },
   },
   {
@@ -856,6 +900,20 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
       Cite: "20261202011748_everyone_team.sql · 20261202012411_create_main_cast.sql · 20261202123109_everyone_team_guards.sql",
     },
   },
+  {
+    id: "d_sample_guard",
+    column: "db",
+    kind: "db",
+    label: "zz_sample_readonly_guard",
+    sub: "every org_id table, sample orgs read-only",
+    subsystems: ["platform"],
+    detail: {
+      Trigger: "BEFORE INSERT/UPDATE/DELETE on every table with an org_id (and organizations); sorts last so it runs after the other BEFORE triggers",
+      Guard: "a write that touches a shared sample org raises sample_read_only unless the transaction-local switch showflow.sample_write is on",
+      Switch: "set only inside the sample RPCs: reseed_sample_org, provision_sample_org, open_sample, leave_sample, cleanup_sample_seats",
+      Cite: "20261203120000_sample_readonly_guard.sql",
+    },
+  },
   // ---- effects (13)
   {
     id: "e_offerdig",
@@ -1102,6 +1160,9 @@ export const SYSTEM_MAP_EDGES: SystemMapEdge[] = [
   { from: "f_healthrollup", to: "d_healthdaily", label: "upsert today + yesterday" },
   { from: "f_emailhealth", to: "d_notif" },
   { from: "c_prune", to: "d_emaillog", label: "prune retention window" },
+  { from: "c_sample_reseed", to: "f_sample_ops", label: "nightly reseed" },
+  { from: "f_sample_ops", to: "d_sample_guard", label: "writes via RPCs that set showflow.sample_write" },
+  { from: "c_sample_seats", to: "d_sample_guard", label: "cleanup_sample_seats removes expired seats" },
   // fn ⇢ db reads (dashed)
   { from: "f_open", to: "d_blocked", read: true },
   { from: "f_offerdig", to: "d_settings", read: true },

@@ -266,6 +266,14 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     },
   },
   {
+    id: 'A3.22', role: 'admin', stage: 3, status: 'new', surface: 'Get running board · sample card', updated: '2026-12-04',
+    q: { en: 'What is the sample workspace?', de: 'Was ist der Beispiel-Workspace?' },
+    a: {
+      en: 'It is a finished example of a workspace like yours, with {{artists}}, {{showDates}}, offers and answers already in it. Open Get running and choose Open the sample on the Sample card. A bar on top tells you that you are in the sample, and a switch lets you look around as an admin or as one of the {{artists}}. It is read only for everyone: if you try to change something, you see one short note that changes are off, and nothing is saved. Nothing in it is sent to anyone, and nothing in it touches your own workspace. The sample matches your workspace type, and it refreshes every night, so it always has dates ahead. Choose Back to my workspace in the bar to leave.',
+      de: 'Es ist ein fertiges Beispiel für einen Workspace wie deinen, mit {{artists}}, {{showDates}}, Anfragen und Antworten, die schon drin sind. Öffne Loslegen und wähle auf der Karte Beispiel die Option Beispiel öffnen. Eine Leiste oben zeigt dir, dass du im Beispiel bist, und ein Schalter lässt dich als Admin oder aus der Sicht der {{artists}} umsehen. Für alle gilt: nur ansehen. Wenn du etwas ändern willst, siehst du einen kurzen Hinweis, dass Änderungen aus sind, und nichts wird gespeichert. Aus dem Beispiel geht nichts an irgendwen raus, und es berührt deinen eigenen Workspace nicht. Das Beispiel passt zu deinem Workspace-Typ und wird jede Nacht aufgefrischt, es hat also immer Termine in der Zukunft. Wähle in der Leiste Zurück zu meinem Workspace, um es zu verlassen.',
+    },
+  },
+  {
     id: 'A4.1', role: 'admin', stage: 4, status: 'new', surface: 'Notifications', updated: '2026-08-14',
     q: { en: 'Why does clicking a notification do nothing?', de: 'Warum passiert nichts, wenn ich auf eine Benachrichtigung klicke?' },
     a: {

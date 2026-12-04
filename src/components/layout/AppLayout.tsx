@@ -30,6 +30,9 @@ import { NotificationsList } from '@/components/layout/NotificationsList';
 import { AutopilotStatusCard } from '@/components/layout/AutopilotStatusCard';
 import { DemoBadge } from '@/components/demo/DemoBadge';
 import { DemoBar } from '@/components/demo/DemoBar';
+import { SampleBanner } from '@/components/sample/SampleBanner';
+import { StatusPill } from '@/components/ui/status-pill';
+import { isSampleOrg } from '@/lib/sample';
 import { DemoModeToggle } from '@/components/demo/DemoModeToggle';
 import { RunOfShowRail } from '@/components/demo/RunOfShowRail';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
@@ -303,7 +306,10 @@ export default function AppLayout({ children }: AppLayoutProps) {
               </Avatar>
               <div className="flex-1 min-w-0">
                 <p className="text-control font-semibold leading-tight truncate">{displayName}</p>
-                <p className="text-eyebrow text-muted-foreground leading-tight truncate">{profileSubtitle}</p>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <p className="text-eyebrow text-muted-foreground leading-tight truncate">{profileSubtitle}</p>
+                  {isSampleOrg(currentOrg) && <StatusPill tone="neutral">{t('pill', { ns: 'sample' })}</StatusPill>}
+                </div>
               </div>
               <Popover open={profileMenuOpen} onOpenChange={setProfileMenuOpen}>
                 <IconTooltip label="Account menu" side="top">
@@ -489,6 +495,9 @@ export default function AppLayout({ children }: AppLayoutProps) {
 
         {/* Demo mode control bar */}
         <DemoBar />
+
+        {/* Shared sample workspace banner */}
+        <SampleBanner />
 
         {/* Editor toolbar */}
         <EditorToolbar />

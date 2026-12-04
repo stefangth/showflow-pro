@@ -7,6 +7,7 @@ import type { AppRole } from '@/config/app.config';
 import { fetchMyMemberships, type Membership, type Organization } from '@/data/orgs';
 import { fetchIsSuperAdmin, fetchAllOrgs } from '@/data/platform';
 import { claimMyInvitations } from '@/data/invitations';
+import { realOrgs } from '@/lib/sample';
 import { rolesForOrg, effectiveHasRole, effectiveOrgs } from './orgRoles';
 import { REALTIME_INVALIDATIONS, createInvalidationBatcher } from './realtimeInvalidations';
 import { resolveSessionIdentity, computeAuthReady, bootstrapAuth, type SessionIdentityHandlers } from './sessionState';
@@ -94,7 +95,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [memberships]);
 
   const orgs = effectiveOrgs(isSuperAdmin, allOrgs, membershipOrgs);
-  const currentOrg = orgs.find((o) => o.id === currentOrgId) ?? orgs[0] ?? null;
+  // Fallback prefers a real org: a shared sample workspace is only entered on purpose.
+  const currentOrg = orgs.find((o) => o.id === currentOrgId) ?? realOrgs(orgs)[0] ?? orgs[0] ?? null;
   // Latest org list for async callers (switchOrg) whose render closure may be stale.
   const orgsRef = useRef<Organization[]>(orgs);
   useEffect(() => { orgsRef.current = orgs; }, [orgs]);
@@ -183,7 +185,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (failed && opts.preserveOnError) return orgsRef.current;
     setMemberships(fetchedMemberships);
     if (fetchedMemberships.length > 0) {
-      setCurrentOrgId((prev) => prev ?? fetchedMemberships[0]?.org_id ?? null);
+      setCurrentOrgId((prev) => prev
+        ?? fetchedMemberships.find((m) => m.organizations && !m.organizations.sample_kind)?.org_id
+        ?? fetchedMemberships[0]?.org_id ?? null);
     }
     setIsSuperAdmin(fetchedSuper);
     setAllOrgs(fetchedAll);

@@ -80,3 +80,35 @@ Deno.test("airtable-poll: org with sync enabled but no Vault key is skipped (no 
   assertEquals(res.status, 200);
   assertEquals(fetched, 0);
 });
+
+Deno.test("airtable-poll: the cron loop reads orgs with the sample exclusion, so a sample org is never synced", async () => {
+  const { deps, calls } = makeFakeDeps({
+    envVars: {},
+    tables: {
+      app_settings: [{ when: { key: "cron_secret" }, data: { value: "s" } }],
+      organizations: { data: [], error: null },
+    },
+    rpcs: { get_cron_secret: { data: "s", error: null } },
+  });
+  const res = await handle(makeRequest({ headers: auth }), deps);
+  assertEquals(res.status, 200);
+  const exclusion = calls.find((c) => c.table === "organizations" && c.method === "is");
+  assertEquals(exclusion?.args, ["sample_kind", null]);
+});
+
+Deno.test("airtable-poll: a manual 'Sync now' on a sample org is refused 403 sample_read_only", async () => {
+  const { deps, calls } = makeFakeDeps({
+    authUser: { id: "u1" },
+    tables: {
+      org_memberships: { data: { role: "admin" }, error: null },
+      organizations: { data: { sample_kind: "production" }, error: null },
+    },
+  });
+  const res = await handle(
+    makeRequest({ headers: { Authorization: "Bearer jwt" }, body: { org_id: ORG_ON } }),
+    deps,
+  );
+  // Both the admin and the producer check refuse; the first refusal is returned.
+  assertEquals(res.status, 403);
+  assertEquals(calls.some((c) => c.table === "airtable_sync_log"), false);
+});

@@ -25,6 +25,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatMoney } from "@/lib/hireOrders/money";
 import { Token } from "@/components/ui/token";
 import { formatDateDMY } from "@/lib/dates";
+import { isSampleOrg } from "@/lib/sample";
+import { openViewedOrder, viewedOrderSrc, viewOrderRequest } from "@/lib/hireOrders/viewOrder";
 import { ROUTES } from "@/config/app.config";
 import type { OrderData } from "@/lib/hireOrders/types";
 import { OrderTimeline } from "@/components/hireOrders/OrderTimeline";
@@ -85,22 +87,21 @@ export default function HireOrderDetailPage() {
       })
     : false;
 
-  const hasPdf = !!order?.pdf_path;
+  // A shared sample's seeded orders have no stored PDF: an issued one is rendered on the
+  // fly (the persisting-nothing preview) instead of read from storage.
+  const inSample = isSampleOrg(currentOrg);
+  const sampleViewable = inSample && (order?.status === "issued" || order?.status === "countersigned");
+  const hasPdf = !!order?.pdf_path || sampleViewable;
 
   // Signed URL for the embedded PDF. Lives 3600s server-side; refresh well
   // before expiry (staleTime 45min). Only fetched once the order is loaded and
   // actually has a rendered PDF (draft orders have none).
   const pdfUrl = useQuery({
-    queryKey: ["hire-orders", "pdf-url", id],
+    queryKey: ["hire-orders", "pdf-url", id, inSample ? "preview" : "stored"],
     enabled: !!id && hasPdf && !!orgId,
     staleTime: 45 * 60 * 1000,
     queryFn: async () => {
-      const res = await invokeHireOrderAction(supabase, {
-        action: "download-url",
-        org_id: orgId,
-        order_id: id,
-      });
-      return (res as { url?: string } | null)?.url ?? null;
+      return viewedOrderSrc(await invokeHireOrderAction(supabase, viewOrderRequest(inSample, orgId, id ?? "")));
     },
   });
 
@@ -130,9 +131,7 @@ export default function HireOrderDetailPage() {
   function handleDownload() {
     if (!order) return;
     void (async () => {
-      const res = await action.mutateAsync({ action: "download-url", org_id: orgId, order_id: order.id });
-      const url = (res as { url?: string } | null)?.url;
-      if (url) window.open(url, "_blank", "noopener,noreferrer");
+      openViewedOrder(await action.mutateAsync(viewOrderRequest(inSample, orgId, order.id)));
     })().catch(() => {
       /* useHireOrderAction toasts the failure */
     });

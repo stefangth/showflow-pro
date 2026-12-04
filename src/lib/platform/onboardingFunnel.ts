@@ -62,6 +62,8 @@ export interface MilestoneRow {
   org_kind: OrgKind;
   booking_flow_enabled: boolean;
   contracts_enabled: boolean;
+  /** When the org first opened the shared sample workspace; null if never. */
+  sample_opened_at: string | null;
   /** ISO timestamp of the earliest proof of each step, or null when not reached. */
   at: Record<StepKey, string | null>;
 }

@@ -1,0 +1,21 @@
+{
+  "pill": "Beispiel",
+  "banner": "Beispiel-Workspace. Sieh dich um, hier lässt sich nichts ändern.",
+  "viewLabel": "Ansicht als",
+  "adminView": "Admin-Ansicht",
+  "artistView": "Ansicht als {{Artist}}",
+  "back": "Zurück zu meinem Workspace",
+  "refusal": "Das ist ein Beispiel. Änderungen sind aus.",
+  "left": "Du hast das Beispiel verlassen.",
+  "openAgain": "Wieder öffnen",
+  "backToGetRunning": "Zurück zu Loslegen",
+  "card": {
+    "eyebrow": "Beispiel",
+    "title": "Sieh dir ein fertiges Beispiel an",
+    "body": "Öffne einen Beispiel-Workspace für {{Show}} und sieh dich dort um, als Admin oder aus der Sicht der {{artists}}. Nichts, was du dort tust, ändert etwas.",
+    "button": "Beispiel öffnen",
+    "opening": "Wird geöffnet",
+    "error": "Das Beispiel ließ sich nicht öffnen. Versuch es noch einmal."
+  },
+  "reopenError": "Das Beispiel ließ sich nicht öffnen. Versuch es noch einmal."
+}

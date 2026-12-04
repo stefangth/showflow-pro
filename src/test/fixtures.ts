@@ -92,6 +92,9 @@ export function anOrganization(overrides: Partial<OrgRow> = {}): OrgRow {
     created_by: null,
     org_kind: "production",
     org_kind_set_at: null,
+    sample_kind: null,
+    sample_lang: null,
+    sample_opened_at: null,
     created_at: ISO,
     updated_at: ISO,
     ...overrides,
@@ -104,6 +107,7 @@ export function aMembership(overrides: Partial<MembershipRow> = {}): MembershipR
     org_id: id("org"),
     user_id: id("user"),
     role: "producer",
+    sample_until: null,
     created_at: ISO,
     ...overrides,
   };

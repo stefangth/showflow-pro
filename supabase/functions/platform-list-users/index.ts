@@ -2,8 +2,8 @@ import { preflight, json } from "../_shared/http.ts";
 import { requireSuperAdmin } from "../_shared/auth.ts";
 import { realDeps, type Deps } from "../_shared/deps.ts";
 
-interface MembershipRow { org_id: string; user_id: string; role: string }
-interface OrgRow { id: string; name: string }
+interface MembershipRow { org_id: string; user_id: string; role: string; sample_until?: string | null }
+interface OrgRow { id: string; name: string; sample_kind?: string | null }
 interface ArtistRow { id: string; name: string; user_id: string | null; org_id: string }
 interface ProfileRow { user_id: string; display_name: string | null }
 interface InvitationRow { org_id: string; email: string; status: string }
@@ -20,8 +20,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     const truncated = page.users.length >= 1000;
 
     const [{ data: mships }, { data: orgs }, { data: artists }, { data: profiles }, { data: invites }] = await Promise.all([
-      admin.from("org_memberships").select("org_id, user_id, role"),
-      admin.from("organizations").select("id, name"),
+      admin.from("org_memberships").select("org_id, user_id, role, sample_until"),
+      admin.from("organizations").select("id, name, sample_kind"),
       admin.from("artists").select("id, name, user_id, org_id"),
       admin.from("profiles").select("user_id, display_name"),
       // Bounded + deterministic: the user page is capped at 1000, so cap the pending-invite
@@ -33,7 +33,12 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         .order("created_at", { ascending: false }).limit(5000),
     ]);
     const M = (mships ?? []) as unknown as MembershipRow[];
-    const orgName = new Map(((orgs ?? []) as unknown as OrgRow[]).map((o) => [o.id, o.name]));
+    const orgRows = (orgs ?? []) as unknown as OrgRow[];
+    const orgName = new Map(orgRows.map((o) => [o.id, o.name]));
+    // Shared sample orgs are not customer orgs: omit them from every user's list, and hide
+    // the synthetic sample logins (only seats are in sample orgs, none is a visitor seat).
+    // A real visitor holding a sample seat (sample_until set) stays listed as an account.
+    const sampleOrgIds = new Set(orgRows.filter((o) => o.sample_kind != null).map((o) => o.id));
     const A = (artists ?? []) as unknown as ArtistRow[];
     const nameByUser = new Map(((profiles ?? []) as unknown as ProfileRow[]).map((p) => [p.user_id, p.display_name]));
     // Pending, not-yet-accepted invitations keyed `org_id|lower(email)`. Membership is created at
@@ -44,10 +49,16 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     );
     const now = deps.now().getTime();
 
-    const users = page.users.map((u) => {
+    const visible = page.users.filter((u) => {
+      const seats = M.filter((x) => x.user_id === u.id);
+      if (seats.length === 0) return true;
+      return !seats.every((m) => sampleOrgIds.has(m.org_id) && m.sample_until == null);
+    });
+
+    const users = visible.map((u) => {
       const byOrg = new Map<string, { org_id: string; org_name: string; roles: string[]; artist: { id: string; name: string } | null; invitePending: boolean }>();
       const emailKey = (u.email ?? "").toLowerCase();
-      for (const m of M.filter((x) => x.user_id === u.id)) {
+      for (const m of M.filter((x) => x.user_id === u.id && !sampleOrgIds.has(x.org_id))) {
         const e = byOrg.get(m.org_id) ?? { org_id: m.org_id, org_name: orgName.get(m.org_id) ?? "Unknown", roles: [], artist: null, invitePending: false };
         e.roles.push(m.role);
         const art = A.find((a) => a.org_id === m.org_id && a.user_id === u.id);

@@ -17,6 +17,7 @@
 // makeFakeDeps (deps.renderHireOrderPdf is stubbed). See index.di.test.ts.
 import { json, preflight } from "../_shared/http.ts";
 import { requireCronOrRole, requireOrgRole } from "../_shared/auth.ts";
+import { isSampleOrg, isSampleRefusal, SAMPLE_READ_ONLY } from "../_shared/sample.ts";
 import { requireCapability } from "../_shared/capabilities.ts";
 import type {
   Database,
@@ -535,7 +536,17 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const gate = isCron
     ? await requireCronOrRole(deps, req, ["admin", "producer"])
     : await requireOrgRole(deps, req, body.org_id, ["admin", "producer"]);
-  if (!gate.ok) return gate.response;
+  // Preview is the ONE action a shared sample org allows: it renders a watermarked PDF
+  // on the fly and persists nothing, so a visitor can read a seeded contract that has no
+  // stored PDF. requireOrgRole checks membership BEFORE it refuses a sample, so a sample
+  // refusal here proves the caller holds a seat in the target org; a non-member still
+  // gets the plain 403. Every other action keeps the refusal.
+  let actorId: string | null = null;
+  if (gate.ok) {
+    actorId = gate.userId;
+  } else if (!(body.action === "preview" && !isCron && await isSampleRefusal(gate.response))) {
+    return gate.response;
+  }
 
   const denied = await requireFeature(deps, body.org_id, "hire_orders");
   if (denied) return denied;
@@ -556,13 +567,13 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
   switch (body.action) {
     case "draft":
-      return draftOrders(deps, body, gate.userId);
+      return draftOrders(deps, body, actorId);
     case "draft-manual":
-      return draftManual(deps, body, gate.userId);
+      return draftManual(deps, body, actorId);
     case "draft-batch":
-      return draftBatch(deps, body, gate.userId);
+      return draftBatch(deps, body, actorId);
     case "issue":
-      return issueOrders(deps, body, gate.userId);
+      return issueOrders(deps, body, actorId);
     case "resend":
       return resendOrder(deps, body);
     case "preview":
@@ -2601,6 +2612,8 @@ async function downloadUrl(
   }
 
   if (!allowed) return json({ error: "forbidden" }, 403);
+  // A shared sample org has no stored PDFs; viewing one goes through `preview`.
+  if (await isSampleOrg(admin, o.org_id)) return json({ error: SAMPLE_READ_ONLY }, 403);
   // The countersigned copy is the document of record once signed; fall back to the
   // original issued PDF for orders that were never electronically countersigned.
   const path = o.signed_pdf_path ?? o.pdf_path;
@@ -2688,6 +2701,7 @@ async function signOrder(
     .from("artists").select("id").eq("id", o.artist_id).eq("user_id", user.id)
     .maybeSingle();
   if (!artistRow) return json({ error: "forbidden" }, 403);
+  if (await isSampleOrg(admin, o.org_id)) return json({ error: SAMPLE_READ_ONLY }, 403);
 
   // Idempotency + status guard.
   if (o.status === "countersigned") {

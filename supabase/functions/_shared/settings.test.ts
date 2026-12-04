@@ -72,3 +72,12 @@ Deno.test("BOOKING_ENGINE_DEFAULTS mirrors the frontend contract", () => {
   assertEquals(BOOKING_ENGINE_DEFAULTS.confirmation_digest_hour_berlin, 20);
   assertEquals(BOOKING_ENGINE_DEFAULTS.resend_from_address, "ShowFlow <noreply@showflow.pro>");
 });
+
+Deno.test("getActiveOrgs excludes sample orgs (sample_kind is null filter)", async () => {
+  const { client, calls } = createFakeClient({ tables: { organizations: { data: [{ id: ORG_A }], error: null } } });
+  const orgs = await getActiveOrgs(client as unknown as Parameters<typeof getActiveOrgs>[0]);
+  assertEquals(orgs, [{ id: ORG_A }]);
+  const isCall = calls.find((c) => c.table === "organizations" && c.method === "is");
+  assertEquals(isCall?.args, ["sample_kind", null]);
+  assertEquals(calls.some((c) => c.table === "organizations" && c.method === "eq" && c.args[0] === "status"), true);
+});

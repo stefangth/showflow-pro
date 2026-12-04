@@ -26,7 +26,7 @@ const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOStr
 
 function row(id: string, name: string, kind: MilestoneRow["org_kind"], reached: Partial<Record<StepKey, string>>): MilestoneRow {
   const at = Object.fromEntries(ONBOARDING_STEPS.map((s) => [s.key, null])) as Record<StepKey, string | null>;
-  return { org_id: id, name, org_kind: kind, booking_flow_enabled: true, contracts_enabled: true, at: { ...at, ...reached } };
+  return { org_id: id, name, org_kind: kind, booking_flow_enabled: true, contracts_enabled: true, sample_opened_at: null, at: { ...at, ...reached } };
 }
 
 const allReached = Object.fromEntries(ONBOARDING_STEPS.map((s) => [s.key, daysAgo(40)])) as Record<StepKey, string>;

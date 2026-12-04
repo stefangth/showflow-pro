@@ -49,6 +49,7 @@ export const KNOWN_JOBS: Record<string, number> = {
   // */15 job. Without this entry the rollup would be the one unmonitored cron: it could stop
   // writing and the System Health uptime bar would quietly flatline with nobody alerted.
   "health-rollup": 60,
+  "sample-reseed": 1560, // daily 03:41 UTC (1440m) + 120m buffer
 };
 
 type ScanRow = {

@@ -483,6 +483,17 @@ describe("GetRunningBoardV3", () => {
     expect(screen.getByTestId("get-running-v3-nothing")).toBeInTheDocument();
     expect(screen.queryByTestId(/phase-row-/)).not.toBeInTheDocument();
   });
+
+  it("still offers the sample entry card when neither module is on", async () => {
+    // A sample exists for this workspace type (the card is hidden until one does).
+    Object.assign(client, createFakeSupabase({ "rpc:sample_available": { data: true, error: null } }));
+    mockModel(composeGetRunningV3({ ...base, bookingOn: false, hireOrdersOn: false, booking: null, hire: null }));
+
+    renderBoard();
+
+    expect(await screen.findByTestId("sample-entry-card")).toBeInTheDocument();
+    Object.assign(client, createFakeSupabase({}));
+  });
 });
 
 describe("a finished board", () => {

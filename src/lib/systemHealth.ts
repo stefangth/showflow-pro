@@ -96,6 +96,7 @@ export const CRON_JOB_TO_FN: Record<string, string> = {
   "cron-health-watcher": "cron-health-watcher",
   "email-health-watcher": "email-health-watcher",
   "health-rollup": "health-rollup",
+  "sample-reseed": "sample-ops",
 };
 
 /** Deployed slugs of the cron-invoked functions — used to keep them out of the on-demand

@@ -9,6 +9,7 @@ import { ROUTES, requiredFeatureForPath } from '@/config/app.config';
 import { DEFAULT_PAGE_ACCESS } from '@/features/editor/types';
 import { isImpersonating } from '@/features/auth/orgRoles';
 import { useEditorConfig } from '@/features/editor/EditorContext';
+import { isSampleOrg, realOrgs } from '@/lib/sample';
 import { useEntitlements } from '@/hooks/useEntitlements';
 
 interface ProtectedRouteProps {
@@ -17,7 +18,7 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ children, requiredRoles }: ProtectedRouteProps) {
-  const { user, loading, roles, currentOrg, isSuperAdmin, viewAsRole, viewAsUser } = useAuth();
+  const { user, loading, roles, orgs, currentOrg, isSuperAdmin, viewAsRole, viewAsUser } = useAuth();
   const { pageAccess } = useEditorConfig();
   const { features, isLoading: entitlementsLoading } = useEntitlements();
   const location = useLocation();
@@ -36,7 +37,9 @@ export function ProtectedRoute({ children, requiredRoles }: ProtectedRouteProps)
 
   // Invite-only: access is org membership. No active org → ask for an invite
   // (super-admins go to the console instead of being trapped).
-  if (!currentOrg) {
+  // A user whose only org is a shared sample (their own org was removed) has nothing real to work in.
+  const onlySamples = !!orgs && orgs.length > 0 && realOrgs(orgs).length === 0;
+  if (!currentOrg || (onlySamples && !isSuperAdmin)) {
     return isSuperAdmin ? <Navigate to={ROUTES.PLATFORM} replace /> : <NoOrgScreen />;
   }
   // Super-admins may enter a suspended org (god-mode); members cannot.
@@ -73,7 +76,14 @@ export function ProtectedRoute({ children, requiredRoles }: ProtectedRouteProps)
   const effectiveRoles = configuredRoles ?? requiredRoles;
 
   if (effectiveRoles && effectiveRoles.length > 0) {
-    const hasRequired = effectiveRoles.some(r => roles.includes(r));
+    // Inside a shared sample, the visitor's admin seat is all they really hold, but in the
+    // artist view they are looking at the sample artist's pages (Availability, offers). Judge the route
+    // by that view (artist only, matching the nav), and only in a sample org; the org is read-only and RLS
+    // still governs every read. A real org never takes its roles from viewAsUser.
+    const routeRoles: AppRole[] = isSampleOrg(currentOrg) && viewAsUser?.roles.includes('artist')
+      ? ['artist']
+      : roles;
+    const hasRequired = effectiveRoles.some(r => routeRoles.includes(r));
     if (!hasRequired) {
       return <Navigate to={ROUTES.DASHBOARD} replace />;
     }

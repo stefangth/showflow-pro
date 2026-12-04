@@ -2,6 +2,7 @@ import type { Database } from "./database.types.ts";
 import type { Deps } from "./deps.ts";
 import { json } from "./http.ts";
 import { retryOnError } from "./retry.ts";
+import { isSampleOrg, SAMPLE_READ_ONLY } from "./sample.ts";
 
 /** The org-membership role enum, as generated from the DB schema. */
 export type AppRole = Database["public"]["Enums"]["app_role"];
@@ -76,14 +77,31 @@ export async function requireOrgRole(deps: Deps, req: Request, orgId: string, ro
   const { data: roleRow } = await deps.admin
     .from("org_memberships").select("role")
     .eq("user_id", user.id).eq("org_id", orgId).in("role", roles).limit(1).maybeSingle();
-  if (roleRow) return { ok: true, userId: user.id };
+  if (roleRow) return refuseSampleOrg(deps, orgId, user.id);
 
   // Fallback (rare): platform admins pass every org gate (mirrors the SQL is_super_admin short-circuit).
   const { data: superRow } = await deps.admin
     .from("platform_admins").select("user_id").eq("user_id", user.id).maybeSingle();
-  if (superRow) return { ok: true, userId: user.id };
+  if (superRow) return refuseSampleOrg(deps, orgId, user.id);
 
   return { ok: false, response: json({ error: "Forbidden" }, 403) };
+}
+
+/**
+ * Org-scoped endpoints act on real data, so a shared sample org (read-only for everyone,
+ * even an admin seat) is refused here, AFTER the role check so a non-member still gets the
+ * plain 401/403. Fails closed: an org we cannot classify is not served.
+ */
+async function refuseSampleOrg(deps: Deps, orgId: string, userId: string): Promise<AuthOutcome> {
+  try {
+    if (await isSampleOrg(deps.admin, orgId)) {
+      return { ok: false, response: json({ error: SAMPLE_READ_ONLY }, 403) };
+    }
+  } catch (e) {
+    console.error("requireOrgRole: sample lookup failed", { error: (e as Error).message });
+    return { ok: false, response: json({ error: "Sample lookup failed" }, 500) };
+  }
+  return { ok: true, userId };
 }
 
 /**
@@ -148,5 +166,26 @@ export async function requireCronOrRole(deps: Deps, req: Request, roles: AppRole
   if (req.headers.get("X-Cron-Secret")) {
     return requireCronSecret(deps, req);
   }
-  return requireRole(deps, req, roles);
+  const out = await requireRole(deps, req, roles);
+  if (!out.ok || out.userId === null) return out;
+
+  // JWT path: a caller whose only matching seats are in sample orgs (a visitor's admin seat)
+  // is refused. Any seat in a real org keeps the coarse gate open, as before.
+  const { data: seats } = await deps.admin
+    .from("org_memberships").select("org_id").eq("user_id", out.userId).in("role", roles);
+  const seatOrgs = (Array.isArray(seats) ? seats : seats ? [seats] : [])
+    .map((r) => (r as { org_id?: string }).org_id)
+    .filter((id): id is string => typeof id === "string");
+  if (seatOrgs.length === 0) return out;
+  const { data: sampleRows, error: sampleErr } = await deps.admin
+    .from("organizations").select("id").in("id", seatOrgs).not("sample_kind", "is", null);
+  if (sampleErr) {
+    console.error("requireCronOrRole: sample lookup failed", { error: sampleErr.message });
+    return { ok: false, response: json({ error: "Sample lookup failed" }, 500) };
+  }
+  const sampleIds = new Set((Array.isArray(sampleRows) ? sampleRows : []).map((r) => (r as { id: string }).id));
+  if (seatOrgs.every((id) => sampleIds.has(id))) {
+    return { ok: false, response: json({ error: SAMPLE_READ_ONLY }, 403) };
+  }
+  return out;
 }
