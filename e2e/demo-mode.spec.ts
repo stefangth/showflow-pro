@@ -232,7 +232,7 @@ test("11. pop out: the script leaves the shared window and drives it from its ow
   await expect(rail().getByText("2 / 7")).toBeVisible({ timeout: 15_000 });
 });
 
-test("12. scene 3: after 17:00 the ladder opens Cast 2 on a lapsed date", async () => {
+test("12. scene 3: after 17:00 the ladder opens Cast 2 and the date turns calm", async () => {
   // The script is fresh again after test 10's reset (test 11 ran no cues).
   await goToScene(3);
   await expect(page).toHaveURL(/\/today$/);
@@ -248,14 +248,20 @@ test("12. scene 3: after 17:00 the ladder opens Cast 2 on a lapsed date", async 
     .filter({ has: page.getByRole("button", { name: today.atRisk.doThis, exact: true }) })
     .last();
   await expect(option).toBeVisible({ timeout: 15_000 });
+  const title = (await elisaCard.locator("p.text-title-sm").textContent()) ?? "";
+  expect(title).not.toBe("");
   await option.getByRole("button", { name: today.atRisk.doThis, exact: true }).click();
 
-  // Cast 2 was asked: the toast says so and the card no longer offers Cast 2.
-  // The card itself stays: at risk is judged per tier, and tier 1 is still short.
+  // Cast 2 was asked: the toast says so. Four running asks now cover the date,
+  // so it leaves the things that need a human and turns into the calm
+  // "Waiting on answers" card (one at-risk rule: Today, Needs you, the alert).
   const asked = today.toast.castAskedSuccess.replace("{{castName}}", "Cast 2").split(" about ")[0];
   await expect(toast().filter({ hasText: asked })).toBeVisible({ timeout: 15_000 });
-  await expect(elisaCard.getByText(openCast2, { exact: true })).toHaveCount(0, { timeout: 15_000 });
-  await expect(h1()).toHaveText(headline(5));
+  await expect(h1()).toHaveText(headline(4), { timeout: 15_000 });
+  await expect(elisaCard).toHaveCount(0);
+  const calm = page.locator("div.shadow-elev2").filter({ hasText: today.waiting.badge }).filter({ hasText: title });
+  await expect(calm).toBeVisible();
+  await expect(calm.getByRole("button")).toHaveCount(1);
 
   // Leave a clean demo behind.
   await demoBar().getByRole("button", { name: demo.reset.button.replace("{{code}}", "EN"), exact: true }).click();
