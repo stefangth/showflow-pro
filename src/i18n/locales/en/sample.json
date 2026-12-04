@@ -1,0 +1,12 @@
+{
+  "pill": "Sample",
+  "banner": "Sample workspace. Look around, nothing here can be changed.",
+  "viewLabel": "View as",
+  "adminView": "Admin view",
+  "artistView": "{{Artist}} view",
+  "back": "Back to my workspace",
+  "refusal": "This is a sample. Changes are off.",
+  "left": "You left the sample.",
+  "openAgain": "Open it again",
+  "backToGetRunning": "Back to Get running"
+}

@@ -1,0 +1,12 @@
+{
+  "pill": "Beispiel",
+  "banner": "Beispiel-Workspace. Sieh Dich um, hier lässt sich nichts ändern.",
+  "viewLabel": "Ansicht als",
+  "adminView": "Admin-Ansicht",
+  "artistView": "Ansicht als {{Artist}}",
+  "back": "Zurück zu meinem Workspace",
+  "refusal": "Das ist ein Beispiel. Änderungen sind aus.",
+  "left": "Du hast das Beispiel verlassen.",
+  "openAgain": "Wieder öffnen",
+  "backToGetRunning": "Zurück zu Loslegen"
+}

@@ -1,5 +1,8 @@
 import { lazy, Suspense, type ReactNode } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { toast } from "sonner";
+import i18n from "@/i18n";
+import { routeSampleRefusal } from "@/features/sample/sampleRefusal";
 import { BrowserRouter, Route, Routes, Navigate, useNavigate } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -57,7 +60,22 @@ const DevCockpitHarness = import.meta.env.DEV ? lazy(() => import("./pages/DevCo
 const TemplateEditorPage = lazy(() => import("@/components/settings/hireOrders/template/TemplateEditorPage"));
 const EmailTemplateEditorPage = lazy(() => import("@/pages/EmailTemplateEditorPage"));
 
-const queryClient = new QueryClient();
+// A write (or a read-only edge call) refused inside a shared sample workspace becomes one calm
+// toast instead of each caller's raw error. Refusals only ever come from sample orgs.
+const sampleToast = (dismissAll: boolean) => ({
+  dismissAll: () => { if (dismissAll) toast.dismiss(); },
+  show: (message: string, id: string) => { toast(message, { id }); },
+});
+const sampleMessage = () => i18n.t("sample:refusal");
+
+const queryClient = new QueryClient({
+  mutationCache: new MutationCache({
+    onError: (err) => { void routeSampleRefusal(err, sampleToast(true), sampleMessage()); },
+  }),
+  queryCache: new QueryCache({
+    onError: (err) => { void routeSampleRefusal(err, sampleToast(false), sampleMessage()); },
+  }),
+});
 
 /** DemoProvider needs `navigate` (picking a demo scene opens its page), so it is mounted
  *  through this wrapper, which sits inside BrowserRouter. */

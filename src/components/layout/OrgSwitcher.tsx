@@ -4,7 +4,9 @@ import { Button } from '@/components/ui/button';
 import { Check, ChevronsUpDown, Building2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { isOrgSuspended } from '@/lib/orgs';
-import { realOrgs } from '@/lib/sample';
+import { isSampleOrg, realOrgs } from '@/lib/sample';
+import { StatusPill } from '@/components/ui/status-pill';
+import { useTranslation } from 'react-i18next';
 
 /**
  * Sidebar organization switcher. Renders nothing when there is no active org,
@@ -12,6 +14,7 @@ import { realOrgs } from '@/lib/sample';
  */
 export function OrgSwitcher({ collapsed }: { collapsed?: boolean }) {
   const { orgs, currentOrg, switchOrg } = useAuth();
+  const { t } = useTranslation('sample');
   if (!currentOrg) return null;
   // Shared sample workspaces are entered from the sample card, never picked from here.
   const switchable = realOrgs(orgs);
@@ -23,6 +26,7 @@ export function OrgSwitcher({ collapsed }: { collapsed?: boolean }) {
       <div className="flex items-center gap-2 rounded-field px-2.5 py-2 text-control font-medium text-sidebar-foreground/80">
         <Building2 className="h-[14px] w-[14px] shrink-0" />
         <span className="truncate">{currentOrg.name}</span>
+        {isSampleOrg(currentOrg) && <StatusPill tone="neutral">{t('pill')}</StatusPill>}
       </div>
     );
   }
@@ -51,6 +55,7 @@ export function OrgSwitcher({ collapsed }: { collapsed?: boolean }) {
           <span className="flex items-center gap-2 min-w-0">
             <Building2 className="h-[14px] w-[14px] shrink-0" />
             {!collapsed && <span className="truncate">{currentOrg.name}</span>}
+            {!collapsed && isSampleOrg(currentOrg) && <StatusPill tone="neutral">{t('pill')}</StatusPill>}
           </span>
           {!collapsed && <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-50" />}
         </Button>

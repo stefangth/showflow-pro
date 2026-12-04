@@ -30,6 +30,7 @@ import type enGetRunning from './locales/en/getRunning.json';
 import type enQuickStart from './locales/en/quickStart.json';
 import type enToday from './locales/en/today.json';
 import type enDemo from './locales/en/demo.json';
+import type enSample from './locales/en/sample.json';
 
 // Typed resources: `t('nav.help')` autocompletes and an unknown key is a compile error.
 // English is the canonical shape; the key-parity test enforces German matches it.
@@ -68,6 +69,7 @@ declare module 'react-i18next' {
       quickStart: typeof enQuickStart;
       today: typeof enToday;
       demo: typeof enDemo;
+      sample: typeof enSample;
     };
   }
 }
