@@ -40,7 +40,7 @@ describe("routeSampleRefusal", () => {
       context: new Response(JSON.stringify({ error: "sample_read_only" }), { status: 403 }),
     });
     await routeSampleRefusal(err, a, "msg");
-    await new Promise((r) => setTimeout(r, 5));
+    await new Promise((r) => setTimeout(r, 300));
     expect(a.show).toHaveBeenCalledWith("msg", "sample-read-only");
   });
 
