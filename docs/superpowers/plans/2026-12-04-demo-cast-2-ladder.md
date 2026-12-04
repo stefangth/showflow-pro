@@ -87,7 +87,7 @@
 **Files:**
 - Modify: `e2e/demo-mode.spec.ts` (new last test)
 
-- [ ] **Step 1: Add test 12 "scene 3: the ladder opens Cast 2 after 17:00"** at the end of the serial file. Start from a reset (reuse test 10's reset helper) and go to Today as the producer persona; run `run_clock_to_1700`; expect `h1()` reads `headline(5)`. The card containing `lapsedLine("Elisa Brandt")` shows `today.atRisk.openCastTitle` with `{{castName}}` → `Cast 2`. Click it on that card. Expect (timeout 15 s) Elisa's at-risk card is gone and `h1()` reads `headline(4)`. End with a reset so the file leaves a clean demo.
+- [ ] **Step 1: Add test 12 "scene 3: the ladder opens Cast 2 after 17:00"** at the end of the serial file. Start from a reset (reuse test 10's reset helper) and go to Today as the producer persona; run `run_clock_to_1700`; expect `h1()` reads `headline(5)`. The card containing `lapsedLine("Elisa Brandt")` shows `today.atRisk.openCastTitle` with `{{castName}}` → `Cast 2`. Click it on that card. Expect (timeout 15 s) the `castAskedSuccess` toast for Cast 2, Elisa's card no longer shows the Cast 2 option, and `h1()` still reads `headline(5)` (at risk is per tier; see the spec note). End with a reset so the file leaves a clean demo.
 - [ ] **Step 2: Run** `npx playwright test --config=e2e/playwright.config.ts e2e/demo-mode.spec.ts --retries=0`. Expected: all tests pass, including the unchanged tests 4 (headline 5), 7 (fill cue → headline 4) and 10 (reset → 3).
 - [ ] **Step 3: Run** `npm run verify:fast`. Expected: green.
 - [ ] **Step 4: Commit** `git commit -m "check the cast 2 ask end to end"`

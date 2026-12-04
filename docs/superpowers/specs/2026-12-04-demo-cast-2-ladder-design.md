@@ -17,7 +17,7 @@ and the ladder cannot be shown.
   "Open it up to Cast 2" / "Cast 2 mit dazu holen" (the existing
   `onOpenNextCast` action on `AtRiskDateCard`), noting 4 free.
 - One click runs the real `open-offer-tier` for tier 2: four tier 2 offers are
-  created and the card and feed update. With the default `offer_delivery`
+  created, a success toast names Cast 2, and the card stops offering it. With the default `offer_delivery`
   (digest) the emails wait for the evening digest, which the card's own note
   already says ("They would be asked tonight at 19:00"). No outbox send is
   promised.
@@ -73,16 +73,17 @@ the end of the Say line:
   existing counts (24 dates, 16 filled, tier 1 rows on 8) still hold.
 - Existing pgTAP for the demo seed and sample reseed stay green.
 - E2E (`e2e/demo-mode.spec.ts`, test 4): after the 17:00 cue an at-risk card
-  shows "Open it up to Cast 2"; clicking it on one card creates tier 2 offers
-  (the card no longer offers Cast 2, the feed shows the new asks).
+  shows "Open it up to Cast 2"; clicking it on one card shows the success
+  toast and the card no longer offers Cast 2.
 
 ## Left to the builder
 
 - Whether the e2e click needs a wait for the `open-offer-tier` round trip.
-- Note (found while planning): the click itself resolves the date's risk, so
-  after it the Today count is one lower (5 → 4, and 3 after the fill cue).
-  That is correct behaviour; the seed promises describe the state before any
-  click. The e2e check runs as its own last test so the walk keeps its numbers.
+- Note (found while building): the click does NOT clear the card or lower the
+  Today count. At risk is judged per tier (`computeTierAttention`), and tier 1
+  stays short after the 17:00 lapse even with Cast 2's tier 2 asks out. What
+  changes: a "Asked Cast 2 about ..." toast, and the card stops offering Cast 2.
+  The e2e check runs as its own last test so the walk keeps its numbers.
 - Confirm in the local stack that `open-offer-tier` runs for a demo org
   (booking_flow is on in demo orgs) and that the click does not shift the
   Today counts the later cues and e2e tests expect.
