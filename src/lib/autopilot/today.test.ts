@@ -183,7 +183,7 @@ const attentionBase: TierAttentionInput = {
   custom: null,
   slots: { main_cast: 2, understudies: 1 },
   tier: 1,
-  bookings: [{ status: "soft_booked", offer_tier: 1, offer_expires_at: null }], // filled=1, required=3 -> at risk
+  bookings: [{ status: "soft_booked", offer_tier: 1, offer_expires_at: null }], // filled=1, required=2 main parts -> at risk
 };
 
 const factsBase: AtRiskDateFacts = {
@@ -273,7 +273,7 @@ describe("computeToday: at-risk date mapping", () => {
       date: "2026-07-20",
       title: "Hamlet, Abend",
       where: "Thalia Theater, Hamburg",
-      placesEmpty: 2, // required 3 - filled 1
+      placesEmpty: 1, // 2 main parts - 1 covering
       daysOut: 5, // 2026-07-20 minus 2026-07-15
       nextCastName: "Ensemble Nord",
       nextCastFreeCount: 6,
