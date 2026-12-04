@@ -30,6 +30,7 @@ import { NotificationsList } from '@/components/layout/NotificationsList';
 import { AutopilotStatusCard } from '@/components/layout/AutopilotStatusCard';
 import { DemoBadge } from '@/components/demo/DemoBadge';
 import { DemoBar } from '@/components/demo/DemoBar';
+import { DemoSpotlight } from '@/components/demo/DemoSpotlight';
 import { SampleBanner } from '@/components/sample/SampleBanner';
 import { StatusPill } from '@/components/ui/status-pill';
 import { isSampleOrg } from '@/lib/sample';
@@ -495,6 +496,8 @@ export default function AppLayout({ children }: AppLayoutProps) {
 
         {/* Demo mode control bar */}
         <DemoBar />
+        {/* Points the shared window at a scene's spot or a cue's rows; demo orgs only. */}
+        <DemoSpotlight />
 
         {/* Shared sample workspace banner */}
         <SampleBanner />
