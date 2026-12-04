@@ -60,5 +60,9 @@
     "language": "Sprache",
     "profile": "Profil",
     "signOut": "Abmelden"
+  },
+  "term": {
+    "explain": "Erklärung: {{label}}",
+    "moreInHelp": "Mehr in der Hilfe"
   }
 }
