@@ -70,8 +70,8 @@ export const SEASON_HANDOVER: Scene[] = [
     route: ROUTES.DASHBOARD,
     persona: 'producer',
     say: {
-      en: 'Yasmin was asked last night. Watch her say yes. Two other artists never answered, and their offers run out at 17:00. Nobody chases them, the dates come straight back to you. And the notifications land in your bell.',
-      de: 'Yasmin wurde gestern Abend gefragt. Schau zu, wie sie zusagt. Zwei andere haben nie geantwortet, und ihre Anfragen laufen um 17:00 Uhr ab. Niemand jagt ihnen hinterher, die Termine kommen direkt zu dir zurück. Und die Benachrichtigungen landen in deiner Glocke.',
+      en: 'Yasmin was asked last night. Watch her say yes. Two other artists never answered, and their offers run out at 17:00. Nobody chases them, the dates come straight back to you. And the notifications land in your bell. And the ladder knows who is next: one click opens these dates up to Cast 2.',
+      de: 'Yasmin wurde gestern Abend gefragt. Schau zu, wie sie zusagt. Zwei andere haben nie geantwortet, und ihre Anfragen laufen um 17:00 Uhr ab. Niemand jagt ihnen hinterher, die Termine kommen direkt zu dir zurück. Und die Benachrichtigungen landen in deiner Glocke. Und die Leiter weiß, wer als Nächstes dran ist: Ein Klick holt Cast 2 mit dazu.',
     },
     cues: ['artist_accepts_offer', 'run_clock_to_1700', 'drop_notifications'],
     estMin: 4,
