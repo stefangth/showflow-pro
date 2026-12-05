@@ -173,8 +173,10 @@ export async function fetchDemoState(
   return data as unknown as DemoStateRow | null;
 }
 
+/** Ids are uuids. Anything else (a comma, a paren) could rewrite the `.or()` filter below. */
+const ID_SHAPE = /^[0-9a-f-]+$/i;
 const asIds = (value: unknown): string[] =>
-  (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === "string" && v !== "");
+  (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === "string" && ID_SHAPE.test(v));
 
 /** The booking and show date ids a cue acts on, read from `demo_state.cue_targets`. */
 export function cueTargetSeeds(

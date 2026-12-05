@@ -2,9 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent } from "@testing-library/react";
 import { render } from "@/test/renderWithProviders";
 import type { AuthContextType } from "@/features/auth/AuthContext";
-import { DEMO_CLEAR_HIGHLIGHT_EVENT, DEMO_HIGHLIGHT_EVENT, type DemoHighlightDetail } from "@/lib/demo/events";
+import {
+  DEMO_CLEAR_HIGHLIGHT_EVENT,
+  DEMO_HIGHLIGHT_EVENT,
+  DEMO_SPOT_CUE_MS,
+  DEMO_SPOT_WAIT_MS,
+  type DemoHighlightDetail,
+} from "@/lib/demo/events";
 import { ROUTES } from "@/config/app.config";
-import { DEMO_SPOT_CUE_MS, DEMO_SPOT_WAIT_MS, DemoSpotlight } from "./DemoSpotlight";
+import { DemoSpotlight } from "./DemoSpotlight";
 
 const org = (id: string, isDemo: boolean) => ({
   id, name: "n", slug: "s", status: "active" as const, is_demo: isDemo, org_kind: "production" as const, org_kind_set_at: null,
@@ -80,6 +86,8 @@ describe("DemoSpotlight", () => {
     await act(async () => {
       await Promise.resolve();
     });
+    // Observer work is batched to the next animation frame.
+    act(() => vi.advanceTimersByTime(16));
     expect(el.getAttribute("data-demo-spot")).toBe("cue");
   });
 
@@ -103,6 +111,18 @@ describe("DemoSpotlight", () => {
     highlight(scene("today.feed"));
     fireEvent.keyDown(window, { key: "Escape" });
     expect(marked()).toHaveLength(0);
+  });
+
+  it("keeps the ring when Escape closed something else first", () => {
+    anchor("today.feed");
+    render(<DemoSpotlight />, { authOverrides: auth });
+    highlight(scene("today.feed"));
+    const e = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+    e.preventDefault();
+    act(() => {
+      window.dispatchEvent(e);
+    });
+    expect(marked()).toHaveLength(1);
   });
 
   it("clears on the clear event", () => {

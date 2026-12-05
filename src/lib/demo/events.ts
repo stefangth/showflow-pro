@@ -13,6 +13,13 @@ export const DEMO_HIGHLIGHT_EVENT = "demo:highlight";
 /** Remove the current highlight. */
 export const DEMO_CLEAR_HIGHLIGHT_EVENT = "demo:clear-highlight";
 
+/** How long a cue's highlight stays on the page (the rail's "on screen" note matches it). */
+export const DEMO_SPOT_CUE_MS = 10_000;
+/** How long a scene's spot stays, unless the presenter clicks first. */
+export const DEMO_SPOT_SCENE_MS = 10_000;
+/** How long to wait for the spot to render before giving up. */
+export const DEMO_SPOT_WAIT_MS = 3_000;
+
 export type DemoHighlightDetail = Omit<Extract<DemoMsg, { type: "highlight" }>, "type">;
 
 /** "Open the email" on the issue toast: open the captured send for the issued

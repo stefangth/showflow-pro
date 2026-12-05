@@ -2,14 +2,14 @@ import { useEffect } from "react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useDemo } from "@/features/demo/DemoContext";
 import { isDemoAnchor } from "@/lib/demo/anchors";
-import { DEMO_CLEAR_HIGHLIGHT_EVENT, DEMO_HIGHLIGHT_EVENT, type DemoHighlightDetail } from "@/lib/demo/events";
-
-/** How long a cue's highlight stays on the page. */
-export const DEMO_SPOT_CUE_MS = 10_000;
-/** How long a scene's spot stays, unless the presenter clicks first. */
-export const DEMO_SPOT_SCENE_MS = 10_000;
-/** How long to wait for the spot to render before giving up. */
-export const DEMO_SPOT_WAIT_MS = 3_000;
+import {
+  DEMO_CLEAR_HIGHLIGHT_EVENT,
+  DEMO_HIGHLIGHT_EVENT,
+  DEMO_SPOT_CUE_MS,
+  DEMO_SPOT_SCENE_MS,
+  DEMO_SPOT_WAIT_MS,
+  type DemoHighlightDetail,
+} from "@/lib/demo/events";
 
 const SPOT = "data-demo-spot";
 const LABEL = "data-demo-label";
@@ -45,12 +45,15 @@ export function DemoSpotlight(): null {
   useEffect(() => {
     if (!active) return;
     let observer: MutationObserver | null = null;
+    let frame: number | null = null;
     const timers: ReturnType<typeof setTimeout>[] = [];
     let isScene = false;
 
     const clear = () => {
       observer?.disconnect();
       observer = null;
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = null;
       timers.splice(0).forEach(clearTimeout);
       isScene = false;
       unmarkAll();
@@ -77,8 +80,13 @@ export function DemoSpotlight(): null {
       };
       mark();
       // The spot may render late (a new page, a refetch) or remount: keep marking while live.
+      // A busy page mutates often, so re-mark at most once per frame.
       observer = new MutationObserver(() => {
-        mark();
+        if (frame !== null) return;
+        frame = requestAnimationFrame(() => {
+          frame = null;
+          mark();
+        });
       });
       observer.observe(document.body, { childList: true, subtree: true });
       timers.push(
@@ -92,7 +100,8 @@ export function DemoSpotlight(): null {
       );
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") clear();
+      // Radix layers preventDefault the Escape that closes them; leave the ring alone then.
+      if (e.key === "Escape" && !e.defaultPrevented) clear();
     };
     const onPointer = () => {
       if (isScene) clear();

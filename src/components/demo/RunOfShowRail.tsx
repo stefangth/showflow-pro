@@ -17,10 +17,10 @@ import { useDemo } from "@/features/demo/DemoContext";
 import { useResetDemo, useRunCue } from "@/hooks/useDemo";
 import { useRuntimeLang } from "@/features/i18n/useRuntimeLang";
 import { CUE_PREREQ, CUE_SPOTS, cueLabel, sceneSay, sceneTitle, type CueId } from "@/lib/demo/scenes";
+import { DEMO_SPOT_CUE_MS } from "@/lib/demo/events";
 import { cn } from "@/lib/utils";
 import { DemoOpsError, fetchCueHighlightIds } from "@/data/demo";
 import { supabase } from "@/integrations/supabase/client";
-import { DEMO_SPOT_CUE_MS } from "@/components/demo/DemoSpotlight";
 
 /** How long the "Sent ... Open the email" toast stays up (sonner's default is 4s). */
 const ISSUE_TOAST_MS = 12_000;

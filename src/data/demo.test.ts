@@ -437,6 +437,15 @@ describe("cueTargetSeeds", () => {
     expect(cueTargetSeeds("fill_date", null)).toEqual({ bookingIds: [], showDateIds: [] });
     expect(cueTargetSeeds("artist_accepts_offer", { artist_accepts_offer: 7 })).toEqual({ bookingIds: [], showDateIds: [] });
   });
+
+  it("drops ids that could break a PostgREST filter", async () => {
+    const { cueTargetSeeds } = await import("@/data/demo");
+    const uuid = "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b";
+    expect(cueTargetSeeds("run_clock_to_1700", { lapse_offers: [uuid, "b2,id.neq.x", "b3)"] })).toEqual({
+      bookingIds: [uuid],
+      showDateIds: [],
+    });
+  });
 });
 
 describe("fetchCueHighlightIds", () => {
