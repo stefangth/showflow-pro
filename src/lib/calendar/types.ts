@@ -11,9 +11,9 @@ export interface ProducerDateEntry {
   mainSlots: number; confirmedMain: number; acceptedMain: number; pendingMain: number;
   understudySlots: number; confirmedUs: number;
   /** Everyone covering the date for the shared at-risk rule (understudies in,
-   *  lapsed asks out): `DateBookingCounts.covering`. Optional so inline
-   *  fixtures keep compiling; `openToOfferSlots` falls back without it. */
-  covering?: number;
+   *  lapsed asks out): `DateBookingCounts.covering`. Required: it is the only
+   *  input `openToOfferSlots` takes for the Needs-you queue. */
+  covering: number;
   custom: Record<string, unknown> | null;
   /** The active (non-void) hire order covering this date, if any — mirrors
    *  `hireOrderReady.orderByDate[dateId]` (see `useDatesReadyForHireOrder`).

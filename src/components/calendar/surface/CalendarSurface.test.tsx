@@ -7,7 +7,7 @@ import type { NeedsYouItem, NeedsYouQueue } from '@/lib/calendar/needsYou';
 const TODAY = new Date(2026, 7, 15); // 15 Aug 2026 (Sat)
 
 function producerEntry(overrides: Partial<ProducerDateEntry> = {}): ProducerDateEntry {
-  return {
+  const e: Omit<ProducerDateEntry, 'covering'> & { covering?: number } = {
     id: 'pd-1',
     date: new Date(2026, 7, 10),
     program: 'Cirque Noir',
@@ -29,6 +29,8 @@ function producerEntry(overrides: Partial<ProducerDateEntry> = {}): ProducerDate
     hireOrderStatus: null,
     ...overrides,
   };
+  // What fetchBookingCountsByDate returns with no understudy or lapsed ask in play.
+  return { ...e, covering: overrides.covering ?? e.confirmedMain + e.acceptedMain + e.pendingMain };
 }
 
 function artistEntry(overrides: Partial<ArtistDateEntry> = {}): ArtistDateEntry {

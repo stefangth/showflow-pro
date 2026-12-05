@@ -9,7 +9,7 @@ const ANCHOR = new Date(2026, 7, 14);
 const WINDOW_START = new Date(2026, 7, 1);
 
 function makeEntry(overrides: Partial<ProducerDateEntry> & Pick<ProducerDateEntry, 'id' | 'date'>): ProducerDateEntry {
-  return {
+  const e: Omit<ProducerDateEntry, 'covering'> & { covering?: number } = {
     program: 'Aida',
     subProgram: null,
     venue: 'Opera House',
@@ -30,6 +30,8 @@ function makeEntry(overrides: Partial<ProducerDateEntry> & Pick<ProducerDateEntr
     castNotifiedAt: null,
     ...overrides,
   };
+  // What fetchBookingCountsByDate returns with no understudy or lapsed ask in play.
+  return { ...e, covering: overrides.covering ?? e.confirmedMain + e.acceptedMain + e.pendingMain };
 }
 
 describe('toSeasonModel', () => {

@@ -5,7 +5,7 @@ import { DayRail } from './DayRail';
 import type { ArtistDateEntry, ProducerDateEntry } from '@/lib/calendar/types';
 
 function producerEntry(overrides: Partial<ProducerDateEntry> = {}): ProducerDateEntry {
-  return {
+  const e: Omit<ProducerDateEntry, 'covering'> & { covering?: number } = {
     id: 'pd-1',
     date: new Date(2026, 7, 20),
     program: 'Cirque Noir',
@@ -27,6 +27,8 @@ function producerEntry(overrides: Partial<ProducerDateEntry> = {}): ProducerDate
     hireOrderStatus: null,
     ...overrides,
   };
+  // What fetchBookingCountsByDate returns with no understudy or lapsed ask in play.
+  return { ...e, covering: overrides.covering ?? e.confirmedMain + e.acceptedMain + e.pendingMain };
 }
 
 function artistEntry(overrides: Partial<ArtistDateEntry> = {}): ArtistDateEntry {
