@@ -31,6 +31,8 @@ const LOGS_SQL =
   "and log_attributes['function_id'] = '{FN_ID}' and log_attributes['level'] in ('error','warning') " +
   "order by timestamp desc limit 25";
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function aggregate(rows: RawRow[], idToSlug: Map<string, string>): EdgeFnMetric[] {
   const byFn = new Map<string, RawRow[]>();
   for (const r of rows) {
@@ -95,7 +97,9 @@ interface RawLogRow { timestamp?: number | string; level?: string; event_message
 async function fnLogs(deps: Deps, ref: string, token: string, fn: string, windowMin: number): Promise<Response> {
   const idToSlug = await fetchFnSlugs(deps, ref, token);
   const fnId = [...idToSlug.entries()].find(([, slug]) => slug === fn)?.[0];
-  if (!fnId) return json({ lines: [] });
+  // fnId is spliced into the SQL below. It comes from the functions-list API, not the request,
+  // but only a plain UUID is ever interpolated.
+  if (!fnId || !UUID_RE.test(fnId)) return json({ lines: [] });
 
   const end = deps.now();
   const start = new Date(end.getTime() - windowMin * 60_000);

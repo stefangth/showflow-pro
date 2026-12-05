@@ -309,3 +309,22 @@ Deno.test("logs action turns microsecond epoch timestamps into ISO strings", asy
 
   assertEquals(body.lines[0].at, "2026-12-05T23:50:46.009Z");
 });
+
+Deno.test("logs action never interpolates a non-UUID function id into the SQL", async () => {
+  // The id comes from the functions-list API, not the request, but it is spliced into SQL,
+  // so anything that is not a plain UUID is refused rather than trusted.
+  let analyticsCalls = 0;
+  const fetchImpl = ((url: string) => {
+    if (String(url).includes("/analytics/")) analyticsCalls++;
+    return Promise.resolve(new Response(
+      JSON.stringify([{ id: "x' or '1'='1", slug: "open-offer-tier" }]),
+      { status: 200 },
+    ));
+  }) as unknown as typeof fetch;
+
+  const res = await handle(superReq({ action: "logs", fn: "open-offer-tier" }), superDeps(fetchImpl).deps);
+
+  assertEquals(res.status, 200);
+  assertEquals((await res.json() as { lines: unknown[] }).lines, []);
+  assertEquals(analyticsCalls, 0);
+});
