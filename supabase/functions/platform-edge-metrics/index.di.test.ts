@@ -328,3 +328,21 @@ Deno.test("logs action never interpolates a non-UUID function id into the SQL", 
   assertEquals((await res.json() as { lines: unknown[] }).lines, []);
   assertEquals(analyticsCalls, 0);
 });
+
+Deno.test("a run with no latency does not drag p50/p95 down to 0 ms", async () => {
+  const rows = {
+    result: [
+      { function_id: POLL_ID, status_code: 200, execution_time_ms: 4000, timestamp: "2026-06-24T09:00:00Z" },
+      { function_id: POLL_ID, status_code: 200, execution_time_ms: null, timestamp: "2026-06-24T09:05:00Z" },
+    ],
+  };
+  const { deps } = superDeps(routeFetch(rows));
+
+  const res = await handle(superReq(), deps);
+  const body = await res.json() as { functions: Array<Record<string, unknown>> };
+  const poll = body.functions.find((f) => f.fn === "airtable-poll")!;
+
+  assertEquals(poll.invocations, 2);
+  assertEquals(poll.p50Ms, 4000);
+  assertEquals(poll.p95Ms, 4000);
+});

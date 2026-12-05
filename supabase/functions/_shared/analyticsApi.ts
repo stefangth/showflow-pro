@@ -18,7 +18,7 @@ import type { Deps } from "./deps.ts";
 export interface AnalyticsRow {
   function_id?: string;
   status_code?: number;
-  execution_time_ms?: number;
+  execution_time_ms?: number | null;
   timestamp?: number | string;
 }
 

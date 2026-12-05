@@ -69,7 +69,10 @@ function aggregate(rows: RawRow[], idToSlug: Map<string, string>, days: Set<stri
     // 401 subset of `rejected`: unauthorized callers (the auth layer working), excluded from the
     // uptime bar's degraded classification. See uptime.ts classify() and the design doc B1.
     const unauthorized = rs.filter((r) => status(r) === 401).length;
-    const lat = rs.map((r) => Number(r.execution_time_ms)).filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
+    // Skip missing latencies before Number(): the SQL's toFloat64OrNull yields JSON null, and
+    // Number(null) is 0, which would pass isFinite and drag the percentiles down.
+    const lat = rs.filter((r) => r.execution_time_ms != null).map((r) => Number(r.execution_time_ms))
+      .filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
     // Nearest-rank p95: ceil(0.95 * N) - 1. Plain floor returns the max when N is a multiple of 20.
     const p95 = lat.length === 0 ? null : lat[Math.min(lat.length - 1, Math.max(0, Math.ceil(0.95 * lat.length) - 1))];
     const codes = rs.map(status).filter((s) => s > 0);

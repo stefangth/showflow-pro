@@ -148,3 +148,27 @@ Deno.test("queries the /logs endpoint, not the removed logs.all", async () => {
     assertEquals(new URL(u).pathname, "/v1/projects/ref/analytics/endpoints/logs");
   }
 });
+
+Deno.test("a run with no latency does not count as 0 ms in p95", async () => {
+  // toFloat64OrNull returns JSON null for a missing execution_time_ms, and Number(null) is 0.
+  const { deps, calls } = depsFor("airtable-poll", [
+    { function_id: "id-1", status_code: 200, execution_time_ms: 900, timestamp: "2026-08-04T09:00:00Z" },
+    { function_id: "id-1", status_code: 200, execution_time_ms: null, timestamp: "2026-08-04T09:05:00Z" },
+  ]);
+
+  await handle(cronReq(), deps);
+
+  const row = upserted(calls)[0];
+  assertEquals(row.runs, 2);
+  assertEquals(row.p95_ms, 900);
+});
+
+Deno.test("p95 is null when no run in the day has a latency", async () => {
+  const { deps, calls } = depsFor("airtable-poll", [
+    { function_id: "id-1", status_code: 200, execution_time_ms: null, timestamp: "2026-08-04T09:00:00Z" },
+  ]);
+
+  await handle(cronReq(), deps);
+
+  assertEquals(upserted(calls)[0].p95_ms, null);
+});
