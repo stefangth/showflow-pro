@@ -273,3 +273,39 @@ Deno.test("reads the microsecond epoch timestamps the live Analytics API returns
   assertEquals(fn.lastInvokedAt, "2026-08-04T18:23:16.145Z");
   assertEquals((fn.recent as Array<{ at?: string }>)[0].at, "2026-08-04T18:23:16.145Z");
 });
+
+Deno.test("metrics and logs both query the /logs endpoint, not the removed logs.all", async () => {
+  const seen: string[] = [];
+  const fetchImpl = ((url: string) => {
+    const u = String(url);
+    if (u.includes("/analytics/")) seen.push(u);
+    return Promise.resolve(new Response(
+      JSON.stringify(u.includes("/analytics/") ? { result: [] } : [{ id: TIER_ID, slug: "open-offer-tier" }]),
+      { status: 200 },
+    ));
+  }) as unknown as typeof fetch;
+
+  await handle(superReq(), superDeps(fetchImpl).deps);
+  await handle(superReq({ action: "logs", fn: "open-offer-tier" }), superDeps(fetchImpl).deps);
+
+  assertEquals(seen.length, 2);
+  for (const u of seen) {
+    assertEquals(new URL(u).pathname, "/v1/projects/proj/analytics/endpoints/logs");
+  }
+  // The drill-down filters the unified table by source and the function_id attribute.
+  const sql = new URL(seen[1]).searchParams.get("sql") ?? "";
+  assertEquals(sql.includes("source = 'function_logs'"), true);
+  assertEquals(sql.includes(`log_attributes['function_id'] = '${TIER_ID}'`), true);
+});
+
+Deno.test("logs action turns microsecond epoch timestamps into ISO strings", async () => {
+  // The panel renders `at.slice(11, 19)`, so a raw number would crash it.
+  const logRows = { result: [{ timestamp: 1796514646009000, level: "error", event_message: "boom" }] };
+  const fnList = [{ id: TIER_ID, slug: "open-offer-tier", name: "open-offer-tier" }];
+  const { deps } = superDeps(routeFetch(logRows, fnList));
+
+  const res = await handle(superReq({ action: "logs", fn: "open-offer-tier" }), deps);
+  const body = await res.json() as { lines: Array<{ at: string }> };
+
+  assertEquals(body.lines[0].at, "2026-12-05T23:50:46.009Z");
+});

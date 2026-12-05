@@ -516,7 +516,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
     detail: {
       Trigger: "cron every 15 min at :07 — same dispatch idiom as cron-health-watcher",
       Auth: "requireCronOrRole with empty role list — only the secret can authorize · verify_jwt=false",
-      Reads: "Supabase Analytics API (function_edge_logs) for today + yesterday; Management API for function_id → slug",
+      Reads: "Supabase Analytics API /logs endpoint (function_edge_logs source, ClickHouse SQL) for today + yesterday; Management API for function_id → slug",
       Writes: "health_daily upsert, one row per (day, function slug): runs, failures, 4xx rejections, worst status, p95",
       Effects: "none — it is a recorder; the System Health 30-day uptime bar reads what it writes",
       Guard: "recomputes whole days rather than incrementing (idempotent under double-fire/retry); aborts without writing on an Analytics error so an outage cannot leave a permanent hole in the bar",

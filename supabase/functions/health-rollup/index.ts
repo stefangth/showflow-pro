@@ -2,7 +2,7 @@ import { preflight, json } from "../_shared/http.ts";
 import { requireCronOrRole } from "../_shared/auth.ts";
 import { realDeps, type Deps } from "../_shared/deps.ts";
 import { analyticsDayKey } from "../_shared/analyticsTime.ts";
-import { deriveRef, fetchFnSlugs, metricsSql, type AnalyticsRow } from "../_shared/analyticsApi.ts";
+import { analyticsLogsUrl, deriveRef, fetchFnSlugs, metricsSql, type AnalyticsRow } from "../_shared/analyticsApi.ts";
 import type { Json } from "../_shared/database.types.ts";
 
 /**
@@ -116,10 +116,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   let idToSlug = new Map<string, string>();
 
   for (const w of windows) {
-    const url = `https://api.supabase.com/v1/projects/${ref}/analytics/endpoints/logs.all` +
-      `?iso_timestamp_start=${encodeURIComponent(w.start.toISOString())}` +
-      `&iso_timestamp_end=${encodeURIComponent(w.end.toISOString())}` +
-      `&sql=${encodeURIComponent(METRICS_SQL)}`;
+    const url = analyticsLogsUrl(ref, w.start, w.end, METRICS_SQL);
 
     let res: Response;
     try {

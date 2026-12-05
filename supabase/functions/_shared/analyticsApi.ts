@@ -10,10 +10,10 @@ import type { Deps } from "./deps.ts";
  */
 
 /**
- * One per-invocation row from `function_edge_logs`. The API keys rows by `function_id` (a
- * UUID) — there is NO function_name column, which is why fetchFnSlugs exists — and returns
- * `timestamp` as a MICROSECOND epoch integer, never an ISO string. Read every timestamp
- * through analyticsTime.ts rather than passing it to `new Date()`.
+ * One per-invocation row from the `function_edge_logs` source. Rows are keyed by `function_id`
+ * (a UUID): there is NO function slug in the log, which is why fetchFnSlugs exists. `timestamp`
+ * is a MICROSECOND epoch integer because metricsSql asks for one; read every timestamp through
+ * analyticsTime.ts rather than passing it to `new Date()`.
  */
 export interface AnalyticsRow {
   function_id?: string;
@@ -23,14 +23,37 @@ export interface AnalyticsRow {
 }
 
 /**
- * The per-invocation metrics query. `limit` is the only thing that varies between callers:
- * platform-edge-metrics samples recent runs for the live panel, health-rollup has to count a
- * whole day across every function, and a limit set too low there silently under-counts.
+ * URL for one Analytics query. The endpoint is `/analytics/endpoints/logs`: Supabase removed
+ * the old `logs.all` (it answers 410), and calling it silently emptied the uptime bar for
+ * months, because health-rollup aborts without writing on any upstream error.
+ *
+ * The range must be 24 hours or less (longer is a validation error); callers split by day.
+ */
+export function analyticsLogsUrl(ref: string, start: Date, end: Date, sql: string): string {
+  return `https://api.supabase.com/v1/projects/${ref}/analytics/endpoints/logs` +
+    `?iso_timestamp_start=${encodeURIComponent(start.toISOString())}` +
+    `&iso_timestamp_end=${encodeURIComponent(end.toISOString())}` +
+    `&sql=${encodeURIComponent(sql)}`;
+}
+
+/**
+ * The per-invocation metrics query, in ClickHouse SQL over the unified `logs` table (the only
+ * dialect the /logs endpoint accepts). Every field lives in the `log_attributes` string map,
+ * so numbers are cast here. `timestamp` is returned as a microsecond epoch: the raw column is
+ * a zone-less string that `new Date()` would read as LOCAL time. Verified against production
+ * logs 2026-12-06.
+ *
+ * `limit` is the only thing that varies between callers: platform-edge-metrics samples recent
+ * runs for the live panel, health-rollup has to count a whole day across every function, and
+ * a limit set too low there silently under-counts.
  */
 export const metricsSql = (limit: number): string =>
-  "select m.function_id, r.status_code, m.execution_time_ms, t.timestamp " +
-  "from function_edge_logs t cross join unnest(t.metadata) m cross join unnest(m.response) r " +
-  `order by t.timestamp desc limit ${limit}`;
+  "select log_attributes['function_id'] as function_id, " +
+  "toInt32OrZero(log_attributes['response.status_code']) as status_code, " +
+  "toFloat64OrNull(log_attributes['execution_time_ms']) as execution_time_ms, " +
+  "toUnixTimestamp64Micro(timestamp) as timestamp " +
+  "from logs where source = 'function_edge_logs' " +
+  `order by timestamp desc limit ${limit}`;
 
 /** Project ref from a SUPABASE_URL, for the Management API path. */
 export function deriveRef(url?: string): string | null {

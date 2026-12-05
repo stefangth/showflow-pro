@@ -2,7 +2,7 @@ import { preflight, json } from "../_shared/http.ts";
 import { requireSuperAdmin } from "../_shared/auth.ts";
 import { realDeps, type Deps } from "../_shared/deps.ts";
 import { toIsoTimestamp } from "../_shared/analyticsTime.ts";
-import { deriveRef, fetchFnSlugs, metricsSql, type AnalyticsRow } from "../_shared/analyticsApi.ts";
+import { analyticsLogsUrl, deriveRef, fetchFnSlugs, metricsSql, type AnalyticsRow } from "../_shared/analyticsApi.ts";
 
 const MAX_WINDOW_MIN = 1440; // Management API caps the analytics range at 24h.
 
@@ -21,18 +21,15 @@ type RawRow = AnalyticsRow;
 // not need to see a whole day. health-rollup uses a far higher cap for the opposite reason.
 const METRICS_SQL = metricsSql(2000);
 
-// UNVERIFIED against the live Analytics API — the ANALYTICS PAT is an edge secret not
-// available locally (decision 2026-07-21, confirmed with the repo owner), so this SQL is
-// built from Supabase's documented shape only. function_logs is assumed to be a SEPARATE
-// collection from function_edge_logs used by METRICS_SQL above: the former carries console
-// output (event_message/level), the latter the HTTP result. Every field read from a
-// resulting row is defensively optional-chained in fnLogs below — a wrong guess here
-// degrades to an empty drill-down, never a crash. Post-deploy verification is a human step.
+// Console output for one function, from the `function_logs` source of the unified `logs`
+// table (ClickHouse SQL: the /logs endpoint accepts nothing else). `function_id` and `level`
+// live in the log_attributes map. Timestamp as a microsecond epoch for the same reason as
+// metricsSql; fnLogs normalises it to ISO. Verified against production logs 2026-12-06.
 const LOGS_SQL =
-  "select t.timestamp, m.level, t.event_message " +
-  "from function_logs t cross join unnest(t.metadata) m " +
-  "where m.function_id = '{FN_ID}' and m.level in ('error','warning') " +
-  "order by t.timestamp desc limit 25";
+  "select toUnixTimestamp64Micro(timestamp) as timestamp, log_attributes['level'] as level, event_message " +
+  "from logs where source = 'function_logs' " +
+  "and log_attributes['function_id'] = '{FN_ID}' and log_attributes['level'] in ('error','warning') " +
+  "order by timestamp desc limit 25";
 
 function aggregate(rows: RawRow[], idToSlug: Map<string, string>): EdgeFnMetric[] {
   const byFn = new Map<string, RawRow[]>();
@@ -88,7 +85,7 @@ function aggregate(rows: RawRow[], idToSlug: Map<string, string>): EdgeFnMetric[
   });
 }
 
-interface RawLogRow { timestamp?: string; level?: string; event_message?: string }
+interface RawLogRow { timestamp?: number | string; level?: string; event_message?: string }
 
 /** Recent error/warning console output for ONE function. Split from the metrics query
  *  and fetched on demand: the ANALYTICS PAT is capped at 60 req/min and the panel polls
@@ -102,10 +99,7 @@ async function fnLogs(deps: Deps, ref: string, token: string, fn: string, window
 
   const end = deps.now();
   const start = new Date(end.getTime() - windowMin * 60_000);
-  const url = `https://api.supabase.com/v1/projects/${ref}/analytics/endpoints/logs.all` +
-    `?iso_timestamp_start=${encodeURIComponent(start.toISOString())}` +
-    `&iso_timestamp_end=${encodeURIComponent(end.toISOString())}` +
-    `&sql=${encodeURIComponent(LOGS_SQL.replace("{FN_ID}", fnId))}`;
+  const url = analyticsLogsUrl(ref, start, end, LOGS_SQL.replace("{FN_ID}", fnId));
 
   let res: Response;
   try {
@@ -120,7 +114,7 @@ async function fnLogs(deps: Deps, ref: string, token: string, fn: string, window
   const rows = Array.isArray((payload as { result?: unknown }).result) ? (payload as { result: RawLogRow[] }).result : [];
   return json({
     lines: rows.map((r) => ({
-      at: r.timestamp ?? "",
+      at: toIsoTimestamp(r.timestamp) ?? "",
       level: r.level ?? "error",
       message: r.event_message ?? "",
     })),
@@ -149,10 +143,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
   const end = deps.now();
   const start = new Date(end.getTime() - windowMin * 60_000);
-  const url = `https://api.supabase.com/v1/projects/${ref}/analytics/endpoints/logs.all` +
-    `?iso_timestamp_start=${encodeURIComponent(start.toISOString())}` +
-    `&iso_timestamp_end=${encodeURIComponent(end.toISOString())}` +
-    `&sql=${encodeURIComponent(METRICS_SQL)}`;
+  const url = analyticsLogsUrl(ref, start, end, METRICS_SQL);
 
   let res: Response;
   try {

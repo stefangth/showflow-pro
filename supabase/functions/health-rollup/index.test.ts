@@ -127,3 +127,24 @@ Deno.test("returns 502 without writing when Analytics is unavailable", async () 
   // A partial rollup written over a real day would turn a metrics outage into a permanent hole.
   assertEquals(calls.some((c) => c.table === "rpc:upsert_health_daily"), false);
 });
+
+Deno.test("queries the /logs endpoint, not the removed logs.all", async () => {
+  // logs.all answers 410 since Supabase removed it; every pass then aborted with 502 and
+  // health_daily stopped growing, which blanked the whole 30-day uptime bar.
+  const seen: string[] = [];
+  const base = fakeFetch("airtable-poll", []);
+  const spy = ((url: string, init?: RequestInit) => {
+    seen.push(String(url));
+    return base(url, init);
+  }) as unknown as typeof fetch;
+  const { deps } = depsFor("airtable-poll", [], spy);
+
+  const res = await handle(cronReq(), deps);
+
+  assertEquals(res.status, 200);
+  const analytics = seen.filter((u) => u.includes("/analytics/"));
+  assertEquals(analytics.length, 2);
+  for (const u of analytics) {
+    assertEquals(new URL(u).pathname, "/v1/projects/ref/analytics/endpoints/logs");
+  }
+});
