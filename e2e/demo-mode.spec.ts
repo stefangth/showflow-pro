@@ -231,3 +231,41 @@ test("11. pop out: the script leaves the shared window and drives it from its ow
   await popRail.getByRole("button", { name: demo.popout.dockBack, exact: true }).click();
   await expect(rail().getByText("2 / 7")).toBeVisible({ timeout: 15_000 });
 });
+
+test("12. scene 3: after 17:00 the ladder opens Cast 2 and the date turns calm", async () => {
+  // The script is fresh again after test 10's reset (test 11 ran no cues).
+  await goToScene(3);
+  await expect(page).toHaveURL(/\/today$/);
+  await runCue("run_clock_to_1700");
+  await expect(h1()).toHaveText(headline(5), { timeout: 15_000 });
+
+  // Elisa's date: its card offers the next rung of the ladder, the seeded Cast 2.
+  const elisaCard = page.locator("div.shadow-elev3").filter({ hasText: lapsedLine("Elisa Brandt") });
+  const openCast2 = today.atRisk.openCastTitle.replace("{{castName}}", "Cast 2");
+  const option = elisaCard
+    .locator("div")
+    .filter({ has: page.getByText(openCast2, { exact: true }) })
+    .filter({ has: page.getByRole("button", { name: today.atRisk.doThis, exact: true }) })
+    .last();
+  await expect(option).toBeVisible({ timeout: 15_000 });
+  const title = (await elisaCard.locator("p.text-title-sm").textContent()) ?? "";
+  expect(title).not.toBe("");
+  await option.getByRole("button", { name: today.atRisk.doThis, exact: true }).click();
+
+  // Cast 2 was asked: the toast says so. Four running asks now cover the date,
+  // so it leaves the things that need a human and turns into the calm
+  // "Waiting on answers" card (one at-risk rule: Today, Needs you, the alert).
+  const asked = today.toast.castAskedSuccess.replace("{{castName}}", "Cast 2").split(" about ")[0];
+  await expect(toast().filter({ hasText: asked })).toBeVisible({ timeout: 15_000 });
+  await expect(h1()).toHaveText(headline(4), { timeout: 15_000 });
+  await expect(elisaCard).toHaveCount(0);
+  const calm = page.getByTestId("waiting-date-card").filter({ hasText: today.waiting.badge }).filter({ hasText: title });
+  await expect(calm).toBeVisible();
+  // No actions on the calm card: only the explainer for its badge and "Open the date".
+  await expect(calm.getByRole("button")).toHaveCount(2);
+
+  // Leave a clean demo behind.
+  await demoBar().getByRole("button", { name: demo.reset.button.replace("{{code}}", "EN"), exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: demo.reset.confirm, exact: true }).click();
+  await expect(toast().filter({ hasText: "Demo reset" })).toBeVisible({ timeout: 30_000 });
+});

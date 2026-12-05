@@ -74,7 +74,7 @@
         "autoEscalateAria": "Auto-move to the next group",
         "atRiskLabel": "Alert the {{roleProducer}} when the group being asked cannot fill the remaining parts",
         "atRiskAria": "At-risk alerts",
-        "atRiskHelper": "Checked hourly. An alert is sent when booked {{artists}} plus live pending asks are fewer than the parts needed."
+        "atRiskHelper": "Checked hourly. A {{showDate}} is at risk when fewer people cover it than it has main parts: booked, said yes, or asked with the ask still running, {{understudies}} included. An ask past its deadline does not count."
       },
       "notifyArtists": {
         "title": "Notify {{artists}}",

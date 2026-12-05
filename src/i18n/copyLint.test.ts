@@ -38,7 +38,7 @@ const enContent = [
   ...strings(resources.en),
   ...HELP_ITEMS.flatMap((i) => [i.q.en, i.a.en]),
   ...STAGES.flatMap((s) => [s.title.en, s.moment.en]),
-  ...GLOSSARY.map((g) => g.def.en),
+  ...GLOSSARY.flatMap((g) => (g.short ? [g.def.en, g.short.en] : [g.def.en])),
   ...Object.values(TERMS).map((t) => t.en),
   ...miniStrings('en'),
   // Mini chrome is a bilingual Record<Lang, string> rather than an i18n namespace
@@ -51,7 +51,7 @@ const deContent = [
   ...strings(resources.de),
   ...HELP_ITEMS.flatMap((i) => [i.q.de, i.a.de]),
   ...STAGES.flatMap((s) => [s.title.de, s.moment.de]),
-  ...GLOSSARY.map((g) => g.def.de),
+  ...GLOSSARY.flatMap((g) => (g.short ? [g.def.de, g.short.de] : [g.def.de])),
   ...Object.values(TERMS).map((t) => t.de),
   ...miniStrings('de'),
   ...Object.values(MINI_CHROME).map((c) => c.de),

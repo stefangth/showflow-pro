@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { BOOKING_FLOW_DEFAULTS } from "@/lib/bookingFlow";
 import type { TierAttentionInput } from "@/lib/bookingCockpit";
 import {
+  fillingOnTheirOwnCount,
+  needsHumanDateIds,
   canUndoFeedRow,
   computeToday,
   feedAffordance,
@@ -183,7 +185,7 @@ const attentionBase: TierAttentionInput = {
   custom: null,
   slots: { main_cast: 2, understudies: 1 },
   tier: 1,
-  bookings: [{ status: "soft_booked", offer_tier: 1, offer_expires_at: null }], // filled=1, required=3 -> at risk
+  bookings: [{ status: "soft_booked", offer_tier: 1, offer_expires_at: null }], // filled=1, required=2 main parts -> at risk
 };
 
 const factsBase: AtRiskDateFacts = {
@@ -273,7 +275,7 @@ describe("computeToday: at-risk date mapping", () => {
       date: "2026-07-20",
       title: "Hamlet, Abend",
       where: "Thalia Theater, Hamburg",
-      placesEmpty: 2, // required 3 - filled 1
+      placesEmpty: 1, // 2 main parts - 1 covering
       daysOut: 5, // 2026-07-20 minus 2026-07-15
       nextCastName: "Ensemble Nord",
       nextCastFreeCount: 6,
@@ -516,5 +518,69 @@ describe("computeToday: feed order", () => {
     );
     // acted 22:00 Berlin, after the 19:00 digest: undo until the next one
     expect(model.feed[0].affordance).toBe("undo");
+  });
+});
+
+describe("computeToday: waiting on answers", () => {
+  // Elisa's demo date after "Open it up to Cast 2": one yes from step 1, three
+  // running step 2 asks, two main parts. Covered, but only by the later asks.
+  const LATER = "2026-07-17T12:00:00Z";
+  const waitingRow: TierAttentionInput = {
+    ...attentionBase,
+    bookings: [
+      { status: "soft_booked", offer_tier: 1, offer_expires_at: null },
+      { status: "suggested", offer_tier: 2, offer_expires_at: LATER },
+      { status: "suggested", offer_tier: 2, offer_expires_at: LATER },
+      { status: "suggested", offer_tier: 2, offer_expires_at: LATER },
+    ],
+  };
+
+  it("puts the date in waiting, not in the things that need a human", () => {
+    const model = computeToday(buildInput({ tierAttention: [waitingRow], atRiskFacts: [factsBase] }), NOW);
+    expect(model.items).toHaveLength(0);
+    expect(model.openCount).toBe(0);
+    expect(model.waiting).toEqual([{
+      kind: "waiting", showDateId: "d1", date: "2026-07-20", title: "Hamlet, Abend",
+      where: "Thalia Theater, Hamburg", daysOut: 5, asksOut: 3, partsOpen: 1,
+    }]);
+  });
+
+  it("keeps a waiting date with a needed ask due within 24h as a thing that needs a human", () => {
+    const soon = {
+      ...waitingRow,
+      bookings: [waitingRow.bookings[0], { status: "suggested", offer_tier: 2, offer_expires_at: "2026-07-16T08:00:00Z" }],
+    };
+    const model = computeToday(buildInput({ tierAttention: [soon], atRiskFacts: [factsBase] }), NOW);
+    expect(model.items.map((i) => i.kind)).toEqual(["at_risk"]);
+    // Covered for now, but 1 part rides on the ask that runs out: never "0 parts empty".
+    expect(model.items[0]).toMatchObject({ placesEmpty: 1 });
+    expect(model.waiting).toEqual([]);
+  });
+});
+
+describe("needsHumanDateIds and fillingOnTheirOwnCount", () => {
+  const LATER = "2026-07-17T12:00:00Z";
+  const short = attentionBase; // 1 of 2 main parts covered
+  const waiting: TierAttentionInput = {
+    ...attentionBase, showDateId: "w",
+    bookings: [
+      { status: "soft_booked", offer_tier: 1, offer_expires_at: null },
+      { status: "suggested", offer_tier: 2, offer_expires_at: LATER },
+    ],
+  };
+  const fine: TierAttentionInput = {
+    ...attentionBase, showDateId: "f",
+    bookings: [
+      { status: "soft_booked", offer_tier: 1, offer_expires_at: null },
+      { status: "suggested", offer_tier: 1, offer_expires_at: LATER },
+    ],
+  };
+  const rows = [short, { ...short, tier: 2 }, waiting, fine];
+
+  it("lists only dates a human has to act on", () => {
+    expect(needsHumanDateIds(rows, NOW)).toEqual(["d1"]);
+  });
+  it("counts waiting dates as filling on their own, each date once", () => {
+    expect(fillingOnTheirOwnCount(rows, NOW)).toBe(2);
   });
 });

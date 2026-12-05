@@ -19,6 +19,13 @@
  *  other to make cross-lens numbers line up.
  */
 
+/**
+ * How often a query that feeds `covering` re-reads booking counts. An ask counts while
+ * its deadline is ahead, and nothing in the database changes the moment it passes (the
+ * hourly expiry sweep cancels it later), so only a re-read drops a lapsed ask.
+ */
+export const COVERING_REFETCH_MS = 5 * 60_000;
+
 /** Structural slot counts — a superset of `ProducerDateEntry`, so any entry
  *  satisfies it, but `acceptedMain`/`pendingMain` are optional so callers that
  *  only track confirmed fill (e.g. a Season cell) can pass just the two fields
@@ -28,6 +35,9 @@ export interface SlotCounts {
   confirmedMain: number;
   acceptedMain?: number;
   pendingMain?: number;
+  /** Everyone covering the date (see `DateBookingCounts.covering`). When set,
+   *  {@link openToOfferSlots} uses it instead of the main-only sum. */
+  covering?: number;
 }
 
 /** Main slots with no active booking of any kind (confirmed, accepted, or a
@@ -35,8 +45,11 @@ export interface SlotCounts {
  *  action queue. Requires `acceptedMain`/`pendingMain` — the whole point of
  *  this metric is subtracting offers, so a caller omitting them (getting the
  *  unconfirmed count instead) is a bug this type refuses to compile. */
-export function openToOfferSlots(entry: Required<SlotCounts>): number {
-  const inFlight = entry.confirmedMain + entry.acceptedMain + entry.pendingMain;
+export function openToOfferSlots(entry: Required<Omit<SlotCounts, 'covering'>> & Pick<SlotCounts, 'covering'>): number {
+  // The shared at-risk rule (Today, the server alert): understudy bookings
+  // cover main parts too, and an ask past its deadline does not. Older
+  // fixtures without `covering` keep the main-only sum.
+  const inFlight = entry.covering ?? entry.confirmedMain + entry.acceptedMain + entry.pendingMain;
   return Math.max(0, entry.mainSlots - inFlight);
 }
 

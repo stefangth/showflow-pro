@@ -56,5 +56,9 @@
     "language": "Language",
     "profile": "Profile",
     "signOut": "Sign out"
+  },
+  "term": {
+    "explain": "explain",
+    "moreInHelp": "More in Help"
   }
 }

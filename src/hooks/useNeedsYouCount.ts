@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchBookingCountsByDate } from "@/data/bookings";
+import { COVERING_REFETCH_MS } from "@/lib/calendar/slots";
 import { fetchShowDatesList } from "@/data/showDates";
 import { useDatesReadyForHireOrder } from "@/hooks/useHireOrders";
 import { useBookingsWithArtist } from "@/hooks/useBookingsWithArtist";
@@ -54,6 +55,7 @@ export function useNeedsYouCount(args: {
     queryKey: ["bookings", "counts-by-date", orgId],
     enabled: on,
     staleTime: BADGE_STALE_MS,
+    refetchInterval: COVERING_REFETCH_MS,
     queryFn: () => fetchBookingCountsByDate(supabase, orgId),
   });
 

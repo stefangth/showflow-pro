@@ -1,4 +1,5 @@
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
+import { Term } from "@/components/help/Term";
 import { Button } from "@/components/ui/button";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { StatusDot } from "@/components/ui/status-dot";
@@ -125,7 +126,15 @@ export function AtRiskDateCard({
       <div className={cn("flex min-w-0 flex-1 items-start gap-4 p-5", arriving && "arrive-wash")}>
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Eyebrow tone="waiting">{t("atRisk.badge", { count: item.placesEmpty })}</Eyebrow>
+            <Eyebrow tone="waiting">
+              <Trans
+                t={t}
+                i18nKey="atRisk.badge"
+                count={item.placesEmpty}
+                values={{ count: item.placesEmpty }}
+                components={{ term: <Term term="atRisk">{null}</Term> }}
+              />
+            </Eyebrow>
             {justNow && (
               <span className="shrink-0 whitespace-nowrap">
                 <StatusPill tone="accent">{t("feed.justNow")}</StatusPill>

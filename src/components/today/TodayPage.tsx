@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { ROUTES } from "@/config/app.config";
 import { cancelAutopilotAskedIds, cancelAutopilotBookedIds, notifyCast, openOfferTier } from "@/data/bookings";
-import { canUndoFeedRow, type AtRiskDate, type CancelledUntoldDate, type FeedRow, type TodayModel } from "@/lib/autopilot/today";
+import { canUndoFeedRow, type AtRiskDate, type CancelledUntoldDate, type FeedRow, type TodayModel, type WaitingDate } from "@/lib/autopilot/today";
 import { useAutopilotToday } from "@/hooks/useAutopilotToday";
 import { JUST_NOW_MS, useJustArrived } from "@/hooks/useJustArrived";
 import { useModuleGate } from "@/hooks/useEntitlements";
@@ -18,6 +18,7 @@ import { TodayHeader } from "./TodayHeader";
 import { BouncedAsksBanner } from "./BouncedAsksBanner";
 import { AtRiskDateCard } from "./AtRiskDateCard";
 import { CancelledUntoldCard } from "./CancelledUntoldCard";
+import { WaitingDateCard } from "./WaitingDateCard";
 import { TodayEmpty } from "./TodayEmpty";
 import { DoneForYouFeed } from "./DoneForYouFeed";
 import { feedRowText } from "./feedRowText";
@@ -37,7 +38,7 @@ export interface TodayPageProps {
   /** Today's date, for the page eyebrow. */
   today: Date;
   onOpenNextCast: (item: AtRiskDate) => void;
-  onOpenDate: (item: AtRiskDate) => void;
+  onOpenDate: (item: AtRiskDate | WaitingDate) => void;
   onTellCast: (item: CancelledUntoldDate) => void;
   onReadFirst: (item: CancelledUntoldDate) => void;
   onFixBounced: () => void;
@@ -115,6 +116,10 @@ export function TodayPage({
           />
         ),
       )}
+
+      {model.waiting.map((item) => (
+        <WaitingDateCard key={item.showDateId} item={item} onOpenDate={onOpenDate} />
+      ))}
 
       {model.items.length === 0 && (
         <TodayEmpty fillingOnTheirOwn={model.fillingOnTheirOwn} onLookAtSeason={onLookAtSeason} />
@@ -206,7 +211,7 @@ export default function TodayContainer() {
       .catch(() => toast.error(t("toast.castAskedError", { castName: cast, title: item.title })));
   }
 
-  function handleOpenDate(item: AtRiskDate) {
+  function handleOpenDate(item: AtRiskDate | WaitingDate) {
     openDateSheet(item.showDateId);
   }
 

@@ -78,7 +78,7 @@
         "autoEscalateAria": "Automatisch zur nächsten Gruppe wechseln",
         "atRiskLabel": "Das {{roleProducer}} benachrichtigen, wenn die angefragte Gruppe die verbleibenden Positionen nicht füllen kann",
         "atRiskAria": "Risiko-Warnungen",
-        "atRiskHelper": "Wird stündlich geprüft. Eine Warnung wird versendet, wenn gebuchte {{Artists}} plus laufende offene Anfragen weniger sind als die benötigten Positionen."
+        "atRiskHelper": "Wird stündlich geprüft. Gefährdet ist, wo weniger Leute dabei sind, als es Hauptpositionen gibt: gebucht, zugesagt oder mit einer Anfrage, die noch läuft, {{understudies}} eingeschlossen. Eine Anfrage nach ihrer Frist zählt nicht."
       },
       "notifyArtists": {
         "title": "{{Artists}} benachrichtigen",

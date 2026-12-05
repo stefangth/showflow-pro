@@ -42,23 +42,27 @@ create function pg_temp.fingerprint(p_org uuid) returns text language sql as $$
 $$;
 
 
--- SQL mirror of the Today board's at-risk rule. fetchTierAttention
--- (src/data/bookings.ts) reads open tiers (closed_at is null) on dates that are
--- upcoming and not cancelled; computeTierAttention (src/lib/bookingCockpit.ts)
--- compares filled = suggested + soft_booked + confirmed bookings whose
--- offer_tier equals the tier against required = main + understudy slots.
+-- SQL mirror of the shared at-risk rule (Today's computeTierAttention, the
+-- Dates board's openToOfferSlots, and the server's _shared/tierFill.ts).
+-- fetchTierAttention (src/data/bookings.ts) reads dates with an open tier
+-- (closed_at is null) that are upcoming and not cancelled; a date is at risk
+-- when the bookings covering it (confirmed, soft_booked, or suggested with no
+-- deadline or one still ahead; any tier, by hand too, understudies included)
+-- are fewer than main_cast_slots. Today's extra "an ask is due within 24h"
+-- flag is left out here: it depends on the clock, not on the seed.
 -- Returns the day offsets (date - today) of the at-risk dates, soonest first.
 create function pg_temp.at_risk_days(p_org uuid) returns int[] language sql as $$
   select coalesce(array_agg(d.date - (now() at time zone 'Europe/Berlin')::date order by d.date), '{}')
-  from public.show_date_offer_tiers t
-  join public.show_dates d on d.id = t.show_date_id
+  from public.show_dates d
   join public.shows s on s.id = d.show_id
-  where t.org_id = p_org and t.closed_at is null
+  where d.org_id = p_org
+    and exists (select 1 from public.show_date_offer_tiers t where t.show_date_id = d.id and t.closed_at is null)
     and d.date >= (now() at time zone 'Europe/Berlin')::date and d.status <> 'cancelled'
     and (select count(*) from public.bookings b
-          where b.show_date_id = d.id and b.offer_tier = t.tier
-            and b.status in ('suggested', 'soft_booked', 'confirmed'))
-        < s.main_cast_slots + coalesce(s.understudy_slots, 0)
+          where b.show_date_id = d.id
+            and (b.status in ('soft_booked', 'confirmed')
+                 or (b.status = 'suggested' and (b.offer_expires_at is null or b.offer_expires_at > now()))))
+        < s.main_cast_slots
 $$;
 
 -- Fingerprint taken now, compared after the wipe + re-seed below.
@@ -87,10 +91,12 @@ select is(
       and not exists (select 1 from public.show_cast_eligibility e where e.show_id = s.id and e.cast_id = c.id)),
   0, 'every (show, cast) pair has an eligibility row');
 select is(
-  (select count(*)::int from public.show_dates d join public.casts c on c.org_id = d.org_id
+  -- Some cast is first choice for every date. Since Cast 2 joined the ladder at
+  -- priority 2, not every cast is: that is the ladder.
+  (select count(*)::int from public.show_dates d
     where d.org_id = '5eedf011-0000-0000-0000-0000000000f0'
       and not exists (select 1 from public.show_cast_eligibility e
-        where e.show_id = d.show_id and e.city_id = d.city_id and e.cast_id = c.id and e.priority = 1)),
+        where e.show_id = d.show_id and e.city_id = d.city_id and e.priority = 1)),
   0, 'every date (show, city) has a priority-1 eligibility row');
 select is(
   (select count(*)::int from public.cities ci cross join public.casts c
@@ -162,7 +168,8 @@ select is(
     where org_id = '5eedf011-0000-0000-0000-0000000000f0' and status = 'soft_booked'),
   1, 'the only soft_booked row is Lena''s own hold');
 
--- today+12: 2 of 3 main confirmed, understudy confirmed.
+-- today+12: 2 of 3 main confirmed, no understudy yet (an understudy booking
+-- would cover the third main part under the shared at-risk rule).
 select is(
   (select count(*)::int from public.bookings b join public.show_dates d on d.id = b.show_date_id
     where d.org_id = '5eedf011-0000-0000-0000-0000000000f0' and d.date = (now() at time zone 'Europe/Berlin')::date + 12
@@ -172,7 +179,7 @@ select is(
   (select count(*)::int from public.bookings b join public.show_dates d on d.id = b.show_date_id
     where d.org_id = '5eedf011-0000-0000-0000-0000000000f0' and d.date = (now() at time zone 'Europe/Berlin')::date + 12
       and b.status = 'confirmed' and b.is_understudy),
-  1, 'today+12 has its understudy confirmed');
+  0, 'today+12 has no understudy yet, so it is short of a main part');
 
 -- cue_targets.
 select is(
@@ -223,7 +230,7 @@ select is(
     where b.org_id = '5eedf011-0000-0000-0000-0000000000f0' and b.status = 'suggested'
       and b.offer_expires_at = ((now() at time zone 'Europe/Berlin')::date + 2 + time '23:00') at time zone 'Europe/Berlin'
       and b.offered_at = ((now() at time zone 'Europe/Berlin')::date - 1 + time '19:00') at time zone 'Europe/Berlin'),
-  1 + 2 + 12, 'top-up offers: 1 + 2 on the hold dates, 4 each on the 3 offer dates');
+  0 + 1 + 9, 'top-up offers match the main parts: 0 + 1 on the hold dates, 3 each on the 3 offer dates');
 select is(
   (select count(*)::int from public.bookings b join public.artists a on a.id = b.artist_id
     where b.org_id = '5eedf011-0000-0000-0000-0000000000f0' and a.name = 'Lena Hoffmann'

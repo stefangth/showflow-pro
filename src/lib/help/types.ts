@@ -30,4 +30,7 @@ export interface StageDef {
 export interface GlossaryEntry {
   term: TermKey;
   def: Record<Lang, string>;
+  /** Shorter text for the inline explainer popover (`<Term>`); the card on
+   *  the Help page always shows `def`. Without it the popover shows `def`. */
+  short?: Record<Lang, string>;
 }

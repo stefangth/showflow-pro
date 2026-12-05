@@ -1,5 +1,5 @@
 import type { Lang } from './config';
-import { VOCABULARY, DEFAULT_ORG_KIND, type OrgKind, type VocabKey } from '@/lib/orgKind';
+import { VOCABULARY, DEFAULT_ORG_KIND, type OrgKind, type VocabKey, type Vocabulary } from '@/lib/orgKind';
 
 /**
  * Canonical bilingual glossary of ShowFlow's domain terms. Defined once here and
@@ -19,6 +19,9 @@ export const TERMS = {
   hireOrder:      { en: 'Contract',                 de: 'Engagementvertrag' },
   voidOrder:      { en: 'Void',                     de: 'Ungültig machen' },
   blockedDate:    { en: 'Not free',                 de: 'Nicht frei' },
+  atRisk:         { en: 'At risk',                  de: 'Gefährdet' },
+  waitingOnAnswers: { en: 'Waiting on answers',     de: 'Wartet auf Antworten' },
+  fillingOnOwn:   { en: 'Filling on its own',       de: 'Füllt sich von selbst' },
 } as const satisfies Record<string, Record<Lang, string>>;
 
 export type TermKey = keyof typeof TERMS;
@@ -29,4 +32,11 @@ const KIND_TERMS = { cast: 'Cast', understudy: 'Understudy', hireOrder: 'HireOrd
 export function termLabel(key: TermKey, lang: Lang, kind: OrgKind = DEFAULT_ORG_KIND): string {
   const vocabKey = (KIND_TERMS as Partial<Record<TermKey, VocabKey>>)[key];
   return vocabKey ? VOCABULARY[kind][lang][vocabKey] : TERMS[key][lang];
+}
+
+/** `termLabel` for callers that hold the active vocabulary table rather than
+ *  the org kind (the inline `<Term>` reads it from i18next's defaults). */
+export function termLabelWithVocabulary(key: TermKey, lang: Lang, vocab: Partial<Vocabulary>): string {
+  const vocabKey = (KIND_TERMS as Partial<Record<TermKey, VocabKey>>)[key];
+  return (vocabKey && vocab[vocabKey]) || TERMS[key][lang];
 }

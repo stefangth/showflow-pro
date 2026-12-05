@@ -67,3 +67,11 @@ describe('SEASON_HANDOVER', () => {
     }
   });
 });
+
+describe('scene 3 talk track', () => {
+  it('mentions the ladder and Cast 2 in both languages', () => {
+    const scene = SEASON_HANDOVER.find((s) => s.id === 'holds-expire')!;
+    expect(scene.say.en).toContain('one click opens these dates up to Cast 2.');
+    expect(scene.say.de).toContain('Ein Klick holt Cast 2 mit dazu.');
+  });
+});

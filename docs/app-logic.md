@@ -238,6 +238,21 @@ Each **show** carries `main_cast_slots` and `understudy_slots` (one show = one `
 
 Suggested offers that have not been accepted or declined expire once `offer_expires_at` passes. The expiry window (`offer_response_window_hours`, default 48 h) starts from the time the offer digest email is sent — not from when the offer was created. This gives artists the full configured window after they receive notification. The `expire-offers` function runs hourly and cancels any suggested booking whose `offer_expires_at` has passed.
 
+### At risk
+
+One rule, shared by the Today board (`computeTierAttention`), the Dates board's
+"Needs you" list (`openToOfferSlots` with `DateBookingCounts.covering`), and the
+hourly `tier-at-risk-watcher` (`_shared/tierFill.ts`): a date is at risk when the
+people covering it are fewer than `main_cast_slots`. Covering counts every
+non-cancelled booking on the date, whatever its tier and whether booked by hand,
+understudies included: `confirmed`, `soft_booked`, or `suggested` with no
+`offer_expires_at` or one still in the future. Today also flags a date when an
+ask it needs is due within 24 hours (a spare ask on a covered date is not
+flagged), and shows a calm "Waiting on answers" card for a date
+that is covered only because asks from a tier above 1 are out; that card is not
+counted as needing a human. The user-facing wording lives in the Help glossary
+(`atRisk`, `waitingOnAnswers`).
+
 ### Escalation
 
 When a tier's window closes short of `main_cast_slots`, `expire-offers` (hourly)

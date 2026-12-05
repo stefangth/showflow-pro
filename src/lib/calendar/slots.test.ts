@@ -10,6 +10,11 @@ describe('openToOfferSlots', () => {
     expect(openToOfferSlots({ mainSlots: 3, confirmedMain: 1, acceptedMain: 1, pendingMain: 1 })).toBe(0);
   });
 
+  it('uses covering (understudies in, lapsed asks out) when the entry carries it', () => {
+    expect(openToOfferSlots({ mainSlots: 3, confirmedMain: 2, acceptedMain: 0, pendingMain: 1, covering: 2 })).toBe(1);
+    expect(openToOfferSlots({ mainSlots: 3, confirmedMain: 2, acceptedMain: 0, pendingMain: 0, covering: 3 })).toBe(0);
+  });
+
   it('floors at 0 when offers exceed the slot count', () => {
     expect(openToOfferSlots({ mainSlots: 2, confirmedMain: 1, acceptedMain: 2, pendingMain: 1 })).toBe(0);
   });

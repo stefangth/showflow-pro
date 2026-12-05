@@ -83,6 +83,7 @@ export function toProducerEntries(
       pendingMain: c?.pendingMain ?? 0,
       understudySlots: slots?.understudies ?? 0,
       confirmedUs: c?.confirmedUs ?? 0,
+      covering: c?.covering ?? 0,
       custom: sd.custom,
       hireOrderId: order?.id ?? null,
       hireOrderStatus: order?.status ?? null,

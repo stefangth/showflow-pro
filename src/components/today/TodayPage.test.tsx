@@ -55,6 +55,7 @@ function aFeedRow(overrides: Partial<FeedRow> = {}): FeedRow {
 function aModel(overrides: Partial<TodayModel> = {}): TodayModel {
   return {
     items: [],
+    waiting: [],
     bounced: [],
     feed: [],
     openCount: 0,
@@ -277,5 +278,45 @@ describe("TodayPage: arrivals", () => {
   it("does not mark at-risk dates that were there when the board loaded", () => {
     render(<TodayPage {...baseProps({ model: aModel({ items: [anAtRisk()], openCount: 1 }) })} />);
     expect(screen.queryByText("Just now")).not.toBeInTheDocument();
+  });
+});
+
+describe("TodayPage: waiting on answers", () => {
+  it("shows a calm card that does not count as a thing that needs a human", () => {
+    const model = aModel({
+      items: [],
+      openCount: 0,
+      waiting: [{
+        kind: "waiting", showDateId: "date-9", date: "2026-09-03", title: "Hamlet, Abend",
+        where: "Odeon", daysOut: 9, asksOut: 4, partsOpen: 1,
+      }],
+    });
+    render(<TodayPage {...baseProps({ model })} />);
+
+    expect(screen.getByRole("heading", { name: "Nothing needs you" })).toBeInTheDocument();
+    expect(screen.getByText("Waiting on answers")).toBeInTheDocument();
+  });
+});
+
+describe("TodayPage: words explained where they stand", () => {
+  it("explains filling on their own in the header, inside the full sentence", () => {
+    render(<TodayPage {...baseProps({ model: aModel({ items: [anAtRisk()], openCount: 1 }) })} />);
+    expect(screen.getByRole("button", { name: "filling on their own (explain)" })).toHaveTextContent("filling on their own");
+    expect(screen.getByText(/The other 12 are/)).toHaveTextContent(/^The other 12 are filling on their own \(explain\)\./);
+  });
+
+  it("explains At risk on the at-risk card and Waiting on answers on the calm card", () => {
+    const model = aModel({
+      items: [anAtRisk()],
+      openCount: 1,
+      waiting: [{
+        kind: "waiting", showDateId: "date-9", date: "2026-09-03", title: "Hamlet, Abend",
+        where: "Odeon", daysOut: 9, asksOut: 4, partsOpen: 1,
+      }],
+    });
+    render(<TodayPage {...baseProps({ model })} />);
+    expect(screen.getByRole("button", { name: "At risk (explain)" })).toHaveTextContent("At risk");
+    expect(screen.getByText(/· 3 parts empty/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Waiting on answers (explain)" })).toHaveTextContent("Waiting on answers");
   });
 });
