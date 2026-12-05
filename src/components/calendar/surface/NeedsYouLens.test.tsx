@@ -6,7 +6,7 @@ import type { NeedsYouItem, NeedsYouQueue } from '@/lib/calendar/needsYou';
 import type { ProducerDateEntry } from '@/lib/calendar/types';
 
 function makeEntry(overrides: Partial<ProducerDateEntry> & Pick<ProducerDateEntry, 'id' | 'date'>): ProducerDateEntry {
-  return {
+  const e: Omit<ProducerDateEntry, 'covering'> & { covering?: number } = {
     program: 'Aida',
     subProgram: null,
     venue: 'Opera House',
@@ -27,6 +27,8 @@ function makeEntry(overrides: Partial<ProducerDateEntry> & Pick<ProducerDateEntr
     castNotifiedAt: null,
     ...overrides,
   };
+  // What fetchBookingCountsByDate returns with no understudy or lapsed ask in play.
+  return { ...e, covering: overrides.covering ?? e.confirmedMain + e.acceptedMain + e.pendingMain };
 }
 
 function makeItem(overrides: Partial<NeedsYouItem> & Pick<NeedsYouItem, 'dateId' | 'entry' | 'group'>): NeedsYouItem {

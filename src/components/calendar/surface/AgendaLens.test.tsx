@@ -5,7 +5,7 @@ import { AgendaLens } from './AgendaLens';
 import type { ProducerDateEntry } from '@/lib/calendar/types';
 
 function entry(overrides: Partial<ProducerDateEntry> = {}): ProducerDateEntry {
-  return {
+  const e: Omit<ProducerDateEntry, 'covering'> & { covering?: number } = {
     id: 'pd-1',
     date: new Date(2026, 7, 10),
     program: 'Cirque Noir',
@@ -27,6 +27,8 @@ function entry(overrides: Partial<ProducerDateEntry> = {}): ProducerDateEntry {
     hireOrderStatus: null,
     ...overrides,
   };
+  // What fetchBookingCountsByDate returns with no understudy or lapsed ask in play.
+  return { ...e, covering: overrides.covering ?? e.confirmedMain + e.acceptedMain + e.pendingMain };
 }
 
 describe('AgendaLens', () => {
