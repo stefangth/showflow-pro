@@ -6,8 +6,8 @@
  *
  *  - {@link openToOfferSlots} — "parts nobody covers yet". A confirmed
  *    booking, an accepted offer, and an ask still before its deadline all
- *    count as covering, understudies included. This is the casting-action number behind the Needs-you queue
- *    ("you still need to cast N people").
+ *    count as covering, understudies included. This is the casting-action
+ *    number behind the Needs-you queue ("you still need to cast N people").
  *  - {@link unconfirmedSlots} — "slots not yet confirmed". Accepted/pending
  *    offers still count as unfilled. This is the fill-progress number shown by
  *    the Season load bar / KPI and the Week unfilled flag, and it deliberately
