@@ -273,3 +273,76 @@ Deno.test("reads the microsecond epoch timestamps the live Analytics API returns
   assertEquals(fn.lastInvokedAt, "2026-08-04T18:23:16.145Z");
   assertEquals((fn.recent as Array<{ at?: string }>)[0].at, "2026-08-04T18:23:16.145Z");
 });
+
+Deno.test("metrics and logs both query the /logs endpoint, not the removed logs.all", async () => {
+  const seen: string[] = [];
+  const fetchImpl = ((url: string) => {
+    const u = String(url);
+    if (u.includes("/analytics/")) seen.push(u);
+    return Promise.resolve(new Response(
+      JSON.stringify(u.includes("/analytics/") ? { result: [] } : [{ id: TIER_ID, slug: "open-offer-tier" }]),
+      { status: 200 },
+    ));
+  }) as unknown as typeof fetch;
+
+  await handle(superReq(), superDeps(fetchImpl).deps);
+  await handle(superReq({ action: "logs", fn: "open-offer-tier" }), superDeps(fetchImpl).deps);
+
+  assertEquals(seen.length, 2);
+  for (const u of seen) {
+    assertEquals(new URL(u).pathname, "/v1/projects/proj/analytics/endpoints/logs");
+  }
+  // The drill-down filters the unified table by source and the function_id attribute.
+  const sql = new URL(seen[1]).searchParams.get("sql") ?? "";
+  assertEquals(sql.includes("source = 'function_logs'"), true);
+  assertEquals(sql.includes(`log_attributes['function_id'] = '${TIER_ID}'`), true);
+});
+
+Deno.test("logs action turns microsecond epoch timestamps into ISO strings", async () => {
+  // The panel renders `at.slice(11, 19)`, so a raw number would crash it.
+  const logRows = { result: [{ timestamp: 1796514646009000, level: "error", event_message: "boom" }] };
+  const fnList = [{ id: TIER_ID, slug: "open-offer-tier", name: "open-offer-tier" }];
+  const { deps } = superDeps(routeFetch(logRows, fnList));
+
+  const res = await handle(superReq({ action: "logs", fn: "open-offer-tier" }), deps);
+  const body = await res.json() as { lines: Array<{ at: string }> };
+
+  assertEquals(body.lines[0].at, "2026-12-05T23:50:46.009Z");
+});
+
+Deno.test("logs action never interpolates a non-UUID function id into the SQL", async () => {
+  // The id comes from the functions-list API, not the request, but it is spliced into SQL,
+  // so anything that is not a plain UUID is refused rather than trusted.
+  let analyticsCalls = 0;
+  const fetchImpl = ((url: string) => {
+    if (String(url).includes("/analytics/")) analyticsCalls++;
+    return Promise.resolve(new Response(
+      JSON.stringify([{ id: "x' or '1'='1", slug: "open-offer-tier" }]),
+      { status: 200 },
+    ));
+  }) as unknown as typeof fetch;
+
+  const res = await handle(superReq({ action: "logs", fn: "open-offer-tier" }), superDeps(fetchImpl).deps);
+
+  assertEquals(res.status, 200);
+  assertEquals((await res.json() as { lines: unknown[] }).lines, []);
+  assertEquals(analyticsCalls, 0);
+});
+
+Deno.test("a run with no latency does not drag p50/p95 down to 0 ms", async () => {
+  const rows = {
+    result: [
+      { function_id: POLL_ID, status_code: 200, execution_time_ms: 4000, timestamp: "2026-06-24T09:00:00Z" },
+      { function_id: POLL_ID, status_code: 200, execution_time_ms: null, timestamp: "2026-06-24T09:05:00Z" },
+    ],
+  };
+  const { deps } = superDeps(routeFetch(rows));
+
+  const res = await handle(superReq(), deps);
+  const body = await res.json() as { functions: Array<Record<string, unknown>> };
+  const poll = body.functions.find((f) => f.fn === "airtable-poll")!;
+
+  assertEquals(poll.invocations, 2);
+  assertEquals(poll.p50Ms, 4000);
+  assertEquals(poll.p95Ms, 4000);
+});

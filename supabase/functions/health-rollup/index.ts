@@ -2,7 +2,7 @@ import { preflight, json } from "../_shared/http.ts";
 import { requireCronOrRole } from "../_shared/auth.ts";
 import { realDeps, type Deps } from "../_shared/deps.ts";
 import { analyticsDayKey } from "../_shared/analyticsTime.ts";
-import { deriveRef, fetchFnSlugs, metricsSql, type AnalyticsRow } from "../_shared/analyticsApi.ts";
+import { analyticsLogsUrl, deriveRef, fetchFnSlugs, metricsSql, type AnalyticsRow } from "../_shared/analyticsApi.ts";
 import type { Json } from "../_shared/database.types.ts";
 
 /**
@@ -69,7 +69,10 @@ function aggregate(rows: RawRow[], idToSlug: Map<string, string>, days: Set<stri
     // 401 subset of `rejected`: unauthorized callers (the auth layer working), excluded from the
     // uptime bar's degraded classification. See uptime.ts classify() and the design doc B1.
     const unauthorized = rs.filter((r) => status(r) === 401).length;
-    const lat = rs.map((r) => Number(r.execution_time_ms)).filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
+    // Skip missing latencies before Number(): the SQL's toFloat64OrNull yields JSON null, and
+    // Number(null) is 0, which would pass isFinite and drag the percentiles down.
+    const lat = rs.filter((r) => r.execution_time_ms != null).map((r) => Number(r.execution_time_ms))
+      .filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
     // Nearest-rank p95: ceil(0.95 * N) - 1. Plain floor returns the max when N is a multiple of 20.
     const p95 = lat.length === 0 ? null : lat[Math.min(lat.length - 1, Math.max(0, Math.ceil(0.95 * lat.length) - 1))];
     const codes = rs.map(status).filter((s) => s > 0);
@@ -116,10 +119,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   let idToSlug = new Map<string, string>();
 
   for (const w of windows) {
-    const url = `https://api.supabase.com/v1/projects/${ref}/analytics/endpoints/logs.all` +
-      `?iso_timestamp_start=${encodeURIComponent(w.start.toISOString())}` +
-      `&iso_timestamp_end=${encodeURIComponent(w.end.toISOString())}` +
-      `&sql=${encodeURIComponent(METRICS_SQL)}`;
+    const url = analyticsLogsUrl(ref, w.start, w.end, METRICS_SQL);
 
     let res: Response;
     try {

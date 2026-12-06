@@ -127,3 +127,48 @@ Deno.test("returns 502 without writing when Analytics is unavailable", async () 
   // A partial rollup written over a real day would turn a metrics outage into a permanent hole.
   assertEquals(calls.some((c) => c.table === "rpc:upsert_health_daily"), false);
 });
+
+Deno.test("queries the /logs endpoint, not the removed logs.all", async () => {
+  // logs.all answers 410 since Supabase removed it; every pass then aborted with 502 and
+  // health_daily stopped growing, which blanked the whole 30-day uptime bar.
+  const seen: string[] = [];
+  const base = fakeFetch("airtable-poll", []);
+  const spy = ((url: string, init?: RequestInit) => {
+    seen.push(String(url));
+    return base(url, init);
+  }) as unknown as typeof fetch;
+  const { deps } = depsFor("airtable-poll", [], spy);
+
+  const res = await handle(cronReq(), deps);
+
+  assertEquals(res.status, 200);
+  const analytics = seen.filter((u) => u.includes("/analytics/"));
+  assertEquals(analytics.length, 2);
+  for (const u of analytics) {
+    assertEquals(new URL(u).pathname, "/v1/projects/ref/analytics/endpoints/logs");
+  }
+});
+
+Deno.test("a run with no latency does not count as 0 ms in p95", async () => {
+  // toFloat64OrNull returns JSON null for a missing execution_time_ms, and Number(null) is 0.
+  const { deps, calls } = depsFor("airtable-poll", [
+    { function_id: "id-1", status_code: 200, execution_time_ms: 900, timestamp: "2026-08-04T09:00:00Z" },
+    { function_id: "id-1", status_code: 200, execution_time_ms: null, timestamp: "2026-08-04T09:05:00Z" },
+  ]);
+
+  await handle(cronReq(), deps);
+
+  const row = upserted(calls)[0];
+  assertEquals(row.runs, 2);
+  assertEquals(row.p95_ms, 900);
+});
+
+Deno.test("p95 is null when no run in the day has a latency", async () => {
+  const { deps, calls } = depsFor("airtable-poll", [
+    { function_id: "id-1", status_code: 200, execution_time_ms: null, timestamp: "2026-08-04T09:00:00Z" },
+  ]);
+
+  await handle(cronReq(), deps);
+
+  assertEquals(upserted(calls)[0].p95_ms, null);
+});

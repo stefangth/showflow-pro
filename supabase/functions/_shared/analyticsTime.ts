@@ -1,5 +1,5 @@
 /**
- * Timestamp normalisation for the Supabase Analytics API (logs.all).
+ * Timestamp normalisation for the Supabase Analytics API (/analytics/endpoints/logs).
  *
  * VERIFIED against the live API 2026-08-04: `timestamp` comes back as a **microsecond**
  * epoch integer, e.g. 1785867796145000 — not an ISO string, and not milliseconds. Passing it
