@@ -69,7 +69,7 @@
       "title_one": "{{count}} Zeile überspringen wir",
       "title_other": "{{count}} Zeilen überspringen wir",
       "hint": "Korrigier sie in deiner Tabelle und prüf noch mal, oder mach ohne sie weiter.",
-      "row": "Zeile {{row}}"
+      "row": "Zeile <0>{{row}}</0>"
     },
     "nobody": "Noch wird niemand kontaktiert. {{Artists}} hören erst von dir, wenn du sie selbst anfragst.",
     "artists": {
@@ -98,7 +98,8 @@
   },
   "done": {
     "eyebrow": "Saison ist drin",
-    "summary": "<0>{{showCount}}</0> {{showsWord}} und <1>{{dateCount}}</1> {{datesWord}} sind drin.",
+    "summary": "<1>{{dateCount}}</1> {{datesWord}} sind drin. Neu angelegt: <0>{{showCount}}</0> {{showsWord}}.",
+    "summaryDatesOnly": "<0>{{dateCount}}</0> {{datesWord}} sind drin.",
     "showsWord_one": "{{show}}",
     "showsWord_other": "{{shows}}",
     "datesWord_one": "{{showDate}}",

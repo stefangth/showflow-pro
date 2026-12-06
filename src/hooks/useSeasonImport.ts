@@ -34,17 +34,24 @@ export type SeasonVia = "sheet" | "airtable";
 export function useSeasonImport(opts?: { inFlow?: boolean }): {
   visible: boolean;
   isLoading: boolean;
+  /** The viewer may run an Airtable dry run (airtable-poll needs trigger_sync), so the
+   *  card may offer Airtable. Admins always may. */
+  canAirtable: boolean;
   dismiss: () => void;
 } {
   const { currentOrg, hasRole } = useAuth();
   const orgId = currentOrg?.id ?? null;
   const canProductions = useCan("manage_productions");
+  // ConnectStep and MapStep only edit with configure_airtable (the sheet branch too), so a
+  // viewer without it would reach a read-only dead end.
+  const canConfigure = useCan("configure_airtable");
+  const canSync = useCan("trigger_sync");
   const { isLoading: capsLoading } = useResolvedCapabilities();
   const { features, isLoading: entitlementsLoading } = useEntitlements();
   const [dismissed, dismiss] = useRailDismissed("seasonImport", orgId);
 
   const isAdmin = hasRole("admin");
-  const roleOk = isAdmin || (hasRole("producer") && canProductions);
+  const roleOk = isAdmin || (hasRole("producer") && canProductions && canConfigure);
   // useCan falls back to registry defaults while capabilities load; wait for the real grants.
   const capsPending = !isAdmin && capsLoading;
   const orgOk = !!currentOrg && !isSampleOrg(currentOrg) && !isDemoOrg(currentOrg);
@@ -59,13 +66,13 @@ export function useSeasonImport(opts?: { inFlow?: boolean }): {
   const noDates = count.data === 0;
   const visible = eligible && !dismissed && (noDates || opts?.inFlow === true);
   const isLoading = entitlementsLoading || capsPending || (eligible && count.isLoading);
-  return { visible, isLoading, dismiss };
+  return { visible, isLoading, canAirtable: isAdmin || canSync, dismiss };
 }
 
 /** Everything the season import commit touches: the catalog, the dates, the roster, and
  *  every board that reads them. Domain prefixes, per the invalidation rule. */
 const COMMIT_KEYS = [
-  "shows", "cities", "show-dates", "bookings", "artists", "eligibility",
+  "shows", "cities", "show-dates", "bookings", "artists", "eligibility", "eligible-artists", "artist-eligible-dates",
   "getrunning", "quick-start", "sheet-import", "airtable", "app-settings",
 ];
 
@@ -82,7 +89,8 @@ export interface SeasonCommitInput {
 }
 
 export interface SeasonCommitResult {
-  shows: number;
+  /** Shows the import created; ones that already existed are not counted. */
+  newShows: number;
   dates: number;
   skipped: number;
   artistsAdded: number | null;
@@ -139,7 +147,7 @@ export function useSeasonImportActions(orgId: string, via: SeasonVia) {
           artistsFailed = true;
         }
       }
-      return { shows: plan.shows.length, dates, skipped: plan.skips.length, artistsAdded, artistsFailed };
+      return { newShows: plan.shows.filter((sh) => sh.showId === null).length, dates, skipped: plan.skips.length, artistsAdded, artistsFailed };
     },
     onSuccess: () => Promise.all(COMMIT_KEYS.map((k) => qc.invalidateQueries({ queryKey: [k] }))),
   });

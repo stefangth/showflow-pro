@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { KpiTile } from "@/components/ui/kpi-tile";
 import { Metric } from "@/components/ui/metric";
@@ -113,9 +113,14 @@ export function SkipList({ skips }: { skips: Skip[] }): JSX.Element {
     <ul data-testid="season-skips" className="text-control">
       {skips.map((s) => (
         <li key={`${s.rowIndex}-${s.code}`} className="flex gap-3 border-t border-border py-1.5">
-          <Metric size="body" className={cn("shrink-0 font-medium", TONES.waiting.fg)}>
-            {t("preview.skips.row", { row: s.rowIndex })}
-          </Metric>
+          <span className={cn("shrink-0 font-medium", TONES.waiting.fg)}>
+            <Trans
+              t={t}
+              i18nKey="preview.skips.row"
+              values={{ row: s.rowIndex }}
+              components={[<Metric key="row" size="body">{""}</Metric>]}
+            />
+          </span>
           <span className="text-foreground">{reason(s)}</span>
         </li>
       ))}

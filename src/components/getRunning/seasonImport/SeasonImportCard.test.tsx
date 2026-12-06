@@ -20,12 +20,12 @@ const ORG = {
   org_kind: "production" as const, org_kind_set_at: null, sample_kind: null,
 };
 
-function renderCard() {
+function renderCard(role: "admin" | "producer" = "admin") {
   return renderWithProviders(
     <MemoryRouter>
       <SeasonImportCard />
     </MemoryRouter>,
-    { authOverrides: { currentOrg: ORG, roles: ["admin"], hasRole: (r) => r === "admin" } },
+    { authOverrides: { currentOrg: ORG, roles: [role], hasRole: (r) => r === role } },
   );
 }
 
@@ -59,5 +59,18 @@ describe("SeasonImportCard", () => {
     await screen.findByTestId("step-body-connect");
     const upsert = calls().find((c) => c.table === "app_settings" && c.method === "upsert");
     expect(JSON.stringify(upsert?.args[0])).toContain("sheet");
+  });
+
+  it("hides the Airtable option from a producer without trigger_sync", async () => {
+    seed({
+      org_entitlements: { data: [{ feature: "booking_flow", enabled: true }], error: null },
+      org_capabilities: { data: [{ capability: "producer_can_configure_airtable", enabled: true }], error: null },
+      org_capability_policies: { data: [], error: null },
+      show_dates: { data: null, error: null, count: 0 },
+    });
+    renderCard("producer");
+    expect(await screen.findByRole("button", { name: "Use a sheet" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Connect Airtable" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "No sheet? Set it up by hand" })).toBeInTheDocument();
   });
 });

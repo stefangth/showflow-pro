@@ -49,13 +49,41 @@ describe("useSeasonImport", () => {
     await waitFor(() => expect(result.current.visible).toBe(true));
   });
 
-  it("is visible for a producer with manage_productions", async () => {
+  const CONFIGURE = { capability: "producer_can_configure_airtable", enabled: true };
+  const SYNC = { capability: "producer_can_trigger_sync", enabled: true };
+
+  it("is visible for a producer with manage_productions and configure_airtable", async () => {
+    base({ org_capabilities: { data: [CONFIGURE], error: null } });
     const { result } = render("producer");
     await waitFor(() => expect(result.current.visible).toBe(true));
   });
 
+  it("hides for a producer with default rights (no configure_airtable)", async () => {
+    const { result } = render("producer");
+    await settled(result);
+    expect(result.current.visible).toBe(false);
+  });
+
+  it("offers Airtable to a producer only with trigger_sync", async () => {
+    base({ org_capabilities: { data: [CONFIGURE], error: null } });
+    const without = render("producer");
+    await waitFor(() => expect(without.result.current.visible).toBe(true));
+    expect(without.result.current.canAirtable).toBe(false);
+    without.unmount();
+
+    base({ org_capabilities: { data: [CONFIGURE, SYNC], error: null } });
+    const withSync = render("producer");
+    await waitFor(() => expect(withSync.result.current.canAirtable).toBe(true));
+  });
+
+  it("always offers Airtable to an admin", async () => {
+    const { result } = render("admin");
+    await waitFor(() => expect(result.current.visible).toBe(true));
+    expect(result.current.canAirtable).toBe(true);
+  });
+
   it("hides for a producer without manage_productions", async () => {
-    base({ org_capabilities: { data: [{ capability: "producer_can_manage_productions", enabled: false }], error: null } });
+    base({ org_capabilities: { data: [{ capability: "producer_can_manage_productions", enabled: false }, { capability: "producer_can_configure_airtable", enabled: true }], error: null } });
     const { result } = render("producer");
     await settled(result);
     expect(result.current.visible).toBe(false);

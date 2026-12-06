@@ -32,7 +32,7 @@ export function SeasonImportCard(): JSX.Element | null {
   const [stage, setStage] = useState<Stage>("choose");
   const [via, setVia] = useState<SeasonVia>("sheet");
   const [done, setDone] = useState<SeasonDoneData | null>(null);
-  const { visible, dismiss } = useSeasonImport({ inFlow: stage !== "choose" });
+  const { visible, canAirtable, dismiss } = useSeasonImport({ inFlow: stage !== "choose" });
   const datesSource = useDatesSource(orgId);
 
   if (!visible || !orgId) return null;
@@ -48,7 +48,7 @@ export function SeasonImportCard(): JSX.Element | null {
   if (stage === "choose") {
     return (
       <div data-testid="season-import-card" className={HOT}>
-        <SeasonChoose saving={datesSource.saving} onPick={pick} onByHand={dismiss} />
+        <SeasonChoose saving={datesSource.saving} allowAirtable={canAirtable} onPick={pick} onByHand={dismiss} />
       </div>
     );
   }

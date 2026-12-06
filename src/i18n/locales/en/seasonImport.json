@@ -69,7 +69,7 @@
       "title_one": "{{count}} row we will skip",
       "title_other": "{{count}} rows we will skip",
       "hint": "Fix them in your sheet and check again, or go ahead without them.",
-      "row": "Row {{row}}"
+      "row": "Row <0>{{row}}</0>"
     },
     "nobody": "Nobody is contacted yet. {{Artists}} only hear from you when you ask them to play a {{showDate}}.",
     "artists": {
@@ -99,8 +99,9 @@
   "done": {
     "eyebrow": "Season in",
     "summary": "<0>{{showCount}}</0> {{showsWord}} and <1>{{dateCount}}</1> {{datesWord}} are in.",
-    "showsWord_one": "{{show}}",
-    "showsWord_other": "{{shows}}",
+    "summaryDatesOnly": "<0>{{dateCount}}</0> {{datesWord}} are in.",
+    "showsWord_one": "new {{show}}",
+    "showsWord_other": "new {{shows}}",
     "datesWord_one": "{{showDate}}",
     "datesWord_other": "{{showDates}}",
     "skipped_one": "{{count}} row skipped.",

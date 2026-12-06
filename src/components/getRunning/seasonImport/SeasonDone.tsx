@@ -11,24 +11,33 @@ import { SkipList } from "./SeasonPreviewParts";
 export function SeasonDone({ data, onClose }: { data: SeasonDoneData; onClose: () => void }): JSX.Element {
   const { t } = useTranslation("seasonImport");
   const [showSkips, setShowSkips] = useState(false);
-  const metric = <Metric size="body" className="text-body font-semibold text-foreground">{""}</Metric>;
+  const metric = <Metric size="body" className="font-semibold text-foreground">{""}</Metric>;
 
   return (
     <div className="flex items-start gap-3">
       <div className="min-w-0 flex-1 space-y-1">
         <Eyebrow tone="accent">{t("done.eyebrow")}</Eyebrow>
         <p data-testid="season-done-summary" className="text-body text-foreground">
-          <Trans
-            t={t}
-            i18nKey="done.summary"
-            values={{
-              showCount: data.shows,
-              dateCount: data.dates,
-              showsWord: t("done.showsWord", { count: data.shows }),
-              datesWord: t("done.datesWord", { count: data.dates }),
-            }}
-            components={[metric, metric]}
-          />{" "}
+          {data.newShows > 0 ? (
+            <Trans
+              t={t}
+              i18nKey="done.summary"
+              values={{
+                showCount: data.newShows,
+                dateCount: data.dates,
+                showsWord: t("done.showsWord", { count: data.newShows }),
+                datesWord: t("done.datesWord", { count: data.dates }),
+              }}
+              components={[metric, metric]}
+            />
+          ) : (
+            <Trans
+              t={t}
+              i18nKey="done.summaryDatesOnly"
+              values={{ dateCount: data.dates, datesWord: t("done.datesWord", { count: data.dates }) }}
+              components={[metric]}
+            />
+          )}{" "}
           {data.skipped > 0 && t("done.skipped", { count: data.skipped })}
         </p>
         {data.artistsAdded !== null && (

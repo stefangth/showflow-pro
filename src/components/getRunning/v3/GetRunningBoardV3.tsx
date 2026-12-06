@@ -7,6 +7,7 @@ import { useAuth } from "@/features/auth/AuthContext";
 import { useOrgAdminNames } from "@/hooks/useOrgAdminNames";
 import { useGetRunningV3 } from "@/hooks/useGetRunningV3";
 import { useQuickStart } from "@/hooks/useQuickStart";
+import { useSeasonImport } from "@/hooks/useSeasonImport";
 import { QuickStartCard } from "@/components/getRunning/quickStart/QuickStartCard";
 import { SampleEntryCard } from "@/components/getRunning/sample/SampleEntryCard";
 import { SeasonImportCard } from "@/components/getRunning/seasonImport/SeasonImportCard";
@@ -197,6 +198,11 @@ export function GetRunningBoardV3({ context }: { context: "page" | "settings" })
   // the board below it is "everything else".
   const quickStart = useQuickStart();
   const showQuickStart = context === "page" && quickStart.visible;
+  // The season import card renders the same Connect/Map step bodies, so while it shows on
+  // the page the board must not auto-open its own copy of them below it.
+  const seasonImport = useSeasonImport();
+  const seasonCardPending = context === "page" && seasonImport.isLoading;
+  const seasonCardShown = context === "page" && seasonImport.visible;
 
   // Only a producer viewer ever names an admin ("waits on {admin}" below) — skipped
   // entirely for an admin viewer, same gating shape as v1's GetRunningPage.
@@ -255,8 +261,11 @@ export function GetRunningBoardV3({ context }: { context: "page" | "settings" })
   // the same commit) wins over the first-blocking auto-open; an unresolvable param falls
   // through to it.
   useEffect(() => {
-    if (autoOpenedRef.current || !model) return;
+    // Wait until the season card has decided; then latch either way, so a card that hides
+    // later (after its import, or a dismiss) never triggers a mid-session auto-open.
+    if (autoOpenedRef.current || !model || seasonCardPending) return;
     autoOpenedRef.current = true;
+    if (seasonCardShown) return;
     const step = firstBlockingStep(model);
     if (step) {
       // Once-per-mount auto-open driven by async `model` data (external-system sync),
@@ -265,7 +274,7 @@ export function GetRunningBoardV3({ context }: { context: "page" | "settings" })
       setSelectedPhase(step.phase);
       setSelectedStep(step.key);
     }
-  }, [model]);
+  }, [model, seasonCardPending, seasonCardShown]);
 
   // The phase handoff (both paths): name the phase that just finished, and the next one
   // that still has outstanding work. When nothing else is outstanding there is no next
