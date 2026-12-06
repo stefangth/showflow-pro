@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { ParsedSheet } from "@/lib/artistImport/parseSheet";
-import { isSheetMapComplete, mapSheetRows } from "@/lib/sheetImport/mapRows";
+import { isSheetMapComplete, mapSheetRows, normalizeSheetDate } from "@/lib/sheetImport/mapRows";
 
 // Built in the exact shape parseSheet() actually returns:
 // { headers: string[]; rows: Record<string, string>[] } (see src/lib/artistImport/parseSheet.ts).
@@ -41,4 +41,23 @@ describe("isSheetMapComplete", () => {
     expect(isSheetMapComplete({ program: "Show" })).toBe(false);
     expect(isSheetMapComplete({ date: "Day" })).toBe(false);
   });
+});
+
+describe("normalizeSheetDate", () => {
+  it.each([
+    ["2027-01-13", "2027-01-13"],
+    ["13.01.2027", "2027-01-13"],
+    ["3.1.2027", "2027-01-03"],
+    ["13/01/2027", "2027-01-13"],
+    [" 13.01.2027 ", "2027-01-13"],
+  ])("reads %s", (raw, iso) => expect(normalizeSheetDate(raw)).toBe(iso));
+  it("leaves what it cannot read untouched", () => {
+    expect(normalizeSheetDate("next Friday")).toBe("next Friday");
+    expect(normalizeSheetDate("")).toBe("");
+  });
+});
+
+it("mapSheetRows emits ISO dates", () => {
+  const parsed = { headers: ["P", "D"], rows: [{ P: "Nachtzirkus", D: "13.01.2027" }] };
+  expect(mapSheetRows(parsed, { program: "P", date: "D" })[0].date).toBe("2027-01-13");
 });
