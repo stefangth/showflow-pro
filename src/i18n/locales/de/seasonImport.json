@@ -1,0 +1,117 @@
+{
+  "card": {
+    "eyebrow": "Fang hier an",
+    "title": "Hol deine Saison rein",
+    "body": "Die meisten Teams planen schon in einer Tabelle. Hol sie rein, und wir bauen daraus deine {{shows}}, {{showDates}} und Städte. Du siehst alles, bevor etwas gespeichert wird.",
+    "sheet": {
+      "title": "Google Sheet",
+      "body": "Füge den Link zu deiner Tabelle ein. Wir lesen sie, in ihr ändert sich nichts.",
+      "button": "Tabelle nutzen"
+    },
+    "airtable": {
+      "title": "Airtable",
+      "body": "Verbinde deine Base. Sie bleibt deine Quelle, und wir bleiben mit ihr im Takt.",
+      "button": "Airtable verbinden"
+    },
+    "byHand": "Keine Tabelle? Richte es von Hand ein",
+    "saveError": "Das wurde nicht gespeichert. Versuch es noch mal."
+  },
+  "flow": {
+    "eyebrow": {
+      "sheet": "Hol deine Saison rein · Google Sheet",
+      "airtable": "Hol deine Saison rein · Airtable"
+    },
+    "connect": {
+      "sheet": "In welcher Tabelle steht deine Saison?",
+      "airtable": "In welcher Base steht deine Saison?"
+    },
+    "map": {
+      "title": "Prüf die Spalten",
+      "help": "Wir haben deine Spalten zugeordnet. Ändere alles, was nicht stimmt."
+    },
+    "back": "Zurück"
+  },
+  "preview": {
+    "eyebrow": "Hol deine Saison rein · Vorschau",
+    "title": "Das legen wir an",
+    "source": {
+      "sheet_one": "Aus deiner Tabelle, {{count}} Zeile gelesen. Nichts wird gespeichert, bevor du bestätigst.",
+      "sheet_other": "Aus deiner Tabelle, {{count}} Zeilen gelesen. Nichts wird gespeichert, bevor du bestätigst.",
+      "airtable_one": "Aus deiner Airtable Base, {{count}} Zeile gelesen. Nichts wird gespeichert, bevor du bestätigst.",
+      "airtable_other": "Aus deiner Airtable Base, {{count}} Zeilen gelesen. Nichts wird gespeichert, bevor du bestätigst."
+    },
+    "loading": "Wir lesen deine Saison",
+    "error": "Wir konnten deine Saison nicht lesen. Prüf den Link und die Spalten, und prüf dann noch mal.",
+    "commitError": "Deine Saison wurde nicht gespeichert. Versuch es noch mal.",
+    "empty": "Wir haben noch nichts zum Anlegen gefunden. Korrigier deine Tabelle und prüf noch mal.",
+    "tiles": {
+      "shows": "{{Shows}}",
+      "dates": "{{ShowDates}}",
+      "cities": "Städte",
+      "venues": "Spielstätten",
+      "artists": "{{Artists}}"
+    },
+    "note": {
+      "allNew": "alle neu",
+      "new": "{{count}} neu",
+      "alreadyHere": "{{count}} schon da"
+    },
+    "table": {
+      "show": "{{Show}}",
+      "dates": "{{ShowDates}}"
+    },
+    "pill": {
+      "new": "neu",
+      "here": "schon da"
+    },
+    "cities": "Städte",
+    "skips": {
+      "title_one": "{{count}} Zeile überspringen wir",
+      "title_other": "{{count}} Zeilen überspringen wir",
+      "hint": "Korrigier sie in deiner Tabelle und prüf noch mal, oder mach ohne sie weiter.",
+      "row": "Zeile {{row}}"
+    },
+    "nobody": "Noch wird niemand kontaktiert. {{Artists}} hören erst von dir, wenn du sie selbst anfragst.",
+    "artists": {
+      "label": "Hast du auch eine Liste deiner {{artists}}?",
+      "help": "Füg ihren Link hinzu, und wir holen sie mit der Saison rein. Optional.",
+      "check": "Prüfen",
+      "checking": "Wird geprüft",
+      "tooMany": "Die Liste hat mehr als {{max}} Zeilen. Teil sie auf und versuch es noch mal.",
+      "error": "Wir konnten die Liste nicht lesen. Prüf den Link und versuch es noch mal."
+    },
+    "actions": {
+      "back": "Zurück zu den Spalten",
+      "again": "Noch mal prüfen",
+      "confirm": "Saison anlegen",
+      "saving": "Saison wird angelegt"
+    }
+  },
+  "skip": {
+    "missing_date": "Kein Datum.",
+    "invalid_date": "Datum, das wir nicht lesen können: {{value}}.",
+    "past_date": "Datum liegt in der Vergangenheit: {{value}}.",
+    "duplicate_row": "{{Show}} und Datum wie in Zeile {{row}}.",
+    "missing_show": "{{Show}} fehlt.",
+    "unknown_show": "{{Show}} noch unbekannt: {{value}}.",
+    "unknown_city": "Stadt, die wir noch nicht kennen: {{value}}."
+  },
+  "done": {
+    "eyebrow": "Saison ist drin",
+    "summary": "<0>{{showCount}}</0> {{showsWord}} und <1>{{dateCount}}</1> {{datesWord}} sind drin.",
+    "showsWord_one": "{{show}}",
+    "showsWord_other": "{{shows}}",
+    "datesWord_one": "{{showDate}}",
+    "datesWord_other": "{{showDates}}",
+    "skipped_one": "{{count}} Zeile übersprungen.",
+    "skipped_other": "{{count}} Zeilen übersprungen.",
+    "artists_one": "{{count}} {{artist}} hinzugefügt.",
+    "artists_other": "{{count}} {{artists}} hinzugefügt.",
+    "artistsFailed": "Deine Liste der {{artists}} ist nicht reingekommen. Füg sie auf der Seite {{Artists}} hinzu.",
+    "airtable": "Dein erster Sync läuft. Neue {{showDates}} erscheinen in einer Minute.",
+    "next": "Als Nächstes: Leg fest, wer was spielt. Der Schnellstart macht hier weiter.",
+    "seeSkipped": "Zeig, was übersprungen wurde",
+    "hideSkipped": "Übersprungenes ausblenden",
+    "close": "Schließen"
+  }
+}

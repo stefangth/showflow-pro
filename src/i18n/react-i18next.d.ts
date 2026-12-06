@@ -28,6 +28,7 @@ import type enFlowCopy from './locales/en/flowCopy.json';
 import type enBookingCopy from './locales/en/bookingCopy.json';
 import type enGetRunning from './locales/en/getRunning.json';
 import type enQuickStart from './locales/en/quickStart.json';
+import type enSeasonImport from './locales/en/seasonImport.json';
 import type enToday from './locales/en/today.json';
 import type enDemo from './locales/en/demo.json';
 import type enSample from './locales/en/sample.json';
@@ -67,6 +68,7 @@ declare module 'react-i18next' {
       bookingCopy: typeof enBookingCopy;
       getRunning: typeof enGetRunning;
       quickStart: typeof enQuickStart;
+      seasonImport: typeof enSeasonImport;
       today: typeof enToday;
       demo: typeof enDemo;
       sample: typeof enSample;
