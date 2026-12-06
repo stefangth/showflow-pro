@@ -71,6 +71,7 @@ for (const [label, rows] of [
   ["a duplicate rowIndex", [{ rowIndex: 2, date: "2027-01-01" }, { rowIndex: 2, date: "2027-01-02" }]],
   ["a numeric program", [{ rowIndex: 2, date: "2027-01-01", program: 42 }]],
   ["an object city", [{ rowIndex: 2, date: "2027-01-01", city: { name: "Berlin" } }]],
+  ["a 201-character program", [{ rowIndex: 2, date: "2027-01-01", program: "x".repeat(201) }]],
 ] as const) {
   Deno.test(`import-sheet-dates DI: ${label} -> 400 invalid_rows before auth or reads`, async () => {
     const { deps, calls } = makeFakeDeps();
