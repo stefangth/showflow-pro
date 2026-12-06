@@ -75,6 +75,7 @@ vi.mock("@/components/layout/ThemeToggle", () => ({ ThemeToggle: () => null }));
 // Their own behavior is covered by DemoBar.test.tsx / RunOfShowRail.test.tsx.
 vi.mock("@/components/demo/DemoBadge", () => ({ DemoBadge: () => null }));
 vi.mock("@/components/demo/DemoBar", () => ({ DemoBar: () => null }));
+vi.mock("@/components/demo/DemoSpotlight", () => ({ DemoSpotlight: () => null }));
 vi.mock("@/components/demo/DemoModeToggle", () => ({ DemoModeToggle: () => null }));
 vi.mock("@/components/demo/RunOfShowRail", () => ({ RunOfShowRail: () => null }));
 

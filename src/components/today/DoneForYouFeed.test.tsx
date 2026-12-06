@@ -63,3 +63,21 @@ describe("DoneForYouFeed: book copy follows booking status", () => {
     expect(screen.getByText(/Anna K\. said yes to Faust, 21 Jul\. Book them/)).toBeInTheDocument();
   });
 });
+
+describe("DoneForYouFeed: demo anchors", () => {
+  it("every row is an anchor, but only a row that just arrived carries its booking ids", () => {
+    // A cue's highlight matches by id: an older row about the same booking (the ask
+    // before the yes) must not light up with the row the cue just produced.
+    const old = anAskRow({ bookingIds: ["b1"] });
+    const { container, rerender } = render(<DoneForYouFeed {...baseProps} feed={[old]} />);
+    expect(container.querySelector('[data-demo-anchor="today.feed"]')).not.toBeNull();
+    expect(container.querySelector('[data-demo-anchor="today.feedRow"]')).not.toBeNull();
+    expect(container.querySelector("[data-demo-ids]")).toBeNull();
+
+    rerender(<DoneForYouFeed {...baseProps} feed={[aBookRow({ bookingIds: ["b1", "b2"] }), old]} />);
+    const withIds = container.querySelectorAll('[data-demo-anchor="today.feedRow"][data-demo-ids]');
+    expect(withIds).toHaveLength(1);
+    expect(withIds[0].getAttribute("data-demo-ids")).toBe("b1 b2");
+    expect(withIds[0].textContent).toMatch(/said yes/);
+  });
+});

@@ -9,7 +9,12 @@ import { DemoOpsError, type DemoStateRow } from "@/data/demo";
 import type { AuthContextType } from "@/features/auth/AuthContext";
 
 import i18n from "@/i18n";
-import { DEMO_OPEN_NOTIFICATIONS_EVENT, DEMO_SHOW_SEND_EVENT } from "@/lib/demo/events";
+import {
+  DEMO_CLEAR_HIGHLIGHT_EVENT,
+  DEMO_HIGHLIGHT_EVENT,
+  DEMO_OPEN_NOTIFICATIONS_EVENT,
+  DEMO_SHOW_SEND_EVENT,
+} from "@/lib/demo/events";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
@@ -32,6 +37,15 @@ vi.mock("@/hooks/useDemo", async (importOriginal) => {
     useUpdateDemoState: () => ({ mutate: updateMutate, isPending: false }),
     useRunCue: () => ({ mutate: runCueMutate, isPending: false }),
   };
+});
+
+// The rail resolves a cue's rows through this data function and the shared client; stub the
+// function (not the client) so the highlight it relays is observable.
+const fetchCueHighlightIds = vi.fn();
+vi.mock("@/data/demo", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/data/demo")>();
+  // Default to no ids, so tests that only run a cue need not stub it.
+  return { ...actual, fetchCueHighlightIds: (...args: unknown[]) => fetchCueHighlightIds(...args) ?? Promise.resolve([]) };
 });
 
 const DEMO_ORG = { id: "o1", name: "n", slug: "s", status: "active" as const, is_demo: true, org_kind: "production" as const, org_kind_set_at: null };
@@ -377,5 +391,86 @@ describe("RunOfShowRail", () => {
       fireEvent.click(screen.getByRole("button", { name: /Dock back/i }));
       await waitFor(() => expect(close).toHaveBeenCalled());
     });
+  });
+});
+
+describe("RunOfShowRail highlights", () => {
+  const highlights: unknown[] = [];
+  let clears = 0;
+  const onHighlight = (e: Event) => highlights.push((e as CustomEvent).detail);
+  const onClear = () => {
+    clears += 1;
+  };
+
+  beforeEach(() => {
+    highlights.length = 0;
+    clears = 0;
+    runCueMutate.mockReset();
+    fetchCueHighlightIds.mockReset();
+    demoStateRow = {
+      org_id: "o1", volume: "full", prospect_label: null, sim_now: null,
+      current_scene_id: "holds-expire", script_id: null, seeded_on: "2026-08-17",
+      updated_at: "2026-08-17T00:00:00.000Z",
+    };
+    window.addEventListener(DEMO_HIGHLIGHT_EVENT, onHighlight);
+    window.addEventListener(DEMO_CLEAR_HIGHLIGHT_EVENT, onClear);
+  });
+  afterEach(() => {
+    window.removeEventListener(DEMO_HIGHLIGHT_EVENT, onHighlight);
+    window.removeEventListener(DEMO_CLEAR_HIGHLIGHT_EVENT, onClear);
+  });
+
+  it("a successful cue relays a highlight with ids", async () => {
+    runCueMutate.mockImplementation((_args, opts) => opts?.onSuccess?.({ affected: 1 }));
+    fetchCueHighlightIds.mockResolvedValue(["b1", "d1"]);
+    renderRail();
+    fireEvent.click(screen.getByRole("button", { name: /Artist accepts/i }));
+    await waitFor(() =>
+      expect(highlights).toContainEqual({
+        spot: "today.feedRow",
+        ids: expect.arrayContaining(["b1", "d1"]),
+        label: "Changed by: Artist accepts",
+        kind: "cue",
+      }),
+    );
+    expect(fetchCueHighlightIds).toHaveBeenCalledWith(expect.anything(), "o1", "artist_accepts_offer");
+    expect(screen.getByText("On screen")).toBeInTheDocument();
+  });
+
+  it("a cue that changed nothing relays no highlight", async () => {
+    runCueMutate.mockImplementation((_args, opts) => opts?.onSuccess?.({ affected: 0, reason: "already_done" }));
+    renderRail();
+    fireEvent.click(screen.getByRole("button", { name: /Artist accepts/i }));
+    await Promise.resolve();
+    expect(fetchCueHighlightIds).not.toHaveBeenCalled();
+    expect(highlights).toHaveLength(0);
+  });
+
+  it("Clear relays clearHighlight and hides the line", async () => {
+    runCueMutate.mockImplementation((_args, opts) => opts?.onSuccess?.({ affected: 1 }));
+    fetchCueHighlightIds.mockResolvedValue([]);
+    renderRail();
+    fireEvent.click(screen.getByRole("button", { name: /Artist accepts/i }));
+    await waitFor(() => expect(screen.getByText("On screen")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(clears).toBe(1);
+    expect(screen.queryByText("On screen")).not.toBeInTheDocument();
+  });
+
+  it("id lookup failure still highlights the spot", async () => {
+    runCueMutate.mockImplementation((_args, opts) => opts?.onSuccess?.({ affected: 1 }));
+    fetchCueHighlightIds.mockRejectedValue(new Error("boom"));
+    renderRail();
+    fireEvent.click(screen.getByRole("button", { name: /Run clock to 17:00/i }));
+    await waitFor(() =>
+      expect(highlights).toContainEqual({ spot: "today.atRisk", ids: [], label: "Changed by: Run clock to 17:00", kind: "cue" }),
+    );
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("picking a scene with a spot shows it on screen", () => {
+    renderRail();
+    fireEvent.click(screen.getByRole("button", { name: /Work the dates board/i }));
+    expect(screen.getByText("On screen")).toBeInTheDocument();
   });
 });

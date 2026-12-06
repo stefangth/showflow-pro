@@ -7,6 +7,7 @@ import { sessionLabel } from '@/lib/calendar/time';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Eyebrow } from '@/components/ui/eyebrow';
+import { anchorProps } from '@/lib/demo/anchors';
 
 export interface AnsweredTodayRow {
   date: string;
@@ -75,7 +76,7 @@ export function OffersLens({
   const progressPct = totalToAnswer > 0 ? Math.round((answeredCount / totalToAnswer) * 100) : 0;
 
   return (
-    <div data-testid="offers-lens" className={cn('flex flex-col gap-4', className)}>
+    <div data-testid="offers-lens" {...anchorProps('availability.asks')} className={cn('flex flex-col gap-4', className)}>
       <div className="flex flex-col gap-2.5">
         {queue.map((entry) => {
           const isLive = entry.myStatus === 'suggested';

@@ -75,3 +75,42 @@ describe('scene 3 talk track', () => {
     expect(scene.say.de).toContain('Ein Klick holt Cast 2 mit dazu.');
   });
 });
+
+describe('demo highlight spots', () => {
+  it('every scene spot and cue spot is a registered anchor', async () => {
+    const { DEMO_ANCHORS } = await import('./anchors');
+    const { CUE_SPOTS } = await import('./scenes');
+    for (const s of SEASON_HANDOVER) if (s.spot) expect(DEMO_ANCHORS).toContain(s.spot);
+    for (const spot of Object.values(CUE_SPOTS)) expect(DEMO_ANCHORS).toContain(spot);
+  });
+
+  it('scene spots follow the design table', () => {
+    expect(SEASON_HANDOVER.map((s) => s.spot)).toEqual([
+      'today.header',
+      'bookings.needsYou',
+      'today.feed',
+      'availability.asks',
+      'today.feed',
+      'settings.responseWindow',
+      undefined,
+    ]);
+  });
+
+  it('cue spots follow the design table', async () => {
+    const { CUE_SPOTS } = await import('./scenes');
+    expect(CUE_SPOTS).toEqual({
+      artist_accepts_offer: 'today.feedRow',
+      run_clock_to_1700: 'today.atRisk',
+      drop_notifications: 'nav.bell',
+      fill_date: 'today.feedRow',
+      issue_hire_order: 'demo.outbox',
+    });
+  });
+
+  it('anchorProps joins ids and omits empty', async () => {
+    const { anchorProps } = await import('./anchors');
+    expect(anchorProps('today.feedRow', ['a', 'b'])).toEqual({ 'data-demo-anchor': 'today.feedRow', 'data-demo-ids': 'a b' });
+    expect(anchorProps('nav.bell')).not.toHaveProperty('data-demo-ids');
+    expect(anchorProps('nav.bell', [])).not.toHaveProperty('data-demo-ids');
+  });
+});

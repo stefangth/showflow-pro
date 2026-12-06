@@ -36,6 +36,9 @@ const rail = () => page.locator("aside").filter({ hasText: "Run of show" });
 const toast = () => page.locator("[data-sonner-toast]");
 const feedRows = () => page.locator("[data-feed-row]");
 const h1 = () => page.getByRole("heading", { level: 1 });
+/** Elements the demo spotlight marked for a scene or a cue (DemoSpotlight). */
+const spot = (kind: "scene" | "cue", anchor: string, on: Page = page) =>
+  on.locator(`[data-demo-spot="${kind}"][data-demo-anchor="${anchor}"]`);
 const demoBar = (): Locator =>
   page.getByText("Demo mode", { exact: true }).locator('xpath=ancestor::div[contains(@class,"bg-primary/5")][1]');
 
@@ -81,6 +84,8 @@ test("2. scene 2 navigates to the dates board", async () => {
   await expect(page).toHaveURL(/\/dates/);
   // The board lists dates: at least one row-ish date link/button beyond the chrome.
   await expect(page.getByText(/Hamlet/i).first()).toBeVisible({ timeout: 15_000 });
+  // The spotlight rings what the scene is about.
+  await expect(spot("scene", "bookings.needsYou").first()).toBeVisible();
 });
 
 test("3. scene 3: Artist accepts puts Yasmin first in the feed, once", async () => {
@@ -93,6 +98,14 @@ test("3. scene 3: Artist accepts puts Yasmin first in the feed, once", async () 
   const first = feedRows().first();
   await expect(first).toContainText("Yasmin Aydın", { timeout: 15_000 });
   await expect(first).toContainText(today.feed.justNow);
+  // The spotlight rings the row the cue changed, and labels it.
+  // Only the row the cue produced: not the earlier ask about the same booking.
+  await expect(spot("cue", "today.feedRow")).toHaveCount(1);
+  await expect(spot("cue", "today.feedRow")).toContainText("Yasmin Aydın");
+  await expect(spot("cue", "today.feedRow")).toHaveAttribute(
+    "data-demo-label",
+    demo.highlight.changedBy.replace("{{cue}}", cue("artist_accepts_offer")),
+  );
 
   await runCue("artist_accepts_offer");
   await expect(
@@ -113,6 +126,8 @@ test("4. scene 3: Run clock to 17:00 lapses two unanswered offers", async () => 
   await expect(page.getByText(today.atRisk.lapsed_one.split(".")[0].replace("{{time}}", "17:00"))).toHaveCount(2);
   await expect(h1()).toHaveText(headline(5), { timeout: 15_000 });
   await expect(demoBar()).toContainText("17:00");
+  // Both lapsed dates are ringed, nothing else.
+  await expect(spot("cue", "today.atRisk")).toHaveCount(2);
 });
 
 test("5. scene 3: Drop notifications opens the bell", async () => {
@@ -150,6 +165,7 @@ test("7. scene 5: Issue is refused until Fill the date has run, then drafts and 
   // Without reload: the async draft lands and the headline drops by one.
   await expect(h1()).toHaveText(headline(4), { timeout: 15_000 });
   await expect(feedRows().filter({ hasText: /Drafted/ }).first()).toBeVisible({ timeout: 45_000 });
+  await expect(spot("cue", "today.feedRow").first()).toBeVisible();
 
   await runCue("issue_hire_order");
   await expect(toast().filter({ hasText: /Sent/ }).first()).toBeVisible({ timeout: 45_000 });
@@ -227,13 +243,21 @@ test("11. pop out: the script leaves the shared window and drives it from its ow
   await popRail.getByRole("button", { name: new RegExp(sceneTitle(2)) }).click();
   await expect(page).toHaveURL(/\/dates/, { timeout: 15_000 });
 
+  // A cue fired in the pop-out rings the row in the shared window; the pop-out draws nothing.
+  await popRail.getByRole("button", { name: new RegExp(sceneTitle(3)) }).click();
+  await expect(page).toHaveURL(/\/today$/, { timeout: 15_000 });
+  await popRail.getByRole("button", { name: cue("artist_accepts_offer"), exact: true }).click();
+  await expect(spot("cue", "today.feedRow").filter({ hasText: "Yasmin Aydın" })).toHaveCount(1, { timeout: 15_000 });
+  await expect(popout.locator("[data-demo-spot]")).toHaveCount(0);
+
   // Dock back: the rail returns to the shared window, on the scene the pop-out chose.
   await popRail.getByRole("button", { name: demo.popout.dockBack, exact: true }).click();
-  await expect(rail().getByText("2 / 7")).toBeVisible({ timeout: 15_000 });
+  await expect(rail().getByText("3 / 7")).toBeVisible({ timeout: 15_000 });
 });
 
 test("12. scene 3: after 17:00 the ladder opens Cast 2 and the date turns calm", async () => {
-  // The script is fresh again after test 10's reset (test 11 ran no cues).
+  // After test 10's reset, test 11 ran only Artist accepts, which leaves the at-risk
+  // dates and the 17:00 cue untouched.
   await goToScene(3);
   await expect(page).toHaveURL(/\/today$/);
   await runCue("run_clock_to_1700");
@@ -268,4 +292,13 @@ test("12. scene 3: after 17:00 the ladder opens Cast 2 and the date turns calm",
   await demoBar().getByRole("button", { name: demo.reset.button.replace("{{code}}", "EN"), exact: true }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: demo.reset.confirm, exact: true }).click();
   await expect(toast().filter({ hasText: "Demo reset" })).toBeVisible({ timeout: 30_000 });
+});
+
+test("13. every scene's spot is on its page, so no highlight points at nothing", async () => {
+  for (let i = 1; i <= SEASON_HANDOVER.length; i++) {
+    const anchor = scene(i).spot;
+    if (!anchor) continue;
+    await goToScene(i);
+    await expect(page.locator(`[data-demo-anchor="${anchor}"]`).first()).toBeAttached({ timeout: 15_000 });
+  }
 });

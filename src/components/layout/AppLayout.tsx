@@ -30,6 +30,7 @@ import { NotificationsList } from '@/components/layout/NotificationsList';
 import { AutopilotStatusCard } from '@/components/layout/AutopilotStatusCard';
 import { DemoBadge } from '@/components/demo/DemoBadge';
 import { DemoBar } from '@/components/demo/DemoBar';
+import { DemoSpotlight } from '@/components/demo/DemoSpotlight';
 import { SampleBanner } from '@/components/sample/SampleBanner';
 import { StatusPill } from '@/components/ui/status-pill';
 import { isSampleOrg } from '@/lib/sample';
@@ -45,6 +46,7 @@ import { DEMO_OPEN_NOTIFICATIONS_EVENT } from '@/lib/demo/events';
 import { useGetRunningNavVisible } from '@/hooks/useGetRunningNavVisible';
 import { toast } from 'sonner';
 import type { AppRole } from '@/types';
+import { anchorProps } from '@/lib/demo/anchors';
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -467,7 +469,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <PopoverTrigger asChild>
-                    <Button variant="ghost" size="icon" className="relative" aria-label="Notifications">
+                    <Button variant="ghost" size="icon" className="relative" aria-label="Notifications" {...anchorProps('nav.bell')}>
                       <Bell className="h-[18px] w-[18px]" />
                       {unreadCount > 0 && (
                         <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-primary ring-2 ring-background" />
@@ -495,6 +497,8 @@ export default function AppLayout({ children }: AppLayoutProps) {
 
         {/* Demo mode control bar */}
         <DemoBar />
+        {/* Points the shared window at a scene's spot or a cue's rows; demo orgs only. */}
+        <DemoSpotlight />
 
         {/* Shared sample workspace banner */}
         <SampleBanner />
