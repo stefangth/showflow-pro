@@ -23,6 +23,12 @@ function sheetReq(body: Record<string, unknown>, headers: Record<string, string>
   return makeRequest({ headers, body });
 }
 
+/** The original response counters, without the create-missing additions. */
+function counts(b: Record<string, unknown>) {
+  const { created_shows: _s, created_cities: _c, skips: _k, ...rest } = b;
+  return rest;
+}
+
 const CATALOG = {
   shows: { data: [{ id: "showC1", program: "Cats", sub_program: "Evening" }], error: null },
   cities: { data: [{ id: "cityB1", name: "Berlin" }], error: null },
@@ -114,7 +120,7 @@ Deno.test("import-sheet-dates DI: resolves show + city, imports, holds unresolve
   const res = await handle(sheetReq({ org_id: ORG, rows }), deps);
   assertEquals(res.status, 200);
   const resBody = await res.json();
-  assertEquals(resBody, { processed: 2, new_dates: 1, updated: 0, held: 1, tiers_opened: 1 });
+  assertEquals(counts(resBody), { processed: 2, new_dates: 1, updated: 0, held: 1, tiers_opened: 1 });
 
   // The RPC got exactly the ONE resolved row (Paris held out).
   const rpcCalls = calls.filter((c) => c.table === "rpc:import_sheet_dates").map((c) => c.args[0]);
@@ -174,7 +180,7 @@ Deno.test("import-sheet-dates DI: missing date -> held with 'missing date'", asy
   const res = await handle(sheetReq({ org_id: ORG, rows }), deps);
   assertEquals(res.status, 200);
   const body = await res.json();
-  assertEquals(body, { processed: 1, new_dates: 0, updated: 0, held: 1, tiers_opened: 0 });
+  assertEquals(counts(body), { processed: 1, new_dates: 0, updated: 0, held: 1, tiers_opened: 0 });
   const recordRows = recordLogInserts[0] as Array<Record<string, unknown>>;
   assertEquals(recordRows[0].reason, "missing date");
 });
@@ -199,7 +205,7 @@ Deno.test("import-sheet-dates DI: unresolved program -> held", async () => {
   });
   const res = await handle(sheetReq({ org_id: ORG, rows }), deps);
   const body = await res.json();
-  assertEquals(body, { processed: 1, new_dates: 0, updated: 0, held: 1, tiers_opened: 0 });
+  assertEquals(counts(body), { processed: 1, new_dates: 0, updated: 0, held: 1, tiers_opened: 0 });
   const recordRows = recordLogInserts[0] as Array<Record<string, unknown>>;
   // Reason names the production (program / sub-program), never the bare sub-program alone.
   assertEquals(recordRows[0].reason, "program 'Dogs / Matinee' not linked");
@@ -226,7 +232,7 @@ Deno.test("import-sheet-dates DI: invalid date -> held, not sent to RPC, no 500"
   const res = await handle(sheetReq({ org_id: ORG, rows }), deps);
   assertEquals(res.status, 200);
   const body = await res.json();
-  assertEquals(body, { processed: 1, new_dates: 0, updated: 0, held: 1, tiers_opened: 0 });
+  assertEquals(counts(body), { processed: 1, new_dates: 0, updated: 0, held: 1, tiers_opened: 0 });
   const recordRows = recordLogInserts[0] as Array<Record<string, unknown>>;
   assertEquals(recordRows[0].reason, "invalid date '13.01.2026'");
   // Never sent to the RPC.
@@ -257,7 +263,7 @@ Deno.test("import-sheet-dates DI: calendar-invalid date (2026-02-30) -> held, no
   const res = await handle(sheetReq({ org_id: ORG, rows }), deps);
   assertEquals(res.status, 200);
   const body = await res.json();
-  assertEquals(body, { processed: 1, new_dates: 0, updated: 0, held: 1, tiers_opened: 0 });
+  assertEquals(counts(body), { processed: 1, new_dates: 0, updated: 0, held: 1, tiers_opened: 0 });
   const recordRows = recordLogInserts[0] as Array<Record<string, unknown>>;
   assertEquals(recordRows[0].reason, "invalid date '2026-02-30'");
   // Never sent to the RPC.
@@ -298,7 +304,7 @@ Deno.test("import-sheet-dates DI: unresolved city on an existing sheet date does
   assertEquals(res.status, 200);
   const body = await res.json();
   // Existing 2026-09-01 row goes through (not held) and updates; the new 2026-09-05 row is held.
-  assertEquals(body, { processed: 2, new_dates: 0, updated: 1, held: 1, tiers_opened: 0 });
+  assertEquals(counts(body), { processed: 2, new_dates: 0, updated: 1, held: 1, tiers_opened: 0 });
 
   const rpcCalls = calls.filter((c) => c.table === "rpc:import_sheet_dates").map((c) => c.args[0]);
   assertEquals(rpcCalls.length, 1);
@@ -332,7 +338,7 @@ Deno.test("import-sheet-dates DI: no new dates -> no tier opened", async () => {
   const res = await handle(sheetReq({ org_id: ORG, rows }), deps);
   assertEquals(res.status, 200);
   const body = await res.json();
-  assertEquals(body, { processed: 1, new_dates: 0, updated: 1, held: 0, tiers_opened: 0 });
+  assertEquals(counts(body), { processed: 1, new_dates: 0, updated: 1, held: 0, tiers_opened: 0 });
   assertEquals(invokeCalls.length, 0);
 });
 
@@ -358,4 +364,115 @@ Deno.test("import-sheet-dates DI: does not open offers for an org that has never
   assertEquals(body.new_dates, 1);
   assertEquals(body.tiers_opened, 0);
   assertEquals(invokeCalls.filter((c) => c.name === "open-offer-tier").length, 0);
+});
+
+// ── dry run / create-missing ────────────────────────────────────────────────
+
+const NEW_ROWS = [
+  { program: "Cats", subProgram: "Evening", date: "2099-09-01", city: "Berlin", session_1: "19:30", session_2: null, session_3: null, venue: " Big Top ", rowIndex: 1 },
+  { program: "Dogs", subProgram: "", date: "2099-09-02", city: "Paris", session_1: null, session_2: null, session_3: null, venue: "  ", rowIndex: 2 },
+  { program: "Mice", subProgram: "Matinee", date: "2099-09-03", city: "Paris", session_1: null, session_2: null, session_3: null, venue: null, rowIndex: 3 },
+];
+
+/** Wraps shows/cities so inserts become visible to later selects, like a real DB. */
+function statefulCatalog(deps: ReturnType<typeof makeFakeDeps>["deps"]) {
+  const store: Record<string, Array<Record<string, unknown>>> = { shows: [], cities: [] };
+  const inserts: Record<string, unknown[]> = { shows: [], cities: [] };
+  const originalFrom = bindFakeFrom(deps.admin);
+  let n = 0;
+  setFakeFrom(deps.admin, (table: string) => {
+    const chain = originalFrom(table);
+    if (table === "shows" || table === "cities") {
+      const origInsert = chain.insert.bind(chain);
+      chain.insert = (p: unknown) => {
+        const list = (Array.isArray(p) ? p : [p]) as Array<Record<string, unknown>>;
+        inserts[table].push(...list);
+        for (const r of list) store[table].push({ id: `${table}-new-${++n}`, ...r });
+        return origInsert(p);
+      };
+      (chain as unknown as { then: unknown }).then = (f: (v: unknown) => unknown, r?: (e: unknown) => unknown) =>
+        Promise.resolve({ data: [...store[table]], error: null }).then(f, r);
+    }
+    return chain;
+  });
+  return { store, inserts };
+}
+
+Deno.test("import-sheet-dates DI: dry run writes nothing and returns the plan", async () => {
+  const { deps, calls, invokeCalls } = makeFakeDeps({
+    authUser: { id: "u1" },
+    tables: { org_memberships: { data: { role: "admin" }, error: null }, shows: { data: [], error: null }, cities: { data: [], error: null } },
+  });
+  const res = await handle(sheetReq({ org_id: ORG, rows: NEW_ROWS, dry_run: true, create_missing: true }), deps);
+  assertEquals(res.status, 200);
+  const body = await res.json();
+  assertEquals(body.plan.shows.length, 3);
+  assertEquals(body.plan.rowsRead, 3);
+  const writes = calls.filter((c) => ["insert", "update", "upsert", "delete"].includes(c.method) || c.table === "rpc:import_sheet_dates");
+  assertEquals(writes.length, 0);
+  assertEquals(invokeCalls.length, 0);
+});
+
+Deno.test("import-sheet-dates DI: create_missing creates shows and cities then imports", async () => {
+  const { deps, calls } = makeFakeDeps({
+    authUser: { id: "u1" },
+    tables: { org_memberships: { data: { role: "admin" }, error: null }, airtable_sync_log: { data: { id: "log-1" }, error: null } },
+    rpcs: { import_sheet_dates: { data: { new_count: 3, updated_count: 0, new_ids: [] }, error: null } },
+  });
+  const { inserts } = statefulCatalog(deps);
+  const res = await handle(sheetReq({ org_id: ORG, rows: NEW_ROWS, create_missing: true }), deps);
+  assertEquals(res.status, 200);
+  const body = await res.json();
+  assertEquals(body.created_shows, 3);
+  assertEquals(body.created_cities, 2);
+  assertEquals(body.skips, []);
+  assertEquals(inserts.shows[0], { org_id: ORG, program: "Cats", sub_program: "Evening", status: "active", main_cast_slots: null, understudy_slots: null });
+  assertEquals((inserts.shows[1] as { sub_program: unknown }).sub_program, null);
+  assertEquals(inserts.cities[0], { org_id: ORG, name: "Berlin" });
+  const rpc = calls.filter((c) => c.table === "rpc:import_sheet_dates").map((c) => c.args[0]) as Array<{ p_rows: Array<Record<string, unknown>> }>;
+  assertEquals(rpc.length, 1);
+  assertEquals(rpc[0].p_rows.length, 3);
+  assertEquals(rpc[0].p_rows[0].show_id, "shows-new-1");
+  assertEquals(rpc[0].p_rows[0].city_id, "cities-new-4");
+  assertEquals(rpc[0].p_rows[0].venue, "Big Top");
+  assertEquals(rpc[0].p_rows[1].venue, null);
+});
+
+Deno.test("import-sheet-dates DI: create_missing twice does not duplicate", async () => {
+  const { deps } = makeFakeDeps({
+    authUser: { id: "u1" },
+    tables: { org_memberships: { data: { role: "admin" }, error: null }, airtable_sync_log: { data: { id: "log-1" }, error: null } },
+    rpcs: { import_sheet_dates: { data: { new_count: 3, updated_count: 0, new_ids: [] }, error: null } },
+  });
+  const { inserts } = statefulCatalog(deps);
+  await handle(sheetReq({ org_id: ORG, rows: NEW_ROWS, create_missing: true }), deps);
+  assertEquals(inserts.shows.length, 3);
+  const res = await handle(sheetReq({ org_id: ORG, rows: NEW_ROWS, create_missing: true }), deps);
+  const body = await res.json();
+  assertEquals(inserts.shows.length, 3);
+  assertEquals(inserts.cities.length, 2);
+  assertEquals(body.created_shows, 0);
+  assertEquals(body.created_cities, 0);
+});
+
+Deno.test("import-sheet-dates DI: no flags keeps today's holds", async () => {
+  const rows = [{ program: "Dogs", subProgram: "", date: "2026-09-01", city: "", session_1: null, session_2: null, session_3: null, venue: null, rowIndex: 1 }];
+  const { deps, calls } = makeFakeDeps({
+    authUser: { id: "u1" },
+    tables: { org_memberships: { data: { role: "admin" }, error: null }, ...CATALOG },
+  });
+  const recordLogInserts: unknown[] = [];
+  const originalFrom = bindFakeFrom(deps.admin);
+  setFakeFrom(deps.admin, (table: string) => {
+    const chain = originalFrom(table);
+    if (table === "airtable_sync_record_log") {
+      const orig = chain.insert.bind(chain);
+      chain.insert = (p: unknown) => { recordLogInserts.push(p); return (orig as (x: unknown) => ReturnType<typeof orig>)(p); };
+    }
+    return chain;
+  });
+  const res = await handle(sheetReq({ org_id: ORG, rows }), deps);
+  assertEquals(res.status, 200);
+  assertEquals((recordLogInserts[0] as Array<Record<string, unknown>>)[0].reason, "program 'Dogs' not linked");
+  assertEquals(calls.filter((c) => c.table === "shows" && c.method === "insert").length, 0);
 });

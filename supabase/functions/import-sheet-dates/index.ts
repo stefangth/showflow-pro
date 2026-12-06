@@ -4,44 +4,13 @@ import { requireOrgRole } from "../_shared/auth.ts";
 import { requireFeature } from "../_shared/entitlements.ts";
 import { resolveBookingFlow } from "../_shared/bookingFlow.ts";
 import { buildProgramKey, buildCityKey } from "../_shared/airtableKey.ts";
+import { planSheetImport, type SheetCatalog, type SheetDateRaw, type Skip } from "../_shared/seasonPlan.ts";
+import { berlinDateKey } from "../_shared/tierFill.ts";
 import type { Json, TablesInsert } from "../_shared/database.types.ts";
 import { realDeps, type Deps } from "../_shared/deps.ts";
 
 /** Max concurrent open-offer-tier invocations per batch (mirrors airtable-poll). */
 const OFFER_TIER_BATCH_SIZE = 10;
-
-/** Strict ISO calendar-date shape (`YYYY-MM-DD`), the only format `import_sheet_dates`' `::date` cast should ever see. */
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-function isValidIsoDate(value: string): boolean {
-  if (!ISO_DATE_RE.test(value)) return false;
-  // `Date.parse`/`new Date` silently roll over out-of-range days (e.g. "2026-02-30" ->
-  // "2026-03-02"), so the regex + parse alone lets calendar-invalid dates through. Round-trip
-  // the parsed y/m/d back through Date.UTC and require an exact match, so a rollover is caught.
-  const [y, m, d] = value.split("-").map(Number);
-  const d0 = new Date(Date.UTC(y, m - 1, d));
-  return d0.getUTCFullYear() === y && d0.getUTCMonth() === m - 1 && d0.getUTCDate() === d;
-}
-
-/**
- * One client-mapped Google Sheet row. Mirrors `SheetDateRaw` from
- * `src/lib/sheetImport/mapRows.ts` (the client's `mapSheetRows` output). Re-declared
- * locally rather than imported: edge code is a separate Deno root/tsconfig from `src/`
- * (mapRows.ts itself imports `@/lib/artistImport/parseSheet`, a src/-only path), so a
- * cross-root import isn't viable here.
- */
-interface SheetDateRaw {
-  program: string;
-  subProgram: string;
-  date: string;
-  city: string;
-  session_1: string | null;
-  session_2: string | null;
-  session_3: string | null;
-  venue: string | null;
-  /** 1-based source row index, for held-cause reporting. */
-  rowIndex: number;
-}
 
 /** A row resolved against the org catalog, ready for `import_sheet_dates`. */
 interface ResolvedRow {
@@ -99,7 +68,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const authHeader = req.headers.get("Authorization");
   if (!authHeader?.startsWith("Bearer ")) return json({ error: "Unauthorized" }, 401);
 
-  let body: { org_id?: string; rows?: SheetDateRaw[] } = {};
+  let body: { org_id?: string; rows?: SheetDateRaw[]; dry_run?: boolean; create_missing?: boolean; skip_past?: boolean } = {};
   try { body = await req.json(); } catch { /* empty/invalid body -> handled below */ }
   const orgId = body?.org_id;
   const rows = body?.rows ?? [];
@@ -112,106 +81,112 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const featureGate = await requireFeature(deps, orgId, "booking_flow");
   if (featureGate) return featureGate;
 
-  // ── Catalog lookup maps: plain (program, sub_program) / city name, lowercased. ──
-  const { data: showsRaw } = await admin.from("shows").select("id, program, sub_program").eq("org_id", orgId).limit(10000);
-  const showByKey = new Map<string, string>();
-  for (const s of (showsRaw ?? []) as Array<{ id: string; program: string | null; sub_program: string | null }>) {
-    const key = buildProgramKey((s.program ?? "").toLowerCase(), (s.sub_program ?? "").toLowerCase());
-    if (key) showByKey.set(key, s.id);
-  }
-  const { data: citiesRaw } = await admin.from("cities").select("id, name").eq("org_id", orgId).limit(10000);
-  const cityByKey = new Map<string, string>();
-  for (const c of (citiesRaw ?? []) as Array<{ id: string; name: string | null }>) {
-    const key = buildCityKey(c.name);
-    if (key) cityByKey.set(key, c.id);
-  }
+  const createMissing = body.create_missing === true;
+  const planOpts = { skipPast: body.skip_past === true, today: berlinDateKey(deps.now()) };
 
-  // Existing sheet-sourced show_dates for this org, keyed `${show_id}|${date}` (date
-  // normalized to YYYY-MM-DD since Postgres may return it as a plain date string).
-  // Used below so the unresolved-city hold applies only to genuinely NEW rows, matching
-  // airtable-poll (an existing row updates through even with an unresolved city).
-  const { data: existingSheetDatesRaw } = await admin
-    .from("show_dates").select("show_id, date")
-    .eq("org_id", orgId).eq("source", "sheet").limit(10000);
-  const existingSheetDateKeys = new Set<string>();
-  for (const r of (existingSheetDatesRaw ?? []) as Array<{ show_id: string; date: string }>) {
-    existingSheetDateKeys.add(`${r.show_id}|${String(r.date).slice(0, 10)}`);
-  }
-
-  // ── Resolve each row: missing/invalid date -> held; unresolved program -> held; a
-  //    NEW row's non-empty unresolved city -> held (city-hold, mirrors airtable-poll,
-  //    via the pre-fetched existing-sheet-dates lookup above); an EXISTING sheet date's
-  //    unresolved city does not hold, so the session/venue update still lands; blank
-  //    city imports city-less. ──
-  const resolvedRows: ResolvedRow[] = [];
-  const heldOutcomes: RecordOutcome[] = [];
-  // Parallel to resolvedRows — the original row + row_ref, so record-log rows for
-  // imported/updated outcomes can be built once the RPC result (and reconciliation
-  // select below) tells us which resolved row landed where.
-  const resolvedSources: Array<{ row: SheetDateRaw; row_ref: string; key: string }> = [];
-
-  for (const row of rows) {
-    const rowRef = `sheet-row-${row.rowIndex}`;
-    const rawFields = row as unknown as Record<string, unknown>;
-    const date = (row.date ?? "").trim();
-    if (!date) {
-      heldOutcomes.push({ action: "held_unresolved", show_date_id: null, reason: "missing date", raw_fields: rawFields, row_ref: rowRef });
-      continue;
+  // ── Catalog lookup maps: plain (program, sub_program) / city name, lowercased. Re-read
+  //    after creating missing shows/cities so the final plan resolves their new ids. ──
+  const loadCatalog = async (): Promise<SheetCatalog> => {
+    const { data: showsRaw } = await admin.from("shows").select("id, program, sub_program").eq("org_id", orgId).limit(10000);
+    const showByKey = new Map<string, string>();
+    for (const s of (showsRaw ?? []) as Array<{ id: string; program: string | null; sub_program: string | null }>) {
+      const key = buildProgramKey((s.program ?? "").toLowerCase(), (s.sub_program ?? "").toLowerCase());
+      if (key) showByKey.set(key, s.id);
     }
-    if (!isValidIsoDate(date)) {
-      // The RPC casts this straight to `::date`; garbage or ambiguous formats (e.g.
-      // "13.01.2026") must never reach it, since a bad cast raises and aborts the whole batch.
-      heldOutcomes.push({ action: "held_unresolved", show_date_id: null, reason: `invalid date '${date}'`, raw_fields: rawFields, row_ref: rowRef });
-      continue;
+    const { data: citiesRaw } = await admin.from("cities").select("id, name").eq("org_id", orgId).limit(10000);
+    const cityByKey = new Map<string, string>();
+    for (const c of (citiesRaw ?? []) as Array<{ id: string; name: string | null }>) {
+      const key = buildCityKey(c.name);
+      if (key) cityByKey.set(key, c.id);
     }
-
-    const program = (row.program ?? "").trim();
-    const subProgram = (row.subProgram ?? "").trim();
-    const programKey = buildProgramKey(program.toLowerCase(), subProgram.toLowerCase());
-    const showId = programKey ? showByKey.get(programKey) ?? null : null;
-    if (!showId) {
-      heldOutcomes.push({
-        action: "held_unresolved", show_date_id: null,
-        reason: `program '${subProgram ? `${program} / ${subProgram}` : program}' not linked`, raw_fields: rawFields, row_ref: rowRef,
-      });
-      continue;
+    // Existing sheet-sourced show_dates, keyed `${show_id}|${date}` (date normalized to YYYY-MM-DD).
+    const { data: existingSheetDatesRaw } = await admin
+      .from("show_dates").select("show_id, date")
+      .eq("org_id", orgId).eq("source", "sheet").limit(10000);
+    const existingDateKeys = new Set<string>();
+    for (const r of (existingSheetDatesRaw ?? []) as Array<{ show_id: string; date: string }>) {
+      existingDateKeys.add(`${r.show_id}|${String(r.date).slice(0, 10)}`);
     }
+    return { showByKey, cityByKey, existingDateKeys };
+  };
 
-    const city = (row.city ?? "").trim();
-    let cityId: string | null = null;
-    if (city) {
-      const cityKey = buildCityKey(city);
-      cityId = cityKey ? cityByKey.get(cityKey) ?? null : null;
-      if (!cityId) {
-        const isExisting = existingSheetDateKeys.has(`${showId}|${date}`);
-        if (!isExisting) {
-          heldOutcomes.push({
-            action: "held_unresolved", show_date_id: null,
-            reason: `city '${city}' not linked`, raw_fields: rawFields, row_ref: rowRef,
-          });
-          continue;
-        }
-        // Existing sheet date, unresolved city on re-import: let it through with
-        // city_id null (rather than holding) so the session/venue update still lands.
-      }
-    }
+  let catalog = await loadCatalog();
+  let plan = planSheetImport(rows, catalog, { createMissing, ...planOpts });
 
-    resolvedRows.push({
-      show_id: showId, date, city_id: cityId,
-      session_1: row.session_1, session_2: row.session_2, session_3: row.session_3, venue: row.venue,
-    });
-    resolvedSources.push({ row, row_ref: rowRef, key: `${showId}|${date}` });
-  }
-
-  const heldCount = heldOutcomes.length;
+  // Dry run: the plan only, no writes of any kind.
+  if (body.dry_run === true) return json({ plan });
 
   const logMisconfig = async (detail: string) => {
     await admin.from("airtable_sync_log").insert({
       org_id: orgId, sync_type: "sheet_import", status: "error",
-      records_processed: 0, imported_count: 0, new_count: 0, updated_count: 0, held_count: heldCount,
+      records_processed: 0, imported_count: 0, new_count: 0, updated_count: 0, held_count: plan.skips.length,
       details: null, error_details: detail, synced_at: deps.now().toISOString(),
     });
   };
+
+  let createdShows = 0, createdCities = 0;
+  if (createMissing) {
+    const newShows = plan.shows.filter((s) => !s.showId);
+    const newCities = plan.cities.filter((c) => !c.cityId);
+    if (newShows.length > 0) {
+      const { error } = await admin.from("shows").insert(newShows.map((s) => ({
+        org_id: orgId, program: s.program, sub_program: s.subProgram || null,
+        status: "active", main_cast_slots: null, understudy_slots: null,
+      })));
+      if (error) { await logMisconfig(error.message); return json({ error: "import failed" }, 500); }
+      createdShows = newShows.length;
+    }
+    if (newCities.length > 0) {
+      const { error } = await admin.from("cities").insert(newCities.map((c) => ({ org_id: orgId, name: c.name })));
+      if (error) { await logMisconfig(error.message); return json({ error: "import failed" }, 500); }
+      createdCities = newCities.length;
+    }
+    if (createdShows + createdCities > 0) {
+      catalog = await loadCatalog();
+      plan = planSheetImport(rows, catalog, { createMissing: false, ...planOpts });
+    }
+  }
+
+  // ── Plan -> RPC rows (kept) and held record-log outcomes (skipped). ──
+  const resolvedRows: ResolvedRow[] = [];
+  const heldOutcomes: RecordOutcome[] = [];
+  // Parallel to resolvedRows, for the record log once the RPC result is known.
+  const resolvedSources: Array<{ row: SheetDateRaw; row_ref: string; key: string }> = [];
+  const rowByIndex = new Map<number, SheetDateRaw>();
+  for (const r of rows) rowByIndex.set(r.rowIndex, r);
+
+  const skipReason = (k: Skip): string => {
+    switch (k.code) {
+      case "missing_date": return "missing date";
+      case "invalid_date": return `invalid date '${k.value}'`;
+      case "past_date": return `past date '${k.value}'`;
+      case "duplicate_row": return `duplicate of row ${k.duplicateOf}`;
+      case "missing_show": return "program '' not linked";
+      case "unknown_show": return `program '${k.value}' not linked`;
+      case "unknown_city": return `city '${k.value}' not linked`;
+    }
+  };
+  for (const k of plan.skips) {
+    heldOutcomes.push({
+      action: "held_unresolved", show_date_id: null, reason: skipReason(k),
+      raw_fields: (rowByIndex.get(k.rowIndex) ?? {}) as unknown as Record<string, unknown>,
+      row_ref: `sheet-row-${k.rowIndex}`,
+    });
+  }
+  for (const pr of plan.rows) {
+    const showId = catalog.showByKey.get(pr.showKey);
+    if (!showId) continue;
+    const venue = pr.venue?.trim() || null;
+    resolvedRows.push({
+      show_id: showId, date: pr.date, city_id: pr.cityKey ? catalog.cityByKey.get(pr.cityKey) ?? null : null,
+      session_1: pr.session_1, session_2: pr.session_2, session_3: pr.session_3, venue,
+    });
+    resolvedSources.push({
+      row: rowByIndex.get(pr.rowIndex) as SheetDateRaw, row_ref: `sheet-row-${pr.rowIndex}`, key: `${showId}|${pr.date}`,
+    });
+  }
+
+  const heldCount = heldOutcomes.length;
 
   let newCount = 0, updatedCount = 0;
   let newIds: string[] = [];
@@ -302,7 +277,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     await admin.from("airtable_sync_record_log").insert(recordRows as TablesInsert<"airtable_sync_record_log">[]);
   }
 
-  return json({ processed, new_dates: newCount, updated: updatedCount, held: heldCount, tiers_opened: tiersOpened });
+  return json({
+    processed, new_dates: newCount, updated: updatedCount, held: heldCount, tiers_opened: tiersOpened,
+    created_shows: createdShows, created_cities: createdCities, skips: plan.skips,
+  });
 }
 
 if (import.meta.main) Deno.serve((req) => handle(req, realDeps()));
