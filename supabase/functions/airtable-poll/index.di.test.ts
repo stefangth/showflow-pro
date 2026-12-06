@@ -2414,7 +2414,11 @@ Deno.test("airtable-poll: OPTIONS returns preflight (204)", async () => {
 // bookings/booking_audit_log both empty -> neither new dates nor updated-with-session
 // dates open a tier, so a one-off "no offers" choice is not undone by the next poll.
 
-function makeNeverAskedDeps(record: { id: string; fields: Record<string, unknown> }, showDates: unknown[]) {
+function makeNeverAskedDeps(
+  record: { id: string; fields: Record<string, unknown> },
+  showDates: unknown[],
+  bookings: { data: unknown; error: unknown } = { data: [], error: null },
+) {
   return makeFakeDeps({
     tables: {
       app_settings: [
@@ -2427,7 +2431,7 @@ function makeNeverAskedDeps(record: { id: string; fields: Record<string, unknown
       cities: { data: [{ id: "city-uuid-berlin", airtable_city_key: "berlin" }], error: null },
       show_dates: { data: showDates, error: null },
       show_date_offer_tiers: { data: [], error: null },
-      bookings: { data: [], error: null },
+      bookings,
       booking_audit_log: { data: [], error: null },
       airtable_sync_log: { data: { id: "log-1" }, error: null },
       airtable_sync_record_log: { data: [], error: null },
@@ -2475,4 +2479,50 @@ Deno.test("airtable-poll: updated date with session for an org that has never as
   assertEquals(body.updated, 1);
   assertEquals(invokeCalls.filter((c) => c.name === "open-offer-tier").length, 0);
   assertEquals(body.tiers_opened, 0);
+});
+
+// ─── First-ask read error: closed on the org's first Airtable import, open after ──
+
+function withNewDateId(deps: ReturnType<typeof makeFakeDeps>["deps"], id: string) {
+  const originalFrom = bindFakeFrom(deps.admin);
+  setFakeFrom(deps.admin, (table: string) => {
+    const chain = originalFrom(table);
+    if (table === "show_dates") {
+      const originalInsert = chain.insert.bind(chain);
+      chain.insert = (payload: unknown) => {
+        const insertChain = (originalInsert as (x: unknown) => ReturnType<typeof originalInsert>)(payload);
+        insertChain.single = () => Promise.resolve({ data: { id }, error: null });
+        return insertChain;
+      };
+    }
+    return chain;
+  });
+}
+
+const READ_ERROR = { data: null, error: { message: "boom" } };
+
+Deno.test("airtable-poll: first-ask read error on the org's first Airtable import → no open-offer-tier (fails closed)", async () => {
+  const { deps, invokeCalls } = makeNeverAskedDeps(
+    makeRecord("recNEW010", { Date: "2026-07-15", SubProgram: "TestShow" }), [], READ_ERROR,
+  );
+  withNewDateId(deps, "new-date-uuid-010");
+  const res = await handle(authReq(), deps);
+  assertEquals(res.status, 200);
+  const body = await res.json();
+  assertEquals(body.new_dates, 1);
+  assertEquals(invokeCalls.filter((c) => c.name === "open-offer-tier").length, 0);
+});
+
+Deno.test("airtable-poll: first-ask read error once the org has Airtable dates → still auto-opens (fails open)", async () => {
+  const { deps, invokeCalls } = makeNeverAskedDeps(
+    makeRecord("recNEW011", { Date: "2026-07-15", SubProgram: "TestShow" }),
+    [{ id: "d-old", airtable_record_id: "recOLD", status: "scheduled" }],
+    READ_ERROR,
+  );
+  withNewDateId(deps, "new-date-uuid-011");
+  const res = await handle(authReq(), deps);
+  assertEquals(res.status, 200);
+  const offerCalls = invokeCalls.filter((c) => c.name === "open-offer-tier");
+  assertEquals(offerCalls.length, 1);
+  assertEquals((offerCalls[0].body as Record<string, unknown>).show_date_id, "new-date-uuid-011");
 });

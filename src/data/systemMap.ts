@@ -252,7 +252,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
       Auth: "requireCronSecret (fan-out) OR requireOrgRole(admin)+org_id (one org) · verify_jwt=false",
       Writes: "shows, show_dates, airtable_sync_log(+record), notifications (airtable_sync_held)",
       Holds: "a record is held (never dropped) on any of three causes: a blank date cell, a sub_program not linked to a show, or a mapped non-empty city not linked to a catalog city",
-      Effects: "invokes open-offer-tier (tier 1, batches of 10) for new dates and updated dates that just gained a session but have no tier-1 row yet, gated on the booking_flow entitlement ∧ booking flow active (not switched off) ∧ auto_open_tier1 ∧ artist_acceptance ∧ the org has already asked someone (any booking or booking audit row; a read error fails open) · Airtable Data+Meta API",
+      Effects: "invokes open-offer-tier (tier 1, batches of 10) for new dates and updated dates that just gained a session but have no tier-1 row yet, gated on the booking_flow entitlement ∧ booking flow active (not switched off) ∧ auto_open_tier1 ∧ artist_acceptance ∧ the org has already asked someone (any booking or booking audit row; a read error fails open once the org has earlier Airtable dates, closed on its first import) · Airtable Data+Meta API",
       DryRun: "a JWT request with dry_run:true (same auth as Sync now; producers need producer_can_trigger_sync) returns the Get running season preview built by the shared classifier (classify.ts) and writes nothing: no show_dates, no re-key, no log rows, no notifications, no invokes",
       Failure: "per-org isolation; idempotent by airtable_record_id",
       Cite: "airtable-poll/index.ts",

@@ -404,6 +404,8 @@ async function syncOrg(deps: Deps, orgId: string, baseId: string, tableName: str
   };
 
   const existingByAirtableId = await fetchExistingByAirtableId(admin, orgId);
+  // Read before this run adds its own inserts: true once an earlier sync imported dates.
+  const hadAirtableDates = existingByAirtableId.size > 0;
 
   // ── Fetch every Airtable page, then classify + write each record ─────────
   // Fetched up front; on an API error the records of the pages already read are still
@@ -554,7 +556,10 @@ async function syncOrg(deps: Deps, orgId: string, baseId: string, tableName: str
   // entitlement round-trip on every poll.
   if (flow.active && flow.auto_open_tier1 && flow.artist_acceptance && await checkFeature(admin, orgId, "booking_flow")
     // Last: an org that has never asked anyone gets no automatic offers, new or updated dates alike.
-    && await hasAskedAnyone(admin, orgId)) {
+    // A read error fails open for an org that already synced Airtable dates (a flaky read must not
+    // stop a running org's auto-open) but closed on its first import, where offers sent by mistake
+    // are exactly what this gate prevents and cannot be taken back.
+    && await hasAskedAnyone(admin, orgId, { onError: hadAirtableDates ? "open" : "closed" })) {
     let candidates = [...newDateIds];
     // Also cover UPDATED dates that just gained a session but have no tier-1 row yet.
     // Over-inclusion is safe: open-offer-tier no-ops benignly for not-ready dates, so no
