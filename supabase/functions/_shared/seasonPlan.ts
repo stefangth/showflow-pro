@@ -51,7 +51,7 @@ function dateSkip(row: SheetDateRaw, date: string, opts: PlanOpts): Skip | null 
 export function planSheetImport(rows: SheetDateRaw[], catalog: SheetCatalog, opts: PlanOpts): SheetImportPlan {
   const shows = new Map<string, PlannedShow>();
   const cities = new Map<string, PlannedCity>();
-  const venues: string[] = [];
+  const venues = new Set<string>();
   const seen = new Map<string, number>();
   const planned: PlannedRow[] = [];
   const skips: Skip[] = [];
@@ -91,7 +91,7 @@ export function planSheetImport(rows: SheetDateRaw[], catalog: SheetCatalog, opt
     shows.set(showKey, show);
     if (cityKey && !cities.has(cityKey)) cities.set(cityKey, { key: cityKey, name: city, cityId });
     const venue = row.venue?.trim() || null;
-    if (venue && !venues.includes(venue)) venues.push(venue);
+    if (venue) venues.add(venue);
     planned.push({
       rowIndex: row.rowIndex, showKey, cityKey, date,
       session_1: row.session_1, session_2: row.session_2, session_3: row.session_3, venue: row.venue, existing,
@@ -100,7 +100,7 @@ export function planSheetImport(rows: SheetDateRaw[], catalog: SheetCatalog, opt
 
   const updatedDates = planned.filter((r) => r.existing).length;
   return {
-    rowsRead: rows.length, shows: [...shows.values()], cities: [...cities.values()], venues,
+    rowsRead: rows.length, shows: [...shows.values()], cities: [...cities.values()], venues: [...venues],
     rows: planned, skips, newDates: planned.length - updatedDates, updatedDates,
   };
 }

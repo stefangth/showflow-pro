@@ -62,6 +62,9 @@ async function openOfferTierBatch(deps: Deps, ids: string[]): Promise<number> {
  * Auth: JWT-only (producer or admin of `org_id`; super-admins pass via requireOrgRole).
  * No X-Cron-Secret path this phase — this is a user-triggered import, never a cron.
  */
+/** A season is a few hundred dates; this cap keeps a bad paste from tying up the function. */
+const MAX_ROWS = 5000;
+
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (req.method === "OPTIONS") return preflight();
   const admin = deps.admin;
@@ -75,6 +78,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const rows = body?.rows ?? [];
   if (!orgId) return json({ error: "org_id required" }, 400);
   if (!Array.isArray(rows)) return json({ error: "rows must be an array" }, 400);
+  if (rows.length > MAX_ROWS) return json({ error: "too_many_rows", max: MAX_ROWS }, 400);
 
   const auth = await requireOrgRole(deps, req, orgId, ["producer", "admin"]);
   if (!auth.ok) return auth.response;
@@ -115,6 +119,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   let plan = planSheetImport(rows, catalog, { createMissing, ...planOpts });
 
   // Dry run: the plan only, no writes of any kind.
+  // The dry run echoes the caller's own rows back, so it must stay behind the auth and
+  // booking_flow gates above. It writes nothing.
   if (body.dry_run === true) return json({ plan });
 
   // create_missing writes to the catalog, so a producer also needs the matching rights

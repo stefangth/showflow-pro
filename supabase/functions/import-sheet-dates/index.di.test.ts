@@ -55,6 +55,15 @@ Deno.test("import-sheet-dates DI: rows not an array -> 400", async () => {
   assertEquals(body.error, "rows must be an array");
 });
 
+Deno.test("import-sheet-dates DI: more than 5000 rows -> 400 before auth or reads", async () => {
+  const { deps, calls } = makeFakeDeps();
+  const rows = Array.from({ length: 5001 }, (_, i) => ({ rowIndex: i + 2, date: "2027-01-01" }));
+  const res = await handle(sheetReq({ org_id: ORG, rows }), deps);
+  assertEquals(res.status, 400);
+  assertEquals((await res.json()).error, "too_many_rows");
+  assertEquals(calls.length, 0);
+});
+
 Deno.test("import-sheet-dates DI: wrong role (artist) -> 403", async () => {
   const { deps } = makeFakeDeps({
     authUser: { id: "u1" },
