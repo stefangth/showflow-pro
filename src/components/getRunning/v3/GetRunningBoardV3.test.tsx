@@ -42,6 +42,11 @@ vi.mock("@/hooks/useQuickStart", () => ({
 vi.mock("@/components/getRunning/quickStart/QuickStartCard", () => ({
   QuickStartCard: () => <div data-testid="quick-start-card" />,
 }));
+// The season import card has its own suite (seasonImport/SeasonImportCard.test.tsx). Here
+// only its placement matters, so it is a stub that decides nothing.
+vi.mock("@/components/getRunning/seasonImport/SeasonImportCard", () => ({
+  SeasonImportCard: () => <div data-testid="season-import-card" />,
+}));
 
 import { toast } from "sonner";
 import { useGetRunningV3 } from "@/hooks/useGetRunningV3";
@@ -577,6 +582,15 @@ describe("the quick start card", () => {
     mockModel(composeGetRunningV3({ ...base, datesSource: null, booking: booking({ slots: false }) }));
     renderBoard();
     expect(screen.getByText(/your first ask is shut/i)).toBeInTheDocument();
+  });
+
+  it("comes after the season import card", () => {
+    quickStartVisible(true);
+    mockModel(composeGetRunningV3({ ...base, feeDone: false }));
+    renderBoard();
+    const season = screen.getByTestId("season-import-card");
+    const card = screen.getByTestId("quick-start-card");
+    expect(season.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("is not rendered inside the Settings mirror", () => {

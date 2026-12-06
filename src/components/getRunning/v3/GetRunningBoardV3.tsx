@@ -9,6 +9,7 @@ import { useGetRunningV3 } from "@/hooks/useGetRunningV3";
 import { useQuickStart } from "@/hooks/useQuickStart";
 import { QuickStartCard } from "@/components/getRunning/quickStart/QuickStartCard";
 import { SampleEntryCard } from "@/components/getRunning/sample/SampleEntryCard";
+import { SeasonImportCard } from "@/components/getRunning/seasonImport/SeasonImportCard";
 import { HeroCard } from "@/components/getRunning/v3/board/HeroCard";
 import { StillShutCard } from "@/components/getRunning/v3/board/StillShutCard";
 import { PhaseIconRail } from "@/components/getRunning/v3/board/PhaseIconRail";
@@ -435,6 +436,9 @@ export function GetRunningBoardV3({ context }: { context: "page" | "settings" })
       data-testid="get-running-board-v3"
       className={context === "page" ? "flex flex-col gap-5 p-6" : "flex flex-col gap-5"}
     >
+      {/* Import first: an org with no dates yet is offered its season before anything else.
+          The card decides its own visibility; a complete board already has dates. */}
+      {context === "page" && <SeasonImportCard />}
       {showQuickStart && <QuickStartCard />}
       <SampleEntryCard />
 
