@@ -113,6 +113,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
   // ── Catalog lookup maps: plain (program, sub_program) / city name, lowercased. Re-read
   //    after creating missing shows/cities so the final plan resolves their new ids. ──
+  // Catalog reads cap at 10000 rows each (far above the 50 shows / multi-venue scale
+  // target). Past the cap, unseen records would plan as new, so raise it with the scale.
   const loadCatalog = async (): Promise<SheetCatalog> => {
     const { data: showsRaw } = await admin.from("shows").select("id, program, sub_program").eq("org_id", orgId).limit(10000);
     const showByKey = new Map<string, string>();
