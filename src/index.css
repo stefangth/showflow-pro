@@ -365,3 +365,74 @@
     background-color: var(--accent-tint);
   }
 }
+
+/* ── Demo spotlight ──
+   In a demo org the run of show points the shared app window at what a scene is
+   about, and at what a cue just changed. `DemoSpotlight`
+   (src/components/demo/DemoSpotlight.tsx) puts `data-demo-spot` on the element
+   (an attribute, so a React className change cannot wipe it) and, for a cue,
+   `data-demo-label`. Nothing here applies outside a demo org: no one else sets
+   the attribute.
+
+   Decoration only: an inset ring, the arrival wash for a cue, and a label pill
+   drawn as a pseudo element with empty alt text (the toast already announces
+   the cue). It never takes pointer events. Reduced motion drops the pulse and
+   keeps the wash as a colour change. */
+@layer utilities {
+  [data-demo-spot] {
+    outline: 2px solid hsl(var(--primary));
+    outline-offset: -2px;
+  }
+
+  [data-demo-spot="cue"] {
+    animation: arrive-wash 3000ms var(--ease-in-out);
+  }
+
+  [data-demo-label] {
+    position: relative;
+  }
+
+  [data-demo-label]::before {
+    /* Plain first for browsers without alt text in `content`; they read it aloud. */
+    content: attr(data-demo-label);
+    content: attr(data-demo-label) / "";
+    position: absolute;
+    top: theme("spacing.2");
+    right: theme("spacing.2");
+    z-index: 1;
+    padding: theme("spacing.[0.5]") theme("spacing.2");
+    border-radius: theme("borderRadius.chip");
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    font-size: theme("fontSize.eyebrow");
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  /* A small control (the bell, the outbox button) is too small to hold the pill: hang it below. */
+  [data-demo-anchor="nav.bell"][data-demo-label]::before,
+  [data-demo-anchor="demo.outbox"][data-demo-label]::before {
+    top: calc(100% + theme("spacing.1"));
+    right: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-demo-spot="scene"] {
+      animation: demo-spot-pulse 600ms var(--ease-out);
+    }
+
+    [data-demo-spot="cue"] {
+      animation:
+        demo-spot-pulse 600ms var(--ease-out),
+        arrive-wash 3000ms var(--ease-in-out);
+    }
+  }
+}
+
+@keyframes demo-spot-pulse {
+  from {
+    outline-width: 4px;
+  }
+}

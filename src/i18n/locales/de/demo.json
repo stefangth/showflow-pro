@@ -43,5 +43,10 @@
     "dockBack": "Zurück andocken",
     "blocked": "Dein Browser hat das Fenster blockiert. Erlaube Pop-ups für diese Seite und versuch es noch einmal.",
     "notDemo": "Dieses Fenster funktioniert nur in einem Demo-Workspace."
+  },
+  "highlight": {
+    "changedBy": "Geändert durch: {{cue}}",
+    "onScreen": "Auf dem Bildschirm",
+    "clear": "Ausblenden"
   }
 }

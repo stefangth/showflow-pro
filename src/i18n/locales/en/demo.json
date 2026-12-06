@@ -43,5 +43,10 @@
     "dockBack": "Dock back",
     "blocked": "Your browser blocked the window. Allow pop-ups for this site and try again.",
     "notDemo": "This window only works inside a demo workspace."
+  },
+  "highlight": {
+    "changedBy": "Changed by: {{cue}}",
+    "onScreen": "On screen",
+    "clear": "Clear"
   }
 }

@@ -1,9 +1,26 @@
+import type { DemoMsg } from "./channel";
+
 /** Window events the run-of-show rail fires so a cue's effect shows up where the
  *  prospect is looking. Each listener re-checks that the active org is a demo org,
  *  so a stray dispatch can never pop chrome open on a real customer org. */
 
 /** `drop_notifications` landed rows: open the notification bell. */
 export const DEMO_OPEN_NOTIFICATIONS_EVENT = "demo:open-notifications";
+
+/** Ring a spot in the shared app window (`detail`: spot, ids, label, kind). */
+export const DEMO_HIGHLIGHT_EVENT = "demo:highlight";
+
+/** Remove the current highlight. */
+export const DEMO_CLEAR_HIGHLIGHT_EVENT = "demo:clear-highlight";
+
+/** How long a cue's highlight stays on the page (the rail's "on screen" note matches it). */
+export const DEMO_SPOT_CUE_MS = 10_000;
+/** How long a scene's spot stays, unless the presenter clicks first. */
+export const DEMO_SPOT_SCENE_MS = 10_000;
+/** How long to wait for the spot to render before giving up. */
+export const DEMO_SPOT_WAIT_MS = 3_000;
+
+export type DemoHighlightDetail = Omit<Extract<DemoMsg, { type: "highlight" }>, "type">;
 
 /** "Open the email" on the issue toast: open the captured send for the issued
  *  order (`detail.orderNo`), or the newest send when none names it. */

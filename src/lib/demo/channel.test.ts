@@ -15,6 +15,9 @@ describe("isDemoMsg", () => {
       { type: "popoutClosed" },
       { type: "ping" },
       { type: "lang", lang: "de" },
+      { type: "highlight", spot: "today.feed", ids: ["a"], label: "x", kind: "cue" },
+      { type: "highlight", spot: "nav.bell", ids: [], label: null, kind: "scene" },
+      { type: "clearHighlight" },
     ];
     for (const m of msgs) expect(isDemoMsg(m)).toBe(true);
   });
@@ -27,6 +30,15 @@ describe("isDemoMsg", () => {
     expect(isDemoMsg({ type: "lang", lang: "fr" })).toBe(false);
     expect(isDemoMsg(null)).toBe(false);
     expect(isDemoMsg("navigate")).toBe(false);
+  });
+
+  it("rejects a bad highlight", () => {
+    const ok = { type: "highlight", spot: "today.feed", ids: ["a"], label: "x", kind: "cue" };
+    expect(isDemoMsg({ ...ok, spot: "body" })).toBe(false);
+    expect(isDemoMsg({ ...ok, ids: ["a", 2] })).toBe(false);
+    expect(isDemoMsg({ ...ok, ids: "a" })).toBe(false);
+    expect(isDemoMsg({ ...ok, kind: "other" })).toBe(false);
+    expect(isDemoMsg({ ...ok, label: 3 })).toBe(false);
   });
 });
 

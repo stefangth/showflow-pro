@@ -6,6 +6,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { berlinTime, lifecycleChips, type BookingFlow, type FlowTimes } from "@/lib/bookingFlow";
+import { anchorProps } from "@/lib/demo/anchors";
 
 interface Props {
   flow: BookingFlow;
@@ -186,7 +187,7 @@ export function FlowTimeline({
               onChange={(e) => onTimesChange({ offerDigestHour: Number(e.target.value) })}
             />
           </label>
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          <label {...anchorProps("settings.responseWindow")} className="flex items-center gap-2 text-xs text-muted-foreground">
             {t("flowTimeline.steps.notifyArtists.responseWindowLabel")}
             <Input
               type="number"

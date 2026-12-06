@@ -8,7 +8,14 @@ import { ROUTES, type AppRole } from "@/config/app.config";
 import { isDemoOrg } from "@/features/demo/demoAccess";
 import { DEMO_RESET_REFETCH_MS, useDemoState, useResetDemo, useUpdateDemoState } from "@/hooks/useDemo";
 import { DEMO_POPOUT_WINDOW_NAME, openDemoChannel, type DemoChannel, type DemoMsg } from "@/lib/demo/channel";
-import { DEMO_OPEN_NOTIFICATIONS_EVENT, DEMO_SHOW_SEND_EVENT, type DemoShowSendDetail } from "@/lib/demo/events";
+import {
+  DEMO_CLEAR_HIGHLIGHT_EVENT,
+  DEMO_HIGHLIGHT_EVENT,
+  DEMO_OPEN_NOTIFICATIONS_EVENT,
+  DEMO_SHOW_SEND_EVENT,
+  type DemoHighlightDetail,
+  type DemoShowSendDetail,
+} from "@/lib/demo/events";
 import { SEASON_HANDOVER, type Scene } from "@/lib/demo/scenes";
 
 /** Persist the "demo bar hidden" flag so hide/show survives a page reload —
@@ -140,6 +147,14 @@ export function DemoProvider({ children, navigate }: { children: ReactNode; navi
             new CustomEvent<DemoShowSendDetail>(DEMO_SHOW_SEND_EVENT, { detail: { orderNo: msg.orderNo } }),
           );
           return;
+        case "highlight": {
+          const { type: _type, ...detail } = msg;
+          window.dispatchEvent(new CustomEvent<DemoHighlightDetail>(DEMO_HIGHLIGHT_EVENT, { detail }));
+          return;
+        }
+        case "clearHighlight":
+          window.dispatchEvent(new CustomEvent(DEMO_CLEAR_HIGHLIGHT_EVENT));
+          return;
         case "refresh":
           // Same backstop as a local reset: refetch now and once the realtime burst is over.
           void qc.invalidateQueries();
@@ -246,6 +261,7 @@ export function DemoProvider({ children, navigate }: { children: ReactNode; navi
     // the query is in flight, so a reset fired mid-load would reseed a "small" org
     // at "full". Once loaded, `volume` reflects the stored value.
     if (!currentOrg || demoStateLoading) return;
+    relay({ type: "clearHighlight" });
     // The Reset button restarts the walkthrough for a fresh prospect, so it also
     // clears the rep's scene position, sim clock, and prospect label (resetState:
     // true) — unlike the rail's volume toggle, which reseeds data but keeps place.
@@ -276,6 +292,12 @@ export function DemoProvider({ children, navigate }: { children: ReactNode; navi
       // the scene is picked in the pop-out.
       relay({ type: "viewAs", role: scene.persona === "admin" ? null : scene.persona });
       relay({ type: "navigate", route: scene.route });
+      // Point at what the scene is about (the spotlight waits for the page to render).
+      relay(
+        scene.spot
+          ? { type: "highlight", spot: scene.spot, ids: [], label: null, kind: "scene" }
+          : { type: "clearHighlight" },
+      );
     },
     [currentOrg, updateDemoState, relay],
   );

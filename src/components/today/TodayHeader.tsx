@@ -3,6 +3,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { Term } from "@/components/help/Term";
 import { dfLocale } from "@/lib/dates";
 import { Eyebrow } from "@/components/ui/eyebrow";
+import { anchorProps } from "@/lib/demo/anchors";
 
 interface TodayHeaderProps {
   openCount: number;
@@ -52,7 +53,7 @@ export function TodayHeader({
   const bookedText = t(bookedKey, { count: bookedOvernight });
 
   return (
-    <div>
+    <div {...anchorProps("today.header")}>
       <Eyebrow tone="accent">
         {format(today, "EEEE d MMMM", { locale: dfLocale() })}
       </Eyebrow>

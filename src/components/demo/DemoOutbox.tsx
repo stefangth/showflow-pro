@@ -15,6 +15,7 @@ import { useCapturedSends } from "@/hooks/useDemo";
 import type { CapturedSend } from "@/data/demo";
 import { DEMO_SHOW_SEND_EVENT, pickSendToShow, type DemoShowSendDetail } from "@/lib/demo/events";
 import { formatBerlinTime } from "@/lib/dates";
+import { anchorProps } from "@/lib/demo/anchors";
 
 const SEEN_KEY_PREFIX = "showflow.demo.outboxSeen.";
 
@@ -113,7 +114,7 @@ export function DemoOutbox() {
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogTrigger asChild>
-          <Button size="sm" variant="outline" className="gap-1.5">
+          <Button size="sm" variant="outline" className="gap-1.5" {...anchorProps("demo.outbox")}>
             <Mail className="h-3.5 w-3.5" /> {t("outbox.open")}
             {newCount > 0 && (
               <>
