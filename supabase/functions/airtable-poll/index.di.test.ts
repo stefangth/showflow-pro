@@ -98,6 +98,8 @@ function makeHappyDeps(opts: {
         ...ENABLED_SETTINGS,
       ],
       organizations: { data: [{ id: ORG }], error: null },
+      // The org has asked someone before, so auto-open is not held (see hasAskedAnyone).
+      bookings: { data: [{ id: "b-1" }], error: null },
       // shows: loaded once per org via .select('id, airtable_program_key').eq('org_id', ORG).limit(10000)
       shows: {
         data: [{ id: "show-uuid-1", airtable_program_key: "TestShow" }],
@@ -2273,6 +2275,7 @@ Deno.test("airtable-poll: keeps auto-opening tier 1 when the entitlement RPC err
         ...ENABLED_SETTINGS,
       ],
       organizations: { data: [{ id: ORG }], error: null },
+      bookings: { data: [{ id: "b-1" }], error: null }, // the org has asked before
       shows: { data: [{ id: "show-uuid-1", airtable_program_key: "TestShow" }], error: null },
       cities: { data: [{ id: "city-uuid-berlin", airtable_city_key: "berlin" }], error: null },
       show_dates: { data: [], error: null },
@@ -2326,6 +2329,7 @@ Deno.test("airtable-poll: updated date with session and no tier-1 row is auto-op
         ...ENABLED_SETTINGS,
       ],
       organizations: { data: [{ id: ORG }], error: null },
+      bookings: { data: [{ id: "b-1" }], error: null }, // the org has asked before
       shows: { data: [{ id: "show-uuid-1", airtable_program_key: "TestShow" }], error: null },
       cities: { data: [{ id: "city-uuid-berlin", airtable_city_key: "berlin" }], error: null },
       // The record maps to an existing show_date → the update path (not insert).
@@ -2404,4 +2408,71 @@ Deno.test("airtable-poll: OPTIONS returns preflight (204)", async () => {
   const { deps } = makeFakeDeps();
   const res = await handle(makeRequest({ method: "OPTIONS" }), deps);
   assertEquals(res.status === 200 || res.status === 204, true);
+});
+
+// ─── First-ask hold: auto-open waits until the org has asked someone ──────────
+// bookings/booking_audit_log both empty -> neither new dates nor updated-with-session
+// dates open a tier, so a one-off "no offers" choice is not undone by the next poll.
+
+function makeNeverAskedDeps(record: { id: string; fields: Record<string, unknown> }, showDates: unknown[]) {
+  return makeFakeDeps({
+    tables: {
+      app_settings: [
+        { when: { key: "cron_secret" }, data: { value: "secret123" } },
+        { when: { key: "booking_flow" }, data: [] },
+        ...ENABLED_SETTINGS,
+      ],
+      organizations: { data: [{ id: ORG }], error: null },
+      shows: { data: [{ id: "show-uuid-1", airtable_program_key: "TestShow" }], error: null },
+      cities: { data: [{ id: "city-uuid-berlin", airtable_city_key: "berlin" }], error: null },
+      show_dates: { data: showDates, error: null },
+      show_date_offer_tiers: { data: [], error: null },
+      bookings: { data: [], error: null },
+      booking_audit_log: { data: [], error: null },
+      airtable_sync_log: { data: { id: "log-1" }, error: null },
+      airtable_sync_record_log: { data: [], error: null },
+      org_memberships: { data: [], error: null },
+      notifications: { data: null, error: null },
+    },
+    rpcs: { get_org_airtable_key: { data: "key", error: null }, get_cron_secret: { data: "secret123", error: null } },
+    fetchImpl: () => Promise.resolve(makeAirtableResponse([record])) as Promise<Response>,
+  });
+}
+
+Deno.test("airtable-poll: new date for an org that has never asked → no open-offer-tier", async () => {
+  const { deps, invokeCalls } = makeNeverAskedDeps(
+    makeRecord("recNEW009", { Date: "2026-07-15", SubProgram: "TestShow" }), [],
+  );
+  const originalFrom = bindFakeFrom(deps.admin);
+  setFakeFrom(deps.admin, (table: string) => {
+    const chain = originalFrom(table);
+    if (table === "show_dates") {
+      const originalInsert = chain.insert.bind(chain);
+      chain.insert = (payload: unknown) => {
+        const insertChain = (originalInsert as (x: unknown) => ReturnType<typeof originalInsert>)(payload);
+        insertChain.single = () => Promise.resolve({ data: { id: "new-date-uuid-009" }, error: null });
+        return insertChain;
+      };
+    }
+    return chain;
+  });
+  const res = await handle(authReq(), deps);
+  assertEquals(res.status, 200);
+  const body = await res.json();
+  assertEquals(body.new_dates, 1);
+  assertEquals(invokeCalls.filter((c) => c.name === "open-offer-tier").length, 0);
+  assertEquals(body.tiers_opened, 0);
+});
+
+Deno.test("airtable-poll: updated date with session for an org that has never asked → no open-offer-tier", async () => {
+  const { deps, invokeCalls } = makeNeverAskedDeps(
+    makeRecord("recUPD", { Date: "2026-07-20", SubProgram: "TestShow", "Session 1": "T20:00:00" }),
+    [{ id: "d-upd", airtable_record_id: "recUPD" }],
+  );
+  const res = await handle(authReq(), deps);
+  assertEquals(res.status, 200);
+  const body = await res.json();
+  assertEquals(body.updated, 1);
+  assertEquals(invokeCalls.filter((c) => c.name === "open-offer-tier").length, 0);
+  assertEquals(body.tiers_opened, 0);
 });

@@ -1,4 +1,5 @@
 import { preflight, json } from "../_shared/http.ts";
+import { hasAskedAnyone } from "../_shared/firstAsk.ts";
 import { requireOrgRole } from "../_shared/auth.ts";
 import { requireFeature } from "../_shared/entitlements.ts";
 import { resolveBookingFlow } from "../_shared/bookingFlow.ts";
@@ -265,7 +266,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   let tiersOpened = 0;
   if (newIds.length > 0) {
     const flow = await resolveBookingFlow(admin, orgId);
-    if (flow.active && flow.auto_open_tier1 && flow.artist_acceptance) {
+    // Last conjunct: hold the automatic first round until the org has asked someone on purpose.
+    if (flow.active && flow.auto_open_tier1 && flow.artist_acceptance && await hasAskedAnyone(admin, orgId)) {
       tiersOpened = await openOfferTierBatch(deps, newIds);
     }
   }

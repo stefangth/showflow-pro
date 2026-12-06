@@ -5,6 +5,7 @@ import type { Json, TablesInsert, TablesUpdate } from "../_shared/database.types
 import { realDeps, emailWasSent, type Deps } from "../_shared/deps.ts";
 import { getActiveOrgs, resolveOrgSetting } from "../_shared/settings.ts";
 import { checkFeature } from "../_shared/entitlements.ts";
+import { hasAskedAnyone } from "../_shared/firstAsk.ts";
 import { resolveBookingFlow } from "../_shared/bookingFlow.ts";
 import { buildProgramKey, buildCityKey } from "../_shared/airtableKey.ts";
 import { coerceCustomValue, type CustomFieldType } from "../_shared/customFields.ts";
@@ -581,7 +582,9 @@ async function syncOrg(deps: Deps, orgId: string, baseId: string, tableName: str
   // Flow flags first: they are already resolved in memory, so an org that turned
   // auto-open off or runs direct-booking short-circuits before paying for the
   // entitlement round-trip on every poll.
-  if (flow.active && flow.auto_open_tier1 && flow.artist_acceptance && await checkFeature(admin, orgId, "booking_flow")) {
+  if (flow.active && flow.auto_open_tier1 && flow.artist_acceptance && await checkFeature(admin, orgId, "booking_flow")
+    // Last: an org that has never asked anyone gets no automatic offers, new or updated dates alike.
+    && await hasAskedAnyone(admin, orgId)) {
     let candidates = [...newDateIds];
     // Also cover UPDATED dates that just gained a session but have no tier-1 row yet.
     // Over-inclusion is safe: open-offer-tier no-ops benignly for not-ready dates, so no
