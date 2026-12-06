@@ -65,6 +65,18 @@ async function openOfferTierBatch(deps: Deps, ids: string[]): Promise<number> {
 /** A season is a few hundred dates; this cap keeps a bad paste from tying up the function. */
 const MAX_ROWS = 5000;
 
+/** Every row is an object with a unique integer rowIndex (the planner keys on it). */
+function rowsWellFormed(rows: unknown[]): rows is SheetDateRaw[] {
+  const seen = new Set<number>();
+  for (const r of rows) {
+    if (r === null || typeof r !== "object" || Array.isArray(r)) return false;
+    const idx = (r as { rowIndex?: unknown }).rowIndex;
+    if (typeof idx !== "number" || !Number.isInteger(idx) || seen.has(idx)) return false;
+    seen.add(idx);
+  }
+  return true;
+}
+
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (req.method === "OPTIONS") return preflight();
   const admin = deps.admin;
@@ -79,6 +91,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (!orgId) return json({ error: "org_id required" }, 400);
   if (!Array.isArray(rows)) return json({ error: "rows must be an array" }, 400);
   if (rows.length > MAX_ROWS) return json({ error: "too_many_rows", max: MAX_ROWS }, 400);
+  if (!rowsWellFormed(rows)) return json({ error: "invalid_rows" }, 400);
 
   const auth = await requireOrgRole(deps, req, orgId, ["producer", "admin"]);
   if (!auth.ok) return auth.response;
@@ -189,7 +202,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       case "invalid_date": return `invalid date '${k.value}'`;
       case "past_date": return `past date '${k.value}'`;
       case "duplicate_row": return `duplicate of row ${k.duplicateOf}`;
-      case "missing_show": return "program '' not linked";
+      case "missing_show": return "missing program";
       case "unknown_show": return `program '${k.value}' not linked`;
       case "unknown_city": return `city '${k.value}' not linked`;
     }
@@ -270,7 +283,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (newIds.length > 0) {
     const flow = await resolveBookingFlow(admin, orgId);
     // Last conjunct: hold the automatic first round until the org has asked someone on purpose.
-    if (flow.active && flow.auto_open_tier1 && flow.artist_acceptance && await hasAskedAnyone(admin, orgId)) {
+    if (flow.active && flow.auto_open_tier1 && flow.artist_acceptance && await hasAskedAnyone(admin, orgId, { onError: "closed" })) {
       tiersOpened = await openOfferTierBatch(deps, newIds);
     }
   }

@@ -64,6 +64,21 @@ Deno.test("import-sheet-dates DI: more than 5000 rows -> 400 before auth or read
   assertEquals(calls.length, 0);
 });
 
+for (const [label, rows] of [
+  ["a null row", [null]],
+  ["a non-object row", ["2027-01-01"]],
+  ["a non-integer rowIndex", [{ rowIndex: "2", date: "2027-01-01" }]],
+  ["a duplicate rowIndex", [{ rowIndex: 2, date: "2027-01-01" }, { rowIndex: 2, date: "2027-01-02" }]],
+] as const) {
+  Deno.test(`import-sheet-dates DI: ${label} -> 400 invalid_rows before auth or reads`, async () => {
+    const { deps, calls } = makeFakeDeps();
+    const res = await handle(sheetReq({ org_id: ORG, rows }), deps);
+    assertEquals(res.status, 400);
+    assertEquals((await res.json()).error, "invalid_rows");
+    assertEquals(calls.length, 0);
+  });
+}
+
 Deno.test("import-sheet-dates DI: wrong role (artist) -> 403", async () => {
   const { deps } = makeFakeDeps({
     authUser: { id: "u1" },
@@ -363,6 +378,30 @@ Deno.test("import-sheet-dates DI: does not open offers for an org that has never
       ...CATALOG,
       show_dates: { data: [{ id: "sd-1", show_id: "showC1", date: "2026-09-01" }], error: null },
       bookings: { data: [], error: null },
+      booking_audit_log: { data: [], error: null },
+    },
+    rpcs: { import_sheet_dates: { data: { new_count: 1, updated_count: 0, new_ids: ["sd-1"] }, error: null } },
+  });
+  const res = await handle(sheetReq({ org_id: ORG, rows }), deps);
+  assertEquals(res.status, 200);
+  const body = await res.json();
+  assertEquals(body.new_dates, 1);
+  assertEquals(body.tiers_opened, 0);
+  assertEquals(invokeCalls.filter((c) => c.name === "open-offer-tier").length, 0);
+});
+
+Deno.test("import-sheet-dates DI: does not open offers when the first-ask read fails (fails closed)", async () => {
+  const rows = [{
+    program: "Cats", subProgram: "Evening", date: "2026-09-01", city: "Berlin",
+    session_1: "19:30", session_2: null, session_3: null, venue: null, rowIndex: 1,
+  }];
+  const { deps, invokeCalls } = makeFakeDeps({
+    authUser: { id: "u1" },
+    tables: {
+      org_memberships: { data: { role: "admin" }, error: null },
+      ...CATALOG,
+      show_dates: { data: [{ id: "sd-1", show_id: "showC1", date: "2026-09-01" }], error: null },
+      bookings: { data: null, error: { message: "boom" } },
       booking_audit_log: { data: [], error: null },
     },
     rpcs: { import_sheet_dates: { data: { new_count: 1, updated_count: 0, new_ids: ["sd-1"] }, error: null } },
