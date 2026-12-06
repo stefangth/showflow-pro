@@ -274,6 +274,14 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     },
   },
   {
+    id: 'A3.23', role: 'admin', stage: 3, status: 'new', surface: 'Get running board · Bring your season in card', updated: '2026-12-06',
+    q: { en: 'How do I bring my season in from a sheet or Airtable?', de: 'Wie hole ich meine Saison aus einer Tabelle oder aus Airtable rein?' },
+    a: {
+      en: 'In a workspace with no {{showDates}} yet, the first card on Get running is "Bring your season in". Choose "Use a sheet" and paste the link to a Google Sheet published to the web as CSV, or choose "Connect Airtable" and connect your base. Check that the columns are matched, then you see a preview of the {{shows}}, {{showDates}}, cities and venues we will create, and every row we will skip with the reason. Nothing is saved until you choose "Create my season". You can also add the link to a list of {{artists}}, and they come in with the season. Nobody is contacted: {{artists}} only hear from you when you ask them to play a {{showDate}}. No sheet? Choose "Set it up by hand" and the card closes.',
+      de: 'In einem Workspace ohne {{showDates}} ist bei Loslegen die Karte „Hol deine Saison rein“ die erste. Wähle „Tabelle nutzen“ und füge den Link zu einem im Web als CSV veröffentlichten Google Sheet ein, oder wähle „Airtable verbinden“ und verbinde deine Base. Prüf, ob die Spalten richtig zugeordnet sind. Dann siehst du eine Vorschau der {{shows}}, {{showDates}}, Städte und Spielstätten, die wir anlegen, und jede Zeile, die wir überspringen, mit dem Grund. Nichts wird gespeichert, bevor du „Saison anlegen“ wählst. Du kannst auch den Link zu einer Liste deiner {{artists}} hinzufügen, dann kommen sie mit der Saison rein. Niemand wird kontaktiert: {{artists}} hören erst von dir, wenn du sie selbst anfragst. Keine Tabelle? Wähle „Richte es von Hand ein“, dann schließt sich die Karte.',
+    },
+  },
+  {
     id: 'A4.1', role: 'admin', stage: 4, status: 'new', surface: 'Notifications', updated: '2026-08-14',
     q: { en: 'Why does clicking a notification do nothing?', de: 'Warum passiert nichts, wenn ich auf eine Benachrichtigung klicke?' },
     a: {

@@ -34,6 +34,20 @@ export interface SheetDateRaw {
   rowIndex: number;
 }
 
+/**
+ * Reads a sheet date cell as `YYYY-MM-DD`. Accepts ISO, and day-first German
+ * shapes (`D.M.YYYY`, `DD.MM.YYYY`, `D/M/YYYY`, `DD/MM/YYYY`). Anything else is
+ * returned trimmed and unchanged, so the server can reject it as `invalid_date`.
+ * No calendar validation here: the server owns that check.
+ */
+export function normalizeSheetDate(raw: string): string {
+  const s = raw.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const m = /^(\d{1,2})[./](\d{1,2})[./](\d{4})$/.exec(s);
+  if (!m) return s;
+  return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+}
+
 /** Returns `s` unchanged if it looks like an HH:MM (or H:MM) time, else `null`. */
 export function normalizeTime(s: string): string | null {
   return /^\d{1,2}:\d{2}$/.test(s) ? s : null;
@@ -61,7 +75,7 @@ export function mapSheetRows(parsed: ParsedSheet, map: SheetColumnMap): SheetDat
   parsed.rows.forEach((row, i) => {
     const program = cell(row, map.program);
     const subProgram = cell(row, map.subProgram);
-    const date = cell(row, map.date);
+    const date = normalizeSheetDate(cell(row, map.date));
     const city = cell(row, map.city);
     const session1Raw = cell(row, map.session1);
     const session2Raw = cell(row, map.session2);

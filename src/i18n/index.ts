@@ -62,6 +62,8 @@ import enGetRunningV3 from './locales/en/getRunningV3.json';
 import deGetRunningV3 from './locales/de/getRunningV3.json';
 import enQuickStart from './locales/en/quickStart.json';
 import deQuickStart from './locales/de/quickStart.json';
+import enSeasonImport from './locales/en/seasonImport.json';
+import deSeasonImport from './locales/de/seasonImport.json';
 import enToday from './locales/en/today.json';
 import deToday from './locales/de/today.json';
 import enDemo from './locales/en/demo.json';
@@ -80,7 +82,7 @@ export const resources = {
     auth: enAuth, admin: enAdmin, artists: enArtists, productions: enProductions,
     hireOrdersPages: enHireOrdersPages, showsDetail: enShowsDetail, chats: enChats, profile: enProfile,
     onboarding: enOnboarding, flowCopy: enFlowCopy, bookingCopy: enBookingCopy,
-    getRunning: enGetRunning, getRunningV3: enGetRunningV3, quickStart: enQuickStart, today: enToday, demo: enDemo, sample: enSample,
+    getRunning: enGetRunning, getRunningV3: enGetRunningV3, quickStart: enQuickStart, seasonImport: enSeasonImport, today: enToday, demo: enDemo, sample: enSample,
   },
   de: {
     common: deCommon, help: deHelp, dashboard: deDashboard, bookings: deBookings, availability: deAvailability,
@@ -92,7 +94,7 @@ export const resources = {
     auth: deAuth, admin: deAdmin, artists: deArtists, productions: deProductions,
     hireOrdersPages: deHireOrdersPages, showsDetail: deShowsDetail, chats: deChats, profile: deProfile,
     onboarding: deOnboarding, flowCopy: deFlowCopy, bookingCopy: deBookingCopy,
-    getRunning: deGetRunning, getRunningV3: deGetRunningV3, quickStart: deQuickStart, today: deToday, demo: deDemo, sample: deSample,
+    getRunning: deGetRunning, getRunningV3: deGetRunningV3, quickStart: deQuickStart, seasonImport: deSeasonImport, today: deToday, demo: deDemo, sample: deSample,
   },
 } as const;
 
@@ -109,7 +111,7 @@ i18n.use(initReactI18next).init({
     'settingsAirtable', 'settingsBookingFlow', 'settingsHireOrders', 'settingsEmailTemplates',
     'settingsRolesRights', 'settingsEditor',
     'auth', 'admin', 'artists', 'productions', 'hireOrdersPages', 'showsDetail', 'chats', 'profile',
-    'onboarding', 'flowCopy', 'bookingCopy', 'getRunning', 'getRunningV3', 'quickStart', 'today', 'demo', 'sample',
+    'onboarding', 'flowCopy', 'bookingCopy', 'getRunning', 'getRunningV3', 'quickStart', 'seasonImport', 'today', 'demo', 'sample',
   ],
   defaultNS: 'common',
   returnEmptyString: false,

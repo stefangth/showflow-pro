@@ -1,0 +1,121 @@
+{
+  "card": {
+    "eyebrow": "Start here",
+    "title": "Bring your season in",
+    "body": "Most teams already plan in a sheet. Bring it in and we build your {{shows}}, {{showDates}} and cities from it. You see everything before anything is saved.",
+    "sheet": {
+      "title": "Google Sheet",
+      "body": "Paste the link to your sheet. We read it, nothing changes in it.",
+      "button": "Use a sheet"
+    },
+    "airtable": {
+      "title": "Airtable",
+      "body": "Connect your base. It stays your source and we keep in step with it.",
+      "button": "Connect Airtable"
+    },
+    "byHand": "No sheet? Set it up by hand",
+    "saveError": "That did not save. Try again."
+  },
+  "flow": {
+    "eyebrow": {
+      "sheet": "Bring your season in · Google Sheet",
+      "airtable": "Bring your season in · Airtable"
+    },
+    "connect": {
+      "sheet": "Which sheet holds your season?",
+      "airtable": "Which base holds your season?"
+    },
+    "map": {
+      "title": "Check the columns",
+      "help": "We matched your columns. Change any that are wrong."
+    },
+    "back": "Back"
+  },
+  "preview": {
+    "eyebrow": "Bring your season in · Preview",
+    "title": "Here is what we will create",
+    "source": {
+      "sheet_one": "From your sheet, {{count}} row read. Nothing is saved until you confirm.",
+      "sheet_other": "From your sheet, {{count}} rows read. Nothing is saved until you confirm.",
+      "airtable_one": "From your Airtable base, {{count}} row read. Nothing is saved until you confirm.",
+      "airtable_other": "From your Airtable base, {{count}} rows read. Nothing is saved until you confirm."
+    },
+    "loading": "Reading your season",
+    "error": "We could not read your season. Check the link and the columns, then check again.",
+    "error_airtable": "We could not read your Airtable base. Check the connection and the field mapping, then check again.",
+    "commitError": "Your season was not saved. Try again.",
+    "empty": "We found nothing to create yet. Fix your sheet and check again.",
+    "empty_airtable": "We found nothing to create yet. Fix your Airtable base and check again.",
+    "tiles": {
+      "shows": "{{Shows}}",
+      "dates": "{{ShowDates}}",
+      "cities": "Cities",
+      "venues": "Venues",
+      "artists": "{{Artists}}"
+    },
+    "note": {
+      "allNew": "all new",
+      "new": "{{count}} new",
+      "alreadyHere": "{{count}} already here"
+    },
+    "table": {
+      "show": "{{Show}}",
+      "dates": "{{ShowDates}}"
+    },
+    "pill": {
+      "new": "new",
+      "here": "already here"
+    },
+    "cities": "Cities",
+    "skips": {
+      "title_one": "{{count}} row we will skip",
+      "title_other": "{{count}} rows we will skip",
+      "hint": "Fix them in your sheet and check again, or go ahead without them.",
+      "hint_airtable": "Fix them in Airtable and check again, or go ahead without them.",
+      "row": "Row <0>{{row}}</0>"
+    },
+    "nobody": "Nobody is contacted yet. {{Artists}} only hear from you when you ask them to play a {{showDate}}.",
+    "artists": {
+      "label": "Got a list of {{artists}} too?",
+      "help": "Add its link and we bring them in with the season. Optional.",
+      "check": "Check",
+      "checking": "Checking",
+      "tooMany": "That list has more than {{max}} rows. Split it and try again.",
+      "error": "We could not read that list. Check the link and try again."
+    },
+    "actions": {
+      "back": "Back to columns",
+      "again": "Check again",
+      "confirm": "Create my season",
+      "saving": "Creating your season"
+    }
+  },
+  "skip": {
+    "missing_date": "No date.",
+    "invalid_date": "Date we cannot read: {{value}}.",
+    "past_date": "Date is in the past: {{value}}.",
+    "duplicate_row": "Same {{show}} and date as row {{row}}.",
+    "missing_show": "No {{show}}.",
+    "unknown_show": "{{Show}} we do not know yet: {{value}}.",
+    "unknown_city": "City we do not know yet: {{value}}."
+  },
+  "done": {
+    "eyebrow": "Season in",
+    "summary": "<0>{{showCount}}</0> {{showsWord}} and <1>{{dateCount}}</1> {{datesWord}} are in.",
+    "summaryDatesOnly": "<0>{{dateCount}}</0> {{datesWord}} are in.",
+    "showsWord_one": "new {{show}}",
+    "showsWord_other": "new {{shows}}",
+    "datesWord_one": "{{showDate}}",
+    "datesWord_other": "{{showDates}}",
+    "skipped_one": "{{count}} row skipped.",
+    "skipped_other": "{{count}} rows skipped.",
+    "artists_one": "{{count}} {{artist}} added.",
+    "artists_other": "{{count}} {{artists}} added.",
+    "artistsFailed": "Your list of {{artists}} did not go in. Add them on the {{Artists}} page.",
+    "airtable": "Your first sync is running. New {{showDates}} appear in a minute.",
+    "next": "Next: say who plays what. Quick start picks up from here.",
+    "seeSkipped": "See what was skipped",
+    "hideSkipped": "Hide what was skipped",
+    "close": "Close"
+  }
+}

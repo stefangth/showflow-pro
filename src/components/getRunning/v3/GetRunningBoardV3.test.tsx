@@ -42,10 +42,19 @@ vi.mock("@/hooks/useQuickStart", () => ({
 vi.mock("@/components/getRunning/quickStart/QuickStartCard", () => ({
   QuickStartCard: () => <div data-testid="quick-start-card" />,
 }));
+// The season import card has its own suite (seasonImport/SeasonImportCard.test.tsx). Here
+// only its placement matters, so it is a stub that decides nothing.
+vi.mock("@/hooks/useSeasonImport", () => ({
+  useSeasonImport: vi.fn(() => ({ visible: false, isLoading: false, canAirtable: true, dismiss: vi.fn() })),
+}));
+vi.mock("@/components/getRunning/seasonImport/SeasonImportCard", () => ({
+  SeasonImportCard: () => <div data-testid="season-import-card" />,
+}));
 
 import { toast } from "sonner";
 import { useGetRunningV3 } from "@/hooks/useGetRunningV3";
 import { useQuickStart } from "@/hooks/useQuickStart";
+import { useSeasonImport } from "@/hooks/useSeasonImport";
 import { GetRunningBoardV3 } from "./GetRunningBoardV3";
 
 const TEST_ORG = { id: "org-1", name: "Nordstadt Produktionen", slug: "nordstadt", status: "active", is_demo: false, org_kind: "production" as const, org_kind_set_at: null };
@@ -579,11 +588,63 @@ describe("the quick start card", () => {
     expect(screen.getByText(/your first ask is shut/i)).toBeInTheDocument();
   });
 
+  it("comes after the season import card", () => {
+    quickStartVisible(true);
+    mockModel(composeGetRunningV3({ ...base, feeDone: false }));
+    renderBoard();
+    const season = screen.getByTestId("season-import-card");
+    const card = screen.getByTestId("quick-start-card");
+    expect(season.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("is not rendered inside the Settings mirror", () => {
     quickStartVisible(true);
     mockModel(composeGetRunningV3({ ...base, feeDone: false }));
     renderBoardAt("settings", "/settings?tab=get-running");
     expect(screen.queryByTestId("quick-start-card")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Get running");
+  });
+});
+
+describe("the season import card and the auto-open", () => {
+  const seasonVisible = (visible: boolean, isLoading = false) =>
+    vi.mocked(useSeasonImport).mockReturnValue({ visible, isLoading, canAirtable: true, dismiss: vi.fn() });
+  const emptyOrg = () => composeGetRunningV3({ ...base, datesSource: null, datesConnectDone: false, datesMapDone: false, hasAnyDates: false });
+
+  afterEach(() => seasonVisible(false));
+
+  it("auto-opens the first blocking step when the card is not shown", () => {
+    seasonVisible(false);
+    mockModel(emptyOrg());
+    renderBoard();
+    expect(screen.getByTestId("wizard-shell")).toBeInTheDocument();
+  });
+
+  it("does not auto-open while the card is shown, and stays shut once the card hides", () => {
+    seasonVisible(true);
+    mockModel(emptyOrg());
+    const { rerender } = renderBoard();
+    expect(screen.queryByTestId("wizard-shell")).not.toBeInTheDocument();
+    seasonVisible(false);
+    rerender(
+      <MemoryRouter>
+        <GetRunningBoardV3 context="page" />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByTestId("wizard-shell")).not.toBeInTheDocument();
+  });
+
+  it("waits for the card to decide before auto-opening", () => {
+    seasonVisible(false, true);
+    mockModel(emptyOrg());
+    const { rerender } = renderBoard();
+    expect(screen.queryByTestId("wizard-shell")).not.toBeInTheDocument();
+    seasonVisible(false);
+    rerender(
+      <MemoryRouter>
+        <GetRunningBoardV3 context="page" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("wizard-shell")).toBeInTheDocument();
   });
 });

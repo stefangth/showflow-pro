@@ -433,3 +433,111 @@ Deno.test("airtable-poll grain: program write-through DB error → record still 
   assertEquals(showDateInserts.length, 1);
   assertEquals((showDateInserts[0] as Record<string, unknown>).show_id, "show-bol");
 });
+
+// ─── Dry run (manual path, { org_id, dry_run: true }) ─────────────────────────
+
+const DRY_FIELD_MAP = { date: "Date", program: "Program", sub_program: "SubProgram", city: "City", venue: "Venue" };
+
+/** Manual-path deps for the dry run: an org admin, a legacy-keyed show that would be
+ *  re-keyed by a real sync, one linked city, one existing record. `enabled` seeds
+ *  airtable_sync_enabled; `settings` overrides the base/table seeds. */
+function dryRunDeps(records: unknown[], opts: { enabled?: boolean; baseId?: string | null; fetchImpl?: typeof fetch } = {}) {
+  return makeFakeDeps({
+    now: new Date("2026-12-06T10:00:00.000Z"),
+    authUser: { id: "admin-1" },
+    tables: {
+      app_settings: [
+        { when: { key: "airtable_sync_enabled" }, data: [{ org_id: ORG, value: opts.enabled ?? true }] },
+        { when: { key: "airtable_base_id" }, data: [{ org_id: ORG, value: opts.baseId === undefined ? "appABCDEFGHIJKLMNO" : opts.baseId }] },
+        { when: { key: "airtable_table_name" }, data: [{ org_id: ORG, value: "Shows" }] },
+        { when: { key: "airtable_field_map" }, data: [{ org_id: ORG, value: DRY_FIELD_MAP }] },
+      ],
+      organizations: { data: [{ id: ORG }], error: null },
+      org_memberships: { data: { role: "admin" }, error: null },
+      platform_admins: { data: null, error: null },
+      shows: { data: [{ id: "show-magic", program: null, airtable_program_key: "Magic" }], error: null },
+      cities: { data: [{ id: "city-berlin", airtable_city_key: "berlin" }], error: null },
+      show_dates: { data: [{ id: "sd-1", airtable_record_id: "rec-old", status: "open" }], error: null },
+      custom_field_definitions: { data: [], error: null },
+      airtable_sync_log: { data: { id: "log-1" }, error: null },
+      airtable_sync_record_log: { data: [], error: null },
+      notifications: { data: null, error: null },
+    },
+    rpcs: { get_org_airtable_key: { data: "key", error: null } },
+    fetchImpl: opts.fetchImpl ?? (() => Promise.resolve(airtableResponse(records)) as Promise<Response>),
+  });
+}
+
+const dryReq = () => makeRequest({ method: "POST", headers: { Authorization: "Bearer admin-jwt" }, body: { org_id: ORG, dry_run: true } });
+const WRITE_METHODS = new Set(["insert", "update", "upsert", "delete"]);
+
+const DRY_RECORDS = [
+  { id: "rec-old", fields: { Date: "2026-12-10", Program: "Circus", SubProgram: "Magic", City: "Berlin", Venue: "Tempodrom" } },
+  { id: "rec-new", fields: { Date: "2026-12-11T00:00:00.000Z", Program: "Circus", SubProgram: "Magic", City: "Hamburg" } },
+  { id: "rec-unlinked", fields: { Date: "2026-12-12", Program: "Nachtzirkus", SubProgram: "Abend" } },
+  { id: "rec-past", fields: { Date: "2026-12-01", Program: "Circus", SubProgram: "Magic" } },
+  { id: "rec-nodate", fields: { Program: "Circus", SubProgram: "Magic" } },
+];
+
+Deno.test("airtable-poll dry run: returns a plan and writes nothing", async () => {
+  const { deps, calls, invokeCalls } = dryRunDeps(DRY_RECORDS);
+  const res = await handle(dryReq(), deps);
+  assertEquals(res.status, 200);
+  const { plan } = await res.json();
+
+  // Zero writes of any kind: no table writes, no log rows, no notifications, no invokes.
+  assertEquals(calls.filter((c) => WRITE_METHODS.has(c.method)), []);
+  assertEquals(calls.some((c) => c.table === "airtable_sync_log" || c.table === "notifications"), false);
+  assertEquals(calls.filter((c) => c.method === "rpc").map((c) => c.table), ["rpc:get_org_airtable_key"]);
+  assertEquals(invokeCalls.length, 0);
+
+  assertEquals(plan.rowsRead, 5);
+  // The legacy-keyed show is matched (no re-key write); the unlinked program is new.
+  assertEquals(plan.shows, [
+    { key: "Circus|Magic", program: "Circus", subProgram: "Magic", showId: "show-magic", dateCount: 3 },
+    { key: "Nachtzirkus|Abend", program: "Nachtzirkus", subProgram: "Abend", showId: null, dateCount: 1 },
+  ]);
+  assertEquals(plan.cities, [
+    { key: "berlin", name: "Berlin", cityId: "city-berlin" },
+    { key: "hamburg", name: "Hamburg", cityId: null },
+  ]);
+  assertEquals(plan.venues, ["Tempodrom"]);
+  assertEquals(plan.rows.map((r: { date: string; existing: boolean }) => [r.date, r.existing]), [
+    ["2026-12-10", true],
+    ["2026-12-11", false],
+    ["2026-12-12", false],
+    // Past records are kept: the sync imports them, so the preview shows them.
+    ["2026-12-01", false],
+  ]);
+  assertEquals(plan.skips, [
+    { rowIndex: 5, code: "missing_date" },
+  ]);
+  assertEquals(plan.newDates, 3);
+  assertEquals(plan.updatedDates, 1);
+});
+
+Deno.test("airtable-poll dry run: works with sync disabled", async () => {
+  const { deps } = dryRunDeps(DRY_RECORDS, { enabled: false });
+  const res = await handle(dryReq(), deps);
+  assertEquals(res.status, 200);
+  const { plan } = await res.json();
+  assertEquals(plan.rowsRead, 5);
+});
+
+Deno.test("airtable-poll dry run: misconfiguration is 400 not_configured with no log row", async () => {
+  const { deps, calls } = dryRunDeps(DRY_RECORDS, { baseId: null });
+  const res = await handle(dryReq(), deps);
+  assertEquals(res.status, 400);
+  assertEquals((await res.json()).error, "not_configured");
+  assertEquals(calls.some((c) => c.table === "airtable_sync_log"), false);
+});
+
+Deno.test("airtable-poll dry run: an Airtable API error is 502 airtable_error with no log row", async () => {
+  const { deps, calls } = dryRunDeps(DRY_RECORDS, {
+    fetchImpl: (() => Promise.resolve(new Response("nope", { status: 403 }))) as unknown as typeof fetch,
+  });
+  const res = await handle(dryReq(), deps);
+  assertEquals(res.status, 502);
+  assertEquals((await res.json()).error, "airtable_error");
+  assertEquals(calls.some((c) => c.table === "airtable_sync_log"), false);
+});

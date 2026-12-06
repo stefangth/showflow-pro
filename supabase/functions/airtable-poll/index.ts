@@ -5,11 +5,11 @@ import type { Json, TablesInsert, TablesUpdate } from "../_shared/database.types
 import { realDeps, emailWasSent, type Deps } from "../_shared/deps.ts";
 import { getActiveOrgs, resolveOrgSetting } from "../_shared/settings.ts";
 import { checkFeature } from "../_shared/entitlements.ts";
+import { hasAskedAnyone } from "../_shared/firstAsk.ts";
 import { resolveBookingFlow } from "../_shared/bookingFlow.ts";
-import { buildProgramKey, buildCityKey } from "../_shared/airtableKey.ts";
 import { coerceCustomValue, type CustomFieldType } from "../_shared/customFields.ts";
-import { isCancelledStatus } from "../_shared/airtableStatus.ts";
 import { appUrl } from "../_shared/app-url.ts";
+import { classifyAirtableRecord, planFromClassified, type FieldMap, type LinkMaps } from "./classify.ts";
 
 /** Max concurrent open-offer-tier invocations per batch to avoid exhausting the DB connection pool. */
 const OFFER_TIER_BATCH_SIZE = 10;
@@ -35,24 +35,6 @@ async function fetchLastPollAt(admin: Deps["admin"], orgId: string): Promise<Dat
   return ts ? new Date(ts) : null;
 }
 
-/** Which Airtable field feeds each ShowFlow field (per-org, from app_settings.airtable_field_map). */
-interface FieldMap {
-  date?: string | null;
-  program?: string | null;
-  sub_program?: string | null;
-  city?: string | null;
-  venue?: string | null;
-  session_1?: string | null;
-  session_2?: string | null;
-  session_3?: string | null;
-  /** Airtable single-select field name whose value signals cancellation. */
-  status_field?: string | null;
-  /** The option string on status_field that means "cancelled". */
-  cancelled_value?: string | null;
-  /** Airtable field name holding the cancellation reason text. */
-  cancellation_reason_field?: string | null;
-}
-
 type RecordAction = "imported_new" | "updated" | "held_unresolved" | "error";
 interface RecordOutcome {
   airtable_record_id: string;
@@ -62,13 +44,6 @@ interface RecordOutcome {
   raw_fields: Record<string, unknown>;
 }
 interface OrgSyncResult { processed: number; new_dates: number; updated: number; held: number; tiers_opened: number }
-
-/** Extract HH:MM from an Airtable time/ISO value; null when absent/unparseable. */
-function parseTime(raw: unknown): string | null {
-  if (raw === null || raw === undefined) return null;
-  const m = String(raw).match(/T?(\d{2}:\d{2})(:\d{2})?/);
-  return m ? m[1] : null;
-}
 
 interface MetaField { id: string; name: string; type: string; options?: { linkedTableId?: string } }
 interface MetaTable { id: string; name: string; primaryFieldId?: string; fields?: MetaField[] }
@@ -109,20 +84,97 @@ async function fetchLinkedNameMap(deps: Deps, baseId: string, linkedTableId: str
   return map;
 }
 
-/** Resolve an Airtable cell to display name(s). With a linkMap (multipleRecordLinks field), record
- *  IDs → names (unknown IDs dropped). Without one (text/select), values pass through as strings. */
-function resolveNames(raw: unknown, linkMap?: Map<string, string>): string[] {
-  if (raw == null) return [];
-  const arr = Array.isArray(raw) ? raw : [raw];
-  const out: string[] = [];
-  for (const v of arr) {
-    if (linkMap) {
-      if (typeof v === "string" && linkMap.has(v)) out.push(linkMap.get(v)!);
-    } else if (typeof v === "string" || typeof v === "number") {
-      out.push(String(v));
+/** Resolve linked-record fields (venue/city) to display names when mapped to a
+ *  multipleRecordLinks Airtable field. Best-effort: if the schema is unavailable,
+ *  the maps stay empty and values pass through unchanged. */
+async function resolveLinkMaps(deps: Deps, baseId: string, tableName: string, fieldMap: FieldMap, apiKey: string): Promise<LinkMaps> {
+  const linkMaps: LinkMaps = {};
+  if (!fieldMap.venue && !fieldMap.city) return linkMaps;
+  const metaTables = await fetchBaseTables(deps, baseId, apiKey);
+  if (!metaTables) return linkMaps;
+  const target = metaTables.find((t) => t.name === tableName);
+  const fieldByName = new Map((target?.fields ?? []).map((f) => [f.name, f] as const));
+  const primaryByTableId = new Map(metaTables.map((t) => [t.id, t.primaryFieldId] as const));
+  // venue + city are independent — resolve their linked tables in parallel.
+  await Promise.all((["venue", "city"] as const).map(async (key) => {
+    const fname = fieldMap[key];
+    if (!fname) return;
+    const f = fieldByName.get(fname);
+    const linkedTableId = f?.type === "multipleRecordLinks" ? f.options?.linkedTableId : undefined;
+    const primaryFieldId = linkedTableId ? primaryByTableId.get(linkedTableId) : undefined;
+    if (linkedTableId && primaryFieldId) {
+      linkMaps[key] = await fetchLinkedNameMap(deps, baseId, linkedTableId, primaryFieldId, apiKey);
     }
+  }));
+  return linkMaps;
+}
+
+type AirtableRecord = { id: string; fields: Record<string, unknown> };
+
+/** Page through an Airtable table (optionally scoped to a view), up to MAX_PAGES.
+ *  On an API error it stops and returns the records of the pages already read plus the
+ *  error text, so a caller keeps whatever it got before the failure. Callers log the error. */
+async function fetchAllRecords(
+  deps: Deps, baseId: string, tableName: string, viewName: string, apiKey: string,
+): Promise<{ records: AirtableRecord[]; apiError: string | null; truncated: boolean }> {
+  const dataUrl = `https://api.airtable.com/v0/${baseId}/${encodeURIComponent(tableName)}`;
+  // A named view scopes (and can filter) which records sync; a blank view reads the table's
+  // full record set. encodeURIComponent keeps spaces as %20 (e.g. "Grid view" → "Grid%20view").
+  const viewParam = viewName ? `view=${encodeURIComponent(viewName)}` : null;
+  const records: AirtableRecord[] = [];
+  let offset: string | undefined;
+  let pageCount = 0;
+  let apiError: string | null = null;
+  do {
+    pageCount += 1;
+    const params = [viewParam, offset ? `offset=${encodeURIComponent(offset)}` : null].filter((p): p is string => Boolean(p));
+    const url = params.length ? `${dataUrl}?${params.join("&")}` : dataUrl;
+    const res = await deps.fetch(url, { headers: { Authorization: `Bearer ${apiKey}` } });
+    if (!res.ok) {
+      const body = (await res.text()).slice(0, 500);
+      apiError = `Airtable API error ${res.status}: ${body}`;
+      break;
+    }
+    const pageData = await res.json();
+    offset = pageData.offset;
+    records.push(...((pageData.records ?? []) as AirtableRecord[]));
+  } while (!apiError && offset && pageCount < MAX_PAGES);
+  return { records, apiError, truncated: pageCount >= MAX_PAGES && !!offset };
+}
+
+/** The org's linked catalog (key → show / city id). No name fallback, no lowercasing. */
+async function fetchCatalogLinks(admin: Deps["admin"], orgId: string) {
+  const { data: shows } = await admin.from("shows").select("id, program, airtable_program_key").eq("org_id", orgId).limit(10000);
+  const showByKey = new Map<string, { id: string; program: string | null }>();
+  for (const s of (shows ?? []) as Array<{ id: string; program: string | null; airtable_program_key: string | null }>) {
+    if (s.airtable_program_key) showByKey.set(s.airtable_program_key, { id: s.id, program: s.program });
   }
-  return out;
+  const { data: citiesRows } = await admin.from("cities").select("id, airtable_city_key").eq("org_id", orgId).limit(10000);
+  const cityByKey = new Map<string, string>();
+  for (const c of (citiesRows ?? []) as Array<{ id: string; airtable_city_key: string | null }>) {
+    if (c.airtable_city_key) cityByKey.set(c.airtable_city_key, c.id);
+  }
+  return { showByKey, cityByKey };
+}
+
+/** Existing show_dates keyed by airtable_record_id (paginated to clear PostgREST's 1000-row cap). */
+async function fetchExistingByAirtableId(admin: Deps["admin"], orgId: string): Promise<Map<string, { id: string; status: string }>> {
+  const existingByAirtableId = new Map<string, { id: string; status: string }>();
+  const PAGE_SIZE = 1000;
+  let page = 0;
+  while (true) {
+    const { data: batch } = await admin
+      .from("show_dates").select("id, airtable_record_id, status")
+      .eq("org_id", orgId).not("airtable_record_id", "is", null)
+      .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
+    if (!batch || batch.length === 0) break;
+    for (const r of batch as Array<{ id: string; airtable_record_id: string | null; status: string }>) {
+      if (r.airtable_record_id) existingByAirtableId.set(r.airtable_record_id, { id: r.id, status: r.status });
+    }
+    if (batch.length < PAGE_SIZE) break;
+    page += 1;
+  }
+  return existingByAirtableId;
 }
 
 async function openOfferTierBatch(deps: Deps, ids: string[]): Promise<number> {
@@ -328,40 +380,10 @@ async function syncOrg(deps: Deps, orgId: string, baseId: string, tableName: str
   const admin = deps.admin;
 
   // ── Linked-catalog lookup maps (key → id). No name fallback, no lowercasing. ──
-  const { data: shows } = await admin.from("shows").select("id, program, airtable_program_key").eq("org_id", orgId).limit(10000);
-  const showByKey = new Map<string, { id: string; program: string | null }>();
-  for (const s of (shows ?? []) as Array<{ id: string; program: string | null; airtable_program_key: string | null }>) {
-    if (s.airtable_program_key) showByKey.set(s.airtable_program_key, { id: s.id, program: s.program });
-  }
-  const { data: citiesRows } = await admin.from("cities").select("id, airtable_city_key").eq("org_id", orgId).limit(10000);
-  const cityByKey = new Map<string, string>();
-  for (const c of (citiesRows ?? []) as Array<{ id: string; airtable_city_key: string | null }>) {
-    if (c.airtable_city_key) cityByKey.set(c.airtable_city_key, c.id);
-  }
+  const { showByKey, cityByKey } = await fetchCatalogLinks(admin, orgId);
 
-  // ── Resolve linked-record fields (venue/city) to display names when mapped to a
-  //    multipleRecordLinks Airtable field. Best-effort: if the schema is unavailable,
-  //    linkMaps stay empty and values pass through unchanged. ──
-  const linkMaps: { venue?: Map<string, string>; city?: Map<string, string> } = {};
-  if (fieldMap.venue || fieldMap.city) {
-    const metaTables = await fetchBaseTables(deps, baseId, apiKey);
-    if (metaTables) {
-      const target = metaTables.find((t) => t.name === tableName);
-      const fieldByName = new Map((target?.fields ?? []).map((f) => [f.name, f] as const));
-      const primaryByTableId = new Map(metaTables.map((t) => [t.id, t.primaryFieldId] as const));
-      // venue + city are independent — resolve their linked tables in parallel.
-      await Promise.all((["venue", "city"] as const).map(async (key) => {
-        const fname = fieldMap[key];
-        if (!fname) return;
-        const f = fieldByName.get(fname);
-        const linkedTableId = f?.type === "multipleRecordLinks" ? f.options?.linkedTableId : undefined;
-        const primaryFieldId = linkedTableId ? primaryByTableId.get(linkedTableId) : undefined;
-        if (linkedTableId && primaryFieldId) {
-          linkMaps[key] = await fetchLinkedNameMap(deps, baseId, linkedTableId, primaryFieldId, apiKey);
-        }
-      }));
-    }
-  }
+  // ── Linked-record fields (venue/city) → display names (best-effort). ──
+  const linkMaps = await resolveLinkMaps(deps, baseId, tableName, fieldMap, apiKey);
 
   // ── Custom field definitions (display/filter/sort only — NEVER booking logic) ──
   const { data: customDefsRaw } = await admin
@@ -381,181 +403,132 @@ async function syncOrg(deps: Deps, orgId: string, baseId: string, tableName: str
     return bag;
   };
 
-  // Existing show_dates keyed by airtable_record_id (paginated to clear PostgREST's 1000-row cap).
-  const existingByAirtableId = new Map<string, { id: string; status: string }>();
-  {
-    const PAGE_SIZE = 1000;
-    let page = 0;
-    while (true) {
-      const { data: batch } = await admin
-        .from("show_dates").select("id, airtable_record_id, status")
-        .eq("org_id", orgId).not("airtable_record_id", "is", null)
-        .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
-      if (!batch || batch.length === 0) break;
-      for (const r of batch as Array<{ id: string; airtable_record_id: string | null; status: string }>) {
-        if (r.airtable_record_id) existingByAirtableId.set(r.airtable_record_id, { id: r.id, status: r.status });
-      }
-      if (batch.length < PAGE_SIZE) break;
-      page += 1;
-    }
-  }
+  const existingByAirtableId = await fetchExistingByAirtableId(admin, orgId);
+  // Read before this run adds its own inserts: true once an earlier sync imported dates.
+  const hadAirtableDates = existingByAirtableId.size > 0;
 
-  // ── Page through Airtable, classify each record ───────────────────────────
-  const encodedTable = encodeURIComponent(tableName);
-  const dataUrl = `https://api.airtable.com/v0/${baseId}/${encodedTable}`;
-  // A named view scopes (and can filter) which records sync; a blank view reads the table's
-  // full record set. encodeURIComponent keeps spaces as %20 (e.g. "Grid view" → "Grid%20view").
-  const viewParam = viewName ? `view=${encodeURIComponent(viewName)}` : null;
+  // ── Fetch every Airtable page, then classify + write each record ─────────
+  // Fetched up front; on an API error the records of the pages already read are still
+  // processed (as before), then the run is logged as an error below.
+  const { records, apiError, truncated } = await fetchAllRecords(deps, baseId, tableName, viewName, apiKey);
+  if (apiError) console.error("airtable-poll: Airtable API error", { org: orgId, error: apiError });
   const outcomes: RecordOutcome[] = [];
   const newDateIds: string[] = [];
   // Existing dates whose upsert payload gained a session this run — candidates for a
   // late tier-1 auto-open (a date synced before its session times were filled in).
   const updatedWithSession: string[] = [];
   let processed = 0, newDates = 0, updated = 0, held = 0, recordsSeen = 0;
-  let offset: string | undefined;
-  let pageCount = 0;
-  let apiError: string | null = null;
 
-  do {
-    pageCount += 1;
-    const params = [viewParam, offset ? `offset=${encodeURIComponent(offset)}` : null].filter((p): p is string => Boolean(p));
-    const url = params.length ? `${dataUrl}?${params.join("&")}` : dataUrl;
-    const res = await deps.fetch(url, { headers: { Authorization: `Bearer ${apiKey}` } });
-    if (!res.ok) {
-      const body = (await res.text()).slice(0, 500);
-      apiError = `Airtable API error ${res.status}: ${body}`;
-      console.error("airtable-poll: Airtable API error", { org: orgId, status: res.status, body });
-      break;
-    }
-    const pageData = await res.json();
-    offset = pageData.offset;
-    for (const record of (pageData.records ?? []) as Array<{ id: string; fields: Record<string, unknown> }>) {
-      recordsSeen += 1;
-      const fields = record.fields;
-      const id = record.id;
+  for (const record of records) {
+    recordsSeen += 1;
+    const fields = record.fields;
+    const id = record.id;
 
-      // Airtable date fields arrive as ISO strings; the raw field value is unknown.
-      const dateValue = fieldMap.date ? (fields[fieldMap.date] as string | null | undefined) ?? null : null;
-      if (!dateValue) { held += 1; outcomes.push({ airtable_record_id: id, action: "held_unresolved", show_date_id: null, reason: "missing date", raw_fields: fields }); continue; }
+    const c = classifyAirtableRecord(fields, fieldMap, linkMaps);
+    if (c.kind === "skip") { held += 1; outcomes.push({ airtable_record_id: id, action: "held_unresolved", show_date_id: null, reason: "missing date", raw_fields: fields }); continue; }
+    const { programKey, legacyKey } = c;
+    const programValue = c.program;
+    const dateValue = c.date;
+    let resolved = programKey ? showByKey.get(programKey) ?? null : null;
+    let showId = resolved?.id ?? null;
 
-      const subProgramRaw = fieldMap.sub_program ? fields[fieldMap.sub_program] ?? null : null;
-      const subProgramValue = subProgramRaw == null ? null : String(subProgramRaw);
-      const programRaw = fieldMap.program ? fields[fieldMap.program] ?? null : null;
-      const programValue = programRaw == null ? null : (String(programRaw).trim() || null);
-
-      // Composite grain (ADR-0010): program present → "program|sub_program"; else sub_program alone.
-      const programKey = buildProgramKey(programValue, subProgramValue);
-      const legacyKey = buildProgramKey(null, subProgramValue);
-      let resolved = programKey ? showByKey.get(programKey) ?? null : null;
-      let showId = resolved?.id ?? null;
-
-      // Transition self-heal: a show still keyed sub-program-only is adopted to the composite
-      // grain (re-keyed + program backfilled) so its existing dates keep resolving. Idempotent —
-      // the in-memory map is updated so later records in this run hit the composite key directly.
-      // Assumes one program per sub_program (the legacy key maps to a single show); if a base ever
-      // reuses one sub_program across programs, only the first program's records adopt the legacy show.
-      if (!showId && programKey && legacyKey && legacyKey !== programKey) {
-        const legacy = showByKey.get(legacyKey);
-        if (legacy) {
-          const { error: rekeyErr } = await admin.from("shows")
-            .update({ airtable_program_key: programKey, program: programValue }).eq("id", legacy.id);
-          if (!rekeyErr) {
-            showByKey.delete(legacyKey);
-            resolved = { id: legacy.id, program: programValue };
-            showByKey.set(programKey, resolved);
-            showId = legacy.id;
-          } else {
-            console.error("airtable-poll: re-key update failed", { org: orgId, legacyKey, programKey, error: rekeyErr.message });
-          }
-        }
-      }
-
-      if (!showId) { held += 1; outcomes.push({ airtable_record_id: id, action: "held_unresolved", show_date_id: null, reason: `program '${subProgramValue ?? ""}' not linked`, raw_fields: fields }); continue; }
-
-      // Keep shows.program current with Airtable (fills the column on already-composite shows).
-      if (programValue !== null && resolved && resolved.program !== programValue) {
-        const { error: progErr } = await admin.from("shows").update({ program: programValue }).eq("id", showId);
-        if (progErr) {
-          console.error("airtable-poll: program write-through failed", { org: orgId, programKey, error: progErr.message });
+    // Transition self-heal: a show still keyed sub-program-only is adopted to the composite
+    // grain (re-keyed + program backfilled) so its existing dates keep resolving. Idempotent —
+    // the in-memory map is updated so later records in this run hit the composite key directly.
+    // Assumes one program per sub_program (the legacy key maps to a single show); if a base ever
+    // reuses one sub_program across programs, only the first program's records adopt the legacy show.
+    if (!showId && programKey && legacyKey && legacyKey !== programKey) {
+      const legacy = showByKey.get(legacyKey);
+      if (legacy) {
+        const { error: rekeyErr } = await admin.from("shows")
+          .update({ airtable_program_key: programKey, program: programValue }).eq("id", legacy.id);
+        if (!rekeyErr) {
+          showByKey.delete(legacyKey);
+          resolved = { id: legacy.id, program: programValue };
+          showByKey.set(programKey, resolved);
+          showId = legacy.id;
         } else {
-          resolved.program = programValue; // in-place — showByKey already holds this reference
+          console.error("airtable-poll: re-key update failed", { org: orgId, legacyKey, programKey, error: rekeyErr.message });
         }
       }
-
-      const cityNames = fieldMap.city ? resolveNames(fields[fieldMap.city], linkMaps.city) : [];
-      const cityRawName = cityNames[0] ?? null;
-      const cityKey = buildCityKey(cityRawName);
-      const cityId = cityKey ? cityByKey.get(cityKey) ?? null : null;
-
-      const session1 = fieldMap.session_1 ? parseTime(fields[fieldMap.session_1]) : null;
-      const session2 = fieldMap.session_2 ? parseTime(fields[fieldMap.session_2]) : null;
-      const session3 = fieldMap.session_3 ? parseTime(fields[fieldMap.session_3]) : null;
-      const venueNames = fieldMap.venue ? resolveNames(fields[fieldMap.venue], linkMaps.venue) : [];
-      const venue = venueNames.length ? venueNames.join(", ") : null;
-      const statusRaw = fieldMap.status_field ? fields[fieldMap.status_field] ?? null : null;
-      const isCancelled = isCancelledStatus(statusRaw, fieldMap.cancelled_value);
-      const reason = fieldMap.cancellation_reason_field ? (fields[fieldMap.cancellation_reason_field] ?? null) : null;
-
-      const existing = existingByAirtableId.get(id);
-      const existingId = existing?.id;
-
-      // A NEW record whose mapped, non-empty city doesn't resolve to a linked catalog city is
-      // held (waiting on a catalog link), instead of importing it city-less. An already-imported
-      // record still updates (so Airtable cancellations/revivals keep propagating) and keeps its
-      // prior city_id, since the update below only writes city_id when the city resolves. A
-      // blank/absent city value, or an unmapped city field, still imports with city_id null.
-      if (!existingId && fieldMap.city && cityRawName && !cityId) {
-        held += 1;
-        outcomes.push({ airtable_record_id: id, action: "held_unresolved", show_date_id: null, reason: `city '${cityRawName}' not linked`, raw_fields: fields });
-        continue;
-      }
-      if (existingId) {
-        const payload: TablesUpdate<"show_dates"> = { date: dateValue };
-        if (fieldMap.session_1) payload.session_1 = session1;
-        if (fieldMap.session_2) payload.session_2 = session2;
-        if (fieldMap.session_3) payload.session_3 = session3;
-        if (venue !== null) payload.venue = venue;
-        if (cityId !== null) payload.city_id = cityId;
-        const customBag = buildCustom(fields);
-        if (customBag !== undefined) payload.custom = customBag as NonNullable<Json>;
-        if (isCancelled) {
-          payload.status = "cancelled";
-          payload.cancellation_reason = reason == null ? null : String(reason);
-        } else if (existing?.status === "cancelled") {
-          payload.status = "open";            // revival: bookings were released; date starts fresh
-          payload.cancellation_reason = null;
-        }
-        const { error } = await admin.from("show_dates").update(payload).eq("id", existingId);
-        if (error) { outcomes.push({ airtable_record_id: id, action: "error", show_date_id: existingId, reason: error.message, raw_fields: fields }); continue; }
-        processed += 1; updated += 1;
-        if (payload.session_1 || payload.session_2 || payload.session_3) updatedWithSession.push(existingId);
-        outcomes.push({ airtable_record_id: id, action: "updated", show_date_id: existingId, reason: null, raw_fields: fields });
-        continue;
-      }
-
-      // org_id is set by the derive trigger from show_id — the generated Insert
-      // type can't know that, hence the Omit + single cast at the insert below.
-      const insertPayload: Omit<TablesInsert<"show_dates">, "org_id"> = { show_id: showId, date: dateValue, airtable_record_id: id, city_id: cityId };
-      if (fieldMap.session_1) insertPayload.session_1 = session1;
-      if (fieldMap.session_2) insertPayload.session_2 = session2;
-      if (fieldMap.session_3) insertPayload.session_3 = session3;
-      if (venue !== null) insertPayload.venue = venue;
-      const customBagNew = buildCustom(fields);
-      if (customBagNew !== undefined) insertPayload.custom = customBagNew as NonNullable<Json>;
-      if (isCancelled) {
-        insertPayload.status = "cancelled";
-        insertPayload.cancellation_reason = reason == null ? null : String(reason);
-      }
-      const { data: inserted, error: insertErr } = await admin.from("show_dates").insert(insertPayload as TablesInsert<"show_dates">).select("id").single();
-      if (insertErr || !inserted?.id) { outcomes.push({ airtable_record_id: id, action: "error", show_date_id: null, reason: insertErr?.message ?? "insert returned no id", raw_fields: fields }); continue; }
-      processed += 1; newDates += 1;
-      newDateIds.push(inserted.id);
-      existingByAirtableId.set(id, { id: inserted.id, status: isCancelled ? "cancelled" : "open" });
-      outcomes.push({ airtable_record_id: id, action: "imported_new", show_date_id: inserted.id, reason: null, raw_fields: fields });
     }
-  } while (!apiError && offset && pageCount < MAX_PAGES);
 
-  const truncated = pageCount >= MAX_PAGES && !!offset;
+    if (!showId) { held += 1; outcomes.push({ airtable_record_id: id, action: "held_unresolved", show_date_id: null, reason: `program '${c.subProgram ?? ""}' not linked`, raw_fields: fields }); continue; }
+
+    // Keep shows.program current with Airtable (fills the column on already-composite shows).
+    if (programValue !== null && resolved && resolved.program !== programValue) {
+      const { error: progErr } = await admin.from("shows").update({ program: programValue }).eq("id", showId);
+      if (progErr) {
+        console.error("airtable-poll: program write-through failed", { org: orgId, programKey, error: progErr.message });
+      } else {
+        resolved.program = programValue; // in-place — showByKey already holds this reference
+      }
+    }
+
+    const cityRawName = c.cityName;
+    const cityId = c.cityKey ? cityByKey.get(c.cityKey) ?? null : null;
+    const { session_1: session1, session_2: session2, session_3: session3, venue } = c;
+    const isCancelled = c.cancelled;
+    const reason = c.cancellationReason;
+
+    const existing = existingByAirtableId.get(id);
+    const existingId = existing?.id;
+
+    // A NEW record whose mapped, non-empty city doesn't resolve to a linked catalog city is
+    // held (waiting on a catalog link), instead of importing it city-less. An already-imported
+    // record still updates (so Airtable cancellations/revivals keep propagating) and keeps its
+    // prior city_id, since the update below only writes city_id when the city resolves. A
+    // blank/absent city value, or an unmapped city field, still imports with city_id null.
+    if (!existingId && fieldMap.city && cityRawName && !cityId) {
+      held += 1;
+      outcomes.push({ airtable_record_id: id, action: "held_unresolved", show_date_id: null, reason: `city '${cityRawName}' not linked`, raw_fields: fields });
+      continue;
+    }
+    if (existingId) {
+      const payload: TablesUpdate<"show_dates"> = { date: dateValue };
+      if (fieldMap.session_1) payload.session_1 = session1;
+      if (fieldMap.session_2) payload.session_2 = session2;
+      if (fieldMap.session_3) payload.session_3 = session3;
+      if (venue !== null) payload.venue = venue;
+      if (cityId !== null) payload.city_id = cityId;
+      const customBag = buildCustom(fields);
+      if (customBag !== undefined) payload.custom = customBag as NonNullable<Json>;
+      if (isCancelled) {
+        payload.status = "cancelled";
+        payload.cancellation_reason = reason == null ? null : String(reason);
+      } else if (existing?.status === "cancelled") {
+        payload.status = "open";            // revival: bookings were released; date starts fresh
+        payload.cancellation_reason = null;
+      }
+      const { error } = await admin.from("show_dates").update(payload).eq("id", existingId);
+      if (error) { outcomes.push({ airtable_record_id: id, action: "error", show_date_id: existingId, reason: error.message, raw_fields: fields }); continue; }
+      processed += 1; updated += 1;
+      if (payload.session_1 || payload.session_2 || payload.session_3) updatedWithSession.push(existingId);
+      outcomes.push({ airtable_record_id: id, action: "updated", show_date_id: existingId, reason: null, raw_fields: fields });
+      continue;
+    }
+
+    // org_id is set by the derive trigger from show_id — the generated Insert
+    // type can't know that, hence the Omit + single cast at the insert below.
+    const insertPayload: Omit<TablesInsert<"show_dates">, "org_id"> = { show_id: showId, date: dateValue, airtable_record_id: id, city_id: cityId };
+    if (fieldMap.session_1) insertPayload.session_1 = session1;
+    if (fieldMap.session_2) insertPayload.session_2 = session2;
+    if (fieldMap.session_3) insertPayload.session_3 = session3;
+    if (venue !== null) insertPayload.venue = venue;
+    const customBagNew = buildCustom(fields);
+    if (customBagNew !== undefined) insertPayload.custom = customBagNew as NonNullable<Json>;
+    if (isCancelled) {
+      insertPayload.status = "cancelled";
+      insertPayload.cancellation_reason = reason == null ? null : String(reason);
+    }
+    const { data: inserted, error: insertErr } = await admin.from("show_dates").insert(insertPayload as TablesInsert<"show_dates">).select("id").single();
+    if (insertErr || !inserted?.id) { outcomes.push({ airtable_record_id: id, action: "error", show_date_id: null, reason: insertErr?.message ?? "insert returned no id", raw_fields: fields }); continue; }
+    processed += 1; newDates += 1;
+    newDateIds.push(inserted.id);
+    existingByAirtableId.set(id, { id: inserted.id, status: isCancelled ? "cancelled" : "open" });
+    outcomes.push({ airtable_record_id: id, action: "imported_new", show_date_id: inserted.id, reason: null, raw_fields: fields });
+  }
+
   if (truncated) console.warn("airtable-poll: reached MAX_PAGES limit; sync may be incomplete", { org: orgId });
 
   // Flush tier-1 offers (resilient batch), gated on the org's booking flow. Resolve the
@@ -581,7 +554,12 @@ async function syncOrg(deps: Deps, orgId: string, baseId: string, tableName: str
   // Flow flags first: they are already resolved in memory, so an org that turned
   // auto-open off or runs direct-booking short-circuits before paying for the
   // entitlement round-trip on every poll.
-  if (flow.active && flow.auto_open_tier1 && flow.artist_acceptance && await checkFeature(admin, orgId, "booking_flow")) {
+  if (flow.active && flow.auto_open_tier1 && flow.artist_acceptance && await checkFeature(admin, orgId, "booking_flow")
+    // Last: an org that has never asked anyone gets no automatic offers, new or updated dates alike.
+    // A read error fails open for an org that already synced Airtable dates (a flaky read must not
+    // stop a running org's auto-open) but closed on its first import, where offers sent by mistake
+    // are exactly what this gate prevents and cannot be taken back.
+    && await hasAskedAnyone(admin, orgId, { onError: hadAirtableDates ? "open" : "closed" })) {
     let candidates = [...newDateIds];
     // Also cover UPDATED dates that just gained a session but have no tier-1 row yet.
     // Over-inclusion is safe: open-offer-tier no-ops benignly for not-ready dates, so no
@@ -711,6 +689,48 @@ async function syncOneOrg(deps: Deps, orgId: string): Promise<OrgSyncResult | nu
 }
 
 /**
+ * Dry run for one org: reads settings like syncOneOrg (sync need not be enabled), pages the
+ * records, classifies each with the sync's own classifier, and returns the would-be import
+ * as a SheetImportPlan. Zero writes: no show_dates, no re-key, no log rows, no
+ * notifications, no invokes. Misconfiguration is 400 not_configured, an Airtable API error
+ * is 502 airtable_error, neither leaves a log row.
+ */
+async function dryRunOrg(deps: Deps, orgId: string): Promise<Response> {
+  const admin = deps.admin;
+  const [baseId, tableName, fieldMap, viewRaw] = await Promise.all([
+    resolveOrgSetting<string | null>(admin, orgId, "airtable_base_id", null),
+    resolveOrgSetting<string | null>(admin, orgId, "airtable_table_name", null),
+    resolveOrgSetting<FieldMap>(admin, orgId, "airtable_field_map", {}),
+    resolveOrgSetting<string | null>(admin, orgId, "airtable_view", "Grid view"),
+  ]);
+  const viewName = (viewRaw ?? "Grid view").trim();
+  const notConfigured = () => json({ error: "not_configured" }, 400);
+  if (!baseId || !tableName || !/^app[A-Za-z0-9]{14,}$/.test(baseId)) return notConfigured();
+  if (!fieldMap?.date || !fieldMap?.sub_program) return notConfigured();
+  const { data: apiKey } = await admin.rpc("get_org_airtable_key", { _org: orgId });
+  if (!apiKey) return notConfigured();
+
+  const { showByKey, cityByKey } = await fetchCatalogLinks(admin, orgId);
+  const linkMaps = await resolveLinkMaps(deps, baseId, tableName, fieldMap, apiKey as string);
+  const existing = await fetchExistingByAirtableId(admin, orgId);
+  const { records, apiError } = await fetchAllRecords(deps, baseId, tableName, viewName, apiKey as string);
+  if (apiError) {
+    console.error("airtable-poll: dry run Airtable API error", { org: orgId, error: apiError });
+    return json({ error: "airtable_error" }, 502);
+  }
+
+  const plan = planFromClassified(
+    records.map((r) => ({ id: r.id, result: classifyAirtableRecord(r.fields, fieldMap, linkMaps) })),
+    {
+      showByKey: new Map([...showByKey].map(([k, v]) => [k, v.id] as const)),
+      cityByKey,
+      existingRecordIds: new Set(existing.keys()),
+    },
+  );
+  return json({ plan });
+}
+
+/**
  * Polls Airtable per ACTIVE org, resolving records against the org's field map + catalog-link keys,
  * upserting show_dates, logging every record's outcome, and opening tier-1 offers for new dates.
  *
@@ -736,7 +756,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (req.headers.get("X-Cron-Secret") == null) {
     const authHeader = req.headers.get("Authorization");
     if (!authHeader?.startsWith("Bearer ")) return json({ error: "Unauthorized" }, 401);
-    let body: { org_id?: string } = {};
+    let body: { org_id?: string; dry_run?: boolean } = {};
     try { body = await req.json(); } catch { /* empty/invalid body → handled below */ }
     const orgId = body?.org_id;
     if (!orgId) return json({ error: "org_id required" }, 400);
@@ -748,6 +768,15 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       if (!producerCheck.ok) return producerCheck.response;
       const capGate = await requireCapability(deps, orgId, "producer_can_trigger_sync");
       if (capGate) return capGate;
+    }
+    // Dry run: the same auth as "Sync now", but only previews the import (no writes).
+    if (body.dry_run === true) {
+      try {
+        return await dryRunOrg(deps, orgId);
+      } catch (e) {
+        console.error("airtable-poll: dry run failed", { org: orgId, error: (e as Error).message });
+        return json({ error: "dry run failed", org_id: orgId }, 500);
+      }
     }
     try {
       const result = await syncOneOrg(deps, orgId);
