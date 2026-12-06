@@ -494,7 +494,7 @@ Deno.test("airtable-poll dry run: returns a plan and writes nothing", async () =
   assertEquals(plan.rowsRead, 5);
   // The legacy-keyed show is matched (no re-key write); the unlinked program is new.
   assertEquals(plan.shows, [
-    { key: "Circus|Magic", program: "Circus", subProgram: "Magic", showId: "show-magic", dateCount: 2 },
+    { key: "Circus|Magic", program: "Circus", subProgram: "Magic", showId: "show-magic", dateCount: 3 },
     { key: "Nachtzirkus|Abend", program: "Nachtzirkus", subProgram: "Abend", showId: null, dateCount: 1 },
   ]);
   assertEquals(plan.cities, [
@@ -506,12 +506,13 @@ Deno.test("airtable-poll dry run: returns a plan and writes nothing", async () =
     ["2026-12-10", true],
     ["2026-12-11", false],
     ["2026-12-12", false],
+    // Past records are kept: the sync imports them, so the preview shows them.
+    ["2026-12-01", false],
   ]);
   assertEquals(plan.skips, [
-    { rowIndex: 4, code: "past_date", value: "2026-12-01" },
     { rowIndex: 5, code: "missing_date" },
   ]);
-  assertEquals(plan.newDates, 2);
+  assertEquals(plan.newDates, 3);
   assertEquals(plan.updatedDates, 1);
 });
 

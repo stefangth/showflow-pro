@@ -133,6 +133,24 @@ describe("SeasonPreview", () => {
     expect(invokes("airtable-poll")[0].args[0]).toEqual({ org_id: ORG.id, dry_run: true });
   });
 
+  it("talks about Airtable, not a sheet, on the Airtable path", async () => {
+    const AT_PLAN = { ...PLAN, newDates: 0, updatedDates: 0, skips: [{ rowIndex: 17, code: "missing_date" as const }] };
+    seedSheet({ "fn:airtable-poll": { data: { plan: AT_PLAN }, error: null } });
+    renderPreview("airtable");
+    await screen.findByTestId("season-preview-tiles");
+    expect(screen.getByText("We found nothing to create yet. Fix your Airtable base and check again.")).toBeInTheDocument();
+    expect(screen.getByText("Fix them in Airtable and check again, or go ahead without them.")).toBeInTheDocument();
+    expect(screen.queryByText(/your sheet/)).not.toBeInTheDocument();
+  });
+
+  it("names the Airtable base when the Airtable dry run fails", async () => {
+    seedSheet({ "fn:airtable-poll": { data: null, error: { message: "not_configured" } } });
+    renderPreview("airtable");
+    expect(
+      await screen.findByText("We could not read your Airtable base. Check the connection and the field mapping, then check again."),
+    ).toBeInTheDocument();
+  });
+
   it("shows the artists tile after checking an artist list", async () => {
     seedSheet({
       "fn:fetch-remote-sheet": { data: { csv: "Production,Datum\nNachtzirkus,01.03.2027\n" }, error: null },

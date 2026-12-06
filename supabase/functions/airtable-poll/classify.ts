@@ -104,11 +104,14 @@ export interface AirtableCatalog { showByKey: Map<string, string>; cityByKey: Ma
 /** Aggregate classified records into a SheetImportPlan (the dry-run preview). Pure.
  *  Unknown shows/cities are not skips here: they appear as new (showId/cityId null),
  *  because the onboarding confirm creates them first. Airtable has no duplicate rows
- *  (every record has its own id), so there is no duplicate_row skip. */
+ *  (every record has its own id), so there is no duplicate_row skip. Past dates are kept:
+ *  the sync imports them too, and the preview must show what the sync will write.
+ *  A record with a program but a blank sub-program only imports when a show is already
+ *  keyed by the program alone (the confirm never creates program-only shows), so an
+ *  unresolved one is a missing_show skip, matching the sync's hold. */
 export function planFromClassified(
   records: Array<{ id: string; result: ClassifiedRecord }>,
   catalog: AirtableCatalog,
-  today: string,
 ): SheetImportPlan {
   const shows = new Map<string, PlannedShow>();
   const cities = new Map<string, PlannedCity>();
@@ -121,13 +124,13 @@ export function planFromClassified(
     if (result.kind === "skip") { skips.push({ rowIndex, code: result.code }); return; }
     // Airtable dates may be YYYY-MM-DD or a datetime string.
     const date = String(result.date).slice(0, 10);
-    if (date < today) { skips.push({ rowIndex, code: "past_date", value: date }); return; }
     if (!result.programKey) { skips.push({ rowIndex, code: "missing_show" }); return; }
 
     // Same resolution as the sync: composite key first, then the legacy sub-program-only key.
     const showId = catalog.showByKey.get(result.programKey)
       ?? (result.legacyKey ? catalog.showByKey.get(result.legacyKey) : undefined)
       ?? null;
+    if (!showId && !result.subProgram?.trim()) { skips.push({ rowIndex, code: "missing_show" }); return; }
     const show = shows.get(result.programKey) ?? {
       key: result.programKey, program: result.program ?? "", subProgram: result.subProgram?.trim() || null, showId, dateCount: 0,
     };

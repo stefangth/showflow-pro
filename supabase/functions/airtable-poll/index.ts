@@ -9,7 +9,6 @@ import { hasAskedAnyone } from "../_shared/firstAsk.ts";
 import { resolveBookingFlow } from "../_shared/bookingFlow.ts";
 import { coerceCustomValue, type CustomFieldType } from "../_shared/customFields.ts";
 import { appUrl } from "../_shared/app-url.ts";
-import { berlinDateKey } from "../_shared/tierFill.ts";
 import { classifyAirtableRecord, planFromClassified, type FieldMap, type LinkMaps } from "./classify.ts";
 
 /** Max concurrent open-offer-tier invocations per batch to avoid exhausting the DB connection pool. */
@@ -722,7 +721,6 @@ async function dryRunOrg(deps: Deps, orgId: string): Promise<Response> {
       cityByKey,
       existingRecordIds: new Set(existing.keys()),
     },
-    berlinDateKey(deps.now()),
   );
   return json({ plan });
 }

@@ -2,6 +2,7 @@ import { preflight, json } from "../_shared/http.ts";
 import { hasAskedAnyone } from "../_shared/firstAsk.ts";
 import { requireOrgRole } from "../_shared/auth.ts";
 import { requireFeature } from "../_shared/entitlements.ts";
+import { requireCapability } from "../_shared/capabilities.ts";
 import { resolveBookingFlow } from "../_shared/bookingFlow.ts";
 import { buildProgramKey, buildCityKey } from "../_shared/airtableKey.ts";
 import { planSheetImport, type SheetCatalog, type SheetDateRaw, type Skip } from "../_shared/seasonPlan.ts";
@@ -115,6 +116,27 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
   // Dry run: the plan only, no writes of any kind.
   if (body.dry_run === true) return json({ plan });
+
+  // create_missing writes to the catalog, so a producer also needs the matching rights
+  // (mirrors airtable-poll: admins bypass outright, super-admins pass the admin check).
+  // Checked before any write, so a refusal leaves nothing behind.
+  if (createMissing) {
+    const needsShows = plan.shows.some((s) => !s.showId);
+    const needsCities = plan.cities.some((c) => !c.cityId);
+    if (needsShows || needsCities) {
+      const adminCheck = await requireOrgRole(deps, req, orgId, ["admin"]);
+      if (!adminCheck.ok) {
+        if (needsShows) {
+          const gate = await requireCapability(deps, orgId, "producer_can_manage_productions");
+          if (gate) return gate;
+        }
+        if (needsCities) {
+          const gate = await requireCapability(deps, orgId, "producer_can_manage_cities");
+          if (gate) return gate;
+        }
+      }
+    }
+  }
 
   const logMisconfig = async (detail: string) => {
     await admin.from("airtable_sync_log").insert({

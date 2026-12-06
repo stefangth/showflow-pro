@@ -89,6 +89,13 @@ describe("useSeasonImport", () => {
     expect(result.current.visible).toBe(false);
   });
 
+  it("hides for a producer without manage_cities", async () => {
+    base({ org_capabilities: { data: [{ capability: "producer_can_manage_cities", enabled: false }, CONFIGURE], error: null } });
+    const { result } = render("producer");
+    await settled(result);
+    expect(result.current.visible).toBe(false);
+  });
+
   it("hides in a sample org", async () => {
     const { result } = render("admin", { ...ORG, sample_kind: "production_en" });
     await settled(result);

@@ -42,8 +42,10 @@
     },
     "loading": "Reading your season",
     "error": "We could not read your season. Check the link and the columns, then check again.",
+    "error_airtable": "We could not read your Airtable base. Check the connection and the field mapping, then check again.",
     "commitError": "Your season was not saved. Try again.",
     "empty": "We found nothing to create yet. Fix your sheet and check again.",
+    "empty_airtable": "We found nothing to create yet. Fix your Airtable base and check again.",
     "tiles": {
       "shows": "{{Shows}}",
       "dates": "{{ShowDates}}",
@@ -69,6 +71,7 @@
       "title_one": "{{count}} row we will skip",
       "title_other": "{{count}} rows we will skip",
       "hint": "Fix them in your sheet and check again, or go ahead without them.",
+      "hint_airtable": "Fix them in Airtable and check again, or go ahead without them.",
       "row": "Row <0>{{row}}</0>"
     },
     "nobody": "Nobody is contacted yet. {{Artists}} only hear from you when you ask them to play a {{showDate}}.",

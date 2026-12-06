@@ -42,8 +42,10 @@
     },
     "loading": "Wir lesen deine Saison",
     "error": "Wir konnten deine Saison nicht lesen. Prüf den Link und die Spalten, und prüf dann noch mal.",
+    "error_airtable": "Wir konnten deine Airtable Base nicht lesen. Prüf die Verbindung und die Feldzuordnung, und prüf dann noch mal.",
     "commitError": "Deine Saison wurde nicht gespeichert. Versuch es noch mal.",
     "empty": "Wir haben noch nichts zum Anlegen gefunden. Korrigier deine Tabelle und prüf noch mal.",
+    "empty_airtable": "Wir haben noch nichts zum Anlegen gefunden. Korrigier deine Airtable Base und prüf noch mal.",
     "tiles": {
       "shows": "{{Shows}}",
       "dates": "{{ShowDates}}",
@@ -69,6 +71,7 @@
       "title_one": "{{count}} Zeile überspringen wir",
       "title_other": "{{count}} Zeilen überspringen wir",
       "hint": "Korrigier sie in deiner Tabelle und prüf noch mal, oder mach ohne sie weiter.",
+      "hint_airtable": "Korrigier sie in Airtable und prüf noch mal, oder mach ohne sie weiter.",
       "row": "Zeile <0>{{row}}</0>"
     },
     "nobody": "Noch wird niemand kontaktiert. {{Artists}} hören erst von dir, wenn du sie selbst anfragst.",

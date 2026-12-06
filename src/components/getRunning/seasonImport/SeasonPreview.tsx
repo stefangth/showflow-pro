@@ -85,12 +85,12 @@ export function SeasonPreview({
           <Skeleton className="h-24 w-full" />
         </div>
       )}
-      {!data && preview.isError && <p className="text-control text-destructive">{t("preview.error")}</p>}
+      {!data && preview.isError && <p className="text-control text-destructive">{t(via === "airtable" ? "preview.error_airtable" : "preview.error")}</p>}
 
       {data && summary && (
         <>
           <SummaryTiles summary={summary} />
-          {summary.dates === 0 && <p className="text-control text-muted-foreground">{t("preview.empty")}</p>}
+          {summary.dates === 0 && <p className="text-control text-muted-foreground">{t(via === "airtable" ? "preview.empty_airtable" : "preview.empty")}</p>}
           {data.plan.shows.length > 0 && <ShowsAndCities plan={data.plan} />}
           {summary.skips.length > 0 && (
             <div className="rounded-card border border-border bg-card p-3">
@@ -98,7 +98,7 @@ export function SeasonPreview({
               <div className="mt-2">
                 <SkipList skips={summary.skips} />
               </div>
-              <p className="mt-2 text-caption text-muted-foreground">{t("preview.skips.hint")}</p>
+              <p className="mt-2 text-caption text-muted-foreground">{t(via === "airtable" ? "preview.skips.hint_airtable" : "preview.skips.hint")}</p>
             </div>
           )}
           <ArtistListField

@@ -22,7 +22,7 @@ export type SeasonVia = "sheet" | "airtable";
 
 /**
  * Whether the "Bring your season in" card shows on the Get running board. All must hold:
- * the viewer may manage productions, booking is on, the org is neither a shared sample nor
+ * the viewer may manage productions and cities (the commit creates both), booking is on, the org is neither a shared sample nor
  * a demo org, the org has no show_dates yet, and this browser has not dismissed it.
  *
  * `inFlow` keeps the card up once the viewer has started the flow in this mount: the
@@ -42,6 +42,8 @@ export function useSeasonImport(opts?: { inFlow?: boolean }): {
   const { currentOrg, hasRole } = useAuth();
   const orgId = currentOrg?.id ?? null;
   const canProductions = useCan("manage_productions");
+  // The commit creates missing cities too; import-sheet-dates refuses a producer without it.
+  const canCities = useCan("manage_cities");
   // ConnectStep and MapStep only edit with configure_airtable (the sheet branch too), so a
   // viewer without it would reach a read-only dead end.
   const canConfigure = useCan("configure_airtable");
@@ -51,7 +53,7 @@ export function useSeasonImport(opts?: { inFlow?: boolean }): {
   const [dismissed, dismiss] = useRailDismissed("seasonImport", orgId);
 
   const isAdmin = hasRole("admin");
-  const roleOk = isAdmin || (hasRole("producer") && canProductions && canConfigure);
+  const roleOk = isAdmin || (hasRole("producer") && canProductions && canCities && canConfigure);
   // useCan falls back to registry defaults while capabilities load; wait for the real grants.
   const capsPending = !isAdmin && capsLoading;
   const orgOk = !!currentOrg && !isSampleOrg(currentOrg) && !isDemoOrg(currentOrg);

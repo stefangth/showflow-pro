@@ -476,3 +476,89 @@ Deno.test("import-sheet-dates DI: no flags keeps today's holds", async () => {
   assertEquals((recordLogInserts[0] as Array<Record<string, unknown>>)[0].reason, "program 'Dogs' not linked");
   assertEquals(calls.filter((c) => c.table === "shows" && c.method === "insert").length, 0);
 });
+
+// ── create_missing capability gate (producers only; admins bypass) ──────────
+
+/** Producer deps with per-capability answers from the is_capability_enabled RPC. */
+function producerCapDeps(enabled: Record<string, boolean>) {
+  const made = makeFakeDeps({
+    authUser: { id: "p1" },
+    tables: {
+      org_memberships: { data: { role: "producer" }, error: null },
+      platform_admins: { data: null, error: null },
+      airtable_sync_log: { data: { id: "log-1" }, error: null },
+    },
+    rpcs: { import_sheet_dates: { data: { new_count: 3, updated_count: 0, new_ids: [] }, error: null } },
+  });
+  const capCalls: string[] = [];
+  const admin = made.deps.admin as unknown as { rpc: (name: string, args?: Record<string, unknown>) => unknown };
+  const origRpc = admin.rpc.bind(admin);
+  admin.rpc = (name: string, args?: Record<string, unknown>) => {
+    if (name === "is_capability_enabled") {
+      const cap = String(args?._capability);
+      capCalls.push(cap);
+      return Promise.resolve({ data: enabled[cap] ?? false, error: null });
+    }
+    return origRpc(name, args);
+  };
+  return { ...made, capCalls };
+}
+
+const writesOf = (calls: Array<{ table: string; method: string }>) =>
+  calls.filter((c) => ["insert", "update", "upsert", "delete"].includes(c.method) || c.table === "rpc:import_sheet_dates");
+
+Deno.test("import-sheet-dates DI: producer without manage_productions -> 403 before any write", async () => {
+  const { deps, calls } = producerCapDeps({ producer_can_manage_productions: false, producer_can_manage_cities: true });
+  const { inserts } = statefulCatalog(deps);
+  const res = await handle(sheetReq({ org_id: ORG, rows: NEW_ROWS, create_missing: true }), deps);
+  assertEquals(res.status, 403);
+  assertEquals((await res.json()).error, "capability_disabled");
+  assertEquals(inserts.shows.length + inserts.cities.length, 0);
+  assertEquals(writesOf(calls), []);
+});
+
+Deno.test("import-sheet-dates DI: producer without manage_cities -> 403 before any write", async () => {
+  const { deps, calls } = producerCapDeps({ producer_can_manage_productions: true, producer_can_manage_cities: false });
+  const { inserts } = statefulCatalog(deps);
+  const res = await handle(sheetReq({ org_id: ORG, rows: NEW_ROWS, create_missing: true }), deps);
+  assertEquals(res.status, 403);
+  assertEquals((await res.json()).error, "capability_disabled");
+  assertEquals(inserts.shows.length + inserts.cities.length, 0);
+  assertEquals(writesOf(calls), []);
+});
+
+Deno.test("import-sheet-dates DI: producer with both capabilities creates and imports", async () => {
+  const { deps, capCalls } = producerCapDeps({ producer_can_manage_productions: true, producer_can_manage_cities: true });
+  const { inserts } = statefulCatalog(deps);
+  const res = await handle(sheetReq({ org_id: ORG, rows: NEW_ROWS, create_missing: true }), deps);
+  assertEquals(res.status, 200);
+  const body = await res.json();
+  assertEquals(body.created_shows, 3);
+  assertEquals(body.created_cities, 2);
+  assertEquals(inserts.shows.length, 3);
+  assertEquals(capCalls.sort(), ["producer_can_manage_cities", "producer_can_manage_productions"]);
+});
+
+Deno.test("import-sheet-dates DI: producer dry run stays open without the capabilities", async () => {
+  const { deps, capCalls } = producerCapDeps({});
+  statefulCatalog(deps);
+  const res = await handle(sheetReq({ org_id: ORG, rows: NEW_ROWS, dry_run: true, create_missing: true }), deps);
+  assertEquals(res.status, 200);
+  assertEquals(capCalls, []);
+});
+
+Deno.test("import-sheet-dates DI: admin create_missing never asks for a capability", async () => {
+  const { deps, calls } = makeFakeDeps({
+    authUser: { id: "u1" },
+    tables: { org_memberships: { data: { role: "admin" }, error: null }, airtable_sync_log: { data: { id: "log-1" }, error: null } },
+    rpcs: {
+      import_sheet_dates: { data: { new_count: 3, updated_count: 0, new_ids: [] }, error: null },
+      is_capability_enabled: { data: false, error: null },
+    },
+  });
+  statefulCatalog(deps);
+  const res = await handle(sheetReq({ org_id: ORG, rows: NEW_ROWS, create_missing: true }), deps);
+  assertEquals(res.status, 200);
+  assertEquals((await res.json()).created_shows, 3);
+  assertEquals(calls.some((c) => c.table === "rpc:is_capability_enabled"), false);
+});
