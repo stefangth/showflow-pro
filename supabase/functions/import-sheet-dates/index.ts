@@ -65,7 +65,12 @@ async function openOfferTierBatch(deps: Deps, ids: string[]): Promise<number> {
 /** A season is a few hundred dates; this cap keeps a bad paste from tying up the function. */
 const MAX_ROWS = 5000;
 
-/** Every row is an object with a unique integer rowIndex (the planner keys on it). */
+const TEXT_FIELDS = ["program", "subProgram", "date", "city", "session_1", "session_2", "session_3", "venue"] as const;
+
+/**
+ * Every row is an object with a unique integer rowIndex (the planner keys on it), and
+ * every text field is a string, null or absent (the planner trims them).
+ */
 function rowsWellFormed(rows: unknown[]): rows is SheetDateRaw[] {
   const seen = new Set<number>();
   for (const r of rows) {
@@ -73,6 +78,10 @@ function rowsWellFormed(rows: unknown[]): rows is SheetDateRaw[] {
     const idx = (r as { rowIndex?: unknown }).rowIndex;
     if (typeof idx !== "number" || !Number.isInteger(idx) || seen.has(idx)) return false;
     seen.add(idx);
+    for (const f of TEXT_FIELDS) {
+      const v = (r as Record<string, unknown>)[f];
+      if (v !== undefined && v !== null && typeof v !== "string") return false;
+    }
   }
   return true;
 }
