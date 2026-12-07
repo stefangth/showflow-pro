@@ -41,9 +41,9 @@
 
 **Interfaces:**
 - Produces: `buildSetupHelpMailto(to: string, subject: string, body: string): string`. Returns `mailto:<to>?subject=<enc>&body=<enc>` using `encodeURIComponent` for both (never `URLSearchParams`, which writes spaces as `+` that mail apps show literally).
-- Produces: `openStepTitles(model: GetRunningModelV3): GetRunningStepKey[]`, the keys of visible (`visibleSteps`) not-done steps across all phases, in board order. The component turns keys into titles with `t(\`steps.${key}.title\`)`.
+- Produces: `openStepKeys(model: GetRunningModelV3): GetRunningStepKey[]`, the keys of visible (`visibleSteps`) not-done steps across all phases, in board order. The component turns keys into titles with `t(\`steps.${key}.title\`)`.
 
-- [ ] Step 1: write failing tests: `buildSetupHelpMailto` starts with `mailto:contact@showflow.pro?subject=`; subject `"Setup call: A & B #1"` and body with a newline decode back exactly via `decodeURIComponent`; no `+` in output for a space. `openStepTitles` returns only not-done, not-hidden keys in order (one done, one hidden, two open → the two open).
+- [ ] Step 1: write failing tests: `buildSetupHelpMailto` starts with `mailto:contact@showflow.pro?subject=`; subject `"Setup call: A & B #1"` and body with a newline decode back exactly via `decodeURIComponent`; no `+` in output for a space. `openStepKeys` returns only not-done, not-hidden keys in order (one done, one hidden, two open → the two open).
 - [ ] Step 2: `npx vitest run src/lib/getRunning/setupHelpMailto.test.ts`, expect FAIL (module missing).
 - [ ] Step 3: implement both functions and the config constant.
 - [ ] Step 4: re-run, expect PASS.
@@ -68,7 +68,7 @@ Copy (EN / DE), keys under `setupHelp`:
 - `mail.callSubject`: "Setup call: {{org}}" / "Einrichtungs-Call: {{org}}"
 - `mail.callIntro`: "Hi Showflow team,\n\nwe would like a short setup call. Two times that suit us:\n\n1.\n2.\n" / "Hallo Showflow Team,\n\nwir hätten gern einen kurzen Einrichtungs-Call. Zwei Zeiten, die uns passen:\n\n1.\n2.\n"
 - `mail.importSubject`: "Please import our data: {{org}}" / "Bitte importiert unsere Daten: {{org}}"
-- `mail.importIntro`: "Hi Showflow team,\n\nplease import our data for us. Our sheet is attached, or here is a link to it:\n" / "Hallo Showflow Team,\n\nbitte importiert unsere Daten für uns. Unsere Tabelle hängt an, oder hier ist ein Link dazu:\n"
+- `mail.importIntro`: "Hi Showflow team,\n\nplease import our data for us. Our sheet:\n[attach the file to this email, or paste a link here]\n" / "Hallo Showflow Team,\n\nbitte importiert unsere Daten für uns. Unsere Tabelle:\n[hänge die Datei an diese E-Mail an, oder füge hier einen Link ein]\n"
 - `mail.facts`: "Workspace: {{org}}\nWorkspace type: {{kind}}\nSteps still open: {{steps}}" / "Arbeitsbereich: {{org}}\nArt des Arbeitsbereichs: {{kind}}\nNoch offene Schritte: {{steps}}"
 - `mail.noSteps`: "none" / "keine"
 
@@ -85,7 +85,7 @@ Body = intro + "\n" + facts. Steps joined with ", ". Card layout as in the mocku
 **Files:**
 - Modify: `src/components/getRunning/v3/GetRunningBoardV3.tsx` (render `<SetupHelpCard model={model} />` directly after the phase-rows `div`, before the producer footer; only in the main return, not in the loading, nothing-to-set-up or retired early returns)
 - Modify: `src/components/getRunning/v3/GetRunningBoardV3.test.tsx` (one test: admin, unfinished board shows `setup-help-card`)
-- Modify: `src/lib/help/items.ts` (new item `A2.5`, role admin, stage 2, status `new`, surface "Get running board", updated `2026-12-07`; q "Can someone help us set up?" / "Kann uns jemand beim Einrichten helfen?"; a: "Yes. At the bottom of Get running, Stuck? opens an email to us. Book a short setup call, or send us your sheet and we import it for you." / "Ja. Ganz unten auf Get running öffnet Du hängst fest? eine E-Mail an uns. Buch einen kurzen Einrichtungs-Call, oder schick uns deine Tabelle und wir importieren sie für dich.")
+- Modify: `src/lib/help/items.ts` (new item `A2.5`, role admin, stage 2, status `new`, surface "Get running board", updated `2026-12-07`; q "Can someone help us set up?" / "Kann uns jemand beim Einrichten helfen?"; a: "Yes. At the bottom of Get running, the card "Stuck? We'll set it up with you" opens an email to us. Book a short setup call, or send us your sheet and we import it for you." / "Ja. Ganz unten auf Get running öffnet die Karte "Du hängst fest? Wir richten es mit dir ein" eine E-Mail an uns. Buch einen kurzen Einrichtungs-Call, oder schick uns deine Tabelle und wir importieren sie für dich.")
 
 - [ ] Step 1: add the failing board test, run it, expect FAIL.
 - [ ] Step 2: mount the card and add the help item; run `npx vitest run src/components/getRunning src/lib/help`, expect PASS.
