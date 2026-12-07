@@ -54,9 +54,9 @@ export function SetupHelpCard({ model }: { model: GetRunningModelV3 }) {
       className="flex flex-wrap items-center gap-3 rounded-card border border-border bg-card px-4 py-3"
     >
       <LifeBuoy className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <div className="min-w-[220px] flex-1">
+      <div className="min-w-56 flex-1">
         <p className="text-control font-semibold text-foreground">{t("setupHelp.title")}</p>
-        <p className="mt-0.5 text-xs leading-[17px] text-muted-foreground">{t("setupHelp.body")}</p>
+        <p className="mt-0.5 text-xs leading-snug text-muted-foreground">{t("setupHelp.body")}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         <Button asChild variant="outline" size="sm">
