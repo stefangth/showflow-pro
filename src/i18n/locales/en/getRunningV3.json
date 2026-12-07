@@ -558,7 +558,7 @@
       "callSubject": "Setup call: {{org}}",
       "callIntro": "Hi Showflow team,\n\nwe would like a short setup call. Two times that suit us:\n\n1.\n2.\n",
       "importSubject": "Please import our data: {{org}}",
-      "importIntro": "Hi Showflow team,\n\nplease import our data for us. Our sheet is attached, or here is a link to it:\n",
+      "importIntro": "Hi Showflow team,\n\nplease import our data for us. Our sheet:\n[attach the file to this email, or paste a link here]\n",
       "facts": "Workspace: {{org}}\nWorkspace type: {{kind}}\nSteps still open: {{steps}}",
       "noSteps": "none"
     }

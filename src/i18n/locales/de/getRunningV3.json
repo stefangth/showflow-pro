@@ -596,7 +596,7 @@
       "callSubject": "Einrichtungs-Call: {{org}}",
       "callIntro": "Hallo Showflow Team,\n\nwir hätten gern einen kurzen Einrichtungs-Call. Zwei Zeiten, die uns passen:\n\n1.\n2.\n",
       "importSubject": "Bitte importiert unsere Daten: {{org}}",
-      "importIntro": "Hallo Showflow Team,\n\nbitte importiert unsere Daten für uns. Unsere Tabelle hängt an, oder hier ist ein Link dazu:\n",
+      "importIntro": "Hallo Showflow Team,\n\nbitte importiert unsere Daten für uns. Unsere Tabelle:\n[hänge die Datei an diese E-Mail an, oder füge hier einen Link ein]\n",
       "facts": "Arbeitsbereich: {{org}}\nArt des Arbeitsbereichs: {{kind}}\nNoch offene Schritte: {{steps}}",
       "noSteps": "keine"
     }
