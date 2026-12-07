@@ -90,19 +90,19 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     },
   },
   {
-    id: 'A2.5', role: 'admin', stage: 2, status: 'new', surface: 'Get running board', updated: '2026-12-07',
-    q: { en: 'Can someone help us set up?', de: 'Kann uns jemand beim Einrichten helfen?' },
-    a: {
-      en: 'Yes. At the bottom of Get running, Stuck? opens an email to us. Book a short setup call, or send us your sheet and we import it for you.',
-      de: 'Ja. Ganz unten auf Get running öffnet Du hängst fest? eine E-Mail an uns. Buch einen kurzen Einrichtungs-Call, oder schick uns deine Tabelle und wir importieren sie für dich.',
-    },
-  },
-  {
     id: 'A2.4', role: 'admin', stage: 2, status: 'ok', surface: 'Sidebar · module footers', updated: '2026-08-14',
     q: { en: 'Why can I not see a module?', de: 'Warum sehe ich ein Modul nicht?' },
     a: {
       en: 'Modules your organization has not turned on stay visible in the sidebar as a locked item, with a footer saying who can switch them on. Hiding them would leave you unable to tell they exist.',
       de: 'Module, die deine Organisation nicht aktiviert hat, bleiben in der Sidebar als gesperrter Eintrag sichtbar, mit einer Fußzeile, die sagt, wer sie einschalten kann. Würde man sie verstecken, wüsstest du gar nicht, dass es sie gibt.',
+    },
+  },
+  {
+    id: 'A2.5', role: 'admin', stage: 2, status: 'new', surface: 'Get running board', updated: '2026-12-07',
+    q: { en: 'Can someone help us set up?', de: 'Kann uns jemand beim Einrichten helfen?' },
+    a: {
+      en: 'Yes. At the bottom of Get running, Stuck? opens an email to us. Book a short setup call, or send us your sheet and we import it for you.',
+      de: 'Ja. Ganz unten auf Get running öffnet Du hängst fest? eine E-Mail an uns. Buch einen kurzen Einrichtungs-Call, oder schick uns deine Tabelle und wir importieren sie für dich.',
     },
   },
   {
