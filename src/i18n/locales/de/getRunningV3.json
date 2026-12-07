@@ -586,5 +586,19 @@
       "heading": "Festlegen, wie {{hireOrders}} unterschrieben werden",
       "sub": "Der Weg, auf dem ein {{artist}} den {{hireOrder}} unterschreibt, den du ihm schickst."
     }
+  },
+  "setupHelp": {
+    "title": "Du hängst fest? Wir richten es mit dir ein",
+    "body": "Buch einen kurzen Einrichtungs-Call, oder schick uns deine Tabelle und wir importieren sie für dich.",
+    "call": "Einrichtungs-Call buchen",
+    "import": "Tabelle schicken",
+    "mail": {
+      "callSubject": "Einrichtungs-Call: {{org}}",
+      "callIntro": "Hallo Showflow Team,\n\nwir hätten gern einen kurzen Einrichtungs-Call. Zwei Zeiten, die uns passen:\n\n1.\n2.\n",
+      "importSubject": "Bitte importiert unsere Daten: {{org}}",
+      "importIntro": "Hallo Showflow Team,\n\nbitte importiert unsere Daten für uns. Unsere Tabelle hängt an, oder hier ist ein Link dazu:\n",
+      "facts": "Arbeitsbereich: {{org}}\nArt des Arbeitsbereichs: {{kind}}\nNoch offene Schritte: {{steps}}",
+      "noSteps": "keine"
+    }
   }
 }
