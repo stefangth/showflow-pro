@@ -204,6 +204,14 @@ describe("GetRunningBoardV3", () => {
     expect(screen.getByRole("button", { name: /collapse/i })).toBeInTheDocument();
   });
 
+  it("offers the setup help card to an admin below the phase rows", () => {
+    mockModel(composeGetRunningV3({ ...base, hire: hire({ letterhead: false }) }));
+
+    renderBoard();
+
+    expect(screen.getByTestId("setup-help-card")).toBeInTheDocument();
+  });
+
   it("renders the retired state when the model is complete", () => {
     mockModel(composeGetRunningV3({ ...base, feeDone: true, documentDone: true }));
 
