@@ -98,6 +98,14 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     },
   },
   {
+    id: 'A2.5', role: 'admin', stage: 2, status: 'new', surface: 'Get running board', updated: '2026-12-07',
+    q: { en: 'Can someone help us set up?', de: 'Kann uns jemand beim Einrichten helfen?' },
+    a: {
+      en: 'Yes. At the bottom of Get running, the card "Stuck? We\'ll set it up with you" opens an email to us. Book a short setup call, or send us your sheet and we import it for you.',
+      de: 'Ja. Ganz unten auf Get running öffnet die Karte "Du hängst fest? Wir richten es mit dir ein" eine E-Mail an uns. Buch einen kurzen Einrichtungs-Call, oder schick uns deine Tabelle und wir importieren sie für dich.',
+    },
+  },
+  {
     id: 'A3.2', role: 'admin', stage: 3, status: 'new', surface: 'Get running board, add your artists task', updated: '2026-08-18',
     q: { en: 'How do my people get in? How do {{artists}} get accounts?', de: 'Wie kommen meine Leute rein? Wie bekommen {{Artists}} ein Konto?' },
     a: {

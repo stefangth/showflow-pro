@@ -307,6 +307,12 @@ export const APP_META = {
    * "say nothing" rather than render a broken contact line.
    */
   SUPPORT_EMAIL: null as string | null,
+  /**
+   * Where the Get running board's "Stuck? We'll set it up with you" emails go (owner
+   * decision). Kept apart from SUPPORT_EMAIL, which would also switch on the contact line
+   * on SuspendedOrgScreen.
+   */
+  SETUP_HELP_EMAIL: 'contact@showflow.pro',
 } as const;
 
 /**

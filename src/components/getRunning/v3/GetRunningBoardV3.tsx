@@ -15,6 +15,7 @@ import { HeroCard } from "@/components/getRunning/v3/board/HeroCard";
 import { StillShutCard } from "@/components/getRunning/v3/board/StillShutCard";
 import { PhaseIconRail } from "@/components/getRunning/v3/board/PhaseIconRail";
 import { PhaseRow } from "@/components/getRunning/v3/board/PhaseRow";
+import { SetupHelpCard } from "@/components/getRunning/v3/board/SetupHelpCard";
 import { WizardShell } from "@/components/getRunning/v3/WizardShell";
 import { StepBodyV3 } from "@/components/getRunning/v3/stepRegistryV3";
 import { Button } from "@/components/ui/button";
@@ -522,6 +523,8 @@ export function GetRunningBoardV3({ context }: { context: "page" | "settings" })
           ),
         )}
       </div>
+
+      <SetupHelpCard model={model} />
 
       {role === "producer" && (
         <div className="flex items-center gap-3 rounded-card border border-border bg-card px-4 py-3">
