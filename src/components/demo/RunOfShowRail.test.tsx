@@ -159,7 +159,7 @@ describe("RunOfShowRail", () => {
       }),
     );
     const opts = vi.mocked(toast.success).mock.calls[0][1] as unknown as {
-      action: { onClick: () => void };
+      action: { onClick: (e: { preventDefault: () => void }) => void };
       cancel: { onClick: () => void };
     };
     const listener = vi.fn();
@@ -170,7 +170,10 @@ describe("RunOfShowRail", () => {
     expect((listener.mock.calls[0][0] as CustomEvent).detail).toEqual({ orderNo: "HO-2026-0042" });
     window.removeEventListener(DEMO_SHOW_SEND_EVENT, listener);
 
-    opts.action.onClick();
+    // The contract button keeps the toast up so the email stays one click away.
+    const preventDefault = vi.fn();
+    opts.action.onClick({ preventDefault });
+    expect(preventDefault).toHaveBeenCalled();
     expect(demoNavigate).toHaveBeenCalledWith("/contracts/ord-1");
   });
 

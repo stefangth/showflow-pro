@@ -15,10 +15,15 @@ export function prepareCapturedHtml(html: string, appOrigin: string): string {
 
   for (const a of Array.from(doc.querySelectorAll('a[href]'))) {
     const href = a.getAttribute('href') ?? '';
-    let url: URL;
+    let url: URL | null = null;
     try {
       url = new URL(href);
     } catch {
+      /* relative or malformed: nothing a captured email should open */
+    }
+    // Popups escape the sandbox, so only web and mail links stay clickable.
+    if (!url || !['http:', 'https:', 'mailto:'].includes(url.protocol)) {
+      a.removeAttribute('href');
       continue;
     }
     if ((url.protocol === 'http:' || url.protocol === 'https:') && (EMAIL_APP_HOSTS.has(url.host) || url.host === appHost)) {

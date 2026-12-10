@@ -177,13 +177,14 @@ test("7. scene 5: Issue is refused until Fill the date has run, then drafts and 
       .getByRole("button", { name: new RegExp(demo.outbox.open) })
       .locator(".sr-only"),
   ).toHaveText(demo.outbox.newCount_one.replace("{{count}}", "1"));
+  // Open the contract first: that button keeps the toast up, while Open the email
+  // (sonner's cancel slot) always closes it.
+  await toast().getByRole("button", { name: demo.cue.openContract.replace("{{hireOrder}}", "contract") }).first().click();
+  await expect(page).toHaveURL(/\/contracts\/[0-9a-f-]+$/, { timeout: 15_000 });
   await toast().getByRole("button", { name: demo.cue.openEmail }).first().click();
   // Script free, but popups allowed so the email's View and download button works.
   await expect(page.locator('iframe[sandbox~="allow-popups"]')).toBeVisible({ timeout: 15_000 });
   await page.keyboard.press("Escape");
-  // The same toast opens the issued contract itself.
-  await toast().getByRole("button", { name: demo.cue.openContract.replace("{{hireOrder}}", "contract") }).first().click();
-  await expect(page).toHaveURL(/\/contracts\/[0-9a-f-]+$/, { timeout: 15_000 });
 });
 
 test("8. scene 6 opens the booking settings", async () => {

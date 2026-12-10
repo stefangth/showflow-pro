@@ -203,11 +203,16 @@ export function RunOfShowRail({ variant = "docked" }: { variant?: "docked" | "wi
                 duration: ISSUE_TOAST_MS,
                 action: {
                   label: t("cue.openContract"),
-                  onClick: () =>
+                  // Keep the toast up, so the rep can still open the email after the
+                  // contract (sonner closes it unless the click is prevented; the
+                  // cancel slot below always closes it).
+                  onClick: (e) => {
+                    e.preventDefault();
                     relay({
                       type: "navigate",
                       route: result.orderId ? `${ROUTES.HIRE_ORDERS}/${encodeURIComponent(result.orderId)}` : ROUTES.HIRE_ORDERS,
-                    }),
+                    });
+                  },
                 },
                 cancel: {
                   label: t("cue.openEmail"),

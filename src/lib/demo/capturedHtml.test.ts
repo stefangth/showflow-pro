@@ -26,6 +26,12 @@ describe('prepareCapturedHtml', () => {
     expect(m.getAttribute('href')).toBe('mailto:a@example.com');
   });
 
+  it('drops links that are not web or mail links', () => {
+    const html = '<a href="javascript:alert(1)">j</a><a href="data:text/html,x">d</a><a href="/relative">r</a>';
+    const doc = parse(prepareCapturedHtml(html, 'http://localhost:8080'));
+    for (const a of Array.from(doc.querySelectorAll('a'))) expect(a.hasAttribute('href')).toBe(false);
+  });
+
   it('keeps the email content', () => {
     expect(prepareCapturedHtml('<p>Hello Mara</p>', 'http://localhost:8080')).toContain('Hello Mara');
   });
