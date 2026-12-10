@@ -6,7 +6,10 @@
     "issued": "{{orderNo}} an {{name}} geschickt.",
     "issuedFallback": "{{HireOrder}} verschickt.",
     "openEmail": "Öffne die E-Mail",
-    "draftNotIssuable": "Für diesen {{HireOrder}} ist kein {{Artist}} hinterlegt, also kann er nicht verschickt werden. Setz die Demo zurück, um neu zu starten."
+    "draftNotIssuable": "Für diesen {{HireOrder}} ist kein {{Artist}} hinterlegt, also kann er nicht verschickt werden. Setz die Demo zurück, um neu zu starten.",
+    "filled": "Termin besetzt. Die {{hireOrders}} entwerfen sich von selbst.",
+    "seeContracts": "{{HireOrders}} ansehen",
+    "openContract": "{{HireOrder}} öffnen"
   },
   "stale": {
     "message": "Die Demo-Termine beginnen am {{date}}. Setz die Demo zurück, um sie auf heute zu verschieben.",
@@ -47,6 +50,9 @@
   "highlight": {
     "changedBy": "Geändert durch: {{cue}}",
     "onScreen": "Auf dem Bildschirm",
-    "clear": "Ausblenden"
+    "clear": "Ausblenden",
+    "draftedHere": "Hier liegen die {{hireOrders}}",
+    "emailTo": "Die E-Mail an {{name}}",
+    "emailSent": "Die verschickte E-Mail"
   }
 }

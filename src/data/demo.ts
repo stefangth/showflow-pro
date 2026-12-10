@@ -46,6 +46,7 @@ async function invokeDemoOps(
   expires_at?: string;
   affected?: number;
   reason?: CueResult["reason"];
+  order_id?: string | null;
   order_no?: string | null;
   recipient_name?: string | null;
 }> {
@@ -54,7 +55,7 @@ async function invokeDemoOps(
   const payload = data as
     | {
         error?: string; org_id?: string; ok?: boolean; token?: string; expires_at?: string; affected?: number;
-        reason?: CueResult["reason"]; order_no?: string | null; recipient_name?: string | null;
+        reason?: CueResult["reason"]; order_id?: string | null; order_no?: string | null; recipient_name?: string | null;
       }
     | null;
   if (payload?.error) throw new Error(payload.error);
@@ -241,6 +242,8 @@ export async function updateDemoState(
 export interface CueResult {
   affected: number;
   reason?: "already_done" | "needs_prior_cue";
+  /** issue_hire_order only: the issued order's id, so the toast can open it. */
+  orderId?: string;
   /** issue_hire_order only: the issued order's number, for the success toast. */
   orderNo?: string;
   /** issue_hire_order only: the artist's display name (never their email). */
@@ -261,6 +264,7 @@ export async function runCue(
   return {
     affected: res.affected ?? 0,
     ...(res.reason ? { reason: res.reason } : {}),
+    ...(res.order_id ? { orderId: res.order_id } : {}),
     ...(res.order_no ? { orderNo: res.order_no } : {}),
     ...(res.recipient_name ? { recipientName: res.recipient_name } : {}),
   };

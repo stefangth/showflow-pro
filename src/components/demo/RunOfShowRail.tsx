@@ -16,14 +16,20 @@ import { useAuth } from "@/features/auth/AuthContext";
 import { useDemo } from "@/features/demo/DemoContext";
 import { useResetDemo, useRunCue } from "@/hooks/useDemo";
 import { useRuntimeLang } from "@/features/i18n/useRuntimeLang";
+import { ROUTES } from "@/config/app.config";
 import { CUE_PREREQ, CUE_SPOTS, cueLabel, sceneSay, sceneTitle, type CueId } from "@/lib/demo/scenes";
 import { DEMO_SPOT_CUE_MS } from "@/lib/demo/events";
 import { cn } from "@/lib/utils";
 import { DemoOpsError, fetchCueHighlightIds } from "@/data/demo";
 import { supabase } from "@/integrations/supabase/client";
 
-/** How long the "Sent ... Open the email" toast stays up (sonner's default is 4s). */
+/** How long the fill and issue toasts stay up (sonner's default is 4s): a rep is
+ *  mid-sentence when they land, so their buttons must stay reachable. */
 const ISSUE_TOAST_MS = 12_000;
+
+/** Spots that mark one row among many by id. Any other spot (a menu item, the outbox
+ *  button) carries no ids, so narrowing by ids would match nothing. */
+const ROW_SPOTS = new Set(["today.feedRow", "today.atRisk"]);
 
 /** The docked "run of show" rail (design option 1a, right dock): the rep's teleprompter
  *  for the season-handover script. Self-gates on `isDemoOrg && !isBarHidden && canOperate`,
@@ -122,15 +128,17 @@ export function RunOfShowRail({ variant = "docked" }: { variant?: "docked" | "wi
 
   // Point the shared window at the rows a cue changed. A failed id lookup still rings
   // the spot (no ids): the presenter gets less precision, never an error mid-demo.
-  const highlightCue = async (cueId: CueId, orgId: string, gen: number) => {
-    let ids: string[];
-    try {
-      ids = (await fetchCueHighlightIds(supabase, orgId, cueId)) ?? [];
-    } catch {
-      ids = [];
+  const highlightCue = async (cueId: CueId, orgId: string, gen: number, label?: string) => {
+    let ids: string[] = [];
+    if (ROW_SPOTS.has(CUE_SPOTS[cueId])) {
+      try {
+        ids = (await fetchCueHighlightIds(supabase, orgId, cueId)) ?? [];
+      } catch {
+        ids = [];
+      }
     }
     if (reseedGen.current !== gen) return;
-    const label = t("highlight.changedBy", { cue: cueLabel(cueId, lang) });
+    label ??= t("highlight.changedBy", { cue: cueLabel(cueId, lang) });
     relay({ type: "highlight", spot: CUE_SPOTS[cueId], ids, label, kind: "cue" });
     showOnScreen(label);
   };
@@ -165,25 +173,50 @@ export function RunOfShowRail({ variant = "docked" }: { variant?: "docked" | "wi
           if (result.affected > 0) {
             setDoneCues((prev) => new Set(prev).add(cueId));
             refreshApp();
-            void highlightCue(cueId, currentOrg.id, gen);
+            if (cueId === "fill_date") {
+              // The drafts land on the Contracts page: ring its menu item and offer the way there.
+              void highlightCue(cueId, currentOrg.id, gen, t("highlight.draftedHere"));
+              toast.success(t("cue.filled"), {
+                duration: ISSUE_TOAST_MS,
+                action: {
+                  label: t("cue.seeContracts"),
+                  // Navigates the shared app window, also when clicked in the pop-out.
+                  onClick: () => relay({ type: "navigate", route: ROUTES.HIRE_ORDERS }),
+                },
+              });
+              return;
+            }
             if (cueId === "issue_hire_order") {
-              // Make the send visible: name the order and the artist, and offer the
-              // captured email itself (DemoOutbox listens for the event).
+              // Make the send visible: name the order and the artist, and offer both the
+              // contract itself and the captured email (DemoOutbox listens for showSend).
               const message =
                 result.orderNo && result.recipientName
                   ? t("cue.issued", { orderNo: result.orderNo, name: result.recipientName })
                   : t("cue.issuedFallback");
+              void highlightCue(
+                cueId,
+                currentOrg.id,
+                gen,
+                result.recipientName ? t("highlight.emailTo", { name: result.recipientName }) : t("highlight.emailSent"),
+              );
               toast.success(message, {
-                // A rep is mid-sentence when this lands: keep the action reachable.
                 duration: ISSUE_TOAST_MS,
                 action: {
+                  label: t("cue.openContract"),
+                  onClick: () =>
+                    relay({
+                      type: "navigate",
+                      route: result.orderId ? `${ROUTES.HIRE_ORDERS}/${encodeURIComponent(result.orderId)}` : ROUTES.HIRE_ORDERS,
+                    }),
+                },
+                cancel: {
                   label: t("cue.openEmail"),
-                  // Opens in the shared app window, also when clicked in the pop-out.
                   onClick: () => relay({ type: "showSend", orderNo: result.orderNo ?? null }),
                 },
               });
               return;
             }
+            void highlightCue(cueId, currentOrg.id, gen);
             // The bell opens itself so the prospect sees the rows land, not just a badge.
             if (cueId === "drop_notifications") relay({ type: "openNotifications" });
             toast.success(t("cue.done", { cue }));

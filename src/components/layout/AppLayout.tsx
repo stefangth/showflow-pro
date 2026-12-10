@@ -222,6 +222,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
                   key={item.to}
                   to={item.to}
                   onClick={() => setMobileOpen(false)}
+                  {...(item.to === ROUTES.HIRE_ORDERS ? anchorProps('nav.contracts') : {})}
                   className={({ isActive }) =>
                     cn(
                       'flex items-center gap-2.5 rounded-field px-2.5 py-2 text-control font-medium transition-colors',

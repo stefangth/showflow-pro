@@ -140,7 +140,7 @@ export const CUE_SPOTS: Record<CueId, DemoAnchor> = {
   artist_accepts_offer: 'today.feedRow',
   run_clock_to_1700: 'today.atRisk',
   drop_notifications: 'nav.bell',
-  fill_date: 'today.feedRow',
+  fill_date: 'nav.contracts',
   issue_hire_order: 'demo.outbox',
 };
 

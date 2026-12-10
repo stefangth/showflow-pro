@@ -165,7 +165,8 @@ test("7. scene 5: Issue is refused until Fill the date has run, then drafts and 
   // Without reload: the async draft lands and the headline drops by one.
   await expect(h1()).toHaveText(headline(4), { timeout: 15_000 });
   await expect(feedRows().filter({ hasText: /Drafted/ }).first()).toBeVisible({ timeout: 45_000 });
-  await expect(spot("cue", "today.feedRow").first()).toBeVisible();
+  // The drafts live on the Contracts page: its menu item gets the ring.
+  await expect(spot("cue", "nav.contracts")).toBeVisible();
 
   await runCue("issue_hire_order");
   await expect(toast().filter({ hasText: /Sent/ }).first()).toBeVisible({ timeout: 45_000 });
@@ -177,8 +178,12 @@ test("7. scene 5: Issue is refused until Fill the date has run, then drafts and 
       .locator(".sr-only"),
   ).toHaveText(demo.outbox.newCount_one.replace("{{count}}", "1"));
   await toast().getByRole("button", { name: demo.cue.openEmail }).first().click();
-  await expect(page.locator('iframe[sandbox=""]')).toBeVisible({ timeout: 15_000 });
+  // Script free, but popups allowed so the email's View and download button works.
+  await expect(page.locator('iframe[sandbox~="allow-popups"]')).toBeVisible({ timeout: 15_000 });
   await page.keyboard.press("Escape");
+  // The same toast opens the issued contract itself.
+  await toast().getByRole("button", { name: demo.cue.openContract.replace("{{hireOrder}}", "contract") }).first().click();
+  await expect(page).toHaveURL(/\/contracts\/[0-9a-f-]+$/, { timeout: 15_000 });
 });
 
 test("8. scene 6 opens the booking settings", async () => {

@@ -292,9 +292,14 @@ describe('DemoOutbox', () => {
 
     const frame = screen.getByTitle('Your contract HO-2026-0042');
     expect(frame.tagName).toBe('IFRAME');
-    // Empty sandbox: no scripts, no same origin. Captured HTML can never run in the app.
-    expect(frame.getAttribute('sandbox')).toBe('');
+    // No scripts, no same origin: captured HTML can never run in the app. Popups only,
+    // so the email's buttons can open the contract in a new tab.
+    const sandbox = frame.getAttribute('sandbox')!.split(' ');
+    expect(sandbox).not.toContain('allow-scripts');
+    expect(sandbox).not.toContain('allow-same-origin');
+    expect(sandbox).toContain('allow-popups');
     expect(frame.getAttribute('srcdoc')).toContain('Hello Mara');
+    expect(frame.getAttribute('srcdoc')).toContain('<base target="_blank">');
   });
 
   it('opens the newest captured email when the rail asks for it', async () => {

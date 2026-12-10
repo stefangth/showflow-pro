@@ -10,6 +10,7 @@ export const DEMO_ANCHORS = [
   'today.feedRow',
   'today.atRisk',
   'nav.bell',
+  'nav.contracts',
   'demo.outbox',
   'bookings.needsYou',
   'availability.asks',
