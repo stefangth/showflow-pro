@@ -257,7 +257,7 @@ describe("updateDemoState", () => {
 });
 
 describe("runCue", () => {
-  it("passes the issued order number and recipient name through", async () => {
+  it("passes the issued order id, number and recipient name through", async () => {
     const fake = createFakeSupabase({
       "fn:demo-ops": {
         data: { ok: true, affected: 1, order_id: "ho1", order_no: "HO-2026-0042", recipient_name: "Mara Lindqvist" },
@@ -266,6 +266,7 @@ describe("runCue", () => {
     });
     await expect(runCue(fake as never, { orgId: "o1", cueId: "issue_hire_order", lang: "en" })).resolves.toEqual({
       affected: 1,
+      orderId: "ho1",
       orderNo: "HO-2026-0042",
       recipientName: "Mara Lindqvist",
     });

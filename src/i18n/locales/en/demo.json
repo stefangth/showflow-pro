@@ -6,7 +6,10 @@
     "issued": "Sent {{orderNo}} to {{name}}.",
     "issuedFallback": "{{HireOrder}} sent.",
     "openEmail": "Open the email",
-    "draftNotIssuable": "This {{hireOrder}} has no {{artist}} linked, so it can't be sent. Reset the demo to start fresh."
+    "draftNotIssuable": "This {{hireOrder}} has no {{artist}} linked, so it can't be sent. Reset the demo to start fresh.",
+    "filled": "Date filled. The {{hireOrders}} draft themselves.",
+    "seeContracts": "See {{hireOrders}}",
+    "openContract": "Open the {{hireOrder}}"
   },
   "stale": {
     "message": "Demo dates start {{date}}. Reset to move them to today.",
@@ -47,6 +50,9 @@
   "highlight": {
     "changedBy": "Changed by: {{cue}}",
     "onScreen": "On screen",
-    "clear": "Clear"
+    "clear": "Clear",
+    "draftedHere": "{{HireOrders}} drafted here",
+    "emailTo": "The email {{name}} got",
+    "emailSent": "The email that went out"
   }
 }

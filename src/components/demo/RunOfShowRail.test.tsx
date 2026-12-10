@@ -50,12 +50,14 @@ vi.mock("@/data/demo", async (importOriginal) => {
 
 const DEMO_ORG = { id: "o1", name: "n", slug: "s", status: "active" as const, is_demo: true, org_kind: "production" as const, org_kind_set_at: null };
 
+const demoNavigate = vi.fn();
+
 function renderRail(currentOrg: AuthContextType["currentOrg"] = DEMO_ORG) {
   return render(
     <MemoryRouter>
       <RunOfShowRail />
     </MemoryRouter>,
-    { authOverrides: { currentOrg } },
+    { authOverrides: { currentOrg }, demoNavigate },
   );
 }
 
@@ -71,6 +73,7 @@ describe("RunOfShowRail", () => {
 
   beforeEach(() => {
     updateMutate.mockClear();
+    demoNavigate.mockClear();
     runCueMutate.mockReset();
     resetMutate.mockClear();
     vi.mocked(toast.success).mockClear();
@@ -140,26 +143,81 @@ describe("RunOfShowRail", () => {
     window.removeEventListener(DEMO_OPEN_NOTIFICATIONS_EVENT, listener);
   });
 
-  it("issue cue success toasts the order and offers Open the email", () => {
+  it("issue cue success toasts the order and offers Open the contract and Open the email", () => {
     demoStateRow = { ...demoStateRow!, current_scene_id: "hire-order" };
     runCueMutate.mockImplementation((_args, opts) =>
-      opts?.onSuccess?.({ affected: 1, orderNo: "HO-2026-0042", recipientName: "Mara Lindqvist" }),
+      opts?.onSuccess?.({ affected: 1, orderId: "ord-1", orderNo: "HO-2026-0042", recipientName: "Mara Lindqvist" }),
     );
     renderRail();
     fireEvent.click(screen.getByRole("button", { name: /Issue contract/i }));
 
     expect(toast.success).toHaveBeenCalledWith(
       "Sent HO-2026-0042 to Mara Lindqvist.",
-      expect.objectContaining({ action: expect.objectContaining({ label: "Open the email" }) }),
+      expect.objectContaining({
+        action: expect.objectContaining({ label: "Open the contract" }),
+        cancel: expect.objectContaining({ label: "Open the email" }),
+      }),
     );
+    const opts = vi.mocked(toast.success).mock.calls[0][1] as unknown as {
+      action: { onClick: (e: { preventDefault: () => void }) => void };
+      cancel: { onClick: () => void };
+    };
     const listener = vi.fn();
     window.addEventListener(DEMO_SHOW_SEND_EVENT, listener);
-    const opts = vi.mocked(toast.success).mock.calls[0][1] as unknown as { action: { onClick: () => void } };
-    opts.action.onClick();
+    opts.cancel.onClick();
     expect(listener).toHaveBeenCalledTimes(1);
     // The event names the issued order so the outbox opens that send, not just the newest.
     expect((listener.mock.calls[0][0] as CustomEvent).detail).toEqual({ orderNo: "HO-2026-0042" });
     window.removeEventListener(DEMO_SHOW_SEND_EVENT, listener);
+
+    // The contract button keeps the toast up so the email stays one click away.
+    const preventDefault = vi.fn();
+    opts.action.onClick({ preventDefault });
+    expect(preventDefault).toHaveBeenCalled();
+    expect(demoNavigate).toHaveBeenCalledWith("/contracts/ord-1");
+  });
+
+  it("issue cue rings the outbox with the email the artist got", async () => {
+    demoStateRow = { ...demoStateRow!, current_scene_id: "hire-order" };
+    const listener = vi.fn();
+    window.addEventListener(DEMO_HIGHLIGHT_EVENT, listener);
+    runCueMutate.mockImplementation((_args, opts) =>
+      opts?.onSuccess?.({ affected: 1, orderId: "ord-1", orderNo: "HO-2026-0042", recipientName: "Mara Lindqvist" }),
+    );
+    renderRail();
+    fireEvent.click(screen.getByRole("button", { name: /Issue contract/i }));
+    await waitFor(() => expect(listener).toHaveBeenCalled());
+    expect((listener.mock.calls[0][0] as CustomEvent).detail).toMatchObject({
+      spot: "demo.outbox",
+      label: "The email Mara Lindqvist got",
+    });
+    window.removeEventListener(DEMO_HIGHLIGHT_EVENT, listener);
+  });
+
+  it("fill cue points at the contracts and offers See contracts", async () => {
+    demoStateRow = { ...demoStateRow!, current_scene_id: "hire-order" };
+    const listener = vi.fn();
+    window.addEventListener(DEMO_HIGHLIGHT_EVENT, listener);
+    runCueMutate.mockImplementation((_args, opts) => opts?.onSuccess?.({ affected: 4 }));
+    renderRail();
+    fireEvent.click(screen.getByRole("button", { name: /Fill the date/i }));
+
+    expect(toast.success).toHaveBeenCalledWith(
+      "Date filled. The contracts draft themselves.",
+      expect.objectContaining({ action: expect.objectContaining({ label: "See contracts" }) }),
+    );
+    await waitFor(() => expect(listener).toHaveBeenCalled());
+    // The menu item carries no row ids, so the highlight must not narrow by them.
+    expect((listener.mock.calls[0][0] as CustomEvent).detail).toMatchObject({
+      spot: "nav.contracts",
+      ids: [],
+      label: "Contracts drafted here",
+    });
+    window.removeEventListener(DEMO_HIGHLIGHT_EVENT, listener);
+
+    const opts = vi.mocked(toast.success).mock.calls[0][1] as unknown as { action: { onClick: () => void } };
+    opts.action.onClick();
+    expect(demoNavigate).toHaveBeenCalledWith("/contracts");
   });
 
   it("renders nothing outside a demo org", () => {

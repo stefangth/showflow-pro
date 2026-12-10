@@ -16,6 +16,7 @@ import type { CapturedSend } from "@/data/demo";
 import { DEMO_SHOW_SEND_EVENT, pickSendToShow, type DemoShowSendDetail } from "@/lib/demo/events";
 import { formatBerlinTime } from "@/lib/dates";
 import { anchorProps } from "@/lib/demo/anchors";
+import { prepareCapturedHtml } from "@/lib/demo/capturedHtml";
 
 const SEEN_KEY_PREFIX = "showflow.demo.outboxSeen.";
 
@@ -191,8 +192,11 @@ export function DemoOutbox() {
           {preview?.preview_html && (
             <iframe
               title={preview.subject ?? t("outbox.noSubject")}
-              sandbox=""
-              srcDoc={preview.preview_html}
+              // No scripts and no same origin, so captured markup can never run in the app.
+              // Popups are allowed so the email's buttons (View and download, Sign) open
+              // in a new tab as a normal page.
+              sandbox="allow-popups allow-popups-to-escape-sandbox"
+              srcDoc={prepareCapturedHtml(preview.preview_html, window.location.origin)}
               className="h-[70vh] w-full rounded-card border-[0.5px] border-border [color-scheme:light]"
             />
           )}

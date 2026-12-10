@@ -411,8 +411,10 @@
     pointer-events: none;
   }
 
-  /* A small control (the bell, the outbox button) is too small to hold the pill: hang it below. */
+  /* A small control (the bell, the outbox button, a menu item) is too small to hold the
+     pill: hang it below. */
   [data-demo-anchor="nav.bell"][data-demo-label]::before,
+  [data-demo-anchor="nav.contracts"][data-demo-label]::before,
   [data-demo-anchor="demo.outbox"][data-demo-label]::before {
     top: calc(100% + theme("spacing.1"));
     right: 0;
