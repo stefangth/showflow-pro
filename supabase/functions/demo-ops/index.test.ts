@@ -6,8 +6,8 @@
  *  - `reset` / `wipe`: org-admin (or super-admin) via requireOrgRole; re-asserts
  *    `is_demo` at the edge on top of the RPC's own guard. `reset` = wipe then seed,
  *    `wipe` = wipe only. There is no bare seed-only action (non-idempotent seed).
- *  - `flag_and_seed`: super-admin only. Stamps `is_demo`, upserts the `hire_orders`
- *    entitlement on, then seeds.
+ *  - `flag_and_seed`: super-admin only. Stamps `is_demo`, upserts the `hire_orders` and `run_of_show`
+ *    entitlements on, then seeds.
  *  - `link_create` / `link_revoke`: org-admin (or super-admin); re-asserts `is_demo`.
  *    `link_create` inserts a `demo_sandbox_links` row and returns its token +
  *    expires_at; `link_revoke` stamps `revoked_at` scoped to org+token (idempotent).
@@ -263,7 +263,10 @@ Deno.test("demo-ops: flag_and_seed happy path — flags, enables hire_orders, wi
 
   const entitlementUpsert = calls.find((c) => c.table === "org_entitlements" && c.method === "upsert");
   assertEquals(entitlementUpsert !== undefined, true);
-  assertEquals(entitlementUpsert?.args[0], [{ org_id: "o1", feature: "hire_orders", enabled: true }]);
+  assertEquals(entitlementUpsert?.args[0], [
+    { org_id: "o1", feature: "hire_orders", enabled: true },
+    { org_id: "o1", feature: "run_of_show", enabled: true },
+  ]);
 
   // provision-org's starter catalog is cleared BEFORE seeding the curated dataset.
   const rpcOrder = calls.filter((c) => c.method === "rpc").map((c) => c.table);

@@ -10,6 +10,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { loginAs } from "./helpers/auth";
 import { seedConsent } from "./helpers/consent";
 import { cleanupSeededDemoOrg, createSeededDemoOrg, type SeededDemoOrg } from "./helpers/demo";
+import { adminClient } from "./helpers/supabase";
 import { SEASON_HANDOVER, CUE_LABELS } from "../src/lib/demo/scenes";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -20,6 +21,7 @@ const loadEn = (ns: string) =>
 const today = loadEn("today");
 const artists = loadEn("artists");
 const demo = loadEn("demo");
+const runOfShow = loadEn("runOfShow");
 
 test.describe.configure({ mode: "serial" });
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -307,4 +309,21 @@ test("13. every scene's spot is on its page, so no highlight points at nothing",
     await goToScene(i);
     await expect(page.locator(`[data-demo-anchor="${anchor}"]`).first()).toBeAttached({ timeout: 15_000 });
   }
+});
+
+test("14. a seeded date opens with a copied run of show", async () => {
+  // Any date whose sheet copies its show's first sheet (the reset in step 10 reseeded them).
+  const { data, error } = await adminClient()
+    .from("run_of_show_sheets")
+    .select("show_date_id")
+    .eq("org_id", seed.orgId)
+    .not("copied_from_sheet_id", "is", null)
+    .limit(1)
+    .single();
+  if (error || !data) throw new Error(`no seeded run of show: ${error?.message}`);
+  await page.goto(`/run-of-show/${(data as { show_date_id: string }).show_date_id}`);
+  await expect(page.getByText("Opening scene").first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Finale and bows").first()).toBeVisible();
+  const copiedPrefix = String(runOfShow.copy.copiedFrom).split("{{")[0].trim();
+  await expect(page.getByText(copiedPrefix, { exact: false }).first()).toBeVisible();
 });
