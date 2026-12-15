@@ -24,7 +24,8 @@ export function useRunOfShowRealtime(
     });
     const subs: Array<{ table: string; filter?: string }> = [
       { table: "run_of_show_sheets", filter: `id=eq.${sheetId}` },
-      { table: "run_of_show_rows", filter: `sheet_id=eq.${sheetId}` },
+      // DELETE events cannot be filtered on postgres_changes, so rows are subscribed unfiltered and RLS limits delivery.
+      { table: "run_of_show_rows" },
       { table: "run_of_show_row_artists" },
     ];
     const channels = subs.map(({ table, filter }) =>

@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { act } from "@testing-library/react";
 import { renderHookWithProviders } from "@/test/renderWithProviders";
 import { createTestQueryClient } from "@/test/queryClient";
+import { asSupabase } from "@/test/castHelpers";
 import { useRunOfShowRealtime } from "./useRunOfShowRealtime";
 
 interface Sub {
@@ -38,8 +39,8 @@ function makeClient() {
 describe("useRunOfShowRealtime", () => {
   it("opens no channel while disabled or without a sheet", () => {
     const { client, subs } = makeClient();
-    renderHookWithProviders(() => useRunOfShowRealtime("s1", false, client as never));
-    renderHookWithProviders(() => useRunOfShowRealtime(null, true, client as never));
+    renderHookWithProviders(() => useRunOfShowRealtime("s1", false, asSupabase(client)));
+    renderHookWithProviders(() => useRunOfShowRealtime(null, true, asSupabase(client)));
     expect(subs).toHaveLength(0);
   });
 
@@ -50,12 +51,12 @@ describe("useRunOfShowRealtime", () => {
       const queryClient = createTestQueryClient();
       const invalidate = vi.spyOn(queryClient, "invalidateQueries");
       const { unmount } = renderHookWithProviders(
-        () => useRunOfShowRealtime("s1", true, client as never),
+        () => useRunOfShowRealtime("s1", true, asSupabase(client)),
         { queryClient },
       );
       expect(subs.map((s) => s.config)).toEqual([
         { event: "*", schema: "public", table: "run_of_show_sheets", filter: "id=eq.s1" },
-        { event: "*", schema: "public", table: "run_of_show_rows", filter: "sheet_id=eq.s1" },
+        { event: "*", schema: "public", table: "run_of_show_rows" },
         { event: "*", schema: "public", table: "run_of_show_row_artists" },
       ]);
       act(() => {
