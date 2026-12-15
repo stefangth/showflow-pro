@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import i18n from "@/i18n";
-import { runOfShowErrorKey } from "@/lib/runOfShow/errors";
+import { runOfShowErrorKey, type RunOfShowErrorKey } from "@/lib/runOfShow/errors";
 import {
   fetchRunOfShow,
   fetchBookedArtistsForDate,
@@ -22,6 +22,9 @@ import {
   setRowArtists,
   setRunOfShowRowDuration,
   clearRunOfShow,
+  fetchRunOfShowCopySources,
+  fetchRunOfShowSheetDate,
+  copyRunOfShow,
 } from "@/data/runOfShow";
 
 /** The sheet and its ordered rows for a show date, or null when none exists yet. */
@@ -61,12 +64,19 @@ export function useRunOfShowRowCount(showDateId: string | null | undefined) {
 }
 
 /** Every mutation busts the whole `['run-of-show']` prefix, never a sub-key. */
-export function useRunOfShowMutation<TArgs, TResult>(fn: (args: TArgs) => Promise<TResult>) {
+export function useRunOfShowMutation<TArgs, TResult>(
+  fn: (args: TArgs) => Promise<TResult>,
+  options: { skipToastFor?: RunOfShowErrorKey[] } = {},
+) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["run-of-show"] }),
-    onError: (e: unknown) => toast.error(i18n.t(`runOfShow:${runOfShowErrorKey(e)}`)),
+    onError: (e: unknown) => {
+      const key = runOfShowErrorKey(e);
+      if (options.skipToastFor?.includes(key)) return;
+      toast.error(i18n.t(`runOfShow:${key}`));
+    },
   });
 }
 
@@ -100,3 +110,27 @@ export const useSetRunOfShowRowDuration = () =>
   useRunOfShowMutation((a: Args<typeof setRunOfShowRowDuration>) => setRunOfShowRowDuration(supabase, a));
 export const useClearRunOfShow = () =>
   useRunOfShowMutation((a: Args<typeof clearRunOfShow>) => clearRunOfShow(supabase, a));
+
+/** Dates the editor can copy from, with one suggestion marked. Empty for non-editors. */
+export function useRunOfShowCopySources(showDateId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["run-of-show", "copy-sources", showDateId],
+    enabled: !!showDateId,
+    queryFn: () => fetchRunOfShowCopySources(supabase, { showDateId: showDateId! }),
+  });
+}
+
+/** The source date behind a copied sheet (provenance line). */
+export function useRunOfShowSheetDate(sheetId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["run-of-show", "sheet-date", sheetId],
+    enabled: !!sheetId,
+    queryFn: () => fetchRunOfShowSheetDate(supabase, { sheetId: sheetId! }),
+  });
+}
+
+/** copyNotEmpty is not toasted: the caller answers it with a replace confirm. */
+export const useCopyRunOfShow = () =>
+  useRunOfShowMutation((a: Args<typeof copyRunOfShow>) => copyRunOfShow(supabase, a), {
+    skipToastFor: ["errors.copyNotEmpty"],
+  });

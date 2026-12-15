@@ -23,6 +23,9 @@ import {
   fetchRunOfShowArtistNames,
   fetchRunOfShowDate,
   fetchMyBookingStatusOnDate,
+  fetchRunOfShowCopySources,
+  copyRunOfShow,
+  fetchRunOfShowSheetDate,
 } from "./runOfShow";
 
 const asClient = (f: unknown) => f as never;
@@ -306,5 +309,80 @@ describe("fetchMyBookingStatusOnDate", () => {
   it("returns null when the artist has no active booking", async () => {
     const fake = createFakeSupabase({ bookings: { data: [] } });
     expect(await fetchMyBookingStatusOnDate(asClient(fake), { showDateId: "d1", artistId: "a1" })).toBeNull();
+  });
+});
+
+describe("fetchRunOfShowCopySources", () => {
+  it("calls the RPC and maps snake_case to the interface", async () => {
+    const fake = createFakeSupabase({
+      "rpc:run_of_show_copy_sources": {
+        data: [
+          { sheet_id: "s1", show_date_id: "d1", date: "2026-03-07", venue: "Hall", status: "open", row_count: 4, suggested: true },
+          { sheet_id: "s2", show_date_id: "d2", date: "2026-03-01", venue: null, status: "cancelled", row_count: 2, suggested: false },
+        ],
+        error: null,
+      },
+    });
+    const out = await fetchRunOfShowCopySources(asClient(fake), { showDateId: "t1" });
+    expect(fake.calls).toContainEqual({
+      table: "rpc:run_of_show_copy_sources", method: "rpc", args: [{ p_show_date: "t1" }],
+    });
+    expect(out).toEqual([
+      { sheetId: "s1", showDateId: "d1", date: "2026-03-07", venue: "Hall", status: "open", rowCount: 4, suggested: true },
+      { sheetId: "s2", showDateId: "d2", date: "2026-03-01", venue: null, status: "cancelled", rowCount: 2, suggested: false },
+    ]);
+  });
+
+  it("returns [] for no data", async () => {
+    const fake = createFakeSupabase({ "rpc:run_of_show_copy_sources": { data: null, error: null } });
+    expect(await fetchRunOfShowCopySources(asClient(fake), { showDateId: "t1" })).toEqual([]);
+  });
+
+  it("throws the client error unchanged", async () => {
+    const err = new Error("boom");
+    const fake = createFakeSupabase({ "rpc:run_of_show_copy_sources": { data: null, error: err } });
+    await expect(fetchRunOfShowCopySources(asClient(fake), { showDateId: "t1" })).rejects.toBe(err);
+  });
+});
+
+describe("copyRunOfShow", () => {
+  it("calls the RPC with the replace flag and returns the target sheet id", async () => {
+    const fake = createFakeSupabase({ "rpc:copy_run_of_show": { data: "target-sheet", error: null } });
+    const id = await copyRunOfShow(asClient(fake), { showDateId: "t1", sourceSheetId: "s1", replace: true });
+    expect(id).toBe("target-sheet");
+    expect(fake.calls).toContainEqual({
+      table: "rpc:copy_run_of_show", method: "rpc",
+      args: [{ p_show_date: "t1", p_source_sheet: "s1", p_replace: true }],
+    });
+  });
+
+  it("throws the client error unchanged", async () => {
+    const err = { message: "run_of_show_copy_target_not_empty", code: "22023" };
+    const fake = createFakeSupabase({ "rpc:copy_run_of_show": { data: null, error: err } });
+    await expect(
+      copyRunOfShow(asClient(fake), { showDateId: "t1", sourceSheetId: "s1", replace: false }),
+    ).rejects.toBe(err);
+  });
+});
+
+describe("fetchRunOfShowSheetDate", () => {
+  it("reads the sheet by id with the embedded show date", async () => {
+    const fake = createFakeSupabase({ run_of_show_sheets: { data: { id: "s1", show_dates: { date: "2026-03-07" } } } });
+    expect(await fetchRunOfShowSheetDate(asClient(fake), { sheetId: "s1" })).toEqual({ date: "2026-03-07" });
+    const sel = fake.calls.find((c) => c.table === "run_of_show_sheets" && c.method === "select");
+    expect(String(sel?.args[0])).toContain("show_dates(date)");
+    expect(fake.calls).toContainEqual(expect.objectContaining({ table: "run_of_show_sheets", method: "eq", args: ["id", "s1"] }));
+  });
+
+  it("returns null when the sheet is gone or the date is not embedded", async () => {
+    expect(await fetchRunOfShowSheetDate(asClient(createFakeSupabase({ run_of_show_sheets: { data: null } })), { sheetId: "s1" })).toBeNull();
+    const noDate = createFakeSupabase({ run_of_show_sheets: { data: { id: "s1", show_dates: null } } });
+    expect(await fetchRunOfShowSheetDate(asClient(noDate), { sheetId: "s1" })).toBeNull();
+  });
+
+  it("throws the client error unchanged", async () => {
+    const err = new Error("boom");
+    const fake = createFakeSupabase({ run_of_show_sheets: { data: null, error: err } });
+    await expect(fetchRunOfShowSheetDate(asClient(fake), { sheetId: "s1" })).rejects.toBe(err);
   });
 });
