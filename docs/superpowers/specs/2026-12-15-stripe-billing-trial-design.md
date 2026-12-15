@@ -101,7 +101,9 @@ Stefan picked 1.
    the same 200 and a magic-link email pointing to `/signup/workspace` instead. An existing
    but **unconfirmed** account (someone else may have squatted the address) is treated as
    new: the function replaces its password and metadata and sends a fresh confirmation
-   link, so the real owner is never blocked. The per-email throttle trips identically
+   link, so the real owner is never blocked and an attacker's password never survives.
+   Every branch, including the unconfirmed one, claims the per-email `claim_login_link_slot`
+   cooldown before sending, so rotating IPs can't email-bomb one address. The throttle trips identically
    (same 200, nothing sent) for every branch (that user
    then takes the "Start your own workspace" path: name and type come from the form on
    `/signup/workspace`, not metadata). The function validates input and the Turnstile token,
@@ -142,7 +144,8 @@ New migration, new table **`org_billing`** (one row per *billed* org):
 | `current_period_end` | timestamptz null | |
 | `cancel_at_period_end` | boolean default false | |
 | `price_id` | text null | for tiers later |
-| `past_due_since` | timestamptz null | set by the upsert when it sees the stored status change into `past_due` (our own transition, not a payload timestamp), cleared when it leaves |
+| `past_due_since` | timestamptz null | set when the status changes into `past_due` (our own transition, not a payload timestamp), cleared when it leaves. All writes go through one SECURITY DEFINER RPC `apply_subscription_state(p_org, …)` that reads the old row `for update` and writes the new one in a single transaction, so concurrent events can't lose the transition |
+| `last_sync_at` | timestamptz null | throttle for `billing-sync` (refuses with 429 if under 10 s ago) |
 | `action_url` | text null | Stripe hosted invoice URL while a payment needs 3D Secure confirmation |
 | `created_by` | uuid FK auth.users | the self-serve signer |
 | `created_at`, `updated_at` | timestamptz | `update_updated_at_column()` trigger |
@@ -150,7 +153,10 @@ New migration, new table **`org_billing`** (one row per *billed* org):
 New table **`billing_trial_ledger`** (`user_id uuid PK`, `email_lower text`, `stripe_customer_id`,
 `trial_started_at`): records who has used a trial. **No FK to `organizations`**, so it
 survives org deletion and abandoned-signup cleanup. Trial eligibility in `billing-checkout`
-checks this ledger (by user id and by lowercased email), never `org_billing` history.
+checks this ledger (by user id and by normalized email), never `org_billing` history.
+`email_lower` has a unique index too, so a race between two Checkouts from different
+accounts with the same normalized email is caught at the webhook the same way as a
+`user_id` conflict.
 Service role only; not tenant-scoped.
 
 Plus on **`organizations`**: `billing_mode text not null default 'exempt' check in ('exempt','stripe')`,
@@ -174,7 +180,8 @@ flag cannot be bypassed by calling it directly, and requires the user to have a 
 email. Name and kind come from `billing-checkout`'s validated body, so new signups and
 existing users starting another workspace use the same path. If the caller
 already has an `incomplete` self-serve org it **renames** that org to the new name and kind
-and returns it (at most one unpaid workspace per user); otherwise it creates the org (`billing_mode='stripe'`,
+and returns it (at most one unpaid workspace per user, enforced by a unique partial index on
+`org_billing(created_by) where status = 'incomplete'`); otherwise it creates the org (`billing_mode='stripe'`,
 slug derived from the name with a numeric suffix on collision), the caller's `admin`
 membership, the `org_billing` row (`incomplete`), and seeds entitlements and the "off"
 booking flow the same way `provision-org` does (extract that seeding into a shared helper
@@ -240,6 +247,11 @@ misconfigured schedule can't leave `past_due` running silently.
   `export_my_data`, `delete-my-account` and `billing-cleanup`, each with a pgTAP or Deno
   test against a locked org. Realtime still delivers `org_billing` and `organizations`
   changes (both excluded), so the lock screen unlocks live.
+- **Artists and producers in a locked org:** they see the "Waiting on your admin" screen
+  for that org and switch to their other orgs as with a suspended org; nothing changes in
+  their other orgs. Pending offers in the locked org simply expire (the expiry sweep runs as
+  `expire_soft_bookings`, a SECURITY DEFINER function, so the lock doesn't block it; it
+  sends no notifications). Members get one in-app notice "{{org}} is paused" on the lock.
 - **Notice on lock:** when `billing_locked` flips to true, the webhook sends an in-app
   notification to the org's admins ("Your workspace is locked"), in addition to Stripe's
   own emails.
@@ -266,7 +278,7 @@ All use `realDeps()`; Stripe client constructed in a new `_shared/stripe.ts` via
 - **`billing-portal`** (`verify_jwt = true`). `requireOrgRole(org_id, ['admin'])`; returns a
   Customer Portal session URL with `return_url` = Settings > Billing.
 - **`billing-sync`** (`verify_jwt = true`). Org admin (plus super-admin), throttled to one
-  Stripe call per org per 10 seconds; fetches the org's subscription from
+  Stripe call per org per 10 seconds via `org_billing.last_sync_at`; fetches the org's subscription from
   Stripe and upserts `org_billing`. Used by `/billing/return` when the webhook lags, and by
   a super-admin "Re-sync" button. Idempotent.
 - **`stripe-webhook`** (`verify_jwt = false`). Verifies `Stripe-Signature` with
@@ -286,6 +298,8 @@ All use `realDeps()`; Stripe client constructed in a new `_shared/stripe.ts` via
   - `invoice.payment_action_required` → the first charge on day 15 can need 3D Secure. Store
     the invoice's `hosted_invoice_url` on `org_billing.action_url` and show admins a banner
     "Confirm your payment" linking to it; cleared on the next `invoice.paid`.
+  - `invoice.paid` → clears `action_url`.
+  - `price.updated` → refreshes the `billing_plan_display` setting.
   - `customer.subscription.trial_will_end` → in-app notification to admins (Stripe sends the
     email).
   Reactivation writes the new `stripe_subscription_id` over the old one. An event for a
@@ -375,7 +389,8 @@ No `VITE_` Stripe key is needed: the browser only follows URLs.
 ## Docs and compliance in the same PR
 
 - New ADR `0014-self-serve-signup-and-billing.md`; ADR 0005 marked "amended by 0014".
-- `docs/adr/README.md` key decisions; CLAUDE.md edge function list and architecture tree.
+- `docs/adr/README.md` key decisions; CLAUDE.md edge function list, architecture tree, the
+  "Test accounts" onboarding paragraph and the "/signup redirects to /login" line.
 - Stripe and Cloudflare (Turnstile) added to `SUBPROCESSORS` in `src/lib/trust/facts.ts` and
   to the privacy policy EN + DE (payment data, retention per Stripe's legal obligations;
   Turnstile bot check). `signup_throttle` stores hashed IP addresses (SHA-256 with a server
@@ -395,7 +410,7 @@ No `VITE_` Stripe key is needed: the browser only follows URLs.
    days before with a cancel link), enable the "confirm payment" emails for 3D Secure,
    turn on Radar's free trial abuse protection, set Smart Retries (default up to 8 retries
    within 2 weeks) to end in **unpaid**, register the webhook endpoint with
-   the events above, then set the three secrets in Supabase.
+   the events above (including `invoice.paid`, `invoice.payment_action_required` and `price.updated`), then set the secrets in Supabase.
 3. Test the whole flow in test mode with Stripe test cards (including 3D Secure and a
    declined card at trial end via a test clock).
 4. Switch to live keys, flip the setting.
