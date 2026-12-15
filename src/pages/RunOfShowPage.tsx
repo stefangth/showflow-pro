@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { AlertCircle } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Metric } from '@/components/ui/metric';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useLanguage } from '@/features/i18n/LanguageContext';
 import { useCopyRunOfShow, useEnsureRunOfShowSheet, useRunOfShowCopySources } from '@/hooks/useRunOfShow';
@@ -212,8 +213,14 @@ export default function RunOfShowPage() {
             <AlertDialogContent>
               <AlertDialogHeader>
                 <AlertDialogTitle>
-                  {replaceSource &&
-                    t('copy.replaceTitle', { count: rowCount, date: formatDateDMY(replaceSource.date) })}
+                  {replaceSource && (
+                    <Trans
+                      t={t}
+                      i18nKey="copy.replaceTitle"
+                      values={{ count: rowCount, date: formatDateDMY(replaceSource.date) }}
+                      components={{ n: <Metric size="body">{null}</Metric> }}
+                    />
+                  )}
                 </AlertDialogTitle>
                 <AlertDialogDescription>{t('copy.replaceBody')}</AlertDialogDescription>
               </AlertDialogHeader>

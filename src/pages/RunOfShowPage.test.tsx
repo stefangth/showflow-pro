@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
@@ -312,6 +312,9 @@ describe("RunOfShowPage", () => {
       fireEvent.click(screen.getByRole("button", { name: /main hall/ }));
       const confirm = await screen.findByRole("alertdialog");
       expect(confirm).toHaveTextContent("Replace 2 rows with the plan from 07/03/2026?");
+      const count = within(confirm).getByText("2");
+      expect(count).toHaveClass("tabular-nums");
+      expect(confirm.querySelector("h2")).toContainElement(count);
       fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
       expect(copyMutate).not.toHaveBeenCalled();
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
