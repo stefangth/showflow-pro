@@ -37,6 +37,10 @@ type Props = {
   atLimit: boolean;
 } & GridRowHandlers;
 
+const normalizeDuration = (text: string) => {
+  const seconds = parseDurationInput(text);
+  return seconds === null ? text : formatDurationInput(seconds);
+};
 const validateDuration = (text: string) =>
   parseDurationInput(text) === null ? "grid.badDuration" : null;
 
@@ -103,6 +107,7 @@ export function GridRow({
                 value={formatDurationInput(row.durationSeconds ?? 0)}
                 maxLength={8}
                 validate={validateDuration}
+                normalize={normalizeDuration}
                 ariaLabel={t("grid.durationLabel", { n })}
                 onCommit={(next) =>
                   onDuration(row.id, parseDurationInput(next) ?? 0)

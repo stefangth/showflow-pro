@@ -32,6 +32,7 @@ import { cn } from "@/lib/utils";
 import { GridRow } from "./GridRow";
 import { GRID_WIDTH } from "./gridLayout";
 import { nextCell, type CellKey } from "./gridKeyboard";
+import { sameOrder, takeDragOrder } from "./dragOrder";
 
 type Props = {
   sheet: Pick<RunOfShowSheet, "id">;
@@ -42,9 +43,6 @@ type Props = {
   showArtists?: boolean;
 };
 
-function sameOrder(a: string[], b: string[]) {
-  return a.length === b.length && a.every((id, i) => id === b[i]);
-}
 
 /**
  * The run of show sheet as an editable grid: inline edits, keyboard movement, a row menu and
@@ -107,7 +105,12 @@ export function RunOfShowGrid({
     if (sameOrder(ids, serverIds)) return;
     reorder.mutate(
       { sheetId: sheet.id, rowIds: ids },
-      { onError: () => setDragOrder(null) },
+      {
+        onError: () => {
+          dragRef.current = null;
+          setDragOrder(null);
+        },
+      },
     );
   };
 
@@ -141,7 +144,8 @@ export function RunOfShowGrid({
     },
     onDelete: (rowId: string) => remove.mutate({ rowId }),
     onDragEnd: () => {
-      if (dragRef.current) persistOrder(dragRef.current);
+      const ids = takeDragOrder(dragRef);
+      if (ids) persistOrder(ids);
     },
   };
 
@@ -279,6 +283,9 @@ export function RunOfShowGrid({
             axis="y"
             role="rowgroup"
             values={order}
+            onPointerDownCapture={() => {
+              dragRef.current = null;
+            }}
             onReorder={(ids) => {
               dragRef.current = ids;
               setDragOrder(ids);

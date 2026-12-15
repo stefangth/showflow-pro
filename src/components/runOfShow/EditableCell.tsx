@@ -9,6 +9,8 @@ type Props = {
   maxLength: number;
   /** Returns an i18n key in the runOfShow namespace to block the commit, or null when valid. */
   validate?: (next: string) => string | null;
+  /** Canonical form of a text. Equal canonical forms are "unchanged" and the canonical form is what stays displayed. */
+  normalize?: (text: string) => string;
   ariaLabel: string;
   multiline?: boolean;
   className?: string;
@@ -29,6 +31,7 @@ export function EditableCell({
   onCommit,
   maxLength,
   validate,
+  normalize,
   ariaLabel,
   multiline = false,
   className,
@@ -52,9 +55,12 @@ export function EditableCell({
     setCommitted(null);
   }
 
+  const shownValue = committed ?? value;
+  const canon = (text: string) => (normalize ? normalize(text) : text);
+
   const start = () => {
     cancelled.current = false;
-    setDraft(value);
+    setDraft(shownValue);
     setErrorKey(null);
     setEditing(true);
   };
@@ -64,23 +70,26 @@ export function EditableCell({
     setErrorKey(null);
   };
 
-  const commit = () => {
-    if (draft === value) {
+  const commit = (fromBlur = false) => {
+    const problem = validate ? validate(draft) : null;
+    if (problem) {
+      // Enter keeps the inline error while focused; leaving the cell reverts the draft.
+      if (fromBlur) finish();
+      else setErrorKey(problem);
+      return;
+    }
+    const next = canon(draft);
+    if (next === canon(shownValue)) {
       finish();
       return;
     }
-    const problem = validate ? validate(draft) : null;
-    if (problem) {
-      setErrorKey(problem);
-      return;
-    }
-    setCommitted(draft);
+    setCommitted(next);
     finish();
     Promise.resolve(onCommit(draft)).catch(() => setCommitted(null));
   };
 
   if (!editing) {
-    const shown = committed ?? value;
+    const shown = shownValue;
     return (
       <button
         type="button"
@@ -122,7 +131,7 @@ export function EditableCell({
     value: draft,
     onKeyDown,
     onBlur: () => {
-      if (!cancelled.current) commit();
+      if (!cancelled.current) commit(true);
     },
     className: cn(FIELD_CLASS, className),
     ...posAttrs,
@@ -150,7 +159,7 @@ export function EditableCell({
         />
       )}
       {errorKey && (
-        <p role="alert" className="m-0 pt-1 text-xs text-destructive">
+        <p role="alert" className="m-0 pt-1 text-caption text-destructive">
           {t(errorKey as never)}
         </p>
       )}

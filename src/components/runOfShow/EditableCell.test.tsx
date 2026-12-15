@@ -123,4 +123,42 @@ describe("EditableCell", () => {
     fireEvent.keyDown(input(), { key: "Enter" });
     expect(onCommit).toHaveBeenCalledWith("a\nb");
   });
+
+  it("blur with an invalid draft reverts and leaves edit mode", () => {
+    const { onCommit } = setup({
+      validate: (v) => (v === "bad" ? "grid.badDuration" : null),
+    });
+    start();
+    fireEvent.change(input(), { target: { value: "bad" } });
+    fireEvent.blur(input());
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Title" })).toHaveTextContent(
+      "Opening",
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("reopens on the committed text and treats the old value as a change", () => {
+    const { onCommit } = setup();
+    start();
+    fireEvent.change(input(), { target: { value: "Closing" } });
+    fireEvent.keyDown(input(), { key: "Enter" });
+    start();
+    expect(input().value).toBe("Closing");
+    fireEvent.change(input(), { target: { value: "Opening" } });
+    fireEvent.keyDown(input(), { key: "Enter" });
+    expect(onCommit).toHaveBeenLastCalledWith("Opening");
+  });
+
+  it("normalize: an equivalent text sends nothing and shows the canonical form", () => {
+    const norm = (t: string) => (t === "90" ? "1:30" : t);
+    const { onCommit } = setup({ value: "1:30", normalize: norm });
+    start();
+    fireEvent.change(input(), { target: { value: "90" } });
+    fireEvent.keyDown(input(), { key: "Enter" });
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Title" })).toHaveTextContent(
+      "1:30",
+    );
+  });
 });
