@@ -76,7 +76,7 @@ Our edge over Lasso: their rundown has no link to crew booking. Ours can name th
 - "Booked" means a booking with status `soft_booked` or `confirmed` (my call). A `suggested` offer does not count, so expiring offers don't churn the picker or the warning chip.
 - Orgs with the `booking_flow` module off still get the sheet, timing, sharing and export. The artist picker is then empty with a short hint, and no artist read access applies (my call: no dependency between the two modules).
 - Read and write access are enforced by RLS, not only the UI. Writes follow the existing capability pattern: `has_org_role(admin)` OR (`has_org_role(producer)` AND `is_capability_enabled(org_id, 'producer_can_edit_run_of_show')`). Admins are always allowed and need no capability row; artists get read access through a separate SELECT policy and no capability.
-- A booked artist can read the whole sheet of that date: every row, every cell (crew notes included) and the other linked artists. "Booked" is checked through the artist record linked to the signed-in user (`artists.user_id`) in the same org. The Trust Center visibility matrix gets this row in the editor PR.
+- A booked artist can read the whole sheet of that date: every row, every cell (crew notes included) and the other linked artists. "Booked" is checked through the artist record linked to the signed-in user (`artists.user_id`) in the same org. `soft_booked` counts because the artist has already said yes and needs the running order to prepare; the editor PR checks the EN and DE privacy policy wording against this, not only the Trust Center row. The Trust Center visibility matrix gets this row in the editor PR.
 - Booked artists can see the names of the other artists linked on the same sheet (they share the stage that night). This is in-app only and does not reach the share link.
 
 ### Data model
@@ -145,10 +145,10 @@ Pure functions in `src/lib/runOfShow/timing.ts`, test-first:
 ### Public share function
 
 `run-of-show-view` edge function, `verify_jwt = false`, with its own `[functions.run-of-show-view]` block in `supabase/config.toml`:
-- Tokens are 64 hex characters from two `gen_random_uuid()` values (the `demo_sandbox_links` idiom, 244 random bits from the CSPRNG), looked up by unique index equality only. The token is stored as is, like `demo_sandbox_links`, so the share dialog can copy an existing link again; revoking or expiring a link is the protection (my call). Hashing can follow if a link ever grants more than a read-only view.
+- Tokens are 64 hex characters from two `gen_random_uuid()` values (the `demo_sandbox_links` idiom, 244 random bits from the CSPRNG), looked up by unique index equality only. The token is stored as is, like `demo_sandbox_links`, so the share dialog can copy an existing link again; revoking or expiring a link is the protection (my call). Hashing becomes a requirement before the link ever gains more than a read-only view, a download, or artist names. The anon role has no path to read `run_of_show_share_links`: no anon policy, and the view function reads it with the service role.
 - Turning the entitlement off makes every link answer like a revoked one; a test covers it.
 - The share dialog warns that anything typed into the sheet, including names or phone numbers in a cell, is visible to everyone with the link. The Trust Center gets a line for run of show share links in the same PR as the link feature, so the link never ships without it.
-- Responses carry `Cache-Control: private, max-age=15` and an `ETag` from the sheet's latest `updated_at`, so an unchanged sheet answers 304 to the 30-second poll.
+- Responses carry `Cache-Control: private, max-age=15` and an `ETag` from the sheet's `updated_at`, which triggers bump on every row, artist-link and column change, deletes included, so an unchanged sheet answers 304 and a changed one never does. A test deletes a row and expects a new ETag.
 - The Trust Center row says plainly that the in-app view shows linked artist names to booked artists, while the public link does not.
 - Link creation is refused for sample orgs at the edge (`403 sample_read_only`), on top of the table guard.
 - Resolves the token (404 `not_found`, 410 `revoked` or `expired`).
@@ -160,7 +160,7 @@ Pure functions in `src/lib/runOfShow/timing.ts`, test-first:
 
 ## Phases
 
-**Phase 0: rename the demo sales script.** Its own small PR first, so "Run of show" is free. New name: "Demo script" (`DemoScriptRail`, `DemoScriptPage`, route `/demo/script`, with a redirect from `/demo/run-of-show` so open pop-out windows don't break). Covers components, tests, e2e, docs and the i18n strings that say "Run of show".
+**Phase 0: rename the demo sales script.** Its own small PR first, so "Run of show" is free. New name: "Demo script" (`DemoScriptRail`, `DemoScriptPage`, route `/demo/script`, with a redirect from `/demo/run-of-show` so open pop-out windows don't break). Covers components, tests, e2e and docs. A search on 2026-12-15 found no i18n or help strings that say "Run of show"; the plan re-runs it.
 
 **Phase 1: MVP**, split into PRs that each ship dark behind the entitlement:
 1. Entitlement, capabilities, tables, RLS, sample guard, pgTAP tests.
