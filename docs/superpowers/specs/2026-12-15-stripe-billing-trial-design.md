@@ -381,9 +381,10 @@ No `VITE_` Stripe key is needed: the browser only follows URLs.
   API, so Supabase's auth rate limits do not cover it. It therefore requires a Cloudflare
   Turnstile token (verified server-side; new secret `TURNSTILE_SECRET_KEY`, public site key
   `VITE_TURNSTILE_SITE_KEY`; Cloudflare added as a subprocessor) and applies a per-IP limit
-  (5 per hour, keyed on the **first** address in `x-forwarded-for`, which the Supabase edge
-gateway sets from the connecting client; spoofed extra hops are appended after it and
-ignored) in a small `signup_throttle` table (hashed IPs, see Docs and compliance), on top of the per-email cooldown.
+  (5 per hour, keyed on the **first** address in `x-forwarded-for`, assumed to be the
+connecting client as set by the Supabase edge gateway; **unverified, the builder must
+confirm which hop the gateway appends before relying on it**, and fall back to Turnstile
+alone if it can't be trusted) in a small `signup_throttle` table (hashed IPs, see Docs and compliance), on top of the per-email cooldown.
 - `billing-cleanup` also deletes **unconfirmed** auth users created by `self-serve-signup`
   (marked by the `signup_org_name` metadata) after 7 days, so abandoned or squatted
   addresses free up for their real owner.
