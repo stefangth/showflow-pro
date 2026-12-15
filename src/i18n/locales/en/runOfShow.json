@@ -37,7 +37,26 @@
     "time": "Time",
     "title": "Title",
     "duration": "Length",
-    "artists": "{{Artists}}"
+    "artists": "{{Artists}}",
+    "menu": "Options for column {{column}}",
+    "rename": "Rename",
+    "hide": "Hide",
+    "moveLeft": "Move left",
+    "moveRight": "Move right",
+    "remove": "Remove",
+    "renameTitle": "Rename column",
+    "nameLabel": "Column name",
+    "save": "Save",
+    "cancel": "Cancel",
+    "add": "Add column",
+    "addTitle": "Add column",
+    "manage": "Columns",
+    "hidden": "Hidden columns",
+    "limit": "This sheet has the maximum of {{max}} columns.",
+    "removeTitle": "Remove this column?",
+    "removeBody": "The column disappears from the sheet. Text already typed into it stays saved but is no longer shown.",
+    "removeConfirm": "Remove column",
+    "resize": "Resize column {{column}}"
   },
   "artists": {
     "noLongerBooked": "No longer booked"

@@ -16,6 +16,8 @@ import type {
 } from "@/data/runOfShow";
 import {
   useDeleteRunOfShowRow,
+  useSetRunOfShowColumns,
+  useUpdateRunOfShowColumn,
   useInsertRunOfShowRow,
   useReorderRunOfShowRows,
   useSetRunOfShowCell,
@@ -23,12 +25,19 @@ import {
   useSetRunOfShowRowKind,
   useUpdateRunOfShowRow,
 } from "@/hooks/useRunOfShow";
+import {
+  addColumn,
+  moveColumn,
+  removeColumn,
+} from "@/lib/runOfShow/columns";
 import { RUN_OF_SHOW_LIMITS } from "@/lib/runOfShow/limits";
 import {
   visibleColumns,
   type RunOfShowViewRow,
 } from "@/lib/runOfShow/viewModel";
 import { cn } from "@/lib/utils";
+import { ColumnMenu, ColumnsMenu } from "./ColumnMenu";
+import { ColumnResizeHandle } from "./ColumnResizeHandle";
 import { GridRow } from "./GridRow";
 import { GRID_WIDTH } from "./gridLayout";
 import { nextCell, type CellKey } from "./gridKeyboard";
@@ -57,7 +66,19 @@ export function RunOfShowGrid({
   showArtists = true,
 }: Props) {
   const { t } = useTranslation("runOfShow");
-  const cols = visibleColumns(columns);
+  // A column being dragged shows its live width until the saved width arrives (or the save fails).
+  const [resizing, setResizing] = useState<{
+    key: string;
+    base: number;
+    width: number;
+  } | null>(null);
+  const cols = visibleColumns(columns).map((c) =>
+    resizing && resizing.key === c.key && resizing.base === c.width
+      ? { ...c, width: resizing.width }
+      : c,
+  );
+  const hiddenCols = columns.filter((c) => !c.visible);
+  const columnsAtLimit = columns.length >= RUN_OF_SHOW_LIMITS.columns;
   const rows = view.rows;
   const count = rows.length;
   const atLimit = count >= RUN_OF_SHOW_LIMITS.rows;
@@ -69,6 +90,20 @@ export function RunOfShowGrid({
   const setCell = useSetRunOfShowCell();
   const remove = useDeleteRunOfShowRow();
   const reorder = useReorderRunOfShowRows();
+  const updateColumn = useUpdateRunOfShowColumn();
+  const setColumns = useSetRunOfShowColumns();
+
+  const patchColumn = (
+    key: string,
+    patch: Partial<Omit<RunOfShowColumn, "key">>,
+    onError?: () => void,
+  ) =>
+    updateColumn.mutate(
+      { sheetId: sheet.id, key, patch },
+      onError ? { onError } : undefined,
+    );
+  const saveColumns = (next: RunOfShowColumn[]) =>
+    setColumns.mutate({ sheetId: sheet.id, columns: next });
 
   // A dragged order is shown until the server order changes (after the refetch, or a failure).
   const serverIds = useMemo(() => rows.map((r) => r.id), [rows]);
@@ -218,14 +253,46 @@ export function RunOfShowGrid({
           <Eyebrow>{t("columns.artists")}</Eyebrow>
         </div>
       )}
-      {cols.map((c) => (
+      {cols.map((c, i) => (
         <div
           key={c.key}
           role="columnheader"
-          className="shrink-0 px-2 py-2"
+          className="relative flex shrink-0 items-center justify-between gap-1 px-2 py-2"
           style={{ width: c.width }}
         >
-          <Eyebrow>{c.label}</Eyebrow>
+          <Eyebrow className="min-w-0 truncate">{c.label}</Eyebrow>
+          {!readOnly && (
+            <>
+              <ColumnMenu
+                label={c.label}
+                isFirst={i === 0}
+                isLast={i === cols.length - 1}
+                onRename={(label) => patchColumn(c.key, { label })}
+                onHide={() => patchColumn(c.key, { visible: false })}
+                onMove={(dir) => saveColumns(moveColumn(columns, c.key, dir))}
+                // The column's text stays in each row's cells jsonb (the database keeps unknown
+                // keys); only the column definition goes, so the text is no longer shown.
+                onRemove={() => saveColumns(removeColumn(columns, c.key))}
+              />
+              <ColumnResizeHandle
+                label={t("columns.resize", { column: c.label })}
+                width={c.width}
+                onPreview={(width) =>
+                  setResizing({
+                    key: c.key,
+                    base: columns.find((x) => x.key === c.key)?.width ?? c.width,
+                    width,
+                  })
+                }
+                onCommit={(width) => {
+                  setResizing((r) =>
+                    r && r.key === c.key ? r : { key: c.key, base: c.width, width },
+                  );
+                  patchColumn(c.key, { width }, () => setResizing(null));
+                }}
+              />
+            </>
+          )}
         </div>
       ))}
       {!readOnly && (
@@ -303,7 +370,7 @@ export function RunOfShowGrid({
         </p>
       )}
       {!readOnly && (
-        <div className="px-2 py-3">
+        <div className="flex items-center gap-2 px-2 py-3">
           {atLimit ? (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -318,6 +385,12 @@ export function RunOfShowGrid({
           ) : (
             addButton
           )}
+          <ColumnsMenu
+            hidden={hiddenCols}
+            atLimit={columnsAtLimit}
+            onAdd={(label) => saveColumns(addColumn(columns, label))}
+            onShow={(key) => patchColumn(key, { visible: true })}
+          />
         </div>
       )}
     </div>

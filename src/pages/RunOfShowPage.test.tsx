@@ -20,6 +20,8 @@ vi.mock("@/hooks/useRunOfShow", () => ({
   useSetRunOfShowCell: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useDeleteRunOfShowRow: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useReorderRunOfShowRows: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
+  useUpdateRunOfShowColumn: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
+  useSetRunOfShowColumns: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
 }));
 vi.mock("@/hooks/useRunOfShowRealtime", () => ({ useRunOfShowRealtime: vi.fn() }));
 

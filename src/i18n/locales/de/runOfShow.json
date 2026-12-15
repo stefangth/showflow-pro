@@ -37,7 +37,26 @@
     "time": "Zeit",
     "title": "Titel",
     "duration": "Länge",
-    "artists": "{{Artists}}"
+    "artists": "{{Artists}}",
+    "menu": "Optionen für Spalte {{column}}",
+    "rename": "Umbenennen",
+    "hide": "Ausblenden",
+    "moveLeft": "Nach links",
+    "moveRight": "Nach rechts",
+    "remove": "Entfernen",
+    "renameTitle": "Spalte umbenennen",
+    "nameLabel": "Spaltenname",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "add": "Spalte hinzufügen",
+    "addTitle": "Spalte hinzufügen",
+    "manage": "Spalten",
+    "hidden": "Ausgeblendete Spalten",
+    "limit": "Dieser Plan hat die maximale Anzahl von {{max}} Spalten.",
+    "removeTitle": "Diese Spalte entfernen?",
+    "removeBody": "Die Spalte verschwindet aus dem Plan. Bereits eingetragener Text bleibt gespeichert, wird aber nicht mehr angezeigt.",
+    "removeConfirm": "Spalte entfernen",
+    "resize": "Breite von Spalte {{column}} ändern"
   },
   "artists": {
     "noLongerBooked": "Nicht mehr gebucht"

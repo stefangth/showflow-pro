@@ -264,3 +264,132 @@ describe("RunOfShowGrid", () => {
     expect(fake.calls.filter((c) => c.method !== "from")).toHaveLength(0);
   });
 });
+
+describe("RunOfShowGrid columns", () => {
+  const openCol = (name: string) =>
+    fireEvent.keyDown(
+      screen.getByRole("button", { name: `Options for column ${name}` }),
+      { key: "Enter" },
+    );
+
+  it("rename sends only the label for that key", async () => {
+    renderGrid();
+    openCol("Audio");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
+    fireEvent.change(await screen.findByLabelText("Column name"), {
+      target: { value: "Sound" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(call("rpc:update_run_of_show_column")).toHaveLength(1),
+    );
+    expect(call("rpc:update_run_of_show_column")[0].args[0]).toEqual({
+      p_sheet: "s1",
+      p_key: "audio",
+      p_patch: { label: "Sound" },
+    });
+  });
+
+  it("hide sets visible false", async () => {
+    renderGrid();
+    openCol("Audio");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Hide" }));
+    await waitFor(() =>
+      expect(call("rpc:update_run_of_show_column")).toHaveLength(1),
+    );
+    expect(call("rpc:update_run_of_show_column")[0].args[0]).toMatchObject({
+      p_key: "audio",
+      p_patch: { visible: false },
+    });
+  });
+
+  it("a hidden column can be shown again from the Columns menu", async () => {
+    renderGrid();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Columns" }), {
+      key: "Enter",
+    });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Light" }));
+    await waitFor(() =>
+      expect(call("rpc:update_run_of_show_column")).toHaveLength(1),
+    );
+    expect(call("rpc:update_run_of_show_column")[0].args[0]).toMatchObject({
+      p_key: "light",
+      p_patch: { visible: true },
+    });
+  });
+
+  it("add column sends the full list with a new key", async () => {
+    renderGrid();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Columns" }), {
+      key: "Enter",
+    });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Add column" }));
+    fireEvent.change(await screen.findByLabelText("Column name"), {
+      target: { value: "Pyro" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(call("rpc:set_run_of_show_columns")).toHaveLength(1),
+    );
+    const args = call("rpc:set_run_of_show_columns")[0].args[0] as {
+      p_sheet: string;
+      p_columns: { key: string; label: string }[];
+    };
+    expect(args.p_sheet).toBe("s1");
+    expect(args.p_columns.map((c) => c.label)).toEqual(["Audio", "Light", "Pyro"]);
+    expect(args.p_columns[2].key).toMatch(/^col_[a-z0-9]{8}$/);
+  });
+
+  it("remove sends the list without the column after confirming", async () => {
+    renderGrid();
+    openCol("Audio");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove column" }));
+    await waitFor(() =>
+      expect(call("rpc:set_run_of_show_columns")).toHaveLength(1),
+    );
+    const args = call("rpc:set_run_of_show_columns")[0].args[0] as {
+      p_columns: { key: string }[];
+    };
+    expect(args.p_columns.map((c) => c.key)).toEqual(["light"]);
+  });
+
+  it("resize previews live on the header and commits the width once", async () => {
+    class TestPointerEvent extends MouseEvent {
+      pointerId: number;
+      constructor(type: string, init: PointerEventInit = {}) {
+        super(type, init);
+        this.pointerId = init.pointerId ?? 0;
+      }
+    }
+    vi.stubGlobal("PointerEvent", TestPointerEvent);
+    renderGrid();
+    const handle = screen.getByRole("separator", {
+      name: "Resize column Audio",
+    });
+    const header = handle.closest('[role="columnheader"]') as HTMLElement;
+    expect(header.style.width).toBe("160px");
+    fireEvent.pointerDown(handle, { clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientX: 40, pointerId: 1 });
+    expect(header.style.width).toBe("200px");
+    expect(call("rpc:update_run_of_show_column")).toHaveLength(0);
+    fireEvent.pointerUp(handle, { clientX: 40, pointerId: 1 });
+    await waitFor(() =>
+      expect(call("rpc:update_run_of_show_column")).toHaveLength(1),
+    );
+    expect(call("rpc:update_run_of_show_column")[0].args[0]).toEqual({
+      p_sheet: "s1",
+      p_key: "audio",
+      p_patch: { width: 200 },
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it("readers get no column menus, handles or Columns control", () => {
+    renderGrid({ readOnly: true });
+    expect(screen.getByText("Audio")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Options for column/ })).toBeNull();
+    expect(screen.queryByRole("separator")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Columns" })).toBeNull();
+  });
+});
