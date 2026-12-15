@@ -130,6 +130,7 @@ New migration, new table **`org_billing`** (one row per *billed* org):
 | `current_period_end` | timestamptz null | |
 | `cancel_at_period_end` | boolean default false | |
 | `price_id` | text null | for tiers later |
+| `action_url` | text null | Stripe hosted invoice URL while a payment needs 3D Secure confirmation |
 | `last_event_at` | timestamptz null | Stripe `event.created` of the last applied event; older events are ignored (out-of-order safety) |
 | `created_by` | uuid FK auth.users | the self-serve signer |
 | `created_at`, `updated_at` | timestamptz | `update_updated_at_column()` trigger |
@@ -217,6 +218,9 @@ All use `realDeps()`; Stripe client constructed in a new `_shared/stripe.ts` via
   - `customer.subscription.created|updated|deleted|paused|resumed` → upsert from the
     subscription object (org from `metadata.org_id`, falling back to the customer lookup).
   - `invoice.payment_failed` → in-app notification to the org's admins ("Payment failed").
+  - `invoice.payment_action_required` → the first charge on day 15 can need 3D Secure. Store
+    the invoice's `hosted_invoice_url` on `org_billing.action_url` and show admins a banner
+    "Confirm your payment" linking to it; cleared on the next `invoice.paid`.
   - `customer.subscription.trial_will_end` → in-app notification to admins (Stripe sends the
     email).
   Every handler re-reads the subscription from Stripe rather than trusting the payload
@@ -288,11 +292,20 @@ No `VITE_` Stripe key is needed: the browser only follows URLs.
    false; `/signup` shows "Signups open soon" while off).
 2. Stefan, in the Stripe dashboard (test mode first): create the product and price, enable
    Customer Portal (cancel, update card, invoices), enable trial reminder and failed payment
-   emails, set the retry schedule to end in **unpaid**, register the webhook endpoint with
+   emails (the card networks require a reminder before a trial converts; Stripe sends it 7
+   days before with a cancel link), enable the "confirm payment" emails for 3D Secure,
+   turn on Radar's free trial abuse protection, set Smart Retries (default up to 8 retries
+   within 2 weeks) to end in **unpaid**, register the webhook endpoint with
    the events above, then set the three secrets in Supabase.
 3. Test the whole flow in test mode with Stripe test cards (including 3D Secure and a
    declined card at trial end via a test clock).
 4. Switch to live keys, flip the setting.
+
+## Follow-ups (not in this build)
+
+- German e-invoicing (XRechnung / ZUGFeRD) for B2B invoices: needs a Stripe add-on or a
+  partner; the obligation to issue phases in from 2027/28.
+- RLS-level billing enforcement and a whole-workspace export for org admins (see above).
 
 ## Testing
 
