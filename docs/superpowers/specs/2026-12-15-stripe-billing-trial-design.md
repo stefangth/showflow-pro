@@ -116,8 +116,10 @@ Stefan picked 1.
 
 An existing Showflow user (already a member of an invited org) can also start a new
 workspace: `NoOrgScreen` gets a secondary "Start your own workspace" link to
-`/signup/workspace`, and the org switcher gets "New workspace". One self-serve trial per
-user account (see Abuse).
+`/signup/workspace`, and the org switcher gets "New workspace". A user may own several
+self-serve workspaces, each billed separately, but only the **first** gets a trial: one
+trial per user (ledger, see Abuse). Later workspaces go through Checkout without a trial,
+and the signup copy says so.
 
 ## Data model
 
@@ -163,8 +165,8 @@ New RPC **`self_serve_create_org(p_name, p_kind)`** SECURITY DEFINER, granted to
 as an argument from the verified JWT. It checks `self_serve_signup_enabled` itself, so the
 flag cannot be bypassed by calling it directly, and requires the user to have a confirmed
 email and the `signup_org_name` metadata set by `self-serve-signup` (or to come from the
-"Start your own workspace" link, which also goes through `billing-checkout`). It refuses if the caller already created a self-serve org that is not
-`incomplete`; otherwise creates the org (`billing_mode='stripe'`,
+"Start your own workspace" link, which also goes through `billing-checkout`). If the caller
+already has an `incomplete` self-serve org it returns that one; otherwise it creates the org (`billing_mode='stripe'`,
 slug derived from the name with a numeric suffix on collision), the caller's `admin`
 membership, the `org_billing` row (`incomplete`), and seeds entitlements and the "off"
 booking flow the same way `provision-org` does (extract that seeding into a shared helper
@@ -189,7 +191,7 @@ existing personal `export_my_data`; a whole-workspace export for org admins is a
 Grace on `past_due` lasts as long as Stripe's own retry schedule (configured in Stripe,
 recommended: retry for 2 weeks, then mark the subscription **unpaid**). So the app never
 counts days itself. Because that schedule lives in the Stripe dashboard, the System Health
-tab flags any org that has been `past_due` for more than 30 days (from `org_billing.past_due_since`, since I don't know of an API that exposes the dashboard retry setting), so a
+tab flags any org that has been `past_due` for more than 21 days (from `org_billing.past_due_since`, since I don't know of an API that exposes the dashboard retry setting), so a
 misconfigured schedule can't leave `past_due` running silently.
 
 ### Where it is enforced
@@ -202,18 +204,25 @@ misconfigured schedule can't leave `past_due` running silently.
   of a locked workspace. **Exception:** offer expiry keeps running for locked orgs (it is a
   silent DB sweep that sends nothing), so an offer sent before the lock can't be accepted
   long after its response window once the org is reactivated.
-- **Not in v1:** RLS-level enforcement. A locked org's member with a valid JWT could still
-  call the REST API directly. Acceptable for v1 (they are paying customers or lapsed
-  ones, not attackers, and the data is their own). Recorded as a follow-up. `org_billing`
-  is keyed by `org_id` so a later `billing_allows(org_id)` SQL helper used from RLS is a
-  single PK lookup.
+- **Server-side (v1, not advisory):** a `billing_allows(p_org uuid)` SQL helper (STABLE,
+  SECURITY DEFINER, one PK lookup on `org_billing` plus `organizations.billing_mode`) returns
+  the same answer as `billingAccess`. It is added to the RESTRICTIVE `org_isolation` policy
+  of every tenant table **except** `organizations`, `org_memberships`, `org_billing`,
+  `profiles` and `notifications`, which a locked org still needs to render the lock screen,
+  switch orgs and see billing notices. `requireOrgRole` and `requireFeature` in
+  `_shared/auth.ts` return `402 billing_locked` for a locked org, except in the billing
+  functions themselves. Super-admins and the service role bypass, as today. Without this an
+  `incomplete` org's admin could use the product through the REST API without ever adding a
+  card (review finding). pgTAP proves a locked org's admin cannot read or write shows,
+  bookings or artists, and that an exempt org is unaffected.
 
 ## Edge functions
 
 All use `realDeps()`; Stripe client constructed in a new `_shared/stripe.ts` via
 `npm:stripe` with `Stripe.createFetchHttpClient()`, injected through `Deps` so tests fake it.
 
-- **`billing-checkout`** (`verify_jwt = true`). Body `{ org_id? , org_name?, org_kind?, app_origin }`.
+- **`billing-checkout`** (`verify_jwt = true`). Body `{ org_id? , org_name?, org_kind?, app_origin }`;
+  `org_kind` validated with `isOrgKind`, `org_name` trimmed and limited to 1 to 80 characters.
   Without `org_id`: calls `self_serve_create_org`. With `org_id`: requires
   `requireOrgRole(org_id, ['admin'])` and `billing_mode='stripe'`. Creates the Stripe
   customer if missing (metadata `org_id`, email of the caller, name = org name), then a
@@ -351,7 +360,7 @@ No `VITE_` Stripe key is needed: the browser only follows URLs.
 
 - German e-invoicing (XRechnung / ZUGFeRD) for B2B invoices: needs a Stripe add-on or a
   partner; the obligation to issue phases in from 2027/28.
-- RLS-level billing enforcement and a whole-workspace export for org admins (see above).
+- A whole-workspace export for org admins (see above).
 
 ## Testing
 
@@ -362,7 +371,7 @@ No `VITE_` Stripe key is needed: the browser only follows URLs.
   where the fresh Stripe state wins; `billing-checkout` trial vs no-trial and the
   409 path.
 - pgTAP: `org_billing` RLS (member read, no client write, cross-org isolation),
-  `self_serve_create_org` (unconfirmed email refused, one trial per account, returns existing
+  `self_serve_create_org` (unconfirmed email refused, flag off refused, returns existing
   incomplete org), sample guard.
 - e2e: signup → workspace → (Checkout stubbed at the edge) → return → dashboard; locked
   screen for a `canceled` org.
