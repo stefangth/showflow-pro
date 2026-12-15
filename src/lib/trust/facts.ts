@@ -626,7 +626,8 @@ export const RETENTION: RetentionRow[] = [
     period: "24 hours · 1 to 24 months",
     basis:
       "Set by Vercel, not by us. Its documentation states the visitor identifier is discarded after 24 hours and that the reporting window runs 1 to 24 months by plan, and that the window is a guarantee of availability rather than a deletion deadline. The beacon runs on the showflow.pro website only, after consent.",
-  },  {
+  },
+  {
     // Section 7's run of show bullet. The sheet's foreign keys to its show date and its
     // organisation are ON DELETE CASCADE (20261215132624_run_of_show_schema.sql), rows and
     // artist links cascade from the sheet, and a BEFORE DELETE guard on show dates refuses
