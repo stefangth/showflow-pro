@@ -7,6 +7,7 @@ import {
   fetchRunOfShow,
   fetchBookedArtistsForDate,
   fetchRunOfShowRowCount,
+  fetchRunOfShowArtistNames,
   ensureRunOfShowSheet,
   insertRunOfShowRow,
   updateRunOfShowRow,
@@ -36,6 +37,15 @@ export function useBookedArtistsForDate(showDateId: string | null | undefined) {
     queryKey: ["bookings", "run-of-show-artists", showDateId],
     enabled: !!showDateId,
     queryFn: () => fetchBookedArtistsForDate(supabase, { showDateId: showDateId! }),
+  });
+}
+
+/** Names of the artists linked on the sheet (also readable by a booked artist). */
+export function useRunOfShowArtistNames(sheetId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["run-of-show", "artist-names", sheetId],
+    enabled: !!sheetId,
+    queryFn: () => fetchRunOfShowArtistNames(supabase, { sheetId: sheetId! }),
   });
 }
 

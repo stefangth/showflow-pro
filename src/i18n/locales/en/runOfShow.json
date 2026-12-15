@@ -21,6 +21,24 @@
     "over": "{{duration}} over plan",
     "under": "{{duration}} under plan",
     "on": "On plan",
-    "noPlan": "No planned length"
+    "noPlan": "No planned length",
+    "label": "Total {{duration}}"
+  },
+  "tab": {
+    "empty": "Nothing is planned for this date yet.",
+    "loadError": "The running order could not be loaded.",
+    "openEditor": "Open editor",
+    "openFullView": "Open full view",
+    "sessionCaption": "Times follow session {{session}}, starting at",
+    "relativeCaption": "No session time is set, so times count from the start."
+  },
+  "columns": {
+    "time": "Time",
+    "title": "Title",
+    "duration": "Length",
+    "artists": "{{Artists}}"
+  },
+  "artists": {
+    "noLongerBooked": "No longer booked"
   }
 }

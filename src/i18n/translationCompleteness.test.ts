@@ -183,6 +183,7 @@ const IDENTICAL_OK: Record<string, string> = {
   'onboarding.stageChain.tag.hireOrders': 'whole value is one vocabulary variable, so both languages carry the same token and the noun resolves per language at runtime',
   'onboarding.stageChain.artist.hireName': 'whole value is one vocabulary variable, so both languages carry the same token and the noun resolves per language at runtime',
   'onboarding.stageChain.org.datesName': 'whole value is one vocabulary variable, so both languages carry the same token and the noun resolves per language at runtime',
+  'runOfShow.columns.artists': 'whole value is one vocabulary variable, so both languages carry the same token and the noun resolves per language at runtime',
   'onboarding.stageChain.org.hireName': 'whole value is one vocabulary variable, so both languages carry the same token and the noun resolves per language at runtime',
 };
 

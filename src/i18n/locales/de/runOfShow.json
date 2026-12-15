@@ -21,6 +21,24 @@
     "over": "{{duration}} über Plan",
     "under": "{{duration}} unter Plan",
     "on": "Im Plan",
-    "noPlan": "Keine geplante Länge"
+    "noPlan": "Keine geplante Länge",
+    "label": "Gesamt {{duration}}"
+  },
+  "tab": {
+    "empty": "Für diesen Termin ist noch nichts geplant.",
+    "loadError": "Der Ablauf konnte nicht geladen werden.",
+    "openEditor": "Editor öffnen",
+    "openFullView": "Vollansicht öffnen",
+    "sessionCaption": "Die Zeiten folgen Session {{session}} und beginnen um",
+    "relativeCaption": "Es ist keine Session-Zeit gesetzt, daher zählen die Zeiten ab dem Start."
+  },
+  "columns": {
+    "time": "Zeit",
+    "title": "Titel",
+    "duration": "Länge",
+    "artists": "{{Artists}}"
+  },
+  "artists": {
+    "noLongerBooked": "Nicht mehr gebucht"
   }
 }

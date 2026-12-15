@@ -18,6 +18,7 @@ import {
   clearRunOfShow,
   fetchBookedArtistsForDate,
   fetchRunOfShowRowCount,
+  fetchRunOfShowArtistNames,
 } from "./runOfShow";
 
 const asClient = (f: unknown) => f as never;
@@ -250,5 +251,21 @@ describe("fetchRunOfShowRowCount", () => {
       run_of_show_rows: { data: null, count: 4 },
     });
     expect(await fetchRunOfShowRowCount(asClient(fake), { showDateId: "d1" })).toBe(4);
+  });
+});
+
+describe("fetchRunOfShowArtistNames", () => {
+  it("calls the run_of_show_artist_names RPC and returns its rows", async () => {
+    const rows = [{ artist_id: "a1", name: "Ada" }];
+    const fake = createFakeSupabase({ "rpc:run_of_show_artist_names": { data: rows, error: null } });
+    expect(await fetchRunOfShowArtistNames(asClient(fake), { sheetId: "s1" })).toEqual(rows);
+    expect(fake.calls[0]).toMatchObject({ table: "rpc:run_of_show_artist_names", args: [{ p_sheet: "s1" }] });
+  });
+  it("returns an empty list for null data and throws on error", async () => {
+    const empty = createFakeSupabase({ "rpc:run_of_show_artist_names": { data: null, error: null } });
+    expect(await fetchRunOfShowArtistNames(asClient(empty), { sheetId: "s1" })).toEqual([]);
+    const err = new Error("x");
+    const bad = createFakeSupabase({ "rpc:run_of_show_artist_names": { data: null, error: err } });
+    await expect(fetchRunOfShowArtistNames(asClient(bad), { sheetId: "s1" })).rejects.toBe(err);
   });
 });

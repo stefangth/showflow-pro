@@ -42,6 +42,7 @@ vi.mock("@/hooks/useEligibleArtists", () => ({
 }));
 // Unlike the other ShowDateDetailSheet test files, this one needs REAL skill names: the
 // requirement-as-fact sentence and the narrowing chips both render off this list.
+vi.mock("@/hooks/useMyArtist", () => ({ useMyArtist: () => ({ data: undefined }) }));
 vi.mock("@/hooks/useSkills", () => ({
   useSkills: () => ({
     data: [

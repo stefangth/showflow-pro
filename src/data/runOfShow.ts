@@ -280,3 +280,16 @@ export async function fetchRunOfShowRowCount(
   if (error) throw error;
   return count ?? 0;
 }
+
+/**
+ * Display names of the artists linked on a sheet. Readable by everyone who can read the sheet,
+ * including a booked artist, who cannot read other artists' rows directly.
+ */
+export async function fetchRunOfShowArtistNames(
+  client: SupabaseClient<Database>,
+  args: { sheetId: string },
+): Promise<{ artist_id: string; name: string }[]> {
+  const { data, error } = await client.rpc("run_of_show_artist_names", { p_sheet: args.sheetId });
+  if (error) throw error;
+  return data ?? [];
+}
