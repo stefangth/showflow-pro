@@ -2,7 +2,7 @@
 
 What's new in ShowFlow, newest first.
 
-## 1.22.0 — December 15, 2026
+## 2.0.0 — December 15, 2026
 
 *The running order for every night*
 

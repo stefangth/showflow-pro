@@ -44,12 +44,12 @@ page test that the mini renders on `RunOfShowPage`.
 
 ### Task 2: changelog, version, Trust Center and docs
 
-1. **Changelog** `public/changelog.md`: `## 1.22.0 — December 15, 2026`, a one-line theme,
+1. **Changelog** `public/changelog.md`: `## 2.0.0 — December 15, 2026`, a one-line theme,
    `### New` bullets for end users (the running order per date with calculated times, start
    from an earlier date, share link for crew, PDF and CSV export, demo workspaces include it).
    Say it is a module a workspace can have turned on. No super-admin or platform actions.
    Regenerate `public/changelog.json` with `deno run --allow-read --allow-write scripts/changelog-to-json.ts`.
-2. **Version 1.22.0** in `package.json`, `package-lock.json` (root entries only) and
+2. **Version 2.0.0** in `package.json`, `package-lock.json` (root entries only) and
    `APP_META.VERSION` in `src/config/app.config.ts`.
 3. **Trust Center**: check `src/lib/trust/facts.ts` covers the sheet, share links (a public
    link type), the throttle and retention, and that `public/trust.json` is in sync
