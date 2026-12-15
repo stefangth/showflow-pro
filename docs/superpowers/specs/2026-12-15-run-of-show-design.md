@@ -82,7 +82,7 @@ Our edge over Lasso: their rundown has no link to crew booking. Ours can name th
 
 ### Data model
 
-All tables carry `org_id`, derive it in a BEFORE INSERT trigger from the parent, enable RLS with the uniform org template plus the RESTRICTIVE `org_isolation` policy, attach `zz_sample_readonly_guard`, use `update_updated_at_column()`, and join the realtime publication.
+All tables carry `org_id`, derive it in a BEFORE INSERT trigger from the parent, enable RLS with the uniform org template plus the RESTRICTIVE `org_isolation` policy, attach `zz_sample_readonly_guard`, use `update_updated_at_column()`, and join the realtime publication. Exception (review fix, `20261215150153_run_of_show_review_fixes.sql`): `run_of_show_share_links` is not in the publication, since it holds live tokens and no client subscribes to it.
 
 **`run_of_show_sheets`**: one per show date.
 - `id`, `org_id`, `show_date_id` (unique, cascade on delete). A sheet with zero rows is deleted silently with its date.

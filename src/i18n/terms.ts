@@ -22,6 +22,7 @@ export const TERMS = {
   atRisk:         { en: 'At risk',                  de: 'Gefährdet' },
   waitingOnAnswers: { en: 'Waiting on answers',     de: 'Wartet auf Antworten' },
   fillingOnOwn:   { en: 'Filling on its own',       de: 'Füllt sich von selbst' },
+  runOfShow:      { en: 'Run of show',              de: 'Ablaufplan' },
 } as const satisfies Record<string, Record<Lang, string>>;
 
 export type TermKey = keyof typeof TERMS;
