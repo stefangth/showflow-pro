@@ -10,8 +10,8 @@ export const isSyncedDate = (d: { airtable_record_id: string | null }): boolean 
 export const canHardDeleteDate = (a: {
   synced: boolean;
   bookingCount: number;
-  runOfShowRowCount?: number;
-}): boolean => !a.synced && a.bookingCount === 0 && (a.runOfShowRowCount ?? 0) === 0;
+  runOfShowRowCount: number;
+}): boolean => !a.synced && a.bookingCount === 0 && a.runOfShowRowCount === 0;
 
 /** Hard-delete is allowed only for a manual (non-synced) show with no dates. Else: Archive. */
 export const canHardDeleteShow = (a: { synced: boolean; dateCount: number }): boolean =>

@@ -208,3 +208,12 @@ describe("createInvalidationBatcher", () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+describe("REALTIME_INVALIDATIONS — run of show", () => {
+  it.each(["run_of_show_sheets", "run_of_show_rows", "run_of_show_row_artists"])(
+    "%s busts the ['run-of-show'] domain",
+    (table) => {
+      expect(keysFor(table)).toEqual([["run-of-show"]]);
+    },
+  );
+});

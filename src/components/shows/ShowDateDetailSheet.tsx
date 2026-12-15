@@ -68,6 +68,7 @@ import { useEntitlements, useFeature, useModuleGate } from '@/hooks/useEntitleme
 import { ShowDateFormDialog } from '@/components/shows/ShowDateFormDialog';
 import { BookingRow } from '@/components/shows/BookingRow';
 import { useCancelShowDate, useDeleteShowDate } from '@/hooks/useShowDates';
+import { useRunOfShowRowCount } from '@/hooks/useRunOfShow';
 import { useAllCities } from '@/hooks/useAllCities';
 import { isSyncedDate, canHardDeleteDate } from '@/lib/catalog';
 import { ModuleGate } from '@/components/layout/ModuleGate';
@@ -418,7 +419,11 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
   const deleteDate = useDeleteShowDate();
   const bookingCount = (bookingsForDate ?? []).filter((b: { status: string }) => b.status !== 'cancelled').length;
   const synced = showDate ? isSyncedDate(showDate) : false;
-  const deletable = canHardDelete && showDate ? canHardDeleteDate({ synced, bookingCount }) : false;
+  // While the run of show count is loading or errored, delete stays off (the DB trigger is the backstop).
+  const { data: runOfShowRowCount } = useRunOfShowRowCount(showDateId);
+  const deletable = canHardDelete && showDate && runOfShowRowCount !== undefined
+    ? canHardDeleteDate({ synced, bookingCount, runOfShowRowCount })
+    : false;
 
   const hasSession = !!(showDate?.session_1 || showDate?.session_2 || showDate?.session_3);
 

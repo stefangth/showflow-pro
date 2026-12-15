@@ -51,6 +51,10 @@ export const REALTIME_INVALIDATIONS: Array<{ table: string; keys: unknown[][] }>
   // A drop subtracts from the effective required-skill union (fetchRequiredSkillIds),
   // which fetchTierLadderCounts reads — same rationale as show_date_required_skills above.
   { table: 'show_date_skill_drops',      keys: [['eligibility'], ['tier-ladder']] },
+  // Run of show sheet, rows and row-artist links (useRunOfShow, useRunOfShowRowCount).
+  { table: 'run_of_show_sheets',         keys: [['run-of-show']] },
+  { table: 'run_of_show_rows',           keys: [['run-of-show']] },
+  { table: 'run_of_show_row_artists',    keys: [['run-of-show']] },
 ];
 
 /**

@@ -21,6 +21,14 @@ export type ShowDateCastEligibility = Database['public']['Tables']['show_date_ca
 export type Chat = Database['public']['Tables']['chats']['Row'];
 export type ChatMessage = Database['public']['Tables']['chat_messages']['Row'];
 
+// Run of show (types defined in the data layer until the generated types include the tables)
+export type {
+  RunOfShowSheet,
+  RunOfShowRow,
+  RunOfShowRowArtist,
+  RunOfShowColumn,
+} from '@/data/runOfShow';
+
 // Enum types
 export type ShowStatus = Database['public']['Enums']['show_status'];
 export type ArtistStatus = Database['public']['Enums']['artist_status'];
