@@ -21,7 +21,7 @@ vi.mock('@/hooks/useDemo', async (importOriginal) => {
     ...actual,
     // DemoProvider (mounted by renderWithProviders with an is_demo org) calls
     // useDemoState on mount; stub it so no real fetchDemoState network call fires,
-    // same as DemoBar.test.tsx / RunOfShowRail.test.tsx.
+    // same as DemoBar.test.tsx / DemoScriptRail.test.tsx.
     useDemoState: () => ({ data: undefined }),
     useSandboxLinks: () => ({ data: sandboxLinks, isLoading: false }),
     useCreateSandboxLink: () => ({ mutate: createMutate, isPending: false }),

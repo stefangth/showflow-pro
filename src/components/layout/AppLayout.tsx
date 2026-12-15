@@ -35,7 +35,7 @@ import { SampleBanner } from '@/components/sample/SampleBanner';
 import { StatusPill } from '@/components/ui/status-pill';
 import { isSampleOrg } from '@/lib/sample';
 import { DemoModeToggle } from '@/components/demo/DemoModeToggle';
-import { RunOfShowRail } from '@/components/demo/RunOfShowRail';
+import { DemoScriptRail } from '@/components/demo/DemoScriptRail';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { useNotifications } from '@/hooks/useNotifications';
 import { useNavCounts } from '@/hooks/useNavCounts';
@@ -514,9 +514,9 @@ export default function AppLayout({ children }: AppLayoutProps) {
         </main>
       </div>
 
-      {/* Docked "run of show" rail — self-gates on isDemoOrg, so it renders nothing
+      {/* Docked "demo script" rail — self-gates on isDemoOrg, so it renders nothing
           (and reserves no layout space) outside a demo org. */}
-      <RunOfShowRail />
+      <DemoScriptRail />
     </div>
   );
 }

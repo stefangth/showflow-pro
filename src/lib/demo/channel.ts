@@ -2,13 +2,15 @@ import type { AppRole } from "@/config/app.config";
 import type { Lang } from "@/i18n/config";
 import { isDemoAnchor, type DemoAnchor } from "./anchors";
 
-/** The run of show can live in its own browser window (the "pop-out") so the
+/** The demo script can live in its own browser window (the "pop-out") so the
  *  prospect never sees the script on a screen share. The two windows talk over a
  *  same-origin BroadcastChannel, one per demo org. Scene, prospect and volume are
  *  already shared through demo_state; this channel carries only what happens in
  *  the shared app window: page changes, the persona, cue effects and a refresh. */
 
-/** window.open target name of the pop-out, so a second click reuses the window. */
+/** window.open target name of the pop-out, so a second click reuses the window.
+ *  Never shown to anyone. It keeps the old "run of show" value so a pop-out that is
+ *  already open keeps being reused after the rename to "demo script". */
 export const DEMO_POPOUT_WINDOW_NAME = "showflow-run-of-show";
 
 export type DemoMsg =

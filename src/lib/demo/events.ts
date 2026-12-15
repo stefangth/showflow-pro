@@ -1,6 +1,6 @@
 import type { DemoMsg } from "./channel";
 
-/** Window events the run-of-show rail fires so a cue's effect shows up where the
+/** Window events the demo script rail fires so a cue's effect shows up where the
  *  prospect is looking. Each listener re-checks that the active org is a demo org,
  *  so a stray dispatch can never pop chrome open on a real customer org. */
 

@@ -215,7 +215,7 @@ describe("DemoContext two-window mode", () => {
   });
 
   it("in the pop-out, picking a scene changes the app window, not the pop-out", async () => {
-    window.history.pushState({}, "", ROUTES.DEMO_RUN_OF_SHOW);
+    window.history.pushState({}, "", ROUTES.DEMO_SCRIPT);
     const navigate = vi.fn();
     const setViewAsRole = vi.fn();
     const seen: DemoMsg[] = [];
@@ -238,7 +238,7 @@ describe("DemoContext two-window mode", () => {
   });
 
   it("the pop-out answers the app window's ping, so a reloaded app window hides its rail again", async () => {
-    window.history.pushState({}, "", ROUTES.DEMO_RUN_OF_SHOW);
+    window.history.pushState({}, "", ROUTES.DEMO_SCRIPT);
     const seen: DemoMsg[] = [];
     const app = peer((m) => seen.push(m));
     render(<PopoutProbe />, { authOverrides: { currentOrg: demoOrg } });

@@ -24,7 +24,7 @@ export interface Bilingual {
   de: string;
 }
 
-/** One beat of the "season handover" run-of-show: a route, a persona, a talk-track, and cues. */
+/** One beat of the "season handover" demo script: a route, a persona, a talk-track, and cues. */
 export interface Scene {
   id: string;
   title: Bilingual;
@@ -148,7 +148,7 @@ export const CUE_SPOTS: Record<CueId, DemoAnchor> = {
 export const CUE_PREREQ: Partial<Record<CueId, CueId>> = { issue_hire_order: 'fill_date' };
 
 /**
- * Rep-facing labels for the cue buttons, bilingual like the rest of the run-of-show
+ * Rep-facing labels for the cue buttons, bilingual like the rest of the demo script
  * copy (spec §6E). Wired into `src/i18n/copyLint.test.ts` alongside the scene titles
  * and Say-lines so a future dash or non-Du slip here is caught.
  */

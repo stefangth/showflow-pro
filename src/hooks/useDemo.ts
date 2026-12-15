@@ -141,9 +141,9 @@ export function useRunCue() {
         later([["autopilot"], ["hire-orders"]], DEMO_FILL_REFETCH_MS);
       }
     },
-    // The error toast is deliberately owned by the caller (RunOfShowRail), not here: it
+    // The error toast is deliberately owned by the caller (DemoScriptRail), not here: it
     // must be suppressed for a cue that settles after a reseed already wiped its data, and
-    // only the rail tracks that reseed generation. See RunOfShowRail's handleCue onError.
+    // only the rail tracks that reseed generation. See DemoScriptRail's handleCue onError.
   });
 }
 

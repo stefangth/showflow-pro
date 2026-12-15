@@ -12,7 +12,7 @@ function sceneLabel(scene: Scene, index: number, lang: Lang): string {
 }
 
 /** The demo bar's scene selector: shows the current scene of the season-handover
- *  run-of-show and a dropdown of every scene, jumping via `goToScene` on pick. */
+ *  demo script and a dropdown of every scene, jumping via `goToScene` on pick. */
 export function SceneSelect() {
   const { scenes, currentScene, goToScene } = useDemo();
   const lang = useRuntimeLang();

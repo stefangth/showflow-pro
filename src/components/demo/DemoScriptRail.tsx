@@ -31,14 +31,14 @@ const ISSUE_TOAST_MS = 12_000;
  *  button) carries no ids, so narrowing by ids would match nothing. */
 const ROW_SPOTS = new Set(["today.feedRow", "today.atRisk"]);
 
-/** The docked "run of show" rail (design option 1a, right dock): the rep's teleprompter
+/** The docked "demo script" rail (design option 1a, right dock): the rep's teleprompter
  *  for the season-handover script. Self-gates on `isDemoOrg && !isBarHidden && canOperate`,
  *  mirroring DemoBar (a non-admin member must not render the teleprompter + cue buttons,
  *  even though the RPCs are also blocked server-side). Header shows progress through the
  *  script; the scene list shows every beat with its time estimate; the active scene expands
  *  into its "Say:" line, one button per scripted cue, and a "Next scene" advance; the footer
  *  holds the prospect-label personalization and the small/full volume toggle. */
-export function RunOfShowRail({ variant = "docked" }: { variant?: "docked" | "window" }) {
+export function DemoScriptRail({ variant = "docked" }: { variant?: "docked" | "window" }) {
   const {
     isDemoOrg, isBarHidden, scenes, currentScene, prospectLabel, volume, goToScene, setProspectLabel, setVolume,
     isPoppedOut, isPopoutWindow, popOut, dockBack, relay,
@@ -92,7 +92,7 @@ export function RunOfShowRail({ variant = "docked" }: { variant?: "docked" | "wi
     [],
   );
   if (!isDemoOrg || !canOperate) return null;
-  // Docked: hidden with the demo bar, and while the run of show lives in the pop-out.
+  // Docked: hidden with the demo bar, and while the demo script lives in the pop-out.
   if (!inWindow && (isBarHidden || isPoppedOut)) return null;
 
   // From the pop-out, the shared app window has to refetch what a cue or reseed changed.
@@ -288,7 +288,7 @@ export function RunOfShowRail({ variant = "docked" }: { variant?: "docked" | "wi
     >
       <div className="border-b-[0.5px] border-border px-4 py-3">
         <div className="flex items-center justify-between gap-2">
-          <Eyebrow section>Run of show</Eyebrow>
+          <Eyebrow section>Demo script</Eyebrow>
           {inWindow ? (
             <Button type="button" size="sm" variant="outline" className="h-6 gap-1 px-2 text-eyebrow" onClick={() => void dockBack()}>
               <ArrowLeftToLine className="h-3 w-3" aria-hidden="true" />

@@ -1,20 +1,20 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { DemoBar } from "@/components/demo/DemoBar";
-import { RunOfShowRail } from "@/components/demo/RunOfShowRail";
+import { DemoScriptRail } from "@/components/demo/DemoScriptRail";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useDemo } from "@/features/demo/DemoContext";
 
-/** The run of show in its own browser window (ROUTES.DEMO_RUN_OF_SHOW), opened by the
+/** The demo script in its own browser window (ROUTES.DEMO_SCRIPT), opened by the
  *  rail's "Pop out" button. The rep keeps this window off the screen share; it drives
  *  the shared app window over the demo channel (src/lib/demo/channel.ts). No AppLayout
  *  chrome and no page mini: it is an operator tool, not a module. */
-export default function DemoRunOfShowPage() {
+export default function DemoScriptPage() {
   const { isDemoOrg } = useDemo();
   const { t } = useTranslation("demo");
 
   useEffect(() => {
-    document.title = "Run of show";
+    document.title = "Demo script";
   }, []);
 
   if (!isDemoOrg) {
@@ -30,7 +30,7 @@ export default function DemoRunOfShowPage() {
   return (
     <div className="flex h-screen flex-col bg-background">
       <DemoBar variant="window" />
-      <RunOfShowRail variant="window" />
+      <DemoScriptRail variant="window" />
     </div>
   );
 }

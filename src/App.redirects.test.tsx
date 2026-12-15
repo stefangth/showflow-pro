@@ -61,6 +61,15 @@ function LegacyRedirects() {
         }
       />
       <Route path={ROUTES.HIRE_ORDER_TEMPLATE} element={<div>template-page</div>} />
+      <Route
+        path={ROUTES.DEMO_SCRIPT}
+        element={
+          <>
+            <div>demo-script-page</div>
+            <LocationProbe />
+          </>
+        }
+      />
     </Routes>
   );
 }
@@ -73,9 +82,15 @@ describe('legacy slug redirects', () => {
     ['/hire-orders/abc-uuid', 'contract-detail-page'],
     ['/hire-orders/abc-uuid/edit', 'contract-edit-page'],
     ['/settings/hire-orders/template', 'template-page'],
+    ['/demo/run-of-show', 'demo-script-page'],
   ])('%s redirects to the new route', (from, expected) => {
     render(<MemoryRouter initialEntries={[from]}><LegacyRedirects /></MemoryRouter>);
     expect(screen.getByText(expected)).toBeInTheDocument();
+  });
+
+  it('sends the old demo run of show path to the demo script', () => {
+    render(<MemoryRouter initialEntries={['/demo/run-of-show']}><LegacyRedirects /></MemoryRouter>);
+    expect(screen.getByTestId('resolved-path')).toHaveTextContent('/demo/script');
   });
 
   it('preserves the id when redirecting a legacy hire-order detail link', () => {

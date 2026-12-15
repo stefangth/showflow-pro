@@ -45,5 +45,7 @@ export function legacyRedirectRoutes() {
     <Route key="lr-hire-order-detail" path="/hire-orders/:id" element={<LegacyContractRedirect />} />,
     <Route key="lr-hire-order-edit" path="/hire-orders/:id/edit" element={<LegacyContractRedirect edit />} />,
     <Route key="lr-template" path="/settings/hire-orders/template" element={<LegacyRedirect to={ROUTES.HIRE_ORDER_TEMPLATE} />} />,
+    // The demo sales script was called "run of show" before that name went to the module.
+    <Route key="lr-demo-run-of-show" path="/demo/run-of-show" element={<LegacyRedirect to={ROUTES.DEMO_SCRIPT} />} />,
   ];
 }

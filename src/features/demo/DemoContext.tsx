@@ -53,7 +53,7 @@ interface DemoContextType {
   isBarHidden: boolean;
   hideBar: () => void;
   showBar: () => void;
-  /** The season-handover run-of-show, in order. */
+  /** The season-handover demo script, in order. */
   scenes: Scene[];
   /** The scene the demo_state row points at, falling back to the first scene. */
   currentScene: Scene;
@@ -70,11 +70,11 @@ interface DemoContextType {
   setRole: (role: AppRole | null) => void;
   reset: () => void;
   isResetting: boolean;
-  /** This window IS the pop-out (`ROUTES.DEMO_RUN_OF_SHOW`). */
+  /** This window IS the pop-out (`ROUTES.DEMO_SCRIPT`). */
   isPopoutWindow: boolean;
   /** App window only: a pop-out is open, so the rail and operator controls stay hidden here. */
   isPoppedOut: boolean;
-  /** Open the run of show in its own window. Returns false when the browser blocked it. */
+  /** Open the demo script in its own window. Returns false when the browser blocked it. */
   popOut: () => boolean;
   /** Pop-out only: close it (after pending writes land) and bring the rail back into the app window. */
   dockBack: () => Promise<void>;
@@ -90,7 +90,7 @@ interface DemoContextType {
 const DOCK_BACK_WAIT_MS = 3000;
 
 function isPopoutPath(): boolean {
-  return typeof window !== "undefined" && window.location.pathname === ROUTES.DEMO_RUN_OF_SHOW;
+  return typeof window !== "undefined" && window.location.pathname === ROUTES.DEMO_SCRIPT;
 }
 
 const DemoContext = createContext<DemoContextType | undefined>(undefined);
@@ -227,7 +227,7 @@ export function DemoProvider({ children, navigate }: { children: ReactNode; navi
   );
 
   const popOut = useCallback(() => {
-    const win = window.open(ROUTES.DEMO_RUN_OF_SHOW, DEMO_POPOUT_WINDOW_NAME, "popup,width=400,height=860");
+    const win = window.open(ROUTES.DEMO_SCRIPT, DEMO_POPOUT_WINDOW_NAME, "popup,width=400,height=860");
     if (!win) return false;
     setPoppedOut(true);
     return true;
