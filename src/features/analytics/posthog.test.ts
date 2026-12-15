@@ -5,7 +5,10 @@ import {
   bootstrapAnalytics,
   captureException,
   capturePageview,
+  isTokenRoute,
   readAnalyticsConfig,
+  redactCaptureResult,
+  redactTokenUrl,
   resetAnalyticsForTests,
   type AnalyticsClient,
   type AnalyticsConfig,
@@ -192,5 +195,100 @@ describe('bootstrapAnalytics', () => {
     bootstrapAnalytics(client, configured, null);
 
     expect(client.init).not.toHaveBeenCalled();
+  });
+});
+
+describe('redactTokenUrl', () => {
+  it('replaces a run of show share token in a full URL', () => {
+    expect(redactTokenUrl('https://app.example.com/run-of-show/share/abc123?x=1#h')).toBe(
+      'https://app.example.com/run-of-show/share/:token?x=1#h',
+    );
+  });
+
+  it('replaces a sandbox token in a bare pathname', () => {
+    expect(redactTokenUrl('/sandbox/s3cr3t')).toBe('/sandbox/:token');
+  });
+
+  it('leaves unrelated URLs untouched, including the authenticated run of show editor', () => {
+    expect(redactTokenUrl('/run-of-show/1234-uuid')).toBe('/run-of-show/1234-uuid');
+    expect(redactTokenUrl('https://app.example.com/today')).toBe('https://app.example.com/today');
+  });
+});
+
+describe('isTokenRoute', () => {
+  it('matches the share and sandbox routes only', () => {
+    expect(isTokenRoute('/run-of-show/share/abc')).toBe(true);
+    expect(isTokenRoute('/sandbox/abc')).toBe(true);
+    expect(isTokenRoute('/run-of-show/abc')).toBe(false);
+    expect(isTokenRoute('/today')).toBe(false);
+  });
+});
+
+describe('redactCaptureResult', () => {
+  it('scrubs every URL-bearing property, including person properties', () => {
+    const out = redactCaptureResult({
+      uuid: 'u',
+      event: '$pageview',
+      properties: {
+        $current_url: 'https://app.example.com/run-of-show/share/tok1',
+        $pathname: '/run-of-show/share/tok1',
+        $referrer: 'https://app.example.com/sandbox/tok2',
+        $initial_current_url: 'https://app.example.com/sandbox/tok2',
+        $initial_pathname: '/sandbox/tok2',
+        $prev_pageview_pathname: '/run-of-show/share/tok1',
+        $host: 'app.example.com',
+        count: 3,
+      },
+      $set: { $current_url: 'https://app.example.com/run-of-show/share/tok1' },
+      $set_once: {
+        $initial_current_url: 'https://app.example.com/sandbox/tok2',
+        $initial_pathname: '/sandbox/tok2',
+      },
+    });
+
+    expect(JSON.stringify(out)).not.toMatch(/tok1|tok2/);
+    expect(out?.properties.$pathname).toBe('/run-of-show/share/:token');
+    expect(out?.properties.$initial_pathname).toBe('/sandbox/:token');
+    expect(out?.properties.$host).toBe('app.example.com');
+    expect(out?.properties.count).toBe(3);
+  });
+
+  it('passes a null (dropped) event through', () => {
+    expect(redactCaptureResult(null)).toBeNull();
+  });
+
+  it('is installed as the before_send hook at init', () => {
+    resetAnalyticsForTests();
+    const client = makeClient();
+    applyConsent(client, configured, choices({ analytics: true }));
+    const [, opts] = (client.init as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(opts.before_send).toBe(redactCaptureResult);
+  });
+});
+
+describe('session recording on token routes', () => {
+  beforeEach(() => resetAnalyticsForTests());
+
+  it('does not record while a token route is open, and resumes elsewhere', () => {
+    const client = makeClient();
+    const all = choices({ analytics: true, sessionReplay: true });
+
+    applyConsent(client, configured, all, '/run-of-show/share/abc');
+    expect(client.startSessionRecording).not.toHaveBeenCalled();
+    expect(client.stopSessionRecording).toHaveBeenCalledTimes(1);
+
+    applyConsent(client, configured, all, '/today');
+    expect(client.startSessionRecording).toHaveBeenCalledTimes(1);
+  });
+
+  it('bootstraps without recording when the page loads on a token route', () => {
+    const client = makeClient();
+    bootstrapAnalytics(
+      client,
+      configured,
+      { hasDecided: true, choices: choices({ analytics: true, sessionReplay: true }) },
+      '/sandbox/abc',
+    );
+    expect(client.startSessionRecording).not.toHaveBeenCalled();
   });
 });

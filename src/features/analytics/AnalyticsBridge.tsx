@@ -19,7 +19,12 @@ const config = readAnalyticsConfig();
 // consented render error. The SDK remains uninitialized and network-silent
 // until `applyConsent` sees explicit consent.
 const client = posthog as unknown as AnalyticsClient;
-bootstrapAnalytics(client, config, readStoredConsent());
+bootstrapAnalytics(
+  client,
+  config,
+  readStoredConsent(),
+  typeof window === 'undefined' ? undefined : window.location.pathname,
+);
 
 export function AnalyticsBridge(): null {
   const { consent } = useConsent();
@@ -30,7 +35,7 @@ export function AnalyticsBridge(): null {
     // Manual pageviews deliberately follow React Router instead of PostHog's
     // history extension: the extension only attaches at init, while analytics
     // consent may be granted after error tracking initialized the SDK.
-    applyConsent(client, config, consent);
+    applyConsent(client, config, consent, location.pathname);
     capturePageview(client, consent);
   }, [consent, location.pathname, location.search, location.hash]);
 

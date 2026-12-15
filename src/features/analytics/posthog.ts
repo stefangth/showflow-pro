@@ -1,3 +1,4 @@
+import type { CaptureResult } from 'posthog-js';
 import type { ConsentChoices } from '@/features/consent/ConsentContext';
 
 /**
@@ -59,6 +60,48 @@ export function readAnalyticsConfig(
   return { key, host };
 }
 
+/**
+ * Public link routes whose path segment is a bearer token. Anyone holding the
+ * URL can read the page, so the token must never reach PostHog: not in event
+ * URLs, not in person properties, and not in a session recording.
+ */
+const TOKEN_ROUTE = /(\/(?:run-of-show\/share|sandbox)\/)[^/?#\s]+/g;
+
+/** Replace any share or sandbox link token in a URL or pathname with `:token`. */
+export function redactTokenUrl(value: string): string {
+  return value.replace(TOKEN_ROUTE, '$1:token');
+}
+
+/** True when the pathname is a public token route (share or sandbox link). */
+export function isTokenRoute(pathname: string): boolean {
+  return /^\/(?:run-of-show\/share|sandbox)\/[^/]+/.test(pathname);
+}
+
+function redactProps(props: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
+  if (!props) return props;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(props)) {
+    out[key] = typeof value === 'string' ? redactTokenUrl(value) : value;
+  }
+  return out;
+}
+
+/**
+ * PostHog `before_send` hook. Every string property (`$current_url`,
+ * `$pathname`, `$referrer`, `$initial_*`, `$prev_pageview_*`, and the same keys
+ * in `$set` / `$set_once`) is scrubbed of link tokens. Pure, so it is unit
+ * tested without posthog-js.
+ */
+export function redactCaptureResult(cr: CaptureResult | null): CaptureResult | null {
+  if (!cr) return cr;
+  return {
+    ...cr,
+    properties: redactProps(cr.properties) ?? cr.properties,
+    ...(cr.$set ? { $set: redactProps(cr.$set) } : {}),
+    ...(cr.$set_once ? { $set_once: redactProps(cr.$set_once) } : {}),
+  };
+}
+
 // Module-level init latch. PostHog is a singleton script; it must be initialized
 // at most once per page load, after which config changes go through `set_config`.
 let initialized = false;
@@ -76,6 +119,7 @@ export function applyConsent(
   client: AnalyticsClient,
   config: AnalyticsConfig,
   choices: ConsentChoices,
+  pathname?: string,
 ): void {
   if (!config.key) return; // PostHog not configured for this environment — no-op.
 
@@ -98,6 +142,7 @@ export function applyConsent(
       capture_exceptions: choices.errorTracking,
       disable_session_recording: true, // toggled below via start/stopSessionRecording
       opt_out_capturing_by_default: true, // capture only after the explicit opt-in below
+      before_send: redactCaptureResult, // share and sandbox link tokens never leave the browser
     });
     initialized = true;
   } else {
@@ -117,7 +162,10 @@ export function applyConsent(
     client.reset(); // withdrawal clears the distinct id and persisted state
   }
 
-  if (choices.analytics && choices.sessionReplay) {
+  // A recording would carry the link token in its page metadata, so replay
+  // pauses while a public token route is open and resumes on the next route.
+  const onTokenRoute = pathname !== undefined && isTokenRoute(pathname);
+  if (choices.analytics && choices.sessionReplay && !onTokenRoute) {
     client.startSessionRecording();
   } else {
     client.stopSessionRecording();
@@ -132,8 +180,9 @@ export function bootstrapAnalytics(
   client: AnalyticsClient,
   config: AnalyticsConfig,
   stored: StoredAnalyticsConsent | null,
+  pathname?: string,
 ): void {
-  if (stored?.hasDecided) applyConsent(client, config, stored.choices);
+  if (stored?.hasDecided) applyConsent(client, config, stored.choices, pathname);
 }
 
 /**
