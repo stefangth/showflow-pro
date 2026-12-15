@@ -23,7 +23,7 @@
 --   rows 0000000080NN, links 0000000090NN
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(35);
+SELECT plan(36);
 
 -- ── Fixtures (triggers off) ─────────────────────────────────────────────────
 SET session_replication_role = replica;
@@ -179,6 +179,10 @@ SELECT is((SELECT id FROM ros_ids WHERE n = 2), 'a05f0000-0000-4000-8000-0000000
 SELECT is(
   (SELECT count(*)::int FROM public.run_of_show_rows WHERE sheet_id = 'a05f0000-0000-4000-8000-000000007002'),
   3, 'the existing empty sheet now has the rows');
+SELECT is(
+  (SELECT columns FROM public.run_of_show_sheets WHERE id = 'a05f0000-0000-4000-8000-000000007002'),
+  (SELECT columns FROM public.run_of_show_sheets WHERE id = 'a05f0000-0000-4000-8000-000000007001'),
+  'the existing empty sheet takes the source columns');
 
 -- ── 4. Sheet with rows: refused unless p_replace ────────────────────────────
 SELECT throws_ok(

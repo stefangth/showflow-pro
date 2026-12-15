@@ -218,7 +218,7 @@ export default function RunOfShowPage() {
                       t={t}
                       i18nKey="copy.replaceTitle"
                       values={{ count: rowCount, date: formatDateDMY(replaceSource.date) }}
-                      components={{ n: <Metric size="body">{null}</Metric> }}
+                      components={{ n: <Metric size="body" className="text-lg">{null}</Metric> }}
                     />
                   )}
                 </AlertDialogTitle>
