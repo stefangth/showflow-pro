@@ -375,7 +375,7 @@ A **run of show** is the minute-by-minute running order for one show date: what 
 |---|---|
 | Admin | Create, edit, copy, share and export, always. |
 | Production Team | The same, with the "Edit run of show" right (`producer_can_edit_run_of_show`, on by default, Settings > Roles and rights). Without it they read. |
-| Artist | Read the whole sheet of a date they are booked on (`soft_booked` or `confirmed`), including every column and the other linked artists. No share or export. No artist screen links to the page yet; they need the link from the team. |
+| Artist | Read the whole sheet of a date they are booked on (`soft_booked` or `confirmed`), including every column and the other linked artists. No share or export. They reach it from Availability: tap the date, then the Run of show tab in the date sheet, then Open full view. |
 
 Access is enforced by RLS and the edge functions, not only the UI. The editor shows a hint that booked artists can read the sheet, so nobody types internal notes assuming only crew see them.
 
