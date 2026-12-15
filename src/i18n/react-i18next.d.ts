@@ -32,6 +32,7 @@ import type enSeasonImport from './locales/en/seasonImport.json';
 import type enToday from './locales/en/today.json';
 import type enDemo from './locales/en/demo.json';
 import type enSample from './locales/en/sample.json';
+import type enRunOfShow from './locales/en/runOfShow.json';
 
 // Typed resources: `t('nav.help')` autocompletes and an unknown key is a compile error.
 // English is the canonical shape; the key-parity test enforces German matches it.
@@ -72,6 +73,7 @@ declare module 'react-i18next' {
       today: typeof enToday;
       demo: typeof enDemo;
       sample: typeof enSample;
+      runOfShow: typeof enRunOfShow;
     };
   }
 }

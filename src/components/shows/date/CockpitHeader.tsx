@@ -20,7 +20,7 @@ export interface CockpitOverflowAction {
   destructive?: boolean;
 }
 
-export type CockpitTab = "cast" | "offers" | "order" | "chat" | "setup";
+export type CockpitTab = "cast" | "offers" | "order" | "run-of-show" | "chat" | "setup";
 export interface CockpitTabDef {
   id: CockpitTab;
   label: string;

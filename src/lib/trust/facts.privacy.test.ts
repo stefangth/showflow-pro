@@ -285,6 +285,8 @@ describe("retention table matches the privacy policy", () => {
     // guards is that the page and the policy quote the SAME two.
     "Vercel Web Analytics":
       /Vercel Web Analytics \(public website\):\*\*[\s\S]*?24 hours[\s\S]*?from 1 to 24 months/,
+    // No figure: the period is the life of the show date, which the anchor pins in words.
+    "Run of show sheets": /Run of show sheets:\*\* for the life of their show date[\s\S]*?or with the organisation/,
   };
 
   /** All "<number> <hour|day|month|year>[s]" fragments in a string,

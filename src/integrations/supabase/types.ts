@@ -2965,6 +2965,7 @@ export type Database = {
         Args: { p_import: Json; p_org: string; p_rows: Json }
         Returns: Json
       }
+      can_edit_run_of_show: { Args: { p_org: string }; Returns: boolean }
       capability_default: { Args: { _capability: string }; Returns: boolean }
       category_of: { Args: { p_type: string }; Returns: string }
       claim_invitation_auth_exchange: {
@@ -2987,6 +2988,7 @@ export type Database = {
         Args: { p_org: string; p_user: string }
         Returns: undefined
       }
+      clear_run_of_show: { Args: { p_sheet: string }; Returns: number }
       compute_show_date_status: {
         Args: { p_show_date_id: string }
         Returns: undefined
@@ -3376,6 +3378,10 @@ export type Database = {
       }
       set_run_of_show_row_artists: {
         Args: { p_artist_ids: string[]; p_row: string }
+        Returns: undefined
+      }
+      set_run_of_show_row_duration: {
+        Args: { p_duration_seconds: number; p_row: string }
         Returns: undefined
       }
       set_run_of_show_row_kind: {

@@ -282,6 +282,40 @@ export const VISIBILITY_MATRIX: MatrixRow[] = [
     artist: { value: "No access", tone: "none", note: "Not exposed." },
   },
   {
+    // Gated like "Hire-order fees": `run_of_show` ships dark
+    // (src/lib/entitlements.ts), so every cell says "only if switched on".
+    // Policies, all in 20261215132624_run_of_show_schema.sql: "Admins and
+    // producers read run of show sheets|rows|row artists" (read),
+    // "Booked artists read run of show sheets|rows|row artists" (feature on and
+    // is_booked_on_show_date, which admits soft_booked and confirmed), and
+    // "Editors insert|update|delete ..." (admin, or producer with the
+    // producer_can_edit_run_of_show capability). The artist read policy on
+    // row_artists is not narrowed to the reader's own row, so other linked
+    // artists' names are readable; the note says so rather than implying
+    // otherwise.
+    object: "Run of show sheets",
+    // Reads by admins and producers are NOT feature-gated ("Admins and producers read
+    // run of show sheets" checks the role only), so a sheet stays readable to them when
+    // the module is switched off; only creating and editing need it. The artist read
+    // policy is gated. The tone stays "gated" because no sheet can come to exist without
+    // the module, and each note says exactly which half the condition covers.
+    admin: {
+      value: "Full",
+      tone: "gated",
+      note: "Only if your organisation turns on run of show can you create or edit. Sheets stay readable if it is off.",
+    },
+    producer: {
+      value: "Read, edit with right",
+      tone: "gated",
+      note: 'Only if your organisation turns on run of show can you edit, with the "Edit run of show" right. Reads stay.',
+    },
+    artist: {
+      value: "Dates you are booked on",
+      tone: "gated",
+      note: "Only if your organisation turns on run of show. You read the whole sheet and linked artists' names.",
+    },
+  },
+  {
     object: "Another organisation's data",
     // "Every table" was false and its own cited evidence said so:
     // supabase/tests/rls/org_coverage.sql:11-19 names four org_id-carrying
@@ -592,6 +626,17 @@ export const RETENTION: RetentionRow[] = [
     period: "24 hours · 1 to 24 months",
     basis:
       "Set by Vercel, not by us. Its documentation states the visitor identifier is discarded after 24 hours and that the reporting window runs 1 to 24 months by plan, and that the window is a guarantee of availability rather than a deletion deadline. The beacon runs on the showflow.pro website only, after consent.",
+  },
+  {
+    // Section 7's run of show bullet. The sheet's foreign keys to its show date and its
+    // organisation are ON DELETE CASCADE (20261215132624_run_of_show_schema.sql), rows and
+    // artist links cascade from the sheet, and a BEFORE DELETE guard on show dates refuses
+    // a date whose sheet still has rows unless the running order is cleared first (the
+    // organisation deleters bypass it). No cron job touches these tables.
+    item: "Run of show sheets",
+    period: "Life of the show date",
+    basis:
+      "Applied by the database: a sheet is deleted with its show date, once its running order is cleared, or with the organisation. No scheduled job deletes it.",
   },
 ];
 
@@ -919,7 +964,7 @@ export const DOCUMENTS: TrustDocument[] = [
     // literal nobody checked; facts.privacy.test.ts now parses the policy's
     // `_Last updated:_` line and fails if the two disagree, and pins the
     // German twin's `_Stand:_` to the same day.
-    meta: "Web · the product policy, covering the app and the showflow.pro website · updated 11 August 2026",
+    meta: "Web · the product policy, covering the app and the showflow.pro website · updated 15 December 2026",
     href: `${APP_HOST}/privacy`,
     cta: "Read",
   },

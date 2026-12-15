@@ -1,6 +1,6 @@
 # Datenschutzerklärung
 
-_Stand: 11. August 2026_
+_Stand: 15. Dezember 2026_
 
 Diese Datenschutzerklärung erläutert, wie ShowFlow Pro ("**wir**", "**uns**", "**ShowFlow Pro**") personenbezogene Daten verarbeitet, wenn Sie die Web-Anwendung von ShowFlow Pro und die zugehörigen transaktionalen E-Mails (zusammen der "**Dienst**") nutzen. Sie ist nach den Anforderungen der Artikel 12–14 der Datenschutz-Grundverordnung (DSGVO) und § 25 des Telekommunikation-Telemedien-Datenschutz-Gesetzes (TTDSG) verfasst.
 
@@ -61,13 +61,16 @@ Server-Zugriffs-Logs unserer Hosting- und Datenbank-Provider (Vercel, Supabase),
 ### 3.7 Besondere Kategorien (Art. 9 DSGVO)
 Wir erheben **keine** besonderen Kategorien personenbezogener Daten (z. B. Gesundheit, rassische oder ethnische Herkunft, religiöse Überzeugungen, sexuelle Orientierung, biometrische Daten). Bitte geben Sie solche Informationen nicht in Freitextfelder wie Artist-Biografie, Buchungsnotizen oder Chatnachrichten ein.
 
+### 3.8 Ablaufplan
+Aus den Tabellen `run_of_show_sheets`, `run_of_show_rows` und `run_of_show_row_artists`: Ablaufpläne pro Showtermin mit Freitext-Titeln und -Zellen, Dauern sowie der Angabe, welche Artists in einer Zeile auftreten. Sie sind für die Admins und das Produktionsteam Ihrer Organisation sowie für die an diesem Termin gebuchten Artists sichtbar. Bitte geben Sie in diese Freitextfelder keine besonderen Kategorien personenbezogener Daten ein.
+
 ---
 
 ## 4. Zwecke und Rechtsgrundlagen
 
 | Nr. | Zweck | Kategorien | Rechtsgrundlage |
 |---|---|---|---|
-| a | Bereitstellung des Dienstes: Konto, Authentifizierung, rollenbasierter Zugriff, Anzeige von Shows/Terminen/Verfügbarkeit, Buchungsabwicklung, Versand transaktionaler E-Mails sowie Synchronisation der Showtermine aus einer von der Organisation verbundenen Airtable-Base. | 3.1–3.5 | Art. 6 Abs. 1 lit. b DSGVO — Vertragserfüllung. |
+| a | Bereitstellung des Dienstes: Konto, Authentifizierung, rollenbasierter Zugriff, Anzeige von Shows/Terminen/Verfügbarkeit, Buchungsabwicklung, Versand transaktionaler E-Mails, Synchronisation der Showtermine aus einer von der Organisation verbundenen Airtable-Base sowie Führung des Ablaufplans je Showtermin. | 3.1–3.5, 3.8 | Art. 6 Abs. 1 lit. b DSGVO — Vertragserfüllung. |
 | b | Admin-Freigabe und Rollenvergabe für neue Konten. | 3.1 | Art. 6 Abs. 1 lit. b DSGVO und Art. 6 Abs. 1 lit. f DSGVO — berechtigtes Interesse an der Verhinderung unbefugter Zugriffe auf Producer-/Admin-Funktionen. |
 | c | Betrieb des In-App-Chats je Showtermin. | 3.4 | Art. 6 Abs. 1 lit. b DSGVO. |
 | d | Führung des Buchungs-Audit-Logs und Missbrauchsprävention. | 3.3 | Art. 6 Abs. 1 lit. c DSGVO (Aufbewahrungspflichten) und Art. 6 Abs. 1 lit. f DSGVO — berechtigtes Interesse an der Aufklärung von Streitfällen und Sicherheitsvorfällen. |
@@ -130,6 +133,7 @@ Wir speichern Ihre personenbezogenen Daten nur so lange, wie es für die in dies
 - **Hosting-/Supabase-Logs:** gemäß Standardrichtlinien unserer Anbieter (typischerweise 7-30 Tage).
 - **PostHog-Events, Session-Replays und Fehlerberichte:** 12 Monate.
 - **Vercel Web Analytics (öffentliche Website):** Vercel verwirft die aus der jeweiligen Anfrage abgeleitete Besucherkennung nach 24 Stunden. Die aggregierten Seitenaufruf-Statistiken werden für das von Vercel veröffentlichte Auswertungsfenster („reporting window") vorgehalten, das je nach genutztem Tarif zwischen 1 und 24 Monaten liegt; Vercel gibt an, dass dieses Fenster den Zeitraum bezeichnet, für den die Daten garantiert verfügbar bleiben, und dass die Daten auch länger gespeichert werden können.
+- **Ablaufpläne:** für die Dauer ihres Showtermins. Ein Ablaufplan wird mit seinem Showtermin gelöscht (ein Termin, dessen Ablaufplan noch Zeilen enthält, lässt sich erst löschen, nachdem dieser geleert wurde) oder mit der Organisation; kein geplanter Vorgang löscht ihn früher.
 - **Sicherungen (Backups):** Aufbewahrung höchstens 30 Tage; in der Live-Datenbank gelöschte Daten werden innerhalb dieses Zeitraums auch aus Backups entfernt. Dies ist eine Höchstspeicherdauer und keine Zusage, dass 30 Tage wiederherstellbarer Sicherungen vorgehalten werden.
 
 Nach Ablauf dieser Fristen werden die Daten gelöscht oder vollständig anonymisiert.

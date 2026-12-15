@@ -24,10 +24,15 @@ vi.mock("react-router-dom", async (orig) => ({
   useNavigate: () => vi.fn(),
 }));
 vi.mock("@/features/auth/AuthContext", () => ({ useAuth: vi.fn() }));
-vi.mock("@/hooks/useCapabilities", async (orig) => ({
-  ...(await orig<typeof import("@/hooks/useCapabilities")>()),
-  useCan: vi.fn(),
-}));
+vi.mock("@/hooks/useCapabilities", async (orig) => {
+  const actual = await orig<typeof import("@/hooks/useCapabilities")>();
+  return {
+    ...actual,
+    useCan: vi.fn(),
+    // Real by default; one test holds it in the loading state.
+    useResolvedCapabilities: vi.fn(actual.useResolvedCapabilities),
+  };
+});
 vi.mock("@/hooks/useEntitlements", async (orig) => {
   const useFeature = vi.fn();
   return {
@@ -42,6 +47,7 @@ vi.mock("@/features/editor/EditorContext", () => ({ useEditorConfig: () => ({ is
 vi.mock("@/hooks/useEligibleArtists", () => ({
   useEligibleArtists: () => ({ data: { artistIds: null, castIds: [] }, isError: false }),
 }));
+vi.mock("@/hooks/useMyArtist", () => ({ useMyArtist: () => ({ data: undefined }) }));
 vi.mock("@/hooks/useSkills", () => ({ useSkills: () => ({ data: [] }) }));
 vi.mock("@/hooks/useBookingFlow", () => ({
   useBookingFlow: () => ({ data: undefined }), // falls back to BOOKING_FLOW_DEFAULTS (artist_acceptance: true)
@@ -54,6 +60,9 @@ vi.mock("@/hooks/useShowDates", () => ({
 }));
 vi.mock("@/components/chat/ChatPanel", () => ({ ChatPanel: () => null }));
 vi.mock("@/components/shows/hireOrders/HireOrdersCard", () => ({ HireOrdersCard: () => null }));
+vi.mock("@/components/runOfShow/RunOfShowTab", () => ({
+  RunOfShowTab: ({ canEdit }: { canEdit: boolean }) => <div data-testid="run-of-show-tab">{String(canEdit)}</div>,
+}));
 vi.mock("@/components/shows/ShowDateFormDialog", () => ({ ShowDateFormDialog: () => null }));
 vi.mock("@/components/shows/date/DryRunDialog", () => ({ DryRunDialog: () => null }));
 vi.mock("@/components/shows/date/EligibilityBookList", () => ({ EligibilityBookList: () => null }));
@@ -73,7 +82,7 @@ function seedClient(seed: Record<string, TableSeed>) {
 }
 
 import { useAuth } from "@/features/auth/AuthContext";
-import { useCan } from "@/hooks/useCapabilities";
+import { useCan, useResolvedCapabilities } from "@/hooks/useCapabilities";
 import { useFeature } from "@/hooks/useEntitlements";
 import { toast } from "sonner";
 import { ShowDateDetailSheet } from "./ShowDateDetailSheet";
@@ -212,6 +221,54 @@ describe("ShowDateDetailSheet capability gates", () => {
     await clickTab(/^setup$/i);
     expect(await screen.findByRole("button", { name: /cancel date/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^delete$/i })).not.toBeInTheDocument();
+  });
+
+  it("hard delete stays blocked while the run of show row count errored", async () => {
+    seedClient({
+      show_dates: { data: SHOW_DATE, error: null },
+      bookings: { data: [], error: null },
+      casts: { data: [], error: null },
+      show_date_cast_eligibility: { data: [], error: null },
+      run_of_show_sheets: { data: null, error: { message: "boom" } },
+    });
+    renderSheet();
+    await clickTab(/^setup$/i);
+    expect(await screen.findByRole("button", { name: /^delete$/i })).toBeDisabled();
+  });
+
+  it("run_of_show off: the Run of show tab is hidden", async () => {
+    renderSheet();
+    await screen.findByText("Main Hall");
+    expect(screen.queryByRole("button", { name: /^run of show$/i })).not.toBeInTheDocument();
+  });
+
+  it("run_of_show on: staff see the tab and it renders the tab body with the edit right", async () => {
+    vi.mocked(useFeature).mockImplementation((f) => f === "booking_flow" || f === "run_of_show");
+    renderSheet();
+    await clickTab(/^run of show$/i);
+    expect(await screen.findByTestId("run-of-show-tab")).toHaveTextContent("true");
+  });
+
+  it("run_of_show on: a producer without the edit right gets a read-only tab", async () => {
+    vi.mocked(useFeature).mockImplementation((f) => f === "booking_flow" || f === "run_of_show");
+    vi.mocked(useCan).mockImplementation((a: string) => a !== "edit_run_of_show");
+    renderSheet();
+    await clickTab(/^run of show$/i);
+    expect(await screen.findByTestId("run-of-show-tab")).toHaveTextContent("false");
+  });
+
+  it("run_of_show on: a producer sees a loading state, not the tab, while capabilities load", async () => {
+    vi.mocked(useFeature).mockImplementation((f) => f === "booking_flow" || f === "run_of_show");
+    const real = vi.mocked(useResolvedCapabilities).getMockImplementation()!;
+    vi.mocked(useResolvedCapabilities).mockImplementation(() => ({ resolved: new Map(), isLoading: true }));
+    try {
+      renderSheet();
+      await clickTab(/^run of show$/i);
+      expect(await screen.findByTestId("run-of-show-access-loading")).toBeInTheDocument();
+      expect(screen.queryByTestId("run-of-show-tab")).not.toBeInTheDocument();
+    } finally {
+      vi.mocked(useResolvedCapabilities).mockImplementation(real);
+    }
   });
 
   it("run_offer_engine off: TierTimeline receives canManage=false", async () => {

@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { runOfShowErrorKey } from './errors';
+
+describe('runOfShowErrorKey', () => {
+  it.each([
+    ['run_of_show_row_limit', 'errors.rowLimit'],
+    ['run_of_show_forbidden', 'errors.forbidden'],
+    ['run_of_show_bad_columns', 'errors.badColumns'],
+    ['run_of_show_unknown_column', 'errors.unknownColumn'],
+    ['run_of_show_duration_not_item', 'errors.duration'],
+    ['run_of_show_duration_required', 'errors.duration'],
+    ['run_of_show_reorder_mismatch', 'errors.stale'],
+    ['run_of_show_row_not_on_sheet', 'errors.stale'],
+    ['sample_read_only', 'errors.sampleReadOnly'],
+    [
+      'new row for relation "run_of_show_rows" violates check constraint "run_of_show_rows_title_length"',
+      'errors.titleTooLong',
+    ],
+    [
+      'new row for relation "run_of_show_rows" violates check constraint "run_of_show_rows_cells_size"',
+      'errors.cellsTooLarge',
+    ],
+    [
+      'new row for relation "run_of_show_sheets" violates check constraint "run_of_show_sheets_columns_limit"',
+      'errors.columnLimit',
+    ],
+  ])('maps message %j to %s', (message, key) => {
+    expect(runOfShowErrorKey({ message, code: 'P0001' })).toBe(key);
+    expect(runOfShowErrorKey(new Error(message))).toBe(key);
+  });
+
+  it('maps errcode 42501 to forbidden even with an unrelated message', () => {
+    expect(runOfShowErrorKey({ message: 'permission denied', code: '42501' })).toBe('errors.forbidden');
+  });
+
+  it.each([null, undefined, 'boom', 42, {}, new Error('network down'), { message: 'x', code: '23505' }])(
+    'falls back to generic for %j',
+    (error) => {
+      expect(runOfShowErrorKey(error)).toBe('errors.generic');
+    },
+  );
+});

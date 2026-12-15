@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database, Json } from "@/integrations/supabase/types";
+import type { Database } from "@/integrations/supabase/types";
 import type {
   InsertRunOfShowRowArgs,
   SetRunOfShowCellArgs,
@@ -32,12 +32,16 @@ export interface BookedArtist {
 }
 
 /**
- * clear_run_of_show and set_run_of_show_row_duration come from
- * 20261215150153_run_of_show_review_fixes.sql, which is not live yet, so the generated
- * types do not list them. This cast covers exactly those two calls; delete it (and call
- * client.rpc directly) at the next type regeneration.
+ * ensure_run_of_show_sheet and the single-column RPCs (add, move, remove) come from
+ * 20261215154053_run_of_show_editor.sql, which is not live until this PR merges, so the
+ * generated types do not list them. This cast covers exactly those calls; delete it (and
+ * call client.rpc directly) at the next type regeneration after the merge.
  */
-type PendingRpc = "clear_run_of_show" | "set_run_of_show_row_duration";
+type PendingRpc =
+  | "ensure_run_of_show_sheet"
+  | "add_run_of_show_column"
+  | "move_run_of_show_column"
+  | "remove_run_of_show_column";
 interface PendingRpcClient {
   rpc(fn: PendingRpc, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: Error | null }>;
 }
@@ -81,18 +85,19 @@ export async function fetchRunOfShow(
   return { sheet, rows };
 }
 
-/** org_id is also re-derived by trg_derive_org_id from the show date. */
-export async function createRunOfShowSheet(
+/**
+ * The one way to create a sheet: idempotent, returns the sheet id. `lang` picks the
+ * default column labels; an existing sheet keeps its columns.
+ */
+export async function ensureRunOfShowSheet(
   client: SupabaseClient<Database>,
-  args: { orgId: string; showDateId: string },
-): Promise<RunOfShowSheet> {
-  const { data, error } = await client
-    .from("run_of_show_sheets")
-    .insert({ org_id: args.orgId, show_date_id: args.showDateId })
-    .select("*")
-    .single();
-  if (error) throw error;
-  return data as unknown as RunOfShowSheet;
+  args: { showDateId: string; lang: "en" | "de" },
+): Promise<string> {
+  const data = await callPendingRpc(client, "ensure_run_of_show_sheet", {
+    p_show_date: args.showDateId,
+    p_lang: args.lang,
+  });
+  return data as string;
 }
 
 export async function insertRunOfShowRow(
@@ -137,10 +142,11 @@ export async function setRunOfShowRowDuration(
   client: SupabaseClient<Database>,
   args: { rowId: string; durationSeconds: number },
 ): Promise<void> {
-  await callPendingRpc(client, "set_run_of_show_row_duration", {
+  const { error } = await client.rpc("set_run_of_show_row_duration", {
     p_row: args.rowId,
     p_duration_seconds: args.durationSeconds,
   });
+  if (error) throw error;
 }
 
 /**
@@ -151,8 +157,9 @@ export async function clearRunOfShow(
   client: SupabaseClient<Database>,
   args: { sheetId: string },
 ): Promise<number> {
-  const data = await callPendingRpc(client, "clear_run_of_show", { p_sheet: args.sheetId });
-  return (data as number | null) ?? 0;
+  const { data, error } = await client.rpc("clear_run_of_show", { p_sheet: args.sheetId });
+  if (error) throw error;
+  return data ?? 0;
 }
 
 export async function setRunOfShowRowKind(
@@ -208,15 +215,42 @@ export async function updateRunOfShowColumn(
   if (error) throw error;
 }
 
-export async function setRunOfShowColumns(
+/** Append one column. The server picks the key and returns it. */
+export async function addRunOfShowColumn(
   client: SupabaseClient<Database>,
-  args: { sheetId: string; columns: RunOfShowColumn[] },
-): Promise<void> {
-  const { error } = await client.rpc("set_run_of_show_columns", {
+  args: { sheetId: string; label: string },
+): Promise<string> {
+  const data = await callPendingRpc(client, "add_run_of_show_column", {
     p_sheet: args.sheetId,
-    p_columns: args.columns as unknown as Json,
+    p_label: args.label,
   });
-  if (error) throw error;
+  return data as string;
+}
+
+/** Swap one column with its nearest visible neighbour. A no-op at either end. */
+export async function moveRunOfShowColumn(
+  client: SupabaseClient<Database>,
+  args: { sheetId: string; key: string; dir: -1 | 1 },
+): Promise<void> {
+  await callPendingRpc(client, "move_run_of_show_column", {
+    p_sheet: args.sheetId,
+    p_key: args.key,
+    p_dir: args.dir,
+  });
+}
+
+/**
+ * Remove one column and delete its text from every row. Destructive: hide keeps the text.
+ * Only this key is touched, so a column another editor just added is never lost.
+ */
+export async function removeRunOfShowColumn(
+  client: SupabaseClient<Database>,
+  args: { sheetId: string; key: string },
+): Promise<void> {
+  await callPendingRpc(client, "remove_run_of_show_column", {
+    p_sheet: args.sheetId,
+    p_key: args.key,
+  });
 }
 
 export async function setRowArtists(
@@ -276,4 +310,62 @@ export async function fetchRunOfShowRowCount(
     .eq("sheet_id", sheet.id);
   if (error) throw error;
   return count ?? 0;
+}
+
+/**
+ * Display names of the artists linked on a sheet. Readable by everyone who can read the sheet,
+ * including a booked artist, who cannot read other artists' rows directly.
+ */
+export async function fetchRunOfShowArtistNames(
+  client: SupabaseClient<Database>,
+  args: { sheetId: string },
+): Promise<{ artist_id: string; name: string }[]> {
+  const { data, error } = await client.rpc("run_of_show_artist_names", { p_sheet: args.sheetId });
+  if (error) throw error;
+  return data ?? [];
+}
+
+/** A show date with the identity the editor header shows. */
+export interface RunOfShowDate {
+  id: string;
+  date: string;
+  session_1: string | null;
+  session_2: string | null;
+  session_3: string | null;
+  duration_minutes: number | null;
+  venue: string | null;
+  show: { program: string | null; sub_program: string | null } | null;
+  city: { id: string; name: string } | null;
+}
+
+/** The date behind a run of show page, or null when it does not exist or is not readable. */
+export async function fetchRunOfShowDate(
+  client: SupabaseClient<Database>,
+  args: { showDateId: string },
+): Promise<RunOfShowDate | null> {
+  const { data, error } = await client
+    .from("show_dates")
+    .select(
+      "id, date, session_1, session_2, session_3, duration_minutes, venue, show:shows(program, sub_program), city:cities(id, name)",
+    )
+    .eq("id", args.showDateId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as unknown as RunOfShowDate | null) ?? null;
+}
+
+/** The viewer's own active booking status on a date (null when none). */
+export async function fetchMyBookingStatusOnDate(
+  client: SupabaseClient<Database>,
+  args: { showDateId: string; artistId: string },
+): Promise<string | null> {
+  const { data, error } = await client
+    .from("bookings")
+    .select("status")
+    .eq("show_date_id", args.showDateId)
+    .eq("artist_id", args.artistId)
+    .neq("status", "cancelled")
+    .limit(1);
+  if (error) throw error;
+  return ((data ?? []) as { status: string }[])[0]?.status ?? null;
 }

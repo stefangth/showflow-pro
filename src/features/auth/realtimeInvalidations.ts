@@ -52,9 +52,9 @@ export const REALTIME_INVALIDATIONS: Array<{ table: string; keys: unknown[][] }>
   // which fetchTierLadderCounts reads — same rationale as show_date_required_skills above.
   { table: 'show_date_skill_drops',      keys: [['eligibility'], ['tier-ladder']] },
   // Run of show sheet, rows and row-artist links (useRunOfShow, useRunOfShowRowCount).
-  { table: 'run_of_show_sheets',         keys: [['run-of-show']] },
-  { table: 'run_of_show_rows',           keys: [['run-of-show']] },
-  { table: 'run_of_show_row_artists',    keys: [['run-of-show']] },
+  // The three run_of_show_* tables are deliberately absent: the module is dark by default and
+  // its rows change at editing cadence, so they are subscribed page-scoped and feature-gated by
+  // useRunOfShowRealtime (src/hooks/useRunOfShowRealtime.ts) instead of globally.
 ];
 
 /**

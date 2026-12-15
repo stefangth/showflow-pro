@@ -69,6 +69,10 @@ import { ShowDateFormDialog } from '@/components/shows/ShowDateFormDialog';
 import { BookingRow } from '@/components/shows/BookingRow';
 import { useCancelShowDate, useDeleteShowDate } from '@/hooks/useShowDates';
 import { useRunOfShowRowCount } from '@/hooks/useRunOfShow';
+import { useRunOfShowAccess } from '@/hooks/useRunOfShowAccess';
+import { useMyArtist } from '@/hooks/useMyArtist';
+import { RunOfShowTab } from '@/components/runOfShow/RunOfShowTab';
+import { termLabel } from '@/i18n/terms';
 import { useAllCities } from '@/hooks/useAllCities';
 import { isSyncedDate, canHardDeleteDate } from '@/lib/catalog';
 import { ModuleGate } from '@/components/layout/ModuleGate';
@@ -169,6 +173,7 @@ interface ShowDateDetailRow {
   session_1: string | null;
   session_2: string | null;
   session_3: string | null;
+  duration_minutes: number | null;
   venue: string | null;
   status: string;
   notes: string | null;
@@ -241,7 +246,7 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
       const { data, error } = await supabase
         .from('show_dates')
         .select(`
-          id, date, session_1, session_2, session_3, venue, status, notes, city_id, show_id, cancellation_reason, airtable_record_id, custom,
+          id, date, session_1, session_2, session_3, duration_minutes, venue, status, notes, city_id, show_id, cancellation_reason, airtable_record_id, custom,
           show:shows(id, program, sub_program, main_cast_slots, understudy_slots),
           city:cities(id, name)
         `)
@@ -420,8 +425,14 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
   const bookingCount = (bookingsForDate ?? []).filter((b: { status: string }) => b.status !== 'cancelled').length;
   const synced = showDate ? isSyncedDate(showDate) : false;
   // While the run of show count is loading or errored, delete stays off (the DB trigger is the backstop).
-  const { data: runOfShowRowCount } = useRunOfShowRowCount(showDateId);
-  const deletable = canHardDelete && showDate && runOfShowRowCount !== undefined
+  const { data: runOfShowRowCount, isError: runOfShowRowCountError } = useRunOfShowRowCount(showDateId);
+  // The viewer's own active booking decides whether an artist may open the run of show.
+  const { data: myArtist } = useMyArtist({ enabled: !canManage });
+  const myBookingStatus = myArtist
+    ? ((bookingsForDate ?? []).find((b) => b.artist_id === myArtist.id && b.status !== 'cancelled')?.status ?? null)
+    : null;
+  const runOfShowAccess = useRunOfShowAccess(myBookingStatus);
+  const deletable = canHardDelete && showDate && runOfShowRowCount !== undefined && !runOfShowRowCountError
     ? canHardDeleteDate({ synced, bookingCount, runOfShowRowCount })
     : false;
 
@@ -944,6 +955,7 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
                     { id: 'cast', label: t('showDateSheet.tabs.cast') },
                     { id: 'offers', label: flow.artist_acceptance ? t('showDateSheet.tabs.offers') : t('showDateSheet.tabs.book'), hidden: !canManage },
                     { id: 'order', label: t('showDateSheet.tabs.order'), hidden: !hireOrdersOn },
+                    { id: 'run-of-show', label: termLabel('runOfShow', i18n.language?.startsWith('de') ? 'de' : 'en'), hidden: !runOfShowAccess.canView },
                     { id: 'chat', label: t('showDateSheet.tabs.chat') },
                     { id: 'setup', label: t('showDateSheet.tabs.setup'), hidden: !canManage },
                   ]}
@@ -1151,6 +1163,18 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
                     bookings={bookings}
                     canManage={canManage}
                   />
+                )}
+
+                {activeTab === 'run-of-show' && runOfShowAccess.canView && (
+                  // While the edit right loads, show nothing that offers editing.
+                  runOfShowAccess.pending ? (
+                    <div className="space-y-2" data-testid="run-of-show-access-loading">
+                      <Skeleton className="h-6 w-48" />
+                      <Skeleton className="h-24 w-full" />
+                    </div>
+                  ) : (
+                    <RunOfShowTab showDate={showDate} canEdit={runOfShowAccess.canEdit} />
+                  )
                 )}
 
                 {activeTab === 'chat' && (

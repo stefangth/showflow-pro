@@ -45,6 +45,7 @@ import ProductionsPage from "./pages/ProductionsPage";
 import HireOrdersPage from "./pages/HireOrdersPage";
 import HireOrderDetailPage from "./pages/HireOrderDetailPage";
 import HireOrderEditPage from "./pages/HireOrderEditPage";
+import RunOfShowPage from "./pages/RunOfShowPage";
 import SandboxViewerPage from "./pages/SandboxViewerPage";
 import DemoScriptPage from "./pages/DemoScriptPage";
 import GetRunningPage from "./pages/GetRunningPage";
@@ -121,6 +122,7 @@ const App = () => (
             <Route path={ROUTES.HIRE_ORDERS} element={<ProtectedRoute requiredRoles={['admin', 'producer']}><AppLayout><HireOrdersPage /></AppLayout></ProtectedRoute>} />
             <Route path={ROUTES.HIRE_ORDER_DETAIL} element={<ProtectedRoute requiredRoles={['admin', 'producer', 'artist']}><AppLayout><HireOrderDetailPage /></AppLayout></ProtectedRoute>} />
             <Route path={ROUTES.HIRE_ORDER_EDIT} element={<ProtectedRoute requiredRoles={['admin', 'producer']}><AppLayout><HireOrderEditPage /></AppLayout></ProtectedRoute>} />
+            <Route path={ROUTES.RUN_OF_SHOW} element={<ProtectedRoute requiredRoles={['admin', 'producer', 'artist']}><AppLayout><RunOfShowPage /></AppLayout></ProtectedRoute>} />
             <Route
               path={ROUTES.HIRE_ORDER_TEMPLATE}
               element={

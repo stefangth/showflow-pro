@@ -41,6 +41,7 @@ vi.mock("@/features/editor/EditorContext", () => ({ useEditorConfig: () => ({ is
 vi.mock("@/hooks/useEligibleArtists", () => ({
   useEligibleArtists: () => ({ data: { artistIds: null, castIds: [] }, isError: false }),
 }));
+vi.mock("@/hooks/useMyArtist", () => ({ useMyArtist: () => ({ data: undefined }) }));
 vi.mock("@/hooks/useSkills", () => ({ useSkills: () => ({ data: [] }) }));
 vi.mock("@/hooks/useBookingFlow", () => ({
   useBookingFlow: () => ({ data: undefined }), // -> BOOKING_FLOW_DEFAULTS (artist_acceptance: true)

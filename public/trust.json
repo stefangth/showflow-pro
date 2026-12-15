@@ -203,6 +203,24 @@
       }
     },
     {
+      "object": "Run of show sheets",
+      "admin": {
+        "value": "Full",
+        "tone": "gated",
+        "note": "Only if your organisation turns on run of show can you create or edit. Sheets stay readable if it is off."
+      },
+      "producer": {
+        "value": "Read, edit with right",
+        "tone": "gated",
+        "note": "Only if your organisation turns on run of show can you edit, with the \"Edit run of show\" right. Reads stay."
+      },
+      "artist": {
+        "value": "Dates you are booked on",
+        "tone": "gated",
+        "note": "Only if your organisation turns on run of show. You read the whole sheet and linked artists' names."
+      }
+    },
+    {
       "object": "Another organisation's data",
       "admin": {
         "value": "No access",
@@ -324,6 +342,11 @@
       "item": "Vercel Web Analytics",
       "period": "24 hours · 1 to 24 months",
       "basis": "Set by Vercel, not by us. Its documentation states the visitor identifier is discarded after 24 hours and that the reporting window runs 1 to 24 months by plan, and that the window is a guarantee of availability rather than a deletion deadline. The beacon runs on the showflow.pro website only, after consent."
+    },
+    {
+      "item": "Run of show sheets",
+      "period": "Life of the show date",
+      "basis": "Applied by the database: a sheet is deleted with its show date, once its running order is cleared, or with the organisation. No scheduled job deletes it."
     }
   ],
   "retentionBasisNote": "The note under each period says what applies it: a mechanism in the product, a setting held by a provider, or a commitment with nothing scheduled behind it.",
@@ -352,7 +375,7 @@
   "documents": [
     {
       "title": "Privacy policy",
-      "meta": "Web · the product policy, covering the app and the showflow.pro website · updated 11 August 2026",
+      "meta": "Web · the product policy, covering the app and the showflow.pro website · updated 15 December 2026",
       "href": "https://app.showflow.pro/privacy",
       "cta": "Read"
     },
