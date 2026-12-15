@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import type { RunOfShowPublicSnapshot } from '@/data/runOfShow';
-import { publicAnchor, publicViewRows } from './publicView';
+import {
+  defaultShareExpiryDay,
+  PUBLIC_REVOKE_LAG_SECONDS,
+  publicAnchor,
+  publicViewRows,
+  shareExpiryRange,
+} from './publicView';
 
 const snapshot: RunOfShowPublicSnapshot = {
   show: { program: 'Gala', subProgram: null },
@@ -49,5 +55,40 @@ describe('publicViewRows', () => {
     expect(rows[1].title).toBe('Opening');
     expect(rows[1].durationSeconds).toBe(600);
     expect(rows.every((r) => r.artists.length === 0)).toBe(true);
+  });
+});
+
+describe('share expiry helpers', () => {
+  // 2026-12-15 12:00 UTC is 13:00 in Berlin, the same calendar day.
+  const now = new Date('2026-12-15T12:00:00Z');
+
+  it('allows Berlin today to today + 90', () => {
+    expect(shareExpiryRange(now)).toEqual({ min: '2026-12-15', max: '2027-03-15' });
+  });
+
+  it('uses the Berlin day, not the UTC day, near midnight', () => {
+    // 23:30 UTC is already the 16th in Berlin.
+    expect(shareExpiryRange(new Date('2026-12-15T23:30:00Z')).min).toBe('2026-12-16');
+  });
+
+  it('defaults to the day after the show date', () => {
+    expect(defaultShareExpiryDay('2026-12-20', now)).toBe('2026-12-21');
+  });
+
+  it('defaults to tomorrow when the day after the show has passed', () => {
+    expect(defaultShareExpiryDay('2026-12-01', now)).toBe('2026-12-16');
+    expect(defaultShareExpiryDay('2026-12-14', now)).toBe('2026-12-16');
+  });
+
+  it('defaults to tomorrow when there is no show date', () => {
+    expect(defaultShareExpiryDay(null, now)).toBe('2026-12-16');
+  });
+
+  it('caps the default at today + 90 for a show 120 days out', () => {
+    expect(defaultShareExpiryDay('2027-04-14', now)).toBe('2027-03-15');
+  });
+
+  it('states the revoke lag as poll plus cache', () => {
+    expect(PUBLIC_REVOKE_LAG_SECONDS).toBe(45);
   });
 });

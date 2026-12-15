@@ -17,6 +17,7 @@ import { useRunOfShowView } from '@/hooks/useRunOfShowView';
 import { anchorForSession } from '@/lib/runOfShow/timing';
 import { formatDateWithWeekday } from '@/lib/dates';
 import { showIdentityLabel } from '@/types';
+import { ShareRunOfShowButton } from '@/components/runOfShow/ShareRunOfShowDialog';
 import { RunOfShowHeader, type RunOfShowSession } from '@/components/runOfShow/RunOfShowHeader';
 import { RunOfShowGrid } from '@/components/runOfShow/RunOfShowGrid';
 import { CopySourcePicker } from '@/components/runOfShow/CopySourcePicker';
@@ -145,12 +146,17 @@ export default function RunOfShowPage() {
         }
         note={sheet ? (canEdit ? t('editor.artistsCanRead') : t('editor.readOnly')) : undefined}
         extraActions={
-          canEdit && sheet && hasRows && (replaceSources.data?.length ?? 0) > 0 ? (
-            <CopySourcePicker
-              sources={replaceSources.data ?? []}
-              onPick={setReplaceSource}
-              label={t('copy.replaceFrom')}
-            />
+          canEdit && sheet ? (
+            <>
+              {hasRows && (replaceSources.data?.length ?? 0) > 0 && (
+                <CopySourcePicker
+                  sources={replaceSources.data ?? []}
+                  onPick={setReplaceSource}
+                  label={t('copy.replaceFrom')}
+                />
+              )}
+              <ShareRunOfShowButton sheetId={sheet.id} dateIso={date.date} />
+            </>
           ) : undefined
         }
       />

@@ -130,5 +130,25 @@
     "replaced": "Running order replaced.",
     "copied": "Running order copied.",
     "copiedFrom": "Copied from {{dateLabel}}"
+  },
+  "share": {
+    "button": "Share",
+    "title": "Share {{moduleName}}",
+    "description": "Create a read-only link for crew who have no login.",
+    "warning": "Anyone with the link can read everything in this running order, including names or phone numbers typed into a cell. {{Artist}} names linked to rows are never shown.",
+    "revokeNote": "Revoking stops the link for new visitors at once. A page that is already open can keep showing it for up to {{seconds}} seconds.",
+    "expires": "Expires",
+    "expiresHint": "Ends at midnight, Berlin time.",
+    "create": "Create link",
+    "created": "Link created and copied.",
+    "createdNotCopied": "Link created. It could not be copied automatically, so copy it from the list.",
+    "copied": "Link copied.",
+    "copyFailed": "The link could not be copied.",
+    "activeLinks": "Active links",
+    "expiresOn": "Expires {{dateLabel}}",
+    "copy": "Copy",
+    "revoke": "Revoke",
+    "revoked": "Link revoked.",
+    "none": "No active links."
   }
 }

@@ -1,6 +1,43 @@
 import type { RunOfShowPublicSnapshot } from '@/data/runOfShow';
 import type { RunOfShowViewRow } from './viewModel';
+import { berlinDateKey } from '@/lib/dates';
 import { computeTimeline } from './timing';
+
+/** The public page polls this often (ms). */
+export const PUBLIC_POLL_SECONDS = 30;
+/** The view function lets a browser reuse an answer this long (seconds). */
+export const PUBLIC_CACHE_SECONDS = 15;
+/**
+ * Worst case a page that is already open keeps showing a revoked link: one poll interval plus
+ * one cache window. A new visitor is refused at once.
+ */
+export const PUBLIC_REVOKE_LAG_SECONDS = PUBLIC_POLL_SECONDS + PUBLIC_CACHE_SECONDS;
+
+/** Latest allowed share expiry, in days from today (Berlin). Mirrors run-of-show-ops/expiry.ts. */
+export const SHARE_MAX_EXPIRY_DAYS = 90;
+
+/** `day` plus `n` calendar days (pure date arithmetic, no time zone involved). */
+export function addDaysToDay(day: string, n: number): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/** First and last day a share link may expire on: Berlin today to today + 90. */
+export function shareExpiryRange(now: Date): { min: string; max: string } {
+  const min = berlinDateKey(now);
+  return { min, max: addDaysToDay(min, SHARE_MAX_EXPIRY_DAYS) };
+}
+
+/**
+ * Default expiry day, same rule as the edge (`defaultExpiryDay`): the day after the show date;
+ * tomorrow if that is not after today (Berlin); capped at today + 90.
+ */
+export function defaultShareExpiryDay(showDate: string | null | undefined, now: Date): string {
+  const { min: today, max: latest } = shareExpiryRange(now);
+  let day = showDate ? addDaysToDay(showDate.slice(0, 10), 1) : addDaysToDay(today, 1);
+  if (day <= today) day = addDaysToDay(today, 1);
+  return day > latest ? latest : day;
+}
 
 /**
  * Rows of a public snapshot in the shape the read table renders. Rows are keyed by position

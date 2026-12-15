@@ -108,6 +108,21 @@ describe("RunOfShowTab", () => {
     expect(screen.getByRole("link", { name: "Open full view" })).toHaveAttribute("href", "/run-of-show/sd-1");
   });
 
+  it("shows Share to an editor with a sheet only", () => {
+    setData({ sheet, rows: [row({})] });
+    const { unmount } = renderTab(true);
+    expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
+    unmount();
+    renderTab(false);
+    expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
+  });
+
+  it("shows no Share without a sheet", () => {
+    setData(null);
+    renderTab(true);
+    expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
+  });
+
   it("shows a skeleton while loading and an alert on error", () => {
     setData(undefined, { isLoading: true });
     const { unmount } = renderTab(true);

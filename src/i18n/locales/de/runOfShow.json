@@ -130,5 +130,25 @@
     "replaced": "Ablaufplan ersetzt.",
     "copied": "Ablaufplan kopiert.",
     "copiedFrom": "Kopiert von {{dateLabel}}"
+  },
+  "share": {
+    "button": "Teilen",
+    "title": "{{moduleName}} teilen",
+    "description": "Erstelle einen Link zum Lesen für Crew ohne Login.",
+    "warning": "Jeder mit dem Link kann alles in diesem Ablauf lesen, auch Namen oder Telefonnummern, die in eine Zelle getippt wurden. Mit Zeilen verknüpfte {{Artist}}-Namen werden nie angezeigt.",
+    "revokeNote": "Beim Widerrufen ist der Link für neue Besucher sofort ungültig. Eine bereits geöffnete Seite kann ihn noch bis zu {{seconds}} Sekunden weiter anzeigen.",
+    "expires": "Läuft ab",
+    "expiresHint": "Endet um Mitternacht, Berliner Zeit.",
+    "create": "Link erstellen",
+    "created": "Link erstellt und kopiert.",
+    "createdNotCopied": "Link erstellt. Er konnte nicht automatisch kopiert werden, kopiere ihn aus der Liste.",
+    "copied": "Link kopiert.",
+    "copyFailed": "Der Link konnte nicht kopiert werden.",
+    "activeLinks": "Aktive Links",
+    "expiresOn": "Läuft ab am {{dateLabel}}",
+    "copy": "Kopieren",
+    "revoke": "Widerrufen",
+    "revoked": "Link widerrufen.",
+    "none": "Keine aktiven Links."
   }
 }
