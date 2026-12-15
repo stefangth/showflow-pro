@@ -118,11 +118,11 @@ export function exportFileName(args: {
   return `${head}${titlePart}${suffix}`;
 }
 
-/** Saves a blob through a temporary link; the object URL is revoked once the click is handled. */
 /** How long the object URL outlives the click. Revoking it at once can cancel the
  *  download in Safari, so give the browser a moment to start reading it. */
 export const DOWNLOAD_URL_REVOKE_MS = 1000;
 
+/** Saves a blob through a temporary link; the object URL is revoked DOWNLOAD_URL_REVOKE_MS after the click. */
 export function downloadBlob(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
