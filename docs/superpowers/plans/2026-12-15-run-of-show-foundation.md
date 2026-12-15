@@ -1,0 +1,161 @@
+# Run of show: rename and foundation Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Free the name "Run of show" by renaming the demo sales script, then lay the dark, tested foundation of the run of show module: entitlement, capabilities, tables with RLS, the timing library and the data-access layer.
+
+**Architecture:** Phase 0 is a pure rename PR. Phase 1 foundation adds a `run_of_show` entitlement (ships dark), four org-scoped tables following the `show_slots` migration conventions, pure timing functions in `src/lib/runOfShow/`, and `fetchX(client, args)` / `mutateX(client, args)` functions in `src/data/runOfShow.ts` with thin hooks. No user-facing screen ships in this plan.
+
+**Tech Stack:** React 18, TypeScript 5, Vitest, Supabase Postgres + pgTAP, Deno edge mirrors via `npm run sync:mirrors`.
+
+**Spec:** `docs/superpowers/specs/2026-12-15-run-of-show-design.md`
+
+**Scope of this plan:** spec Phase 0 and Phase 1 PRs 1 and 2. Phase 1 PRs 3 to 8 (editor and cockpit tab, copy from an earlier date, share links, export, demo seed, mini/help/trust/changelog) each get their own plan once this one has merged, because their UI and edge work builds on the interfaces produced here.
+
+## Global Constraints
+
+- Two PRs: PR A = Task 1 (rename). PR B = Tasks 2 to 5 (foundation). Branch per PR off `main`.
+- Entitlement key `run_of_show`, `defaultEnabled: false`.
+- Everything ships dark: no route, nav item or tab is registered in this plan.
+- Migrations are created with `supabase migration new <name>`, never by hand-naming or editing existing files.
+- Every new table: own `org_id`, BEFORE INSERT org derivation trigger, RLS enabled, SELECT via `is_org_member`, writes via `has_org_role(..., admin/producer)`, RESTRICTIVE `org_isolation` policy, `zz_sample_readonly_guard`, `update_updated_at_column()` where `updated_at` exists, added to the `supabase_realtime` publication.
+- "Booked" = booking status `soft_booked` or `confirmed`.
+- Clock times are never stored. Durations are stored in seconds.
+- Copy rules from `CLAUDE.md`: no em or en dashes, no exclamation marks, German Du-form, vocabulary variables instead of bare "artist" / "show".
+- Verification before each PR: `npm run verify:fast`; PR B also `supabase test db` (local stack).
+
+## Review Focus
+
+1. A sheet whose anchor session time is null: timing must return relative times starting at 0:00, never throw or show "NaN".
+2. Rows with `kind` `section` or `note` in the middle of items: they take no time and the next item starts where the previous item ended.
+3. An artist from another org linked to a row: the insert must fail (same-org guard), not leak a name across tenants.
+4. An artist with only a `suggested` offer on the date: must not get read access to the sheet.
+5. A sample org: every write to the four tables must be rejected by the sample guard.
+
+Each line has a test in Task 3 (1, 2) or Task 2 (3, 4, 5).
+
+---
+
+### Task 1: Rename the demo sales script to "Demo script" (PR A)
+
+**Files:**
+- Rename: `src/components/demo/RunOfShowRail.tsx` → `src/components/demo/DemoScriptRail.tsx` (export `DemoScriptRail`)
+- Rename: `src/components/demo/RunOfShowRail.test.tsx` → `src/components/demo/DemoScriptRail.test.tsx`
+- Rename: `src/pages/DemoRunOfShowPage.tsx` → `src/pages/DemoScriptPage.tsx` (default export `DemoScriptPage`, `document.title = "Demo script"`)
+- Modify: `src/config/app.config.ts` (`DEMO_RUN_OF_SHOW: '/demo/run-of-show'` → `DEMO_SCRIPT: '/demo/script'`)
+- Modify: `src/App.tsx` (route for `ROUTES.DEMO_SCRIPT`, plus `<Route path="/demo/run-of-show" element={<Navigate to={ROUTES.DEMO_SCRIPT} replace />} />`)
+- Modify: `src/components/layout/AppLayout.tsx`, `AppLayout.test.tsx`, `src/components/demo/DemoBar.tsx`, `SceneSelect.tsx`, `DemoBadge.tsx`, `SandboxLinkDialog.test.tsx`, `DemoSpotlight.test.tsx`, `src/features/demo/DemoContext.tsx`, `DemoContext.test.tsx`, `src/hooks/useDemo.ts`, `src/lib/demo/events.ts`, `channel.ts`, `scenes.ts`, `src/index.css` (comments and identifiers)
+- Modify: `e2e/demo-mode.spec.ts` (rail filter text and pop-out URL `/\/demo\/script$/`)
+- Modify: `CLAUDE.md` (demo section: `RunOfShowRail` → `DemoScriptRail`, `ROUTES.DEMO_RUN_OF_SHOW (DemoRunOfShowPage)` → `ROUTES.DEMO_SCRIPT (DemoScriptPage)`)
+
+**Interfaces:**
+- Produces: `ROUTES.DEMO_SCRIPT = '/demo/script'`, `DemoScriptRail({ variant })`, `DemoScriptPage`. Nothing named run of show remains in demo code.
+
+- [ ] **Step 1: Update the tests first.** In `DemoScriptRail.test.tsx` and `e2e/demo-mode.spec.ts`, expect the rail eyebrow text `Demo script` and the pop-out URL `/demo/script`. In `DemoContext.test.tsx`, expect `window.open` to be called with `'/demo/script'`. Add to `AppLayout.test.tsx` (or a new `src/App.redirects.test.tsx`): rendering `/demo/run-of-show` lands on `/demo/script`.
+- [ ] **Step 2: Run** `npx vitest run src/components/demo src/features/demo src/components/layout` and confirm the new expectations fail.
+- [ ] **Step 3: Do the renames** with `git mv`, then update identifiers, the eyebrow text (`<Eyebrow section>Demo script</Eyebrow>`), comments and `CLAUDE.md`.
+- [ ] **Step 4: Check nothing is left:** `grep -rniE "run.?of.?show" src e2e CLAUDE.md` prints nothing.
+- [ ] **Step 5: Verify:** `npm run verify:fast` passes.
+- [ ] **Step 6: Commit and open PR A:** `git commit -m "rename demo run of show to demo script"`.
+
+---
+
+### Task 2: Entitlement, capabilities and tables (PR B)
+
+**Files:**
+- Modify: `src/lib/entitlements.ts` (`FeatureKey` + `FEATURE_REGISTRY.run_of_show = { key: "run_of_show", label: "Run of show", description: "Timed running order per show date with sharing and export.", defaultEnabled: false, short: "RS" }`)
+- Regenerate: `supabase/functions/_shared/entitlements.ts` via `npm run sync:mirrors`
+- Modify: `src/lib/capabilities.ts`: add `{ key: "producer_can_edit_run_of_show", action: "edit_run_of_show", role: "producer", group: "Run of show", label: "Edit run of show", description: "Production Team can build, copy and share run of show sheets.", risk: "standard", defaultEnabled: true, module: "run_of_show" }`; regenerate the mirror; update `public.capability_default()` in the migration
+- Create: migration `run_of_show_schema` (via `supabase migration new run_of_show_schema`)
+- Create: `supabase/tests/run_of_show_rls.test.sql`
+- Modify: `src/lib/catalog.ts` + `catalog.test.ts`: `canHardDeleteDate({ synced, bookingCount, runOfShowRowCount })` returns false when `runOfShowRowCount > 0`
+- Regenerate: `src/integrations/supabase/types.ts` and mirrors per `CLAUDE.md` "Regenerating the types"
+
+**Migration contents (decisions, not SQL):**
+- `run_of_show_sheets`: `id uuid pk`, `org_id`, `show_date_id uuid not null unique references show_dates on delete cascade`, `columns jsonb not null default` the four defaults `[{"key":"audio","label":"Audio","width":160,"visible":true}, light, video, notes]`, `copied_from_sheet_id uuid null references run_of_show_sheets on delete set null`, `created_by uuid`, timestamps. `org_id` derived from `show_dates`.
+- `run_of_show_rows`: `id`, `org_id`, `sheet_id ... on delete cascade`, `position int not null`, `kind text not null check (kind in ('item','section','note'))`, `title text not null default ''`, `duration_seconds int null check (duration_seconds is null or duration_seconds between 0 and 86400)`, check `(kind = 'item') = (duration_seconds is not null)`, `cells jsonb not null default '{}'`, timestamps; unique `(sheet_id, position)` deferrable initially deferred. `org_id` derived from the sheet.
+- `run_of_show_row_artists`: `id`, `org_id`, `row_id ... on delete cascade`, `artist_id references artists on delete cascade`, unique `(row_id, artist_id)`, same-org guard trigger on `artist_id` (mirrors the `skill_id` guard in `20260812130000_show_slots.sql`).
+- `run_of_show_share_links`: shape of `demo_sandbox_links` plus `sheet_id ... on delete cascade`; SELECT for admin/producer only; no authenticated write policy.
+- Artist read: an extra SELECT policy on sheets, rows and row artists for a user whose linked artist has a booking with status in (`soft_booked`,`confirmed`) on the sheet's show date.
+- All four tables gated on `is_feature_enabled(org_id, 'run_of_show')` in their write policies, like `hire_orders`.
+- RPC `reorder_run_of_show_rows(p_sheet uuid, p_row_ids uuid[]) returns void`: admin/producer only, rewrites `position` to the array order in one statement; raises if the array is not exactly the sheet's row ids.
+
+**Interfaces:**
+- Produces: tables and types `RunOfShowSheet`, `RunOfShowRow`, `RunOfShowRowArtist` (row types from `Database`, re-exported in `src/types/index.ts`), RPC `reorder_run_of_show_rows`, capability action `edit_run_of_show`, feature key `run_of_show`.
+
+- [ ] **Step 1: Write the pgTAP test** `run_of_show_rls.test.sql` with these cases: producer of org A inserts a sheet, rows and row artists (passes); member of org B sees zero rows; an artist with a `confirmed` booking sees the sheet; an artist with a `suggested` offer sees nothing; linking an org B artist to an org A row raises; writes in a sample org raise the sample guard error; writes with the entitlement off raise; `reorder_run_of_show_rows` with a missing id raises; an `item` row without a duration and a `section` row with one both violate the check.
+- [ ] **Step 2: Write the failing unit tests:** `catalog.test.ts` case `canHardDeleteDate({ synced: false, bookingCount: 0, runOfShowRowCount: 3 })` is `false`; entitlement registry test expects `run_of_show` default off; `capabilityDefaultsSql.test.ts` passes only once the SQL twin is updated.
+- [ ] **Step 3: Run** `supabase test db` and `npx vitest run src/lib` and confirm the new cases fail.
+- [ ] **Step 4: Create the migration** with `supabase migration new run_of_show_schema` and write it per the decisions above; update the entitlement and capability registries, run `npm run sync:mirrors`, regenerate types.
+- [ ] **Step 5: Verify:** `supabase test db` passes, including `sample_readonly_guard.test.sql`; `npm run sync:mirrors:check` and both `tsc` projects pass.
+- [ ] **Step 6: Commit:** `git commit -m "add run of show tables and entitlement"`.
+
+---
+
+### Task 3: Timing library
+
+**Files:**
+- Create: `src/lib/runOfShow/timing.ts`
+- Test: `src/lib/runOfShow/timing.test.ts`
+
+**Interfaces:**
+- Consumes: nothing.
+- Produces:
+  - `type TimedRowInput = { id: string; kind: 'item' | 'section' | 'note'; durationSeconds: number | null }`
+  - `type TimedRow = { id: string; offsetSeconds: number; startClock: string | null }` where `startClock` is `"HH:MM"` or `null` when there is no anchor
+  - `computeTimeline(rows: TimedRowInput[], anchor: string | null): TimedRow[]` (`anchor` is `"HH:MM"` or `"HH:MM:SS"` as stored in `session_n`)
+  - `totalSeconds(rows: TimedRowInput[]): number`
+  - `planDelta(totalSecs: number, plannedMinutes: number | null): { deltaSeconds: number; state: 'over' | 'under' | 'on' } | null`
+  - `formatDuration(seconds: number): string` (`"m:ss"` under an hour, `"h:mm:ss"` from one hour)
+  - `anchorForSession(showDate: { session_1: string | null; session_2: string | null; session_3: string | null }, session: 1 | 2 | 3): string | null`
+
+- [ ] **Step 1: Write the failing tests:**
+  - three items of 300, 600, 120 s with anchor `"19:30:00"` give `startClock` `19:30`, `19:35`, `19:45` and `totalSeconds` 1020.
+  - a `section` and a `note` between items take no time: the item after them starts at the previous item's end.
+  - anchor `null` gives `startClock: null` and offsets 0, 300, 900.
+  - crossing midnight: anchor `"23:50"` plus a 1200 s item gives next start `00:10`.
+  - `planDelta(5400, 90)` is `{ deltaSeconds: 0, state: 'on' }`; `planDelta(5460, 90)` is `over` by 60; `planDelta(100, null)` is `null`.
+  - `formatDuration(65)` is `"1:05"`, `formatDuration(3725)` is `"1:02:05"`.
+  - `anchorForSession` returns `session_2` for 2 and `null` when that session is empty.
+- [ ] **Step 2: Run** `npx vitest run src/lib/runOfShow/timing.test.ts`, expect failures (module missing).
+- [ ] **Step 3: Implement** in `timing.ts` with plain arithmetic on minutes from midnight modulo 1440; no date library needed.
+- [ ] **Step 4: Run** the test file, expect PASS.
+- [ ] **Step 5: Commit:** `git commit -m "add run of show timing library"`.
+
+---
+
+### Task 4: Data-access layer and hooks
+
+**Files:**
+- Create: `src/data/runOfShow.ts`, `src/data/runOfShow.test.ts` (uses `src/test/supabaseFake.ts`)
+- Create: `src/hooks/useRunOfShow.ts`
+- Modify: `src/features/auth/realtimeInvalidations.ts` (add `run_of_show_sheets`, `run_of_show_rows`, `run_of_show_row_artists` → `[['run-of-show']]`)
+- Modify: `src/components/shows/ShowDateDetailSheet.tsx` (pass `runOfShowRowCount` to `canHardDeleteDate`)
+
+**Interfaces:**
+- Consumes: Task 2 tables and RPC; Task 3 nothing.
+- Produces (all take `client: SupabaseClient<Database>` first):
+  - `fetchRunOfShow(client, { showDateId }): Promise<{ sheet: RunOfShowSheet; rows: (RunOfShowRow & { artistIds: string[] })[] } | null>` (rows ordered by `position`)
+  - `createRunOfShowSheet(client, { showDateId }): Promise<RunOfShowSheet>`
+  - `upsertRunOfShowRow(client, { sheetId, row: Partial<RunOfShowRow> & { kind; position } }): Promise<RunOfShowRow>`
+  - `deleteRunOfShowRow(client, { rowId }): Promise<void>`
+  - `reorderRunOfShowRows(client, { sheetId, rowIds }): Promise<void>` (calls the RPC)
+  - `updateRunOfShowColumns(client, { sheetId, columns: RunOfShowColumn[] }): Promise<void>` with `type RunOfShowColumn = { key: string; label: string; width: number; visible: boolean }`
+  - `setRowArtists(client, { rowId, artistIds }): Promise<void>` (delete missing, insert new)
+  - `fetchBookedArtistsForDate(client, { showDateId }): Promise<{ artistId: string; name: string; status: 'soft_booked' | 'confirmed' }[]>`
+  - `fetchRunOfShowRowCount(client, { showDateId }): Promise<number>`
+  - Hooks: `useRunOfShow(showDateId)` with key `['run-of-show', 'date', showDateId]`, `useBookedArtistsForDate(showDateId)` with key `['bookings', 'run-of-show-artists', showDateId]`, and mutations that invalidate `['run-of-show']`.
+
+- [ ] **Step 1: Write the failing tests** in `runOfShow.test.ts`: `fetchRunOfShow` returns `null` when no sheet exists and orders rows by position; `fetchBookedArtistsForDate` filters `status in ('soft_booked','confirmed')`; `setRowArtists` from `[a,b]` to `[b,c]` deletes `a` and inserts `c` only; `reorderRunOfShowRows` calls `rpc('reorder_run_of_show_rows', { p_sheet, p_row_ids })`; an error from the client is thrown, not swallowed.
+- [ ] **Step 2: Run** `npx vitest run src/data/runOfShow.test.ts`, expect failures.
+- [ ] **Step 3: Implement** the functions and the hooks; cast joined rows once with an explicit local interface (`as unknown as Row[]`), no `any`.
+- [ ] **Step 4: Run** the tests, expect PASS; then `npx vitest run src/components/shows` to confirm the delete guard change didn't break the sheet tests.
+- [ ] **Step 5: Commit:** `git commit -m "add run of show data access and hooks"`.
+
+---
+
+### Task 5: Open PR B
+
+- [ ] **Step 1: Verify:** `npm run verify:fast` and `supabase test db` pass.
+- [ ] **Step 2: Docs in the same PR:** add `run_of_show` to the Key decisions summary in `docs/adr/README.md` (module gate, booked definition, no stored clock times) and the new tables to the `src/data/` domains list in `CLAUDE.md`. No changelog entry (nothing user-facing yet). PR description states "No mini. No help center impact." with the reason: no screen ships in this PR.
+- [ ] **Step 3: Push and open PR B.**
