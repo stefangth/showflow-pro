@@ -6,17 +6,24 @@ import { fetchMyBookingStatusOnDate } from "@/data/runOfShow";
 
 /**
  * The viewer's own active booking status on a date, for artists only. Staff do not need it
- * (their access does not depend on a booking), so nothing is fetched for them. Null when the
- * viewer has no booking or the status is still loading.
+ * (their access does not depend on a booking), so nothing is fetched for them. `status` is
+ * null when the viewer has no booking; `isLoading` is true while the artist link or the
+ * status is still being fetched, so callers do not treat "not loaded yet" as "no access".
  */
-export function useMyBookingStatusOnDate(showDateId: string | null | undefined): string | null {
+export function useMyBookingStatusOnDate(showDateId: string | null | undefined): {
+  status: string | null;
+  isLoading: boolean;
+} {
   const { hasRole } = useAuth();
   const isStaff = hasRole("admin") || hasRole("producer");
-  const { data: myArtist } = useMyArtist({ enabled: !isStaff });
-  const { data } = useQuery({
+  const { data: myArtist, isLoading: artistLoading } = useMyArtist({ enabled: !isStaff });
+  const statusQuery = useQuery({
     queryKey: ["bookings", "my-status-on-date", showDateId, myArtist?.id],
     enabled: !isStaff && !!showDateId && !!myArtist,
     queryFn: () => fetchMyBookingStatusOnDate(supabase, { showDateId: showDateId!, artistId: myArtist!.id }),
   });
-  return data ?? null;
+  return {
+    status: statusQuery.data ?? null,
+    isLoading: !isStaff && (artistLoading || statusQuery.isLoading),
+  };
 }

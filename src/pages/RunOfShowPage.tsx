@@ -38,8 +38,8 @@ export default function RunOfShowPage() {
   const { lang } = useLanguage();
   const dateQuery = useRunOfShowDate(showDateId);
   const date = dateQuery.data ?? null;
-  const myStatus = useMyBookingStatusOnDate(showDateId);
-  const { canView, canEdit, pending } = useRunOfShowAccess({ id: showDateId }, myStatus);
+  const myBooking = useMyBookingStatusOnDate(showDateId);
+  const { canView, canEdit, pending } = useRunOfShowAccess({ id: showDateId }, myBooking.status);
   const ensure = useEnsureRunOfShowSheet();
 
   const sessions = date ? SESSIONS.filter((n) => anchorForSession(date, n) !== null) : [];
@@ -51,10 +51,11 @@ export default function RunOfShowPage() {
     showDateId,
     anchor,
     plannedMinutes: date?.duration_minutes ?? null,
+    enabled: canView,
   });
   useRunOfShowRealtime(sheet?.id ?? null, canView);
 
-  if (dateQuery.isLoading || pending) {
+  if (dateQuery.isLoading || pending || myBooking.isLoading) {
     return (
       <div className="space-y-3 p-6" data-testid="run-of-show-page-loading">
         <Skeleton className="h-8 w-64" />
@@ -95,7 +96,7 @@ export default function RunOfShowPage() {
         }}
       />
     ) : (
-      <EmptyState title={t('editor.notReady')} reason="Readers cannot start a sheet." />
+      <EmptyState title={t('editor.notReady')} reason={t('editor.notReadyReason')} />
     );
   } else {
     // Task 6 replaces this with the editable grid for editors.

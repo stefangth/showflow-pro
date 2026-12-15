@@ -26,6 +26,7 @@
   },
   "tab": {
     "empty": "Für diesen Termin ist noch nichts geplant.",
+    "emptyReason": "Nur wer den Ablaufplan bearbeiten darf, kann ihn anlegen.",
     "loadError": "Der Ablauf konnte nicht geladen werden.",
     "openEditor": "Editor öffnen",
     "openFullView": "Vollansicht öffnen",
@@ -49,6 +50,7 @@
     "emptyBody": "Starte mit einem leeren Plan und ergänze Zeilen, sobald der Ablauf steht.",
     "startBlank": "Leer starten",
     "notReady": "Der Ablaufplan ist noch nicht bereit. Schau bald wieder vorbei.",
+    "notReadyReason": "Nur wer den Ablaufplan bearbeiten darf, kann ihn anlegen.",
     "readOnly": "Dieser Plan ist für dich nur lesbar.",
     "artistsCanRead": "Gebuchte {{Artists}} können diesen Plan lesen",
     "session": "Session {{n}}"

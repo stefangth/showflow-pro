@@ -13,15 +13,18 @@ export function useRunOfShowView(args: {
   showDateId: string;
   anchor: string | null;
   plannedMinutes: number | null;
+  /** Nothing is fetched until this is true (the viewer may not read the sheet otherwise). */
+  enabled?: boolean;
 }) {
   const { hasRole } = useAuth();
   const isStaff = hasRole("admin") || hasRole("producer");
+  const enabled = args.enabled ?? true;
 
-  const sheetQuery = useRunOfShow(args.showDateId);
+  const sheetQuery = useRunOfShow(enabled ? args.showDateId : null);
   const sheet = sheetQuery.data?.sheet ?? null;
   const rows = sheetQuery.data?.rows;
   const namesQuery = useRunOfShowArtistNames(sheet?.id);
-  const bookedQuery = useBookedArtistsForDate(isStaff ? args.showDateId : null);
+  const bookedQuery = useBookedArtistsForDate(enabled && isStaff ? args.showDateId : null);
 
   const bookedIds = useMemo(
     () => (isStaff && bookedQuery.data ? new Set(bookedQuery.data.map((b) => b.artistId)) : null),

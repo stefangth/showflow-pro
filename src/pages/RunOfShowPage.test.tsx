@@ -51,6 +51,7 @@ function setup(opts: {
   sheetData?: unknown;
   access?: { canView: boolean; canEdit: boolean; pending?: boolean };
   role?: "admin" | "producer" | "artist";
+  statusLoading?: boolean;
 }) {
   const role = opts.role ?? "admin";
   vi.mocked(useAuth).mockReturnValue({ hasRole: (r: string) => r === role } as never);
@@ -59,7 +60,7 @@ function setup(opts: {
     isLoading: false,
     isError: false,
   } as never);
-  vi.mocked(useMyBookingStatusOnDate).mockReturnValue(null);
+  vi.mocked(useMyBookingStatusOnDate).mockReturnValue({ status: null, isLoading: opts.statusLoading ?? false });
   vi.mocked(useRunOfShowAccess).mockReturnValue({ pending: false, ...(opts.access ?? { canView: true, canEdit: true }) });
   vi.mocked(useRunOfShow).mockReturnValue({ data: opts.sheetData, isLoading: false, isError: false } as never);
   vi.mocked(useRunOfShowArtistNames).mockReturnValue({ data: [] } as never);
@@ -165,5 +166,20 @@ describe("RunOfShowPage", () => {
     vi.mocked(useRunOfShowRealtime).mockClear();
     setup({ sheetData: withRows, access: { canView: false, canEdit: false }, role: "artist" });
     expect(useRunOfShowRealtime).toHaveBeenLastCalledWith("s1", false);
+  });
+
+  it("shows the loading skeleton, not not found, while the viewer's booking status loads", () => {
+    setup({ sheetData: withRows, access: { canView: false, canEdit: false }, role: "artist", statusLoading: true });
+    expect(screen.getByTestId("run-of-show-page-loading")).toBeInTheDocument();
+    expect(screen.queryByText("This sheet could not be found.")).not.toBeInTheDocument();
+  });
+
+  it("fetches nothing until the viewer can view", () => {
+    setup({ sheetData: withRows, access: { canView: false, canEdit: false }, role: "artist" });
+    expect(useRunOfShow).toHaveBeenCalledWith(null);
+    expect(useBookedArtistsForDate).toHaveBeenCalledWith(null);
+    vi.mocked(useRunOfShow).mockClear();
+    setup({ sheetData: withRows });
+    expect(useRunOfShow).toHaveBeenCalledWith("sd-1");
   });
 });

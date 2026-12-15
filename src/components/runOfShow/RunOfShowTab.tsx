@@ -68,7 +68,7 @@ export function RunOfShowTab({ showDate, canEdit }: { showDate: RunOfShowTabDate
     return canEdit ? (
       <EmptyState title={t('tab.empty')} action={{ label: t('tab.openEditor'), onClick: () => navigate(href) }} />
     ) : (
-      <EmptyState title={t('tab.empty')} reason="Readers cannot start a sheet." />
+      <EmptyState title={t('tab.empty')} reason={t('tab.emptyReason')} />
     );
   }
 
