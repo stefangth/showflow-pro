@@ -98,7 +98,11 @@ Stefan picked 1.
    in `user_metadata` as `signup_org_name`, `signup_org_kind`) and sends it through a new
    branded Resend template `signup-confirm` (registry + EN/DE), same pattern as
    `send-login-link`. It is existence-hiding: an email that already has an account gets
-   the same 200 and a magic-link email pointing to `/signup/workspace` instead (that user
+   the same 200 and a magic-link email pointing to `/signup/workspace` instead. An existing
+   but **unconfirmed** account (someone else may have squatted the address) is treated as
+   new: the function replaces its password and metadata and sends a fresh confirmation
+   link, so the real owner is never blocked. The per-email throttle trips identically
+   (same 200, nothing sent) for every branch (that user
    then takes the "Start your own workspace" path: name and type come from the form on
    `/signup/workspace`, not metadata). The function validates input and the Turnstile token,
    responds 200, and does the lookup, link mint and send **after** responding
@@ -169,12 +173,12 @@ as an argument from the verified JWT. It checks `self_serve_signup_enabled` itse
 flag cannot be bypassed by calling it directly, and requires the user to have a confirmed
 email. Name and kind come from `billing-checkout`'s validated body, so new signups and
 existing users starting another workspace use the same path. If the caller
-already has an `incomplete` self-serve org it returns that one; otherwise it creates the org (`billing_mode='stripe'`,
+already has an `incomplete` self-serve org it **renames** that org to the new name and kind
+and returns it (at most one unpaid workspace per user); otherwise it creates the org (`billing_mode='stripe'`,
 slug derived from the name with a numeric suffix on collision), the caller's `admin`
 membership, the `org_billing` row (`incomplete`), and seeds entitlements and the "off"
 booking flow the same way `provision-org` does (extract that seeding into a shared helper
-rather than copying it). Returns `org_id`. If the caller already has an `incomplete`
-self-serve org it returns that one instead of creating a second.
+rather than copying it). Returns `org_id`.
 
 ## Access rule
 
@@ -186,7 +190,7 @@ One pure function, `billingAccess(org, billingRow)` in `src/lib/billing.ts`, mir
 | `billing_mode = 'exempt'`, demo org, sample org | `full` | nothing new |
 | `billing_mode = 'stripe'` but **no `org_billing` row** (Stefan just flipped an existing org) | `full` | admins: banner "Add a card to keep using Showflow Pro" with a Checkout button (no trial). Never locks an org that was working. |
 | `trialing`, `active` | `full` | admins: a small "Trial ends {{date}}" pill in the sidebar during the trial |
-| `past_due` | `full` (grace) | admins: a warning banner "Your last payment failed. Update your card." linking to the Portal; others see nothing |
+| `past_due` for up to 30 days | `full` (grace) | admins: a warning banner "Your last payment failed. Update your card." linking to the Portal; others see nothing |
 | `incomplete` | `locked` | admins: "Finish adding your card" screen with a Checkout button; others: "Waiting on your admin" (with the personal data export) |
 | `canceled`, `unpaid`, `incomplete_expired`, `paused` | `locked` | admins: "Your subscription has ended" with "Reactivate" (new Checkout, **no** second trial) and "Export your data" (v1: the
 existing personal `export_my_data`; a whole-workspace export for org admins is a follow-up); others: "Waiting on your admin" (with the personal data export) |
@@ -199,6 +203,13 @@ misconfigured schedule can't leave `past_due` running silently.
 
 ### Where it is enforced
 
+- **Hard ceiling:** `past_due` with `past_due_since` older than 30 days counts as `locked`,
+  even if Stripe is still retrying, so a misconfigured retry schedule can't grant unlimited
+  free access. The `billing_locked` flag is recomputed by the nightly `billing-cleanup`
+  for this time-based case.
+- **Exempt from the lock:** the routes `/signup/workspace`, `/billing/return` and
+  Settings > Billing render outside the billing gate; the functions `billing-checkout`,
+  `billing-portal`, `billing-sync` and `billing-plan` skip the `402 billing_locked` check.
 - **UI:** `ProtectedRoute` checks `billingAccess` right after the suspended-org check and
   renders a new `BillingLockedScreen` (same shape as `SuspendedOrgScreen`, including the
   org switcher for multi-org users). Super-admins bypass, like suspension.
@@ -245,7 +256,8 @@ All use `realDeps()`; Stripe client constructed in a new `_shared/stripe.ts` via
   customer if missing (metadata `org_id`, email of the caller, name = org name), then a
   Checkout Session: `mode: 'subscription'`, `line_items: [{ price: STRIPE_PRICE_ID, quantity: 1 }]`,
   `payment_method_collection: 'always'`, `subscription_data.trial_period_days: 14` **only if
-  this org and this user have never had a subscription**, `subscription_data.metadata.org_id`,
+  the user has no row in `billing_trial_ledger`** (the single eligibility rule; no
+  `org_billing` history check), `subscription_data.metadata.org_id`,
   `client_reference_id: org_id`, `allow_promotion_codes: true`, `billing_address_collection:
   'required'`, `tax_id_collection.enabled: true`, `automatic_tax.enabled` per decision Q2,
   `locale` from the app language, `success_url`/`cancel_url` on `app_origin` (validated with
@@ -276,9 +288,12 @@ All use `realDeps()`; Stripe client constructed in a new `_shared/stripe.ts` via
     "Confirm your payment" linking to it; cleared on the next `invoice.paid`.
   - `customer.subscription.trial_will_end` → in-app notification to admins (Stripe sends the
     email).
-  Reactivation writes the new `stripe_subscription_id` over the old one. Events whose
-  subscription id is not the org's current one are ignored (and, if that old subscription
-  is somehow still live, cancelled).
+  Reactivation writes the new `stripe_subscription_id` over the old one. An event for a
+  subscription other than the org's current one is ignored **only when the current one is
+  live** (`trialing`, `active`, `past_due`); otherwise the event's subscription becomes the
+  current one, so a `subscription.created` arriving before `checkout.session.completed`
+  still links. A non-current subscription that is itself live while the current one is
+  also live is cancelled.
   Every handler re-reads the subscription from Stripe rather than trusting the payload, so
   event order does not matter and there is no timestamp gating. Returns 200 for unhandled
   types. An event for an org that no longer exists (deleted by cleanup) is logged, marked
@@ -337,7 +352,7 @@ No `VITE_` Stripe key is needed: the browser only follows URLs.
   API, so Supabase's auth rate limits do not cover it. It therefore requires a Cloudflare
   Turnstile token (verified server-side; new secret `TURNSTILE_SECRET_KEY`, public site key
   `VITE_TURNSTILE_SITE_KEY`; Cloudflare added as a subprocessor) and applies a per-IP limit
-  (5 per hour) in a small `signup_throttle` table, on top of the per-email cooldown.
+  (5 per hour) in a small `signup_throttle` table (hashed IPs, see Docs and compliance), on top of the per-email cooldown.
 - `billing-cleanup` also deletes **unconfirmed** auth users created by `self-serve-signup`
   (marked by the `signup_org_name` metadata) after 7 days, so abandoned or squatted
   addresses free up for their real owner.
@@ -361,8 +376,11 @@ No `VITE_` Stripe key is needed: the browser only follows URLs.
 
 - New ADR `0014-self-serve-signup-and-billing.md`; ADR 0005 marked "amended by 0014".
 - `docs/adr/README.md` key decisions; CLAUDE.md edge function list and architecture tree.
-- Stripe added to `SUBPROCESSORS` in `src/lib/trust/facts.ts` and to the privacy policy
-  EN + DE (payment data, retention per Stripe's legal obligations).
+- Stripe and Cloudflare (Turnstile) added to `SUBPROCESSORS` in `src/lib/trust/facts.ts` and
+  to the privacy policy EN + DE (payment data, retention per Stripe's legal obligations;
+  Turnstile bot check). `signup_throttle` stores hashed IP addresses (SHA-256 with a server
+  salt, never raw) and is purged after 24 hours by `billing-cleanup`; listed in the
+  retention table.
 - `docs/system-map.md` + `src/data/systemMap.ts`: the webhook and cleanup automations.
 - `public/changelog.md` + regenerated JSON, version bump (MINOR).
 
@@ -409,13 +427,16 @@ Q1. Price and currency (e.g. EUR per month), and whether a yearly price is offer
 Q2. VAT: turn on Stripe Tax (automatic tax, reverse charge for EU businesses), or are prices
     tax-inclusive and handled elsewhere?
 Q3. Terms of service: is there a customer agreement / AGB to link from the signup checkbox?
+Q4. Modules for a self-serve org: `provision-org` seeds platform `default_entitlements`, so
+    Hire orders and Language packages start off (and German would be unavailable). With one
+    paid plan, should a self-serve org get every module on, or the platform defaults?
 Q5. Retention for lapsed workspaces: how long do we keep a `canceled` workspace's data
     before deleting it? My proposal: 12 months, with warning emails to admins at 30 and 7
     days before, using the existing `delete_org` path from a cron. This goes into the privacy
     policy. Until decided, lapsed data is kept indefinitely.
-Q4. Modules for a self-serve org: `provision-org` seeds platform `default_entitlements`, so
-    Hire orders and Language packages start off (and German would be unavailable). With one
-    paid plan, should a self-serve org get every module on, or the platform defaults?
+
+Q3 blocks shipping the signup checkbox and Q5 blocks the privacy policy text; neither
+blocks building the rest.
 
 ## Left to the builder
 
