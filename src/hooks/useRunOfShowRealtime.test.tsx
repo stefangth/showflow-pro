@@ -54,21 +54,18 @@ describe("useRunOfShowRealtime", () => {
         () => useRunOfShowRealtime("s1", true, asSupabase(client)),
         { queryClient },
       );
+      // Only the sheet's own row: row and artist-link changes bump it through trg_touch_sheet,
+      // and unfiltered DELETE listeners would receive other organisations' row ids.
       expect(subs.map((s) => s.config)).toEqual([
         { event: "*", schema: "public", table: "run_of_show_sheets", filter: "id=eq.s1" },
-        { event: "INSERT", schema: "public", table: "run_of_show_rows", filter: "sheet_id=eq.s1" },
-        { event: "UPDATE", schema: "public", table: "run_of_show_rows", filter: "sheet_id=eq.s1" },
-        // DELETE cannot be filtered on postgres_changes: unfiltered, RLS limits delivery.
-        { event: "DELETE", schema: "public", table: "run_of_show_rows" },
-        { event: "*", schema: "public", table: "run_of_show_row_artists" },
       ]);
       act(() => {
-        subs[3].fire();
+        subs[0].fire();
         vi.advanceTimersByTime(300);
       });
       expect(invalidate).toHaveBeenCalledWith({ queryKey: ["run-of-show"] });
       unmount();
-      expect(removed).toHaveLength(3);
+      expect(removed).toHaveLength(1);
     } finally {
       vi.useRealTimers();
     }

@@ -5,16 +5,18 @@ import { createInvalidationBatcher } from "@/features/auth/realtimeInvalidations
 
 const KEYS: unknown[][] = [["run-of-show"]];
 
-type Listener = { event: "*" | "INSERT" | "UPDATE" | "DELETE"; filter?: string };
-
 /**
  * Page-scoped realtime for the open run of show sheet. The module is dark by default, so its
  * tables are not in the global REALTIME_INVALIDATIONS; the editor opts in here, only while the
  * feature is on and a sheet exists.
  *
- * Rows: INSERT and UPDATE are filtered to this sheet. DELETE cannot be filtered on
- * postgres_changes, so it is its own unfiltered listener and RLS limits what a client
- * receives. `run_of_show_row_artists` has no sheet_id column, so it is subscribed unfiltered.
+ * One listener, on this sheet's own row, filtered by id. Every row and artist-link insert,
+ * update and delete (and every column change) bumps the sheet's updated_at through the
+ * trg_touch_sheet triggers (20261215132624_run_of_show_schema.sql), so the sheet UPDATE event
+ * covers all of them. We deliberately do not listen to run_of_show_rows or
+ * run_of_show_row_artists: their DELETE events cannot be filtered, and Realtime does not apply
+ * RLS to DELETE events, so an unfiltered listener would receive row ids from other
+ * organisations and refetch on every delete platform-wide.
  */
 export function useRunOfShowRealtime(
   sheetId: string | null,
@@ -27,33 +29,17 @@ export function useRunOfShowRealtime(
     const batcher = createInvalidationBatcher((key) => {
       void queryClient.invalidateQueries({ queryKey: key });
     });
-    const bySheet = `sheet_id=eq.${sheetId}`;
-    const subs: Array<{ table: string; listeners: Listener[] }> = [
-      { table: "run_of_show_sheets", listeners: [{ event: "*", filter: `id=eq.${sheetId}` }] },
-      {
-        table: "run_of_show_rows",
-        listeners: [
-          { event: "INSERT", filter: bySheet },
-          { event: "UPDATE", filter: bySheet },
-          { event: "DELETE" },
-        ],
-      },
-      { table: "run_of_show_row_artists", listeners: [{ event: "*" }] },
-    ];
-    const channels = subs.map(({ table, listeners }) => {
-      let channel = client.channel(`rt-run-of-show-${table}-${sheetId}`);
-      for (const { event, filter } of listeners) {
-        channel = channel.on(
-          "postgres_changes",
-          { event, schema: "public", table, ...(filter ? { filter } : {}) },
-          () => batcher.push(KEYS),
-        );
-      }
-      return channel.subscribe();
-    });
+    const channel = client
+      .channel(`rt-run-of-show-sheet-${sheetId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "run_of_show_sheets", filter: `id=eq.${sheetId}` },
+        () => batcher.push(KEYS),
+      )
+      .subscribe();
     return () => {
       batcher.dispose();
-      channels.forEach((ch) => client.removeChannel(ch));
+      void client.removeChannel(channel);
     };
   }, [enabled, sheetId, client, queryClient]);
 }
