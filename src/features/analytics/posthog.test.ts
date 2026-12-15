@@ -262,7 +262,34 @@ describe('redactCaptureResult', () => {
     const client = makeClient();
     applyConsent(client, configured, choices({ analytics: true }));
     const [, opts] = (client.init as ReturnType<typeof vi.fn>).mock.calls[0];
-    expect(opts.before_send).toBe(redactCaptureResult);
+    const hook = opts.before_send as (cr: unknown) => { properties: Record<string, unknown> } | null;
+    const out = hook({ uuid: 'u', event: '$pageview', properties: { $pathname: '/sandbox/tok3' } });
+    expect(out?.properties.$pathname).toBe('/sandbox/:token');
+  });
+
+  it('scrubs nested exception data and mixed-case routes', () => {
+    const out = redactCaptureResult(
+      {
+        uuid: 'u',
+        event: '$exception',
+        properties: {
+          $exception_list: [
+            {
+              value: 'GET https://app.example.com/Run-Of-Show/Share/tok4 failed',
+              stacktrace: { frames: [{ filename: 'https://app.example.com/SANDBOX/tok5' }] },
+            },
+          ],
+        },
+      },
+      '/dashboard',
+    );
+    expect(JSON.stringify(out)).not.toMatch(/tok4|tok5/);
+  });
+
+  it('drops session replay chunks while a token route is open', () => {
+    const snapshot = { uuid: 'u', event: '$snapshot', properties: { $snapshot_data: [] } };
+    expect(redactCaptureResult(snapshot, '/run-of-show/share/tok6')).toBeNull();
+    expect(redactCaptureResult(snapshot, '/dashboard')).not.toBeNull();
   });
 });
 

@@ -65,7 +65,9 @@ export function readAnalyticsConfig(
  * URL can read the page, so the token must never reach PostHog: not in event
  * URLs, not in person properties, and not in a session recording.
  */
-const TOKEN_ROUTE = /(\/(?:run-of-show\/share|sandbox)\/)[^/?#\s]+/g;
+// Case-insensitive: React Router matches routes case-insensitively, so
+// /Sandbox/<token> renders the same page and must be scrubbed too.
+const TOKEN_ROUTE = /(\/(?:run-of-show\/share|sandbox)\/)[^/?#\s"'\\]+/gi;
 
 /** Replace any share or sandbox link token in a URL or pathname with `:token`. */
 export function redactTokenUrl(value: string): string {
@@ -74,16 +76,36 @@ export function redactTokenUrl(value: string): string {
 
 /** True when the pathname is a public token route (share or sandbox link). */
 export function isTokenRoute(pathname: string): boolean {
-  return /^\/(?:run-of-show\/share|sandbox)\/[^/]+/.test(pathname);
+  return /^\/(?:run-of-show\/share|sandbox)\/[^/]+/i.test(pathname);
+}
+
+const MAX_REDACT_DEPTH = 8;
+
+/**
+ * Scrub link tokens from strings at any depth (exception lists and stack
+ * frames nest URLs in arrays and objects). Past the depth cap a value is
+ * dropped rather than sent unscrubbed.
+ */
+function redactValue(value: unknown, depth: number): unknown {
+  if (typeof value === 'string') return redactTokenUrl(value);
+  if (value === null || typeof value !== 'object') return value;
+  if (depth >= MAX_REDACT_DEPTH) return undefined;
+  if (Array.isArray(value)) return value.map((v) => redactValue(v, depth + 1));
+  if (Object.getPrototypeOf(value) !== Object.prototype) return value;
+  const out: Record<string, unknown> = {};
+  for (const [key, v] of Object.entries(value as Record<string, unknown>)) {
+    out[key] = redactValue(v, depth + 1);
+  }
+  return out;
 }
 
 function redactProps(props: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
   if (!props) return props;
-  const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(props)) {
-    out[key] = typeof value === 'string' ? redactTokenUrl(value) : value;
-  }
-  return out;
+  return redactValue(props, 0) as Record<string, unknown>;
+}
+
+function currentPathname(): string | undefined {
+  return typeof window === 'undefined' ? undefined : window.location.pathname;
 }
 
 /**
@@ -92,8 +114,15 @@ function redactProps(props: Record<string, unknown> | undefined): Record<string,
  * in `$set` / `$set_once`) is scrubbed of link tokens. Pure, so it is unit
  * tested without posthog-js.
  */
-export function redactCaptureResult(cr: CaptureResult | null): CaptureResult | null {
+export function redactCaptureResult(
+  cr: CaptureResult | null,
+  pathname: string | undefined = currentPathname(),
+): CaptureResult | null {
   if (!cr) return cr;
+  // Session replay pauses on token routes in an effect after navigation, so a
+  // recording chunk can still be queued for the new page. Drop it: replay
+  // payloads carry the page URL and DOM, which the scrub above cannot reach.
+  if (cr.event === '$snapshot' && pathname !== undefined && isTokenRoute(pathname)) return null;
   return {
     ...cr,
     properties: redactProps(cr.properties) ?? cr.properties,
@@ -142,7 +171,7 @@ export function applyConsent(
       capture_exceptions: choices.errorTracking,
       disable_session_recording: true, // toggled below via start/stopSessionRecording
       opt_out_capturing_by_default: true, // capture only after the explicit opt-in below
-      before_send: redactCaptureResult, // share and sandbox link tokens never leave the browser
+      before_send: (cr) => redactCaptureResult(cr), // share and sandbox link tokens never leave the browser
     });
     initialized = true;
   } else {
