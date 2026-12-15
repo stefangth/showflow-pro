@@ -254,7 +254,8 @@ src/
     runOfShow/     # Run of show editor (module `run_of_show`, ships dark): RunOfShowTab (read-only tab
                    #   in the date cockpit), RunOfShowGrid + GridRow + EditableCell + RowMenu + ColumnMenu +
                    #   ColumnResizeHandle + RowArtistsCell (the editor grid), RunOfShowReadTable +
-                   #   RunOfShowArtistChips (read-only views), TotalVsPlan, RunOfShowHeader, and pure
+                   #   RunOfShowArtistChips (read-only views), TotalVsPlan, RunOfShowHeader, ExportRunOfShowMenu
+                   #   (editor-only PDF + CSV download, both built in the browser), and pure
                    #   dragOrder.ts / gridKeyboard.ts. Copy lives in the `runOfShow` i18n namespace.
     ui/            # shadcn primitives — DO NOT edit by hand, regenerate via shadcn
   config/
@@ -349,7 +350,8 @@ src/
                    #   index.ts MINIS registry, resolveMiniRole; illustrations live in
                    #   src/components/minis. See the New page checklist),
                    #   runOfShow/ (timing.ts: computed clock times from durations; durationInput.ts,
-                   #   viewModel.ts, errors.ts: editor helpers)
+                   #   viewModel.ts, errors.ts: editor helpers; exportCsv.ts: CSV builder +
+                   #   file names; pdf/: the A4 landscape react-pdf document, lazy-loaded on export)
   pages/           # One file per route, default-exported
                    #   Key pages: DashboardPage, ShowsBookingsPage (ROUTES.BOOKINGS),
                    #   ProductionsPage (ROUTES.PRODUCTIONS) — admin+producer catalog CRUD + drag-reorder,

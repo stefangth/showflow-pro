@@ -169,6 +169,17 @@ describe("RunOfShowPage", () => {
     expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
   });
 
+  it("shows Export to an editor with rows only", () => {
+    const { unmount } = setup({ sheetData: withRows });
+    expect(screen.getByRole("button", { name: "Export" })).toBeInTheDocument();
+    unmount();
+    const { unmount: u2 } = setup({ sheetData: withRows, access: { canView: true, canEdit: false } });
+    expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
+    u2();
+    setup({ sheetData: { sheet, rows: [] } });
+    expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
+  });
+
   it("never ensures a sheet on open", () => {
     setup({ sheetData: null });
     expect(ensureMutate).not.toHaveBeenCalled();

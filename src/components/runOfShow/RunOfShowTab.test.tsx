@@ -16,7 +16,7 @@ import { useAuth } from "@/features/auth/AuthContext";
 import { useRunOfShow, useRunOfShowArtistNames, useBookedArtistsForDate } from "@/hooks/useRunOfShow";
 import { useRunOfShowRealtime } from "@/hooks/useRunOfShowRealtime";
 
-const DATE = { id: "sd-1", session_1: "20:00:00", session_2: null, session_3: null, duration_minutes: 60 };
+const DATE = { id: "sd-1", date: "2026-12-15", session_1: "20:00:00", session_2: null, session_3: null, duration_minutes: 60 };
 
 const sheet = { id: "s1", columns: [] };
 const row = (over: Record<string, unknown>) => ({
@@ -115,6 +115,15 @@ describe("RunOfShowTab", () => {
     unmount();
     renderTab(false);
     expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
+  });
+
+  it("shows Export to an editor with rows only", () => {
+    setData({ sheet, rows: [row({})] });
+    const { unmount } = renderTab(true);
+    expect(screen.getByRole("button", { name: "Export" })).toBeInTheDocument();
+    unmount();
+    renderTab(false);
+    expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
   });
 
   it("shows no Share without a sheet", () => {
