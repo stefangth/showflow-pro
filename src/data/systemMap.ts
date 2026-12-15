@@ -933,6 +933,20 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
       Cite: "20261203120000_sample_readonly_guard.sql",
     },
   },
+  {
+    id: "d_ros_guard",
+    column: "db",
+    kind: "db",
+    label: "trg_guard_run_of_show_delete",
+    sub: "show_dates delete guard",
+    subsystems: ["booking"],
+    detail: {
+      Trigger: "BEFORE DELETE on show_dates (guard_show_date_run_of_show_delete)",
+      Guard: "refuses to delete a date whose run-of-show sheet has rows (run_of_show_not_empty); an empty sheet still cascades",
+      Switch: "skipped when the transaction-local switch showflow.bulk_delete is on, set only by delete_org and wipe_demo_org",
+      Cite: "20261215132624_run_of_show_schema.sql",
+    },
+  },
   // ---- effects (13)
   {
     id: "e_offerdig",
