@@ -18,7 +18,7 @@
 - Entitlement key `run_of_show`, `defaultEnabled: false`.
 - Everything ships dark: no route, nav item or tab is registered in this plan.
 - Migrations are created with `supabase migration new <name>`, never by hand-naming or editing existing files.
-- Every new table: own `org_id`, BEFORE INSERT org derivation trigger, RLS enabled, SELECT via `is_org_member`, writes via `has_org_role(..., admin/producer)`, RESTRICTIVE `org_isolation` policy, `zz_sample_readonly_guard`, `update_updated_at_column()` where `updated_at` exists, added to the `supabase_realtime` publication.
+- Every new table: own `org_id`, BEFORE INSERT org derivation trigger, RLS enabled, base SELECT via `has_org_role(..., admin)` or `has_org_role(..., producer)` (not `is_org_member`, which would let every artist read every sheet), plus the booked-artist SELECT policy below; producers keep read access when their edit capability is off (only writes and share links are gated); writes per Task 2, RESTRICTIVE `org_isolation` policy, `zz_sample_readonly_guard`, `update_updated_at_column()` where `updated_at` exists, added to the `supabase_realtime` publication.
 - "Booked" = booking status `soft_booked` or `confirmed`.
 - Clock times are never stored. Durations are stored in seconds.
 - Copy rules from `CLAUDE.md`: no em or en dashes, no exclamation marks, German Du-form, vocabulary variables instead of bare "artist" / "show".
