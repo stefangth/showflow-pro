@@ -165,6 +165,7 @@
     "untitled": "Ohne Titel",
     "empty": "Für diesen Termin ist noch nichts geplant.",
     "emptyReason": "Schau später noch einmal vorbei, diese Seite aktualisiert sich selbst.",
-    "total": "Gesamt <m>{{duration}}</m>"
+    "total": "Gesamt <m>{{duration}}</m>",
+    "sessionSwitch": "Session auswählen"
   }
 }

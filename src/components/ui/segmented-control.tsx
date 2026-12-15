@@ -23,6 +23,8 @@ export interface SegmentedControlProps<T extends string> {
    * activation, not just pointer events) and dims to read as inactive.
    */
   disabled?: boolean;
+  /** Accessible name for the tablist, when no visible label names the choice. */
+  "aria-label"?: string;
 }
 
 export function SegmentedControl<T extends string>({
@@ -32,10 +34,12 @@ export function SegmentedControl<T extends string>({
   className,
   scrollable = false,
   disabled = false,
+  "aria-label": ariaLabel,
 }: SegmentedControlProps<T>) {
   return (
     <div
       role="tablist"
+      aria-label={ariaLabel}
       className={cn(
         "items-center rounded-control bg-well-tint p-[2px]",
         scrollable ? "flex gap-2 overflow-x-auto snap-x" : "inline-flex gap-[2px]",

@@ -104,14 +104,44 @@ describe("RunOfShowSharePage", () => {
     });
     renderPage();
     await screen.findByText("Opening");
+    // Every data row's cells after the Time column: Length, Title and each sheet column.
+    const nonTimeCells = () =>
+      screen
+        .getAllByRole("row")
+        .slice(1)
+        .map((r) => within(r).getAllByRole("cell").slice(1).map((c) => c.textContent));
     const firstRow = () => screen.getAllByRole("row")[1];
     expect(within(firstRow()).getByText("19:00")).toBeInTheDocument();
-    const before = screen.getAllByRole("row").map((r) => r.textContent).slice(2);
-    fireEvent.click(screen.getByRole("tab", { name: "Session 2" }));
+    const caption = () => screen.getByText(/Times follow session/);
+    expect(caption()).toHaveTextContent("Times follow session 1, starting at 19:00");
+    const before = nonTimeCells();
+    expect(before).toHaveLength(2);
+
+    const tablist = screen.getByRole("tablist", { name: "Choose the session" });
+    fireEvent.click(within(tablist).getByRole("tab", { name: "Session 2" }));
+
     expect(within(firstRow()).getByText("21:30")).toBeInTheDocument();
-    expect(screen.getByText("Opening")).toBeInTheDocument();
+    expect(caption()).toHaveTextContent("Times follow session 2, starting at 21:30");
+    expect(nonTimeCells()).toEqual(before);
     expect(screen.getAllByRole("columnheader")).toHaveLength(5);
-    expect(before.length).toBe(1);
+  });
+
+  it("renders the show date as a tabular figure on its own line", async () => {
+    answer({ data: { ok: true, snapshot: snapshot() }, error: null });
+    renderPage();
+    const date = await screen.findByText("Sun, 20/12/2026");
+    expect(date).toHaveClass("tabular-nums");
+  });
+
+  it("renders an injected program name as literal heading text", async () => {
+    answer({
+      data: { ok: true, snapshot: snapshot({ show: { program: INJECTION, subProgram: null } }) },
+      error: null,
+    });
+    renderPage();
+    const heading = await screen.findByRole("heading", { level: 1 });
+    expect(heading).toHaveTextContent(INJECTION);
+    expect(heading.querySelector("img")).toBeNull();
   });
 
   it("renders cells and titles as literal text, never as elements", async () => {
@@ -148,8 +178,15 @@ describe("RunOfShowSharePage", () => {
   it("shows a retry for a failed load and a calm line when rate limited up front", async () => {
     answer(refusal("rate_limited", 429));
     renderPage();
-    expect(await screen.findByText(/Too many requests from your network/)).toBeInTheDocument();
+    const line = await screen.findByText(/Too many requests from your network/);
+    expect(line).toHaveAttribute("role", "status");
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("marks the loading skeleton busy", async () => {
+    vi.spyOn(supabase, "functions", "get").mockReturnValue({ invoke: vi.fn(() => new Promise(() => {})) } as never);
+    const { container } = renderPage();
+    await waitFor(() => expect(container.querySelector('[aria-busy="true"]')).not.toBeNull());
   });
 
   it("shows an error alert with retry when the request throws", async () => {

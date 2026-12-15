@@ -165,6 +165,7 @@
     "untitled": "Untitled",
     "empty": "Nothing is planned for this date yet.",
     "emptyReason": "Check again later, this page refreshes by itself.",
-    "total": "Total <m>{{duration}}</m>"
+    "total": "Total <m>{{duration}}</m>",
+    "sessionSwitch": "Choose the session"
   }
 }

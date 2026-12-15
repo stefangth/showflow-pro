@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Trans, useTranslation } from "react-i18next";
 import { AlertCircle } from "lucide-react";
@@ -14,14 +14,9 @@ import { BrandWordmark } from "@/components/brand/BrandWordmark";
 import { RunOfShowReadTable } from "@/components/runOfShow/RunOfShowReadTable";
 import { usePublicVocabulary } from "@/features/i18n/usePublicVocabulary";
 import { useRunOfShowPublicSnapshot } from "@/hooks/useRunOfShow";
-import { formatDateWithWeekday, formatTimestampLocal } from "@/lib/dates";
+import { formatClockTime, formatDateWithWeekday, formatTimestampLocal } from "@/lib/dates";
 import { publicAnchor, publicViewRows } from "@/lib/runOfShow/publicView";
 import { formatDuration, totalSeconds } from "@/lib/runOfShow/timing";
-
-/** "20:00:00" to "20:00" for display. */
-function clock(value: string): string {
-  return value.slice(0, 5);
-}
 
 function TopBar() {
   return (
@@ -46,8 +41,9 @@ export default function RunOfShowSharePage() {
   usePublicVocabulary(snapshot?.orgKind ?? null, snapshot ? snapshot.allowGerman : null);
 
   // Belt and braces next to the vercel.json headers: never indexed, never leaks the token in a
-  // Referer. Removed again on unmount so the rest of the app is unaffected.
-  useEffect(() => {
+  // Referer. Removed again on unmount so the rest of the app is unaffected. A layout effect,
+  // so the tags are in place before the browser paints or loads anything from the page.
+  useLayoutEffect(() => {
     const metas = [
       ["robots", "noindex, nofollow"],
       ["referrer", "no-referrer"],
@@ -71,10 +67,14 @@ export default function RunOfShowSharePage() {
     const rows = publicViewRows(snapshot, anchor);
     const total = totalSeconds(rows.map((r) => ({ id: r.id, kind: r.kind, durationSeconds: r.durationSeconds })));
     const title = [snapshot.show.program, snapshot.show.subProgram].filter(Boolean).join(" · ") || t("public.untitled");
-    const sub = [formatDateWithWeekday(snapshot.date), snapshot.venue].filter(Boolean).join(" · ");
     body = (
       <div className="space-y-4">
-        <PageHeader title={title} sub={sub} />
+        <div>
+          <PageHeader title={title} sub={snapshot.venue ?? undefined} />
+          <p className="m-0 mt-1.5 text-lead text-muted-foreground">
+            <Metric size="body">{formatDateWithWeekday(snapshot.date)}</Metric>
+          </p>
+        </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-control text-muted-foreground">
           <span>
             <Trans
@@ -95,14 +95,15 @@ export default function RunOfShowSharePage() {
         </div>
         {sessions.length > 1 && (
           <SegmentedControl
+            aria-label={t("public.sessionSwitch")}
             value={String(session)}
             onChange={(v) => setPicked(Number(v))}
             options={sessions.map((s) => ({ value: String(s.number), label: t("editor.session", { n: s.number }) }))}
           />
         )}
-        {sessions.length === 1 && anchor && (
+        {anchor && (
           <p className="m-0 text-control text-muted-foreground">
-            {t("tab.sessionCaption", { session: sessions[0].number })} <Metric size="body">{clock(anchor)}</Metric>
+            {t("tab.sessionCaption", { session })} <Metric size="body">{formatClockTime(anchor)}</Metric>
           </p>
         )}
         {sessions.length === 0 && <p className="m-0 text-control text-muted-foreground">{t("tab.relativeCaption")}</p>}
@@ -122,13 +123,13 @@ export default function RunOfShowSharePage() {
     );
   } else if (isLoading) {
     body = (
-      <div className="space-y-4">
+      <div className="space-y-4" aria-busy="true">
         <Skeleton className="h-10 w-64" />
         <Skeleton className="h-48 w-full" />
       </div>
     );
   } else if (refusal === "rate_limited") {
-    body = <p className="m-0 py-8 text-center text-control text-muted-foreground">{t("public.rateLimited")}</p>;
+    body = <p role="status" className="m-0 py-8 text-center text-control text-muted-foreground">{t("public.rateLimited")}</p>;
   } else if (refusal) {
     const reason = refusal === "revoked" || refusal === "expired" ? refusal : "notFound";
     const why = t(`public.${reason}Reason`);
