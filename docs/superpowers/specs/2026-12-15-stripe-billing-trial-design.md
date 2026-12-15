@@ -97,6 +97,8 @@ Stefan picked 1.
    `claim_login_link_slot` cooldown (a tripped cooldown returns the same 200 and sends
    nothing), responds 200, and does the rest **after** responding (`EdgeRuntime.waitUntil`),
    so response timing and body are identical for every branch:
+   - an unconfirmed account that has a pending `org_invitations` row is an invitee, not a
+     squatter: it is handled like a confirmed account (magic link only, metadata untouched);
    - no account, or an unconfirmed one: create the user if missing **without a password**,
      store `signup_org_name` / `signup_org_kind` in `user_metadata`, and send a confirmation
      magic link through a new branded Resend template `signup-confirm` (registry + EN/DE),
@@ -183,7 +185,8 @@ flag cannot be bypassed by calling it directly, and requires the user to have a 
 email. Name and kind come from `billing-checkout`'s validated body, so new signups and
 existing users starting another workspace use the same path. If the caller
 already has an `incomplete` self-serve org it **renames** that org to the new name and kind
-and returns it (at most one unpaid workspace per user, enforced by a unique partial index on
+and returns it (at most one unpaid workspace per user; `/signup/workspace` says "This replaces your
+unfinished workspace {{name}}" when one exists, so nothing is renamed silently; enforced by a unique partial index on
 `org_billing(created_by) where status = 'incomplete'`); otherwise it creates the org (`billing_mode='stripe'`,
 slug derived from the name with a numeric suffix on collision), the caller's `admin`
 membership, the `org_billing` row (`incomplete`), and seeds entitlements and the "off"
@@ -192,7 +195,7 @@ rather than copying it). Returns `org_id`.
 
 ## Access rule
 
-One pure function, `billingAccess(org, billingRow)` in `src/lib/billing.ts`, mirrored to
+One pure function, `billingAccess(org, billingRow, now)` (`now` passed in so it stays pure) in `src/lib/billing.ts`, mirrored to
 `supabase/functions/_shared/billing.ts` via `sync:mirrors` (block mode):
 
 | condition | access | what members see |
@@ -282,7 +285,8 @@ All use `realDeps()`; Stripe client constructed in a new `_shared/stripe.ts` via
   different admin reactivating a lapsed org gets no trial, `subscription_data.metadata.org_id`,
   `client_reference_id: org_id`, `allow_promotion_codes: true`, `billing_address_collection:
   'required'`, `tax_id_collection.enabled: true`, `automatic_tax.enabled` per decision Q2,
-  `locale` from the app language, `success_url`/`cancel_url` on `app_origin` (validated with
+  `locale` from the app language, and before creating a session it lists open Checkout
+  Sessions for the customer and expires them, so only one can complete at a time, `success_url`/`cancel_url` on `app_origin` (validated with
   the existing `appOrigin` helper). Returns `{ url }`. Refuses with 409 if the org already
   has a `trialing`/`active`/`past_due` subscription.
 - **`billing-portal`** (`verify_jwt = true`). `requireOrgRole(org_id, ['admin'])`; returns a
@@ -377,7 +381,9 @@ No `VITE_` Stripe key is needed: the browser only follows URLs.
   API, so Supabase's auth rate limits do not cover it. It therefore requires a Cloudflare
   Turnstile token (verified server-side; new secret `TURNSTILE_SECRET_KEY`, public site key
   `VITE_TURNSTILE_SITE_KEY`; Cloudflare added as a subprocessor) and applies a per-IP limit
-  (5 per hour) in a small `signup_throttle` table (hashed IPs, see Docs and compliance), on top of the per-email cooldown.
+  (5 per hour, keyed on the **first** address in `x-forwarded-for`, which the Supabase edge
+gateway sets from the connecting client; spoofed extra hops are appended after it and
+ignored) in a small `signup_throttle` table (hashed IPs, see Docs and compliance), on top of the per-email cooldown.
 - `billing-cleanup` also deletes **unconfirmed** auth users created by `self-serve-signup`
   (marked by the `signup_org_name` metadata) after 7 days, so abandoned or squatted
   addresses free up for their real owner.
@@ -412,7 +418,8 @@ No `VITE_` Stripe key is needed: the browser only follows URLs.
 
 ## Rollout
 
-1. Ship dark: `/signup` route exists but the login page link and the landing page CTA are
+1. Ship dark (and do not flip the setting below until Q3 terms and Q5 retention are
+   answered, since the signup checkbox and the privacy policy depend on them): `/signup` route exists but the login page link and the landing page CTA are
    added only when Stefan flips a platform setting `self_serve_signup_enabled` (default
    false; `/signup` shows "Signups open soon" while off).
 2. Stefan, in the Stripe dashboard (test mode first): create the product and price, enable
