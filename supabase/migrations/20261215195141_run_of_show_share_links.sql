@@ -12,9 +12,10 @@
 -- * The throttle fails open: when the RPC errors, the function logs and serves. It
 --   protects availability and is not an access check (the token, revoked/expired
 --   checks and the entitlement are the access checks).
--- * Rows live at most about two hours: a window lasts a minute, and the hourly
---   prune-public-link-throttle job deletes every row whose window started over an
---   hour ago (a row can wait up to an hour past that for the next run).
+-- * Rows live at most about 90 minutes after an IP's last request, inside the two
+--   hours the privacy policy states: a window lasts a minute, and the hourly
+--   prune-public-link-throttle job deletes every row whose window started over 30
+--   minutes ago (a row can wait up to an hour past that for the next run).
 --
 -- Platform infrastructure keyed by an IP hash, NOT org-scoped and NOT tenant data:
 -- there is no org_id, so no RESTRICTIVE org_isolation policy and no
@@ -84,5 +85,5 @@ END $$;
 SELECT cron.schedule(
   'prune-public-link-throttle',
   '47 * * * *',
-  $$ delete from public.public_link_throttle where window_start < now() - interval '1 hour' $$
+  $$ delete from public.public_link_throttle where window_start < now() - interval '30 minutes' $$
 );

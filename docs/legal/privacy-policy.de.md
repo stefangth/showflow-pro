@@ -62,7 +62,7 @@ Server-Zugriffs-Logs unserer Hosting- und Datenbank-Provider (Vercel, Supabase),
 Wir erheben **keine** besonderen Kategorien personenbezogener Daten (z. B. Gesundheit, rassische oder ethnische Herkunft, religiöse Überzeugungen, sexuelle Orientierung, biometrische Daten). Bitte geben Sie solche Informationen nicht in Freitextfelder wie Artist-Biografie, Buchungsnotizen oder Chatnachrichten ein.
 
 ### 3.8 Ablaufplan
-Aus den Tabellen `run_of_show_sheets`, `run_of_show_rows` und `run_of_show_row_artists`: Ablaufpläne pro Showtermin mit Freitext-Titeln und -Zellen, Dauern sowie der Angabe, welche Artists in einer Zeile auftreten. Sie sind für die Admins und das Produktionsteam Ihrer Organisation sowie für die an diesem Termin gebuchten Artists sichtbar. Bitte geben Sie in diese Freitextfelder keine besonderen Kategorien personenbezogener Daten ein. Ein Admin oder ein Mitglied des Produktionsteams mit dem Recht, Ablaufpläne zu bearbeiten, kann einen schreibgeschützten Link zu einem Ablaufplan erstellen. Wer den Link hat, kann Show, Termin, Spielort, Session-Zeiten, Spalten und Zeilen ohne Anmeldung öffnen, bis der Link abläuft oder widerrufen wird. Der Link zeigt nie, welche Artists mit einer Zeile verknüpft sind.
+Aus den Tabellen `run_of_show_sheets`, `run_of_show_rows` und `run_of_show_row_artists`: Ablaufpläne pro Showtermin mit Freitext-Titeln und -Zellen, Dauern sowie der Angabe, welche Artists in einer Zeile auftreten. Sie sind für die Admins und das Produktionsteam Ihrer Organisation sowie für die an diesem Termin gebuchten Artists sichtbar. Bitte geben Sie in diese Freitextfelder keine besonderen Kategorien personenbezogener Daten ein. Ein Admin oder ein Mitglied des Produktionsteams mit dem Recht, Ablaufpläne zu bearbeiten, kann einen schreibgeschützten Link zu einem Ablaufplan erstellen. Wer den Link hat, kann Show, Termin, Spielort, Session-Zeiten, Spalten und Zeilen ohne Anmeldung öffnen, bis der Link abläuft, widerrufen wird oder der Zugriff abgeschaltet wird (das Ablaufplan-Modul wird ausgeschaltet oder die Organisation gesperrt). Der Link zeigt nie die mit einer Zeile verknüpften Artists. In Titel und Zellen eingegebener Text wird so angezeigt, wie er geschrieben wurde. Geben Sie dort daher keine personenbezogenen Daten ein, es sei denn, diese dürfen öffentlich sein.
 
 ---
 
@@ -87,7 +87,7 @@ Eine Interessenabwägung gemäß Art. 6 Abs. 1 lit. f DSGVO stellen wir auf Anfr
 
 ## 5. Empfänger und Auftragsverarbeiter
 
-Personenbezogene Daten werden innerhalb des Dienstes nur nach dem Need-to-know-Prinzip an andere Nutzer weitergegeben, gesteuert durch rollenbasierte Zugriffskontrolle und Row-Level-Security-Richtlinien (Admins, für die jeweilige Show buchende Producer, sowie für den jeweiligen Showtermin in Frage kommende Artists).
+Personenbezogene Daten werden innerhalb des Dienstes nur nach dem Need-to-know-Prinzip an andere Nutzer weitergegeben, gesteuert durch rollenbasierte Zugriffskontrolle und Row-Level-Security-Richtlinien (Admins, für die jeweilige Show buchende Producer, sowie für den jeweiligen Showtermin in Frage kommende Artists). Wer einen schreibgeschützten Ablaufplan-Link besitzt, braucht kein Konto und kann die in Abschnitt 3.8 beschriebenen Inhalte des Ablaufplans lesen, bis der Link endet.
 
 Darüber hinaus setzen wir folgende Auftragsverarbeiter gemäß Art. 28 DSGVO ein:
 

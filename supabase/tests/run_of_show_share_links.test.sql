@@ -166,8 +166,8 @@ SELECT is(
   (SELECT count(*)::int FROM cron.job
     WHERE jobname = 'prune-public-link-throttle' AND schedule = '47 * * * *'
       AND command ILIKE '%delete from public.public_link_throttle%'
-      AND command ILIKE '%interval ''1 hour''%'),
-  1, 'prune-public-link-throttle runs hourly and deletes windows older than an hour');
+      AND command ILIKE '%interval ''30 minutes''%'),
+  1, 'prune-public-link-throttle runs hourly and deletes windows older than 30 minutes');
 
 -- ── 5. ETag sources move (the public view builds its ETag from these) ───────
 -- now() is constant inside the test transaction, so each case first back-dates the

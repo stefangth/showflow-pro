@@ -195,7 +195,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
     subsystems: ["platform"],
     detail: {
       Fires: "a direct DELETE on public_link_throttle, no net.http_post",
-      Note: "removes rows older than 1 hour (a keyed hash of a visitor IP and a one-minute counter), so a row lives at most about 2 hours; invisible to cron-health-watcher, check cron.job_run_details for liveness",
+      Note: "removes rows whose window started over 30 minutes ago (a keyed hash of a visitor IP and a one-minute counter), so a row lives at most about 90 minutes after the last request; invisible to cron-health-watcher, check cron.job_run_details for liveness",
       Cite: "20261215195141_run_of_show_share_links.sql",
     },
   },
@@ -251,7 +251,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
       Cite: "src/pages/UnsubscribePage.tsx · src/pages/AcceptInvitePage.tsx · handle-email-suppression · documenso-webhook",
     },
   },
-  // ---- edge functions (29)
+  // ---- edge functions
   {
     id: "f_poll",
     column: "fn",
@@ -436,7 +436,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
       Trigger: "GET from the public page /run-of-show/share/:token, polled every 30 s",
       Auth: "link token only · verify_jwt=false · refuses revoked, expired and suspended-org links (410) and an org without the run_of_show entitlement",
       Writes: "public_link_throttle only (120 requests per IP per 60 s, 429 above, fails open; the IP is stored only as an HMAC)",
-      Output: "ETag + Cache-Control private, max-age=15; 304 on a matching If-None-Match; snapshot holds no artist names, ids or city, only visible columns",
+      Output: "ETag + Cache-Control private, max-age=15; 304 on a matching If-None-Match; snapshot holds no linked artists (names or ids) and no city, only visible columns; titles and cells show as typed",
       Cite: "run-of-show-view/index.ts",
     },
   },

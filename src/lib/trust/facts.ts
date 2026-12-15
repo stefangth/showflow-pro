@@ -320,13 +320,15 @@ export const VISIBILITY_MATRIX: MatrixRow[] = [
     // run_of_show_share_links (select for admins and producers with the
     // capability), writes only through the run-of-show-ops function
     // (requireOrgRole + requireFeature + requireCapability for a producer),
-    // and the public read in run-of-show-view, whose snapshot has no artist
-    // names. Links end at 24:00 Europe/Berlin on the chosen day or on revoke.
+    // and the public read in run-of-show-view, whose snapshot leaves out the
+    // artists linked to rows (free text in titles and cells is shown as typed).
+    // Links end at 24:00 Europe/Berlin on the chosen day, on revoke, or when
+    // access is switched off (module off or organisation suspended).
     object: "Run of show share links",
     admin: {
       value: "Create and revoke",
       tone: "gated",
-      note: "Only if your organisation turns on run of show. Anyone with the link reads it, minus artists, until it ends.",
+      note: "Only if your organisation turns on run of show. Link holders read it, never linked artists, until it ends.",
     },
     producer: {
       value: "With right",
@@ -336,7 +338,7 @@ export const VISIBILITY_MATRIX: MatrixRow[] = [
     artist: {
       value: "No access",
       tone: "gated",
-      note: "Only if your organisation turns on run of show. You see no links, and links never show artists.",
+      note: "Only if your organisation turns on run of show. You see no links. Links never show artists linked to rows.",
     },
   },
   {
@@ -665,12 +667,13 @@ export const RETENTION: RetentionRow[] = [
   {
     // public.public_link_throttle (counter rows keyed by an HMAC of the IP, keyed with the
     // service-role key) is written by run-of-show-view and pruned by the hourly pg_cron
-    // job prune-public-link-throttle ('47 * * * *', rows older than 1 hour). Window is
-    // one minute, so a row lives at most about two hours.
+    // job prune-public-link-throttle ('47 * * * *', rows whose window started over 30
+    // minutes ago). Window is one minute, so a row lives at most about 90 minutes after
+    // the IP's last request, inside the stated two hours.
     item: "Public link rate limit",
     period: "Up to 2 hours",
     basis:
-      "Applied by the database: a keyed hash of the visitor's IP address, never the address itself, deleted by an hourly job once its one-minute window is an hour old.",
+      "Applied by the database: a keyed hash of the visitor's IP address, never the address itself, deleted by an hourly job once its one-minute window is 30 minutes old.",
   },
 ];
 

@@ -225,7 +225,7 @@
       "admin": {
         "value": "Create and revoke",
         "tone": "gated",
-        "note": "Only if your organisation turns on run of show. Anyone with the link reads it, minus artists, until it ends."
+        "note": "Only if your organisation turns on run of show. Link holders read it, never linked artists, until it ends."
       },
       "producer": {
         "value": "With right",
@@ -235,7 +235,7 @@
       "artist": {
         "value": "No access",
         "tone": "gated",
-        "note": "Only if your organisation turns on run of show. You see no links, and links never show artists."
+        "note": "Only if your organisation turns on run of show. You see no links. Links never show artists linked to rows."
       }
     },
     {
@@ -369,7 +369,7 @@
     {
       "item": "Public link rate limit",
       "period": "Up to 2 hours",
-      "basis": "Applied by the database: a keyed hash of the visitor's IP address, never the address itself, deleted by an hourly job once its one-minute window is an hour old."
+      "basis": "Applied by the database: a keyed hash of the visitor's IP address, never the address itself, deleted by an hourly job once its one-minute window is 30 minutes old."
     }
   ],
   "retentionBasisNote": "The note under each period says what applies it: a mechanism in the product, a setting held by a provider, or a commitment with nothing scheduled behind it.",
