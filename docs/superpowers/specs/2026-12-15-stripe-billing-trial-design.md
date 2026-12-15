@@ -477,23 +477,26 @@ alone if it can't be trusted) in a small `signup_throttle` table (hashed IPs, se
 - e2e: signup → workspace → (Checkout stubbed at the edge) → return → dashboard; locked
   screen for a `canceled` org.
 
-## Open questions for Stefan
+## Decisions on the open questions (Stefan, 2026-12-15)
 
-Q1. Price and currency (e.g. EUR per month), and whether a yearly price is offered too.
-    Configured in Stripe, but the signup copy quotes it.
-Q2. VAT: turn on Stripe Tax (automatic tax, reverse charge for EU businesses), or are prices
-    tax-inclusive and handled elsewhere?
-Q3. Terms of service: is there a customer agreement / AGB to link from the signup checkbox?
-Q4. Modules for a self-serve org: `provision-org` seeds platform `default_entitlements`, so
-    Hire orders and Language packages start off (and German would be unavailable). With one
-    paid plan, should a self-serve org get every module on, or the platform defaults?
-Q5. Retention for lapsed workspaces: how long do we keep a `canceled` workspace's data
-    before deleting it? My proposal: 12 months, with warning emails to admins at 30 and 7
-    days before, using the existing `delete_org` path from a cron. This goes into the privacy
-    policy. Until decided, lapsed data is kept indefinitely.
+- **Q4 modules:** every module is on for self-serve workspaces (Hire orders, Language
+  packages, booking engine entitlement). The booking flow preset still starts "off" until
+  the admin configures it, as for provisioned orgs.
+- **Q1 price:** set in the Stripe dashboard, not in code. One Price with USD and EUR via
+  `currency_options`; Checkout picks the currency from the customer's location (IP) and
+  falls back to the default currency. Amounts still to be chosen by Stefan in Stripe.
+- **Q2 VAT:** Stefan is a German sole proprietor under the Kleinunternehmerregelung
+  (§ 19 UStG), so no VAT is charged: `automatic_tax` stays **off**, and the Stripe invoice
+  footer carries the § 19 UStG note. Tax id collection stays on (useful for B2B and for a
+  later switch). `automatic_tax` becomes a platform setting so it can be turned on without
+  a code change if the status ends. Details to be confirmed with a tax advisor.
+- **Q3 terms:** existing terms of service exist outside this repo; the signup checkbox
+  links to them (URL to be provided).
 
-Q3 blocks shipping the signup checkbox and Q5 blocks the privacy policy text; neither
-blocks building the rest.
+## Still open
+
+Q5. Retention for lapsed workspaces: proposal 12 months with warnings at 30 and 7 days.
+Until decided, lapsed data is kept indefinitely and the signup flag stays off.
 
 ## Left to the builder
 
