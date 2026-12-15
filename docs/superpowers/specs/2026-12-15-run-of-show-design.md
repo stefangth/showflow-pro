@@ -154,7 +154,8 @@ Pure functions in `src/lib/runOfShow/timing.ts`, test-first:
 - Checks the `run_of_show` entitlement for the org.
 - Returns a curated snapshot: show name, date, venue, session times, columns and rows. No artist names (owner decision), and no emails, phones, fees, booking statuses or ids beyond what the page needs.
 - The page polls every 30 seconds (my call), so crew see edits without realtime access.
-- `link_create` and `link_revoke` live in a small `run-of-show-ops` function guarded by `requireOrgRole(org_id, ['admin','producer'])` and `requireFeature`.
+- `link_create` and `link_revoke` live in a small `run-of-show-ops` function guarded by `requireOrgRole(org_id, ['admin','producer'])`, `requireFeature`, and, for a producer, `requireCapability` (`_shared/capabilities.ts`) on `producer_can_edit_run_of_show`, because the service-role client skips RLS. Deno tests cover a producer with the capability off getting 403 on both actions.
+- SELECT on `run_of_show_share_links` (which holds the live tokens) follows the same rule: admin, or producer with the capability.
 
 ## Phases
 
