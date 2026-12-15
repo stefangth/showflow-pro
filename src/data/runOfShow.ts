@@ -12,6 +12,7 @@ import type {
   RunOfShowRowKind,
   RunOfShowSheet,
 } from "@/types";
+import type { RunOfShowCopySource } from "@/lib/runOfShow/copySource";
 
 /**
  * Run of show (cue sheet) data access. Tables and RPCs come from
@@ -34,14 +35,16 @@ export interface BookedArtist {
 /**
  * ensure_run_of_show_sheet and the single-column RPCs (add, move, remove) come from
  * 20261215154053_run_of_show_editor.sql, which is not live until this PR merges, so the
- * generated types do not list them. This cast covers exactly those calls; delete it (and
+ * generated types do not list them. It also covers copy_run_of_show from
+ * 20261215190000_run_of_show_copy.sql. This cast covers exactly those calls; delete it (and
  * call client.rpc directly) at the next type regeneration after the merge.
  */
 type PendingRpc =
   | "ensure_run_of_show_sheet"
   | "add_run_of_show_column"
   | "move_run_of_show_column"
-  | "remove_run_of_show_column";
+  | "remove_run_of_show_column"
+  | "copy_run_of_show";
 interface PendingRpcClient {
   rpc(fn: PendingRpc, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: Error | null }>;
 }
@@ -328,6 +331,7 @@ export async function fetchRunOfShowArtistNames(
 /** A show date with the identity the editor header shows. */
 export interface RunOfShowDate {
   id: string;
+  show_id: string;
   date: string;
   session_1: string | null;
   session_2: string | null;
@@ -346,7 +350,7 @@ export async function fetchRunOfShowDate(
   const { data, error } = await client
     .from("show_dates")
     .select(
-      "id, date, session_1, session_2, session_3, duration_minutes, venue, show:shows(program, sub_program), city:cities(id, name)",
+      "id, show_id, date, session_1, session_2, session_3, duration_minutes, venue, show:shows(program, sub_program), city:cities(id, name)",
     )
     .eq("id", args.showDateId)
     .maybeSingle();
@@ -368,4 +372,45 @@ export async function fetchMyBookingStatusOnDate(
     .limit(1);
   if (error) throw error;
   return ((data ?? []) as { status: string }[])[0]?.status ?? null;
+}
+
+interface CopySourceRow {
+  id: string;
+  show_dates: { id: string; date: string; venue: string | null; show_id: string };
+  run_of_show_rows: { count: number }[] | null;
+}
+
+/** Sheets of every date of a show (readable ones), with their row counts. */
+export async function fetchRunOfShowCopySources(
+  client: SupabaseClient<Database>,
+  args: { showId: string },
+): Promise<RunOfShowCopySource[]> {
+  const { data, error } = await client
+    .from("run_of_show_sheets")
+    .select("id, show_dates!inner(id, date, venue, show_id), run_of_show_rows(count)")
+    .eq("show_dates.show_id", args.showId);
+  if (error) throw error;
+  return ((data ?? []) as unknown as CopySourceRow[]).map((r) => ({
+    sheetId: r.id,
+    showDateId: r.show_dates.id,
+    date: r.show_dates.date,
+    venue: r.show_dates.venue,
+    rowCount: r.run_of_show_rows?.[0]?.count ?? 0,
+  }));
+}
+
+/**
+ * Copy another date's sheet into this date's. Fills an empty sheet; a sheet with rows is
+ * replaced only with replace = true. Returns the target sheet id.
+ */
+export async function copyRunOfShow(
+  client: SupabaseClient<Database>,
+  args: { showDateId: string; sourceSheetId: string; replace: boolean },
+): Promise<string> {
+  const data = await callPendingRpc(client, "copy_run_of_show", {
+    p_target_show_date: args.showDateId,
+    p_source_sheet: args.sourceSheetId,
+    p_replace: args.replace,
+  });
+  return data as string;
 }

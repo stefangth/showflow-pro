@@ -10,6 +10,8 @@ export const RUN_OF_SHOW_ERROR_KEYS = [
   'errors.titleTooLong',
   'errors.cellsTooLarge',
   'errors.columnLimit',
+  'errors.copyNotEmpty',
+  'errors.copySource',
   'errors.generic',
 ] as const;
 
@@ -28,6 +30,8 @@ const MESSAGE_MAP: [string, RunOfShowErrorKey][] = [
   ['run_of_show_rows_title_length', 'errors.titleTooLong'],
   ['run_of_show_rows_cells_size', 'errors.cellsTooLarge'],
   ['run_of_show_sheets_columns_limit', 'errors.columnLimit'],
+  ['run_of_show_not_empty', 'errors.copyNotEmpty'],
+  ['run_of_show_copy_source_invalid', 'errors.copySource'],
 ];
 
 function field(error: unknown, name: 'message' | 'code'): string {

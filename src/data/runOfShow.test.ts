@@ -23,6 +23,8 @@ import {
   fetchRunOfShowArtistNames,
   fetchRunOfShowDate,
   fetchMyBookingStatusOnDate,
+  fetchRunOfShowCopySources,
+  copyRunOfShow,
 } from "./runOfShow";
 
 const asClient = (f: unknown) => f as never;
@@ -286,7 +288,7 @@ describe("fetchRunOfShowArtistNames", () => {
 
 describe("fetchRunOfShowDate", () => {
   it("returns the date with its show and city", async () => {
-    const row = { id: "d1", date: "2026-03-14", venue: "Hall", show: { program: "Gala", sub_program: null }, city: null };
+    const row = { id: "d1", show_id: "sh1", date: "2026-03-14", venue: "Hall", show: { program: "Gala", sub_program: null }, city: null };
     const fake = createFakeSupabase({ show_dates: { data: row } });
     expect(await fetchRunOfShowDate(asClient(fake), { showDateId: "d1" })).toEqual(row);
   });
@@ -306,5 +308,46 @@ describe("fetchMyBookingStatusOnDate", () => {
   it("returns null when the artist has no active booking", async () => {
     const fake = createFakeSupabase({ bookings: { data: [] } });
     expect(await fetchMyBookingStatusOnDate(asClient(fake), { showDateId: "d1", artistId: "a1" })).toBeNull();
+  });
+});
+
+describe("fetchRunOfShowCopySources", () => {
+  it("filters on the show and maps the embedded row count", async () => {
+    const fake = createFakeSupabase({
+      run_of_show_sheets: {
+        data: [
+          { id: "s1", show_dates: { id: "d1", date: "2026-03-01", venue: "Hall", show_id: "sh1" }, run_of_show_rows: [{ count: 4 }] },
+          { id: "s2", show_dates: { id: "d2", date: "2026-03-02", venue: null, show_id: "sh1" }, run_of_show_rows: [] },
+        ],
+      },
+    });
+    expect(await fetchRunOfShowCopySources(asClient(fake), { showId: "sh1" })).toEqual([
+      { sheetId: "s1", showDateId: "d1", date: "2026-03-01", venue: "Hall", rowCount: 4 },
+      { sheetId: "s2", showDateId: "d2", date: "2026-03-02", venue: null, rowCount: 0 },
+    ]);
+    expect(fake.calls).toContainEqual({ table: "run_of_show_sheets", method: "eq", args: ["show_dates.show_id", "sh1"] });
+    const select = fake.calls.find((c) => c.table === "run_of_show_sheets" && c.method === "select");
+    expect(String(select?.args[0])).toContain("show_dates!inner(id, date, venue, show_id)");
+    expect(String(select?.args[0])).toContain("run_of_show_rows(count)");
+  });
+  it("throws on error", async () => {
+    const fake = createFakeSupabase({ run_of_show_sheets: { error: new Error("boom") } });
+    await expect(fetchRunOfShowCopySources(asClient(fake), { showId: "sh1" })).rejects.toThrow("boom");
+  });
+});
+
+describe("copyRunOfShow", () => {
+  it("calls copy_run_of_show and returns the sheet id", async () => {
+    const fake = createFakeSupabase({ "rpc:copy_run_of_show": { data: "s9", error: null } });
+    expect(await copyRunOfShow(asClient(fake), { showDateId: "d1", sourceSheetId: "s1", replace: true })).toBe("s9");
+    expect(fake.calls[0]).toMatchObject({
+      table: "rpc:copy_run_of_show",
+      args: [{ p_target_show_date: "d1", p_source_sheet: "s1", p_replace: true }],
+    });
+  });
+  it("throws the RPC error", async () => {
+    const err = new Error("run_of_show_not_empty");
+    const fake = createFakeSupabase({ "rpc:copy_run_of_show": { data: null, error: err } });
+    await expect(copyRunOfShow(asClient(fake), { showDateId: "d1", sourceSheetId: "s1", replace: false })).rejects.toBe(err);
   });
 });

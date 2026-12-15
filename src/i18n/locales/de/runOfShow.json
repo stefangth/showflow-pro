@@ -10,6 +10,8 @@
     "titleTooLong": "Der Titel ist zu lang. Nutze höchstens 200 Zeichen.",
     "cellsTooLarge": "Der Text ist zu lang. Nutze höchstens 2.000 Zeichen pro Zelle.",
     "columnLimit": "Du kannst bis zu 12 Spalten anlegen.",
+    "copyNotEmpty": "Inzwischen hat jemand Zeilen hinzugefügt. Öffne den Plan erneut, um sie zu sehen.",
+    "copySource": "Dieses Datum kann nicht mehr kopiert werden.",
     "generic": "Etwas ist schiefgelaufen. Versuche es erneut."
   },
   "kinds": {

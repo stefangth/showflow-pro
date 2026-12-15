@@ -22,6 +22,8 @@ import {
   setRowArtists,
   setRunOfShowRowDuration,
   clearRunOfShow,
+  fetchRunOfShowCopySources,
+  copyRunOfShow,
 } from "@/data/runOfShow";
 
 /** The sheet and its ordered rows for a show date, or null when none exists yet. */
@@ -30,6 +32,15 @@ export function useRunOfShow(showDateId: string | null | undefined) {
     queryKey: ["run-of-show", "date", showDateId],
     enabled: !!showDateId,
     queryFn: () => fetchRunOfShow(supabase, { showDateId: showDateId! }),
+  });
+}
+
+/** Other dates' sheets of the same show that can be copied from. */
+export function useRunOfShowCopySources(showId: string | null | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ["run-of-show", "copy-sources", showId],
+    enabled: enabled && !!showId,
+    queryFn: () => fetchRunOfShowCopySources(supabase, { showId: showId! }),
   });
 }
 
@@ -100,3 +111,5 @@ export const useSetRunOfShowRowDuration = () =>
   useRunOfShowMutation((a: Args<typeof setRunOfShowRowDuration>) => setRunOfShowRowDuration(supabase, a));
 export const useClearRunOfShow = () =>
   useRunOfShowMutation((a: Args<typeof clearRunOfShow>) => clearRunOfShow(supabase, a));
+export const useCopyRunOfShow = () =>
+  useRunOfShowMutation((a: Args<typeof copyRunOfShow>) => copyRunOfShow(supabase, a));

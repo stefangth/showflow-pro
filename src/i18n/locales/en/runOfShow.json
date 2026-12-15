@@ -10,6 +10,8 @@
     "titleTooLong": "The title is too long. Use 200 characters or fewer.",
     "cellsTooLarge": "That text is too long. Use 2,000 characters or fewer per cell.",
     "columnLimit": "You can have up to 12 columns.",
+    "copyNotEmpty": "Someone added rows in the meantime. Open the sheet again to see them.",
+    "copySource": "That date can no longer be copied.",
     "generic": "Something went wrong. Try again."
   },
   "kinds": {

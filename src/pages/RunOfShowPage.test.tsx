@@ -44,6 +44,7 @@ import RunOfShowPage from "./RunOfShowPage";
 
 const DATE = {
   id: "sd-1",
+  show_id: "sh-1",
   date: "2026-03-14",
   session_1: "19:30:00",
   session_2: null as string | null,

@@ -20,6 +20,8 @@ describe('runOfShowErrorKey', () => {
       'new row for relation "run_of_show_rows" violates check constraint "run_of_show_rows_cells_size"',
       'errors.cellsTooLarge',
     ],
+    ['run_of_show_not_empty', 'errors.copyNotEmpty'],
+    ['run_of_show_copy_source_invalid', 'errors.copySource'],
     [
       'new row for relation "run_of_show_sheets" violates check constraint "run_of_show_sheets_columns_limit"',
       'errors.columnLimit',
