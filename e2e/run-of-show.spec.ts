@@ -21,6 +21,12 @@
  *      "Use this", and after the click both copied titles are there. A separate show keeps the
  *      fixture date of test 1 free of copy sources, so its "Start blank" flow is unchanged.
  *
+ *   4. Share links: a third describe seeds its own date and sheet (two rows, one linked to an
+ *      artist, one hidden column carrying a cell value). The admin creates a link in the Share
+ *      dialog and reads the URL from its Token. A fresh context with no session opens it and
+ *      sees both titles but neither the artist's name nor the hidden column's value. The admin
+ *      revokes the link and the anonymous context reloads into the revoked state.
+ *
  * Teardown: a BEFORE DELETE trigger on show_dates refuses to delete a date whose sheet has rows
  * (`run_of_show_not_empty`), so the sheet's rows are deleted first, then the shared booking
  * fixture teardown runs.
@@ -278,5 +284,169 @@ test.describe("Run of show start from an earlier date", () => {
     });
     await expect(page.getByRole("button", { name: "Title, row 2" })).toHaveText(COPY_TITLES[1]);
     await expect(page.getByTestId("start-from-panel")).toHaveCount(0);
+  });
+});
+
+const SHARE_DATE_ISO = isoDays(70);
+const SHARE_TITLES = ["Share test opener", "Share test finale"];
+const SHARE_HIDDEN_VALUE = "HIDDEN-LIGHT-CUE-7731";
+const SHARE_ARTIST_NAME = `${E2E_TAG}-ros-share-artist`;
+
+test.describe("Run of show share link", () => {
+  let showId: string;
+  let dateId: string;
+  let sheetId: string;
+  let artistId: string;
+
+  test.beforeAll(async () => {
+    const admin = adminClient();
+    await setRunOfShowEntitlement(true);
+
+    const { data: show, error: showErr } = await admin
+      .from("shows")
+      .insert({
+        program: `${E2E_TAG}-ros-share-program`,
+        sub_program: `${E2E_TAG}-ros-share-sub`,
+        org_id: BOOTSTRAP_ORG_ID,
+      })
+      .select("id")
+      .single();
+    if (showErr || !show) throw new Error(`seed share show failed: ${showErr?.message}`);
+    showId = show.id;
+
+    const { data: date, error: dateErr } = await admin
+      .from("show_dates")
+      .insert({ show_id: showId, date: SHARE_DATE_ISO, session_1: "20:00:00", venue: "Share test venue" })
+      .select("id")
+      .single();
+    if (dateErr || !date) throw new Error(`seed share date failed: ${dateErr?.message}`);
+    dateId = date.id;
+
+    const { data: artist, error: artistErr } = await admin
+      .from("artists")
+      .insert({ name: SHARE_ARTIST_NAME, org_id: BOOTSTRAP_ORG_ID })
+      .select("id")
+      .single();
+    if (artistErr || !artist) throw new Error(`seed share artist failed: ${artistErr?.message}`);
+    artistId = artist.id;
+
+    // One visible column and one hidden column; only the hidden one carries a value on row 1.
+    const { data: sheet, error: sheetErr } = await admin
+      .from("run_of_show_sheets")
+      .insert({
+        org_id: BOOTSTRAP_ORG_ID,
+        show_date_id: dateId,
+        columns: [
+          { key: "audio", label: "Audio", width: 160, visible: true },
+          { key: "light", label: "Light", width: 160, visible: false },
+        ],
+      })
+      .select("id")
+      .single();
+    if (sheetErr || !sheet) throw new Error(`seed share sheet failed: ${sheetErr?.message}`);
+    sheetId = sheet.id;
+
+    const { data: rows, error: rowsErr } = await admin
+      .from("run_of_show_rows")
+      .insert(
+        SHARE_TITLES.map((title, position) => ({
+          org_id: BOOTSTRAP_ORG_ID,
+          sheet_id: sheetId,
+          position,
+          kind: "item",
+          title,
+          duration_seconds: 600,
+          cells: position === 0 ? { light: SHARE_HIDDEN_VALUE } : {},
+        })),
+      )
+      .select("id, position");
+    if (rowsErr || !rows) throw new Error(`seed share rows failed: ${rowsErr?.message}`);
+    const first = rows.find((r) => r.position === 0);
+    if (!first) throw new Error("seed share rows: row 0 missing");
+    const { error: linkErr } = await admin
+      .from("run_of_show_row_artists")
+      .insert({ org_id: BOOTSTRAP_ORG_ID, row_id: first.id, artist_id: artistId });
+    if (linkErr) throw new Error(`seed share row artist failed: ${linkErr.message}`);
+  });
+
+  test.afterAll(async () => {
+    const admin = adminClient();
+    try {
+      // Links, then rows (row artists cascade), then the sheet, date, artist and show.
+      if (sheetId) {
+        const steps = [
+          await admin.from("run_of_show_share_links").delete().eq("sheet_id", sheetId),
+          await admin.from("run_of_show_rows").delete().eq("sheet_id", sheetId),
+          await admin.from("run_of_show_sheets").delete().eq("id", sheetId),
+        ];
+        for (const { error } of steps) if (error) throw error;
+      }
+      if (dateId) {
+        const { error } = await admin.from("show_dates").delete().eq("id", dateId);
+        if (error) throw error;
+      }
+      if (artistId) {
+        const { error } = await admin.from("artists").delete().eq("id", artistId);
+        if (error) throw error;
+      }
+      if (showId) {
+        const { error } = await admin.from("shows").delete().eq("id", showId);
+        if (error) throw error;
+      }
+    } finally {
+      // Never leave the shared bootstrap org with run_of_show enabled; it ships dark.
+      await clearRunOfShowEntitlement();
+    }
+  });
+
+  test.beforeEach(async ({ page }) => {
+    await seedConsent(page);
+  });
+
+  test("a share link shows the running order without private data until it is revoked", async ({
+    page,
+    browser,
+  }) => {
+    await loginAsAndAwaitDashboard(page, TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD);
+    await page.goto(`/run-of-show/${dateId}`);
+    await expect(page.getByRole("button", { name: "Title, row 1" })).toHaveText(SHARE_TITLES[0], {
+      timeout: 15_000,
+    });
+
+    await page.getByRole("button", { name: /^share$/i }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: /^create link$/i }).click();
+
+    const linkText = dialog.getByText(/\/run-of-show\/share\/[A-Za-z0-9_-]+/).first();
+    await expect(linkText).toBeVisible({ timeout: 15_000 });
+    const shareUrl = ((await linkText.textContent()) ?? "").trim();
+    expect(shareUrl).toMatch(/^http.*\/run-of-show\/share\//);
+
+    // A fresh context carries no session, cookies or storage from the admin.
+    const anonContext = await browser.newContext();
+    try {
+      const anon = await anonContext.newPage();
+      await seedConsent(anon);
+      await anon.goto(shareUrl);
+      await expect(anon.getByText(SHARE_TITLES[0])).toBeVisible({ timeout: 20_000 });
+      await expect(anon.getByText(SHARE_TITLES[1])).toBeVisible();
+      const body = (await anon.locator("body").innerText()) + (await anon.content());
+      expect(body).not.toContain(SHARE_ARTIST_NAME);
+      expect(body).not.toContain(SHARE_HIDDEN_VALUE);
+
+      // Revoke as admin. The dialog is still open with the link listed.
+      await dialog.getByRole("button", { name: /revoke/i }).first().click();
+      await expect(dialog.getByTestId("share-link")).toHaveCount(0, { timeout: 15_000 });
+
+      // The function caches a resolved link for a short while (about 45 s), so reload until the
+      // revoked state shows instead of asserting on the first load.
+      await expect(async () => {
+        await anon.reload();
+        await expect(anon.getByText("This link was switched off.")).toBeVisible({ timeout: 5_000 });
+      }).toPass({ timeout: 120_000, intervals: [5_000] });
+      await expect(anon.getByText(SHARE_TITLES[0])).toHaveCount(0);
+    } finally {
+      await anonContext.close();
+    }
   });
 });
