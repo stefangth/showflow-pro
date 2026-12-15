@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle } from 'lucide-react';
-import { toast } from 'sonner';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useLanguage } from '@/features/i18n/LanguageContext';
+import type { RunOfShowCopySource } from '@/data/runOfShow';
+import { useRunOfShowCopySources, useRunOfShowSheetDate } from '@/hooks/useRunOfShow';
 import { useMyBookingStatusOnDate } from '@/hooks/useMyBookingStatusOnDate';
 import { useRunOfShowAccess } from '@/hooks/useRunOfShowAccess';
 import { useRunOfShowBackLink } from '@/hooks/useRunOfShowBackLink';
@@ -14,9 +15,12 @@ import { useRunOfShowDate } from '@/hooks/useRunOfShowDate';
 import { useRunOfShowRealtime } from '@/hooks/useRunOfShowRealtime';
 import { useRunOfShowView } from '@/hooks/useRunOfShowView';
 import { anchorForSession } from '@/lib/runOfShow/timing';
+import { formatDateWithWeekday } from '@/lib/dates';
 import { showIdentityLabel } from '@/types';
 import { RunOfShowHeader, type RunOfShowSession } from '@/components/runOfShow/RunOfShowHeader';
 import { RunOfShowGrid } from '@/components/runOfShow/RunOfShowGrid';
+import { CopySourcePicker } from '@/components/runOfShow/CopySourcePicker';
+import { ReplaceFromDateDialog } from '@/components/runOfShow/ReplaceFromDateDialog';
 import { StartFromPanel } from '@/components/runOfShow/StartFromPanel';
 import { RunOfShowReadTable } from '@/components/runOfShow/RunOfShowReadTable';
 
@@ -57,6 +61,12 @@ export default function RunOfShowPage() {
   });
   useRunOfShowRealtime(sheet?.id ?? null, canView);
 
+  const [replaceSource, setReplaceSource] = useState<RunOfShowCopySource | null>(null);
+  const hasRows = view.rows.length > 0;
+  // Replace needs a non-empty sheet; the source list and provenance are editor-only.
+  const replaceSources = useRunOfShowCopySources(canEdit && !!sheet && hasRows ? showDateId : null);
+  const copiedFrom = useRunOfShowSheetDate(canEdit ? (sheet?.copied_from_sheet_id ?? null) : null);
+
   if (dateQuery.isLoading || pending || myBooking.isLoading) {
     return (
       <div className="space-y-3 p-6" data-testid="run-of-show-page-loading">
@@ -81,7 +91,7 @@ export default function RunOfShowPage() {
       showTitle={showIdentityLabel(date.show)}
       hasSheet={!!sheet}
       lang={lang}
-      onTargetNotEmpty={() => toast.error(t('errors.copyNotEmpty'))}
+      onTargetNotEmpty={setReplaceSource}
     />
   );
 
@@ -128,6 +138,26 @@ export default function RunOfShowPage() {
         onSessionChange={setPicked}
         totalSeconds={view.totalSeconds}
         delta={view.delta}
+        copiedFromLabel={
+          canEdit && copiedFrom.data
+            ? t('copy.copiedFrom', { dateLabel: formatDateWithWeekday(copiedFrom.data.date) })
+            : undefined
+        }
+        extraActions={
+          canEdit && sheet && hasRows && (replaceSources.data?.length ?? 0) > 0 ? (
+            <CopySourcePicker
+              sources={replaceSources.data ?? []}
+              onPick={setReplaceSource}
+              label={t('copy.replaceFrom')}
+            />
+          ) : undefined
+        }
+      />
+      <ReplaceFromDateDialog
+        showDateId={showDateId}
+        source={replaceSource}
+        currentRowCount={view.rows.length}
+        onClose={() => setReplaceSource(null)}
       />
       {sheet && (
         <p className="m-0 text-control text-muted-foreground">

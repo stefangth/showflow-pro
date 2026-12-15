@@ -61,7 +61,7 @@
     "resize": "Breite von Spalte {{column}} ändern"
   },
   "artists": {
-    "noLongerBooked": "Nicht mehr gebucht",
+    "noLongerBooked": "An diesem Termin nicht gebucht",
     "noneBooked": "Für diesen Termin sind noch keine {{artists}} gebucht",
     "choose": "{{Artists}} auswählen",
     "search": "{{Artists}} suchen",
@@ -115,6 +115,13 @@
     "pickerHint": "Neueste zuerst. Spätere Termine stehen auch in der Liste.",
     "pickerLabel": "Termine mit Ablaufplan",
     "noVenue": "Kein Veranstaltungsort",
-    "cancelled": "Abgesagt"
+    "cancelled": "Abgesagt",
+    "replaceFrom": "Von anderem Termin ersetzen",
+    "replaceTitle": "Diesen Ablaufplan ersetzen?",
+    "replaceBody_one": "Die {{count}} Zeile dieses Termins wird durch die Zeilen vom {{dateLabel}} ersetzt. Das lässt sich nicht rückgängig machen.",
+    "replaceBody_other": "Alle {{count}} Zeilen dieses Termins werden durch die Zeilen vom {{dateLabel}} ersetzt. Das lässt sich nicht rückgängig machen.",
+    "replaceAction": "Ersetzen",
+    "replaceCancel": "Abbrechen",
+    "copiedFrom": "Kopiert von {{dateLabel}}"
   }
 }
