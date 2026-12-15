@@ -161,6 +161,16 @@ Decisions made for this phase (flagged for the owner):
 5. **File names:** `run-of-show-<date>-<show>[-s<session>].pdf|csv` (German: `ablaufplan-...`), with the session only when the date has more than one.
 6. **Share page:** no PDF download for now. It would put a file of the sheet in the hands of anyone with the link, which the share link deliberately does not offer yet (see the hashing checklist item below).
 
+### Demo seed
+
+Built in PR 7 (migration `demo_seed_run_of_show`). Decisions made for this phase (flagged for the owner):
+
+1. **Every date gets a sheet.** `seed_demo_org` calls `seed_demo_run_of_show` after the dates and bookings, so all 24 dates (12 in the small volume) open with ten rows: three sections, six items that add up to the 90 minute plan, and one note, with cue text in the Audio, Light, Video and Notes columns. Titles, cue text and column labels follow the seed language.
+2. **Provenance per show, not per venue.** "Start from" only copies within the same show, and the seed rotates each show's four dates over four venues, so no seeded date has an earlier same-show date at its venue. The earliest date of each show is the original and the other three record it as `copied_from_sheet_id`, so "Copied from" shows in the editor. A rep who adds a date for a seeded show still gets the picker (every seeded date has rows), and the suggestion when the venue matches an earlier date.
+3. **Artist links only for confirmed bookings.** The three scenes name the main cast confirmed on that date, the finale everyone confirmed (understudies included). Dates with offers only get no links, so no seeded row starts with a warning chip. Artists confirmed later by a cue are not added.
+4. **Demo orgs only.** The shared production samples reuse `seed_demo_org` and are skipped (`is_demo and sample_kind is null`), so `sample_seed_version()` stays at 2.
+5. **The module is switched on for demo orgs.** `flag_and_seed` now grants `run_of_show` beside `hire_orders`, and the migration grants it to existing demo orgs (their sheets arrive with the next reset). No demo cue for run of show.
+
 ### Public share function
 
 `run-of-show-view` edge function, `verify_jwt = false`, with its own `[functions.run-of-show-view]` block in `supabase/config.toml`:

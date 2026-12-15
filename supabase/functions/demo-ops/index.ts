@@ -2,7 +2,7 @@
 //
 // Consumes the `wipe_demo_org` / `seed_demo_org` / `run_demo_cue` RPCs. Four actions:
 //  - `flag_and_seed` (super-admin only): marks an already-provisioned org
-//    `is_demo = true`, upserts the `hire_orders` entitlement on, and seeds it.
+//    `is_demo = true`, upserts the `hire_orders` and `run_of_show` entitlements on, and seeds it.
 //    The frontend calls `provision-org` FIRST (org + first-admin + invite),
 //    then this — `demo-ops` cannot re-invoke `provision-org` itself (its
 //    `requireSuperAdmin` gate rejects a service-role fn-to-fn call), and
@@ -112,7 +112,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     ) => Promise<{ error: { message: string } | null }>).call(deps.admin, "seed_demo_org", args);
 
   // flag_and_seed is platform-only: the org already exists (provision-org created it +
-  // its admin + invite); here we only stamp is_demo, enable hire_orders, and seed.
+  // its admin + invite); here we only stamp is_demo, enable hire_orders and run_of_show, and seed.
   if (body.action === "flag_and_seed") {
     const gate = await requireSuperAdmin(deps, req);
     if (!gate.ok) return gate.response;
@@ -132,10 +132,13 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     // reject anyway, so surface it directly instead of failing obscurely downstream.
     const { error: flagErr } = await deps.admin.from("organizations").update({ is_demo: true }).eq("id", orgId);
     if (flagErr) return json({ error: flagErr.message }, 500);
-    // Enable hire_orders (checked): a silent failure here would leave a demo org that
-    // looks seeded but has the hire-orders module dark, which is confusing to debug.
+    // Enable hire_orders and run_of_show (checked): a silent failure here would leave a demo org that
+    // looks seeded but has its modules dark, which is confusing to debug.
     const { error: entErr } = await deps.admin.from("org_entitlements").upsert(
-      [{ org_id: orgId, feature: "hire_orders", enabled: true }],
+      [
+        { org_id: orgId, feature: "hire_orders", enabled: true },
+        { org_id: orgId, feature: "run_of_show", enabled: true },
+      ],
       { onConflict: "org_id,feature" },
     );
     if (entErr) return json({ error: entErr.message }, 500);

@@ -59,6 +59,7 @@ async function buildSeededDemoOrg(
     [
       { org_id: orgId, feature: "hire_orders", enabled: true },
       { org_id: orgId, feature: "booking_flow", enabled: true },
+      { org_id: orgId, feature: "run_of_show", enabled: true },
     ],
     { onConflict: "org_id,feature" },
   );
