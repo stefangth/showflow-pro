@@ -85,7 +85,7 @@ All tables carry `org_id`, derive it in a BEFORE INSERT trigger from the parent,
 
 **`run_of_show_sheets`**: one per show date.
 - `id`, `org_id`, `show_date_id` (unique, cascade on delete). A sheet with zero rows is deleted silently with its date.
-- A date whose sheet has rows can no longer be hard deleted, the same way bookings block it today (`canHardDeleteDate` in `src/lib/catalog.ts` and its tests). Cancelling a date keeps its sheet, and it stays offered as a copy source (my call).
+- A date whose sheet has rows can no longer be hard deleted, enforced by a BEFORE DELETE trigger on `show_dates` as well as in the UI, the same way bookings block it today (`canHardDeleteDate` in `src/lib/catalog.ts` and its tests). Cancelling a date keeps its sheet, and it stays offered as a copy source (my call).
 - `columns jsonb`: ordered list of `{ key, label, width, visible }`. Defaults on creation: Audio, Light, Video, Notes. Users add, rename, hide, reorder and resize.
 - `copied_from_sheet_id` (nullable, set null on delete), for "copied from 12 Dec" provenance.
 - `created_by`, `created_at`, `updated_at`
