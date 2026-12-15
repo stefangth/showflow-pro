@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle } from 'lucide-react';
+import { toast } from 'sonner';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useLanguage } from '@/features/i18n/LanguageContext';
-import { useEnsureRunOfShowSheet } from '@/hooks/useRunOfShow';
 import { useMyBookingStatusOnDate } from '@/hooks/useMyBookingStatusOnDate';
 import { useRunOfShowAccess } from '@/hooks/useRunOfShowAccess';
 import { useRunOfShowBackLink } from '@/hooks/useRunOfShowBackLink';
@@ -17,6 +17,7 @@ import { anchorForSession } from '@/lib/runOfShow/timing';
 import { showIdentityLabel } from '@/types';
 import { RunOfShowHeader, type RunOfShowSession } from '@/components/runOfShow/RunOfShowHeader';
 import { RunOfShowGrid } from '@/components/runOfShow/RunOfShowGrid';
+import { StartFromPanel } from '@/components/runOfShow/StartFromPanel';
 import { RunOfShowReadTable } from '@/components/runOfShow/RunOfShowReadTable';
 
 const SESSIONS: RunOfShowSession[] = [1, 2, 3];
@@ -42,7 +43,6 @@ export default function RunOfShowPage() {
   const date = dateQuery.data ?? null;
   const myBooking = useMyBookingStatusOnDate(showDateId);
   const { canView, canEdit, pending } = useRunOfShowAccess(myBooking.status);
-  const ensure = useEnsureRunOfShowSheet();
 
   const sessions = date ? SESSIONS.filter((n) => anchorForSession(date, n) !== null) : [];
   const [picked, setPicked] = useState<RunOfShowSession | null>(null);
@@ -75,6 +75,16 @@ export default function RunOfShowPage() {
     );
   }
 
+  const startFrom = (
+    <StartFromPanel
+      showDateId={date.id}
+      showTitle={showIdentityLabel(date.show)}
+      hasSheet={!!sheet}
+      lang={lang}
+      onTargetNotEmpty={() => toast.error(t('errors.copyNotEmpty'))}
+    />
+  );
+
   let body: React.ReactNode;
   if (sheetQuery.isLoading) {
     body = <Skeleton className="h-40 w-full" data-testid="run-of-show-loading" />;
@@ -87,24 +97,23 @@ export default function RunOfShowPage() {
     );
   } else if (!sheet) {
     body = canEdit ? (
-      <EmptyState
-        title={t('editor.emptyTitle')}
-        body={t('editor.emptyBody')}
-        action={{
-          label: t('editor.startBlank'),
-          onClick: () => {
-            if (!ensure.isPending) ensure.mutate({ showDateId: date.id, lang });
-          },
-        }}
-      />
+      startFrom
     ) : (
       <EmptyState title={t('editor.notReady')} reason={t('editor.notReadyReason')} />
     );
   } else {
-    body = canEdit ? (
+    const grid = canEdit ? (
       <RunOfShowGrid sheet={sheet} view={view} columns={sheet.columns} showArtists={showArtists} booked={booked} />
     ) : (
       <RunOfShowReadTable view={view} columns={sheet.columns} showArtists={showArtists} />
+    );
+    body = canEdit && view.rows.length === 0 ? (
+      <div className="space-y-4">
+        {startFrom}
+        {grid}
+      </div>
+    ) : (
+      grid
     );
   }
 

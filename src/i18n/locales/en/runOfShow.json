@@ -105,5 +105,16 @@
     "deleteBody": "Its title, linked {{artists}} and text in the columns will be removed. This cannot be undone.",
     "deleteConfirm": "Delete row",
     "cancel": "Cancel"
+  },
+  "copy": {
+    "suggestion": "Start from {{showTitle}} at {{venueName}}, {{dateLabel}}",
+    "rowCount_one": "{{count}} row",
+    "rowCount_other": "{{count}} rows",
+    "useThis": "Use this",
+    "pickAnother": "Pick another date",
+    "pickerHint": "Newest first. Later dates are listed too.",
+    "pickerLabel": "Dates with a running order",
+    "noVenue": "No venue",
+    "cancelled": "Cancelled"
   }
 }

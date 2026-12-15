@@ -105,5 +105,16 @@
     "deleteBody": "Titel, verknüpfte {{artists}} und Text in den Spalten werden entfernt. Das lässt sich nicht rückgängig machen.",
     "deleteConfirm": "Zeile löschen",
     "cancel": "Abbrechen"
+  },
+  "copy": {
+    "suggestion": "Mit {{showTitle}} in {{venueName}} am {{dateLabel}} starten",
+    "rowCount_one": "{{count}} Zeile",
+    "rowCount_other": "{{count}} Zeilen",
+    "useThis": "Diesen verwenden",
+    "pickAnother": "Anderen Termin wählen",
+    "pickerHint": "Neueste zuerst. Spätere Termine stehen auch in der Liste.",
+    "pickerLabel": "Termine mit Ablaufplan",
+    "noVenue": "Kein Veranstaltungsort",
+    "cancelled": "Abgesagt"
   }
 }

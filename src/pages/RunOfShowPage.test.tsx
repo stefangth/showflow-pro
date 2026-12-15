@@ -13,6 +13,8 @@ vi.mock("@/hooks/useRunOfShow", () => ({
   useRunOfShowArtistNames: vi.fn(),
   useBookedArtistsForDate: vi.fn(),
   useEnsureRunOfShowSheet: vi.fn(),
+  useRunOfShowCopySources: vi.fn(),
+  useCopyRunOfShow: vi.fn(),
   // The grid's own mutations are covered in RunOfShowGrid.test.tsx.
   useInsertRunOfShowRow: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useUpdateRunOfShowRow: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
@@ -38,6 +40,8 @@ import {
   useRunOfShowArtistNames,
   useBookedArtistsForDate,
   useEnsureRunOfShowSheet,
+  useRunOfShowCopySources,
+  useCopyRunOfShow,
 } from "@/hooks/useRunOfShow";
 import { useRunOfShowRealtime } from "@/hooks/useRunOfShowRealtime";
 import RunOfShowPage from "./RunOfShowPage";
@@ -84,6 +88,8 @@ function setup(opts: {
   vi.mocked(useRunOfShowArtistNames).mockReturnValue({ data: [] } as never);
   vi.mocked(useBookedArtistsForDate).mockReturnValue({ data: [] } as never);
   vi.mocked(useEnsureRunOfShowSheet).mockReturnValue({ mutate: ensureMutate, isPending: false } as never);
+  vi.mocked(useRunOfShowCopySources).mockReturnValue({ data: [], isLoading: false, isError: false } as never);
+  vi.mocked(useCopyRunOfShow).mockReturnValue({ mutate: vi.fn(), isPending: false } as never);
   return renderWithProviders(
     <MemoryRouter initialEntries={["/run-of-show/sd-1"]}>
       <Routes>
