@@ -138,9 +138,10 @@ describe("RolesRightsTab", () => {
 
   it("with hire_orders off, never stages a hire-order right and scopes roleOnCount to visible rows", async () => {
     // hire_orders disabled for this org -- the 5 hire-order rights are hidden from
-    // the grid entirely, so selecting "Full" must only stage the 24 visible rights:
-    // no hidden key should appear in staged/changed, and the EditingPickerCard
-    // denominator must read the visible count (24), not the full registry (29).
+    // the grid entirely (and run_of_show, off by default, hides its 1 right), so
+    // selecting "Full" must only stage the 24 visible rights: no hidden key should
+    // appear in staged/changed, and the EditingPickerCard denominator must read the
+    // visible count (24), not the full registry (30).
     vi.mocked(useAuth).mockReturnValue({ currentOrg: { id: "org-no-hire-orders" } } as never);
     Object.assign(
       client,
@@ -167,7 +168,8 @@ describe("RolesRightsTab", () => {
     // off by default) can never be staged to match it.
     expect(screen.getByRole("tab", { name: "Full" })).toHaveAttribute("aria-selected", "true");
 
-    // roleOnCount denominator is the visible count (29 total - 5 hire-order rights).
+    // roleOnCount denominator is the visible count (30 total - 5 hire-order rights
+    // - 1 run of show right).
     expect(screen.getByText("24/24")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));

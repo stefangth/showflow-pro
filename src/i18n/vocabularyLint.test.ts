@@ -24,6 +24,12 @@ const ALLOW: Record<string, string> = {
     "example Airtable table name, a proper noun in the customer's base",
   "settingsTrust.orgDataCard.outsideReachNote":
     "names the shows and show_dates DB tables, machine identifiers",
+  "settingsRolesRights.capabilities.producer_can_edit_run_of_show.label":
+    "\"run of show\" is the module's fixed name (a stage term for the timed running order), not the show entity",
+  "settingsRolesRights.capabilities.producer_can_edit_run_of_show.description":
+    "\"run of show\" is the module's fixed name (a stage term for the timed running order), not the show entity",
+  "settingsRolesRights.capabilityGroups.runOfShow":
+    "\"run of show\" is the module's fixed name (a stage term for the timed running order), not the show entity",
 };
 
 // Key-path prefixes exempt from the scan: copy that legitimately names both vocabularies

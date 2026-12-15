@@ -15,4 +15,5 @@ export const GROUP_LABEL_SLUG: Record<string, string> = {
   "Settings & organization": "settingsAndOrganization",
   "Integrations": "integrations",
   "Email": "email",
+  "Run of show": "runOfShow",
 };

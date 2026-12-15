@@ -63,6 +63,8 @@ export const CAPABILITY_DEFS: CapabilityDef[] = [
   { key: "producer_can_trigger_sync", action: "trigger_sync", role: "producer", group: "Integrations", label: "Trigger a manual sync", description: "Production Team can run an on-demand Airtable sync.", risk: "standard", defaultEnabled: false },
   // H. Email
   { key: "producer_can_edit_email_templates", action: "edit_email_templates", role: "producer", group: "Email", label: "Edit email templates", description: "Production Team can change email copy and branding.", risk: "sensitive", defaultEnabled: false },
+  // I. Run of show
+  { key: "producer_can_edit_run_of_show", action: "edit_run_of_show", role: "producer", group: "Run of show", label: "Edit run of show", description: "Production Team can build, copy and share run of show sheets.", risk: "standard", defaultEnabled: true, module: "run_of_show" },
 ];
 
 export const CAPABILITY_REGISTRY: Record<string, CapabilityDef> = Object.fromEntries(
