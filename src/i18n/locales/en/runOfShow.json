@@ -13,6 +13,9 @@
     "columnLimit": "You can have up to 12 columns.",
     "copyNotEmpty": "Someone added rows to this date in the meantime.",
     "copySourceGone": "That date no longer has a running order to copy.",
+    "tooManyLinks": "Only 10 links can be active at once. Revoke one first.",
+    "invalidExpiry": "Pick a day from today up to 90 days ahead.",
+    "linkFailed": "The link could not be saved. Try again.",
     "generic": "Something went wrong. Try again."
   },
   "kinds": {
@@ -127,5 +130,44 @@
     "replaced": "Running order replaced.",
     "copied": "Running order copied.",
     "copiedFrom": "Copied from {{dateLabel}}"
+  },
+  "share": {
+    "button": "Share",
+    "title": "Share {{moduleName}}",
+    "description": "Create a read-only link for crew who have no login.",
+    "warning": "Anyone with the link can read everything in this running order, including names or phone numbers typed into a cell. {{Artist}} names linked to rows are never shown.",
+    "revokeNote": "Revoking stops the link for new visitors at once. A page that is already open can keep showing it for up to {{seconds}} seconds.",
+    "expires": "Expires",
+    "expiresHint": "Ends at midnight, Berlin time.",
+    "create": "Create link",
+    "created": "Link created and copied.",
+    "createdNotCopied": "Link created. It could not be copied automatically, so copy it from the list.",
+    "copied": "Link copied.",
+    "copyFailed": "The link could not be copied.",
+    "activeLinks": "Active links",
+    "expiresOn": "Expires {{dateLabel}}",
+    "copy": "Copy",
+    "copyLabel": "Copy the link that expires {{dateLabel}}",
+    "revoke": "Revoke",
+    "revokeLabel": "Revoke the link that expires {{dateLabel}}",
+    "revoked": "Link revoked.",
+    "none": "No active links."
+  },
+  "public": {
+    "notFound": "This link does not exist.",
+    "notFoundReason": "Check that you copied the whole link.",
+    "revoked": "This link was switched off.",
+    "revokedReason": "Ask the person who sent it for a new one.",
+    "expired": "This link has expired.",
+    "expiredReason": "Ask the person who sent it for a new one.",
+    "loadError": "The running order could not be loaded.",
+    "retry": "Try again",
+    "rateLimited": "Too many requests from your network. Trying again shortly.",
+    "lastUpdated": "Last updated <m>{{time}}</m>",
+    "untitled": "Untitled",
+    "empty": "Nothing is planned for this date yet.",
+    "emptyReason": "Check again later, this page refreshes by itself.",
+    "total": "Total <m>{{duration}}</m>",
+    "sessionSwitch": "Choose the session"
   }
 }

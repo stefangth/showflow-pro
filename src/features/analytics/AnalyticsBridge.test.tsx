@@ -52,4 +52,15 @@ describe('AnalyticsBridge', () => {
 
     expect(state.capturePageview).toHaveBeenCalledTimes(2);
   });
+
+  it('passes the current pathname so replay can pause on public token routes', () => {
+    state.location = { pathname: '/run-of-show/share/abc', search: '', hash: '' };
+    render(<AnalyticsBridge />);
+    expect(state.applyConsent).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.anything(),
+      state.consent,
+      '/run-of-show/share/abc',
+    );
+  });
 });

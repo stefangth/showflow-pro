@@ -158,6 +158,17 @@ describe("RunOfShowPage", () => {
     expect(screen.queryByText("Start from an earlier date")).not.toBeInTheDocument();
   });
 
+  it("shows Share in the header to an editor with a sheet, and to no one else", () => {
+    const { unmount } = setup({ sheetData: withRows });
+    expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
+    unmount();
+    const { unmount: u2 } = setup({ sheetData: withRows, access: { canView: true, canEdit: false } });
+    expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
+    u2();
+    setup({ sheetData: null });
+    expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
+  });
+
   it("never ensures a sheet on open", () => {
     setup({ sheetData: null });
     expect(ensureMutate).not.toHaveBeenCalled();

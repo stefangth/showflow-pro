@@ -285,11 +285,18 @@ export const ROUTES = {
   /** The demo script in its own window, so a screen share never shows the script. */
   DEMO_SCRIPT: '/demo/script',
   RUN_OF_SHOW: '/run-of-show/:showDateId',
+  /** Public, read-only run of show opened from a share link (no login). */
+  RUN_OF_SHOW_SHARE: '/run-of-show/share/:token',
 } as const;
 
 /** Concrete path of the run of show editor for one show date. */
 export function runOfShowPath(showDateId: string): string {
   return ROUTES.RUN_OF_SHOW.replace(':showDateId', encodeURIComponent(showDateId));
+}
+
+/** Concrete path of the public share page for one share token. */
+export function runOfShowSharePath(token: string): string {
+  return ROUTES.RUN_OF_SHOW_SHARE.replace(':token', encodeURIComponent(token));
 }
 
 /** Number of days after a show date that its chat is hidden from the UI */

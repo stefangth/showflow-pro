@@ -1,0 +1,159 @@
+import { useLayoutEffect, useState } from "react";
+import { useParams } from "react-router-dom";
+import { Trans, useTranslation } from "react-i18next";
+import { AlertCircle } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Metric } from "@/components/ui/metric";
+import { PageHeader } from "@/components/ui/page-header";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Skeleton } from "@/components/ui/skeleton";
+import { StageMark } from "@/components/brand/StageMark";
+import { BrandWordmark } from "@/components/brand/BrandWordmark";
+import { RunOfShowReadTable } from "@/components/runOfShow/RunOfShowReadTable";
+import { usePublicVocabulary } from "@/features/i18n/usePublicVocabulary";
+import { useRunOfShowPublicSnapshot } from "@/hooks/useRunOfShow";
+import { formatClockTime, formatDateWithWeekday, formatTimestampLocal } from "@/lib/dates";
+import { publicAnchor, publicViewRows } from "@/lib/runOfShow/publicView";
+import { formatDuration, totalSeconds } from "@/lib/runOfShow/timing";
+
+function TopBar() {
+  return (
+    <div className="flex items-center gap-2 border-b border-border px-6 py-4">
+      <StageMark variant="mark" size={24} />
+      <BrandWordmark />
+    </div>
+  );
+}
+
+/**
+ * The public, read-only run of show behind a share link: no login, no org context, no
+ * navigation. Everything from the snapshot (titles, cells, labels) reaches the DOM as React
+ * text children only, never as HTML or markdown.
+ */
+export default function RunOfShowSharePage() {
+  const { token } = useParams<{ token: string }>();
+  const { t } = useTranslation("runOfShow");
+  const { data, isLoading, isError, refetch, isFetching } = useRunOfShowPublicSnapshot(token);
+  const snapshot = data?.ok ? data.snapshot : null;
+  const refusal = data && data.ok === false ? data.reason : null;
+  usePublicVocabulary(snapshot?.orgKind ?? null, snapshot ? snapshot.allowGerman : null);
+
+  // Belt and braces next to the vercel.json headers: never indexed, never leaks the token in a
+  // Referer. Removed again on unmount so the rest of the app is unaffected. A layout effect,
+  // so the tags are in place before the browser paints or loads anything from the page.
+  useLayoutEffect(() => {
+    const metas = [
+      ["robots", "noindex, nofollow"],
+      ["referrer", "no-referrer"],
+    ].map(([name, content]) => {
+      const el = document.createElement("meta");
+      el.name = name;
+      el.content = content;
+      document.head.appendChild(el);
+      return el;
+    });
+    return () => metas.forEach((el) => el.remove());
+  }, []);
+
+  const [picked, setPicked] = useState<number | null>(null);
+
+  let body: React.ReactNode;
+  if (snapshot) {
+    const sessions = snapshot.sessions;
+    const session = sessions.find((s) => s.number === picked)?.number ?? sessions[0]?.number ?? 1;
+    const anchor = publicAnchor(snapshot, session);
+    const rows = publicViewRows(snapshot, anchor);
+    const total = totalSeconds(rows.map((r) => ({ id: r.id, kind: r.kind, durationSeconds: r.durationSeconds })));
+    const title = [snapshot.show.program, snapshot.show.subProgram].filter(Boolean).join(" · ") || t("public.untitled");
+    body = (
+      <div className="space-y-4">
+        <div>
+          <PageHeader title={title} sub={snapshot.venue ?? undefined} />
+          <p className="m-0 mt-1.5 text-lead text-muted-foreground">
+            <Metric size="body">{formatDateWithWeekday(snapshot.date)}</Metric>
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-control text-muted-foreground">
+          <span>
+            <Trans
+              i18nKey="public.lastUpdated"
+              ns="runOfShow"
+              values={{ time: formatTimestampLocal(snapshot.updatedAt) }}
+              components={{ m: <Metric size="body">{null}</Metric> }}
+            />
+          </span>
+          <span>
+            <Trans
+              i18nKey="public.total"
+              ns="runOfShow"
+              values={{ duration: formatDuration(total) }}
+              components={{ m: <Metric size="body">{null}</Metric> }}
+            />
+          </span>
+        </div>
+        {sessions.length > 1 && (
+          <SegmentedControl
+            aria-label={t("public.sessionSwitch")}
+            value={String(session)}
+            onChange={(v) => setPicked(Number(v))}
+            options={sessions.map((s) => ({ value: String(s.number), label: t("editor.session", { n: s.number }) }))}
+          />
+        )}
+        {anchor && (
+          <p className="m-0 text-control text-muted-foreground">
+            {t("tab.sessionCaption", { session })} <Metric size="body">{formatClockTime(anchor)}</Metric>
+          </p>
+        )}
+        {sessions.length === 0 && <p className="m-0 text-control text-muted-foreground">{t("tab.relativeCaption")}</p>}
+        {rows.length === 0 ? (
+          <EmptyState title={t("public.empty")} body={t("public.emptyReason")} reason={t("public.emptyReason")} />
+        ) : (
+          <div className="overflow-x-auto">
+            <RunOfShowReadTable
+              view={{ rows }}
+              columns={snapshot.columns.map((c) => ({ ...c, visible: true }))}
+              showArtists={false}
+              useColumnWidths
+            />
+          </div>
+        )}
+      </div>
+    );
+  } else if (isLoading) {
+    body = (
+      <div className="space-y-4" aria-busy="true">
+        <Skeleton className="h-10 w-64" />
+        <Skeleton className="h-48 w-full" />
+      </div>
+    );
+  } else if (refusal === "rate_limited") {
+    body = <p role="status" className="m-0 py-8 text-center text-control text-muted-foreground">{t("public.rateLimited")}</p>;
+  } else if (refusal) {
+    const reason = refusal === "revoked" || refusal === "expired" ? refusal : "notFound";
+    const why = t(`public.${reason}Reason`);
+    body = <EmptyState title={t(`public.${reason}`)} body={why} reason={why} />;
+  } else if (isError || !token) {
+    body = (
+      <Alert variant="destructive">
+        <AlertCircle className="h-4 w-4" />
+        <AlertDescription className="flex flex-wrap items-center gap-3">
+          {t("public.loadError")}
+          <Button variant="secondary" size="sm" disabled={isFetching} onClick={() => void refetch()}>
+            {t("public.retry")}
+          </Button>
+        </AlertDescription>
+      </Alert>
+    );
+  } else {
+    body = null;
+  }
+
+  return (
+    <main className="min-h-screen bg-background">
+      <TopBar />
+      <div className="mx-auto max-w-5xl px-4 py-8">{body}</div>
+    </main>
+  );
+}

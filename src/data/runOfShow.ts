@@ -5,6 +5,7 @@ import type {
   SetRunOfShowCellArgs,
   SetRunOfShowRowKindArgs,
 } from "../../supabase/functions/_shared/rows.ts";
+import type { OrgKind } from "@/lib/orgKind";
 import type {
   RunOfShowColumn,
   RunOfShowRow,
@@ -437,4 +438,149 @@ export async function fetchRunOfShowSheetDate(
   if (error) throw error;
   const row = data as unknown as { show_dates: { date: string } | null } | null;
   return row?.show_dates ? { date: row.show_dates.date } : null;
+}
+
+/* ---------------------------------------------------------------------------
+ * Share links (run-of-show-ops, run-of-show-view)
+ * ------------------------------------------------------------------------- */
+
+/**
+ * The public snapshot, mirrored by hand from supabase/functions/run-of-show-view/snapshot.ts
+ * (importing that file would pull the edge runtime types into the app project).
+ * No ids of any kind, no artist names, no planned duration, no city, no token.
+ */
+export interface RunOfShowPublicSnapshot {
+  show: { program: string | null; subProgram: string | null };
+  /** YYYY-MM-DD */
+  date: string;
+  venue: string | null;
+  /** Only set sessions, in order. `start` is the Postgres time, e.g. "19:30:00". */
+  sessions: { number: 1 | 2 | 3; start: string }[];
+  /** Visible columns only, in sheet order. */
+  columns: { key: string; label: string; width: number }[];
+  rows: {
+    position: number;
+    kind: RunOfShowRowKind;
+    title: string;
+    durationSeconds: number | null;
+    cells: Record<string, string>;
+  }[];
+  updatedAt: string;
+  orgKind: OrgKind;
+  allowGerman: boolean;
+}
+
+export interface RunOfShowShareLink {
+  id: string;
+  token: string;
+  expiresAt: string;
+  createdAt: string;
+}
+
+interface ShareLinkRow {
+  id: string;
+  token: string;
+  expires_at: string;
+  created_at: string;
+}
+
+/** Active (not revoked, not expired) links of a sheet, newest first. Readable by editors only (RLS). */
+export async function fetchRunOfShowShareLinks(
+  client: SupabaseClient<Database>,
+  args: { sheetId: string; now?: Date },
+): Promise<RunOfShowShareLink[]> {
+  const nowIso = (args.now ?? new Date()).toISOString();
+  const { data, error } = await client
+    .from("run_of_show_share_links")
+    .select("id, token, expires_at, created_at")
+    .eq("sheet_id", args.sheetId)
+    .is("revoked_at", null)
+    .gt("expires_at", nowIso)
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return ((data ?? []) as unknown as ShareLinkRow[]).map((r) => ({
+    id: r.id,
+    token: r.token,
+    expiresAt: r.expires_at,
+    createdAt: r.created_at,
+  }));
+}
+
+/**
+ * supabase-js wraps a non-2xx answer in a FunctionsHttpError whose `context` is the raw
+ * Response. Returns the JSON body it carries, or null when there is none to read.
+ */
+async function errorBody(error: unknown): Promise<Record<string, unknown> | null> {
+  const ctx = (error as { context?: Response } | null)?.context;
+  if (!ctx || typeof ctx.json !== "function") return null;
+  try {
+    const body: unknown = await ctx.json();
+    return body !== null && typeof body === "object" ? (body as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Throws Error(code) for run-of-show-ops errors so runOfShowErrorKey can map the code. */
+async function throwOpsError(error: unknown): Promise<never> {
+  const body = await errorBody(error);
+  const code = body && typeof body.error === "string" ? body.error : null;
+  if (code) throw new Error(code);
+  throw error instanceof Error ? error : new Error("run_of_show_ops_failed");
+}
+
+/** `expiresOn` is a YYYY-MM-DD day (Europe/Berlin, end of day) or null for the server default. */
+export async function createRunOfShowShareLink(
+  client: SupabaseClient<Database>,
+  args: { sheetId: string; expiresOn?: string | null },
+): Promise<RunOfShowShareLink> {
+  const { data, error } = await client.functions.invoke("run-of-show-ops", {
+    body: { action: "link_create", sheet_id: args.sheetId, expires_on: args.expiresOn ?? null },
+  });
+  if (error) return throwOpsError(error);
+  const link = (data as { link?: { id: string; token: string; expires_at: string } } | null)?.link;
+  if (!link) throw new Error("run_of_show_ops_failed");
+  return { id: link.id, token: link.token, expiresAt: link.expires_at, createdAt: new Date().toISOString() };
+}
+
+export async function revokeRunOfShowShareLink(
+  client: SupabaseClient<Database>,
+  args: { linkId: string },
+): Promise<void> {
+  const { error } = await client.functions.invoke("run-of-show-ops", {
+    body: { action: "link_revoke", link_id: args.linkId },
+  });
+  if (error) await throwOpsError(error);
+}
+
+export type RunOfShowPublicRefusal = "not_found" | "revoked" | "expired" | "rate_limited";
+
+export type RunOfShowPublicResult =
+  | { ok: true; snapshot: RunOfShowPublicSnapshot }
+  | { ok: false; reason: RunOfShowPublicRefusal };
+
+const REFUSALS: readonly string[] = ["not_found", "revoked", "expired", "rate_limited"];
+
+/**
+ * The public view is a GET so the browser's HTTP cache revalidates it with the ETag on its own:
+ * never set If-None-Match here (the function's CORS preflight does not allow it).
+ */
+export async function fetchRunOfShowPublicSnapshot(
+  client: SupabaseClient<Database>,
+  args: { token: string },
+): Promise<RunOfShowPublicResult> {
+  const { data, error } = await client.functions.invoke(
+    `run-of-show-view?token=${encodeURIComponent(args.token)}`,
+    { method: "GET" },
+  );
+  if (error) {
+    // 404 not_found, 410 revoked|expired and 429 rate_limited carry {ok:false, reason}.
+    const body = await errorBody(error);
+    const reason = body && typeof body.reason === "string" ? body.reason : null;
+    if (reason && REFUSALS.includes(reason)) return { ok: false, reason: reason as RunOfShowPublicRefusal };
+    throw error;
+  }
+  const body = data as { ok?: boolean; snapshot?: RunOfShowPublicSnapshot } | null;
+  if (!body?.ok || !body.snapshot) throw new Error("run_of_show_view_failed");
+  return { ok: true, snapshot: body.snapshot };
 }

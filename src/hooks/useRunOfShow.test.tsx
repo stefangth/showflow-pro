@@ -14,6 +14,11 @@ import {
   useSetRunOfShowRowKind,
   useRunOfShowCopySources,
   useRunOfShowSheetDate,
+  useRunOfShowShareLinks,
+  useCreateRunOfShowShareLink,
+  useRevokeRunOfShowShareLink,
+  useRunOfShowPublicSnapshot,
+  PUBLIC_SNAPSHOT_POLL_MS,
 } from "./useRunOfShow";
 
 describe("useRunOfShowMutation errors", () => {
@@ -279,6 +284,125 @@ describe("row mutations that the server answers with forbidden", () => {
       await waitFor(() => expect(toastSpy).toHaveBeenCalledTimes(1));
       expect(toastSpy).toHaveBeenCalledWith(i18n.t("runOfShow:errors.rowLimit"));
       expect(sheetReads(fake)).toBe(readsBefore);
+    });
+  });
+});
+
+describe("share link hooks", () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage("en");
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const useFakeFns = (answer: unknown) => {
+    const invoke = vi.fn(async () => answer);
+    // `supabase.functions` is a getter that builds a client per access, so spy on the getter.
+    vi.spyOn(supabase, "functions", "get").mockReturnValue({ invoke } as never);
+    return invoke;
+  };
+
+  it("stays disabled without a sheet and uses the share-links key", () => {
+    const { result } = renderHookWithProviders(() => useRunOfShowShareLinks(null));
+    expect(result.current.fetchStatus).toBe("idle");
+    const { queryClient } = renderHookWithProviders(() => useRunOfShowShareLinks("s1"));
+    expect(queryClient.getQueryCache().getAll()[0].queryKey).toEqual(["run-of-show", "share-links", "s1"]);
+  });
+
+  it("create and revoke bust the run-of-show prefix", async () => {
+    useFakeFns({ data: { ok: true, link: { id: "l1", token: "t", expires_at: "x" } }, error: null });
+    const { result, queryClient } = renderHookWithProviders(() => ({
+      create: useCreateRunOfShowShareLink(),
+      revoke: useRevokeRunOfShowShareLink(),
+    }));
+    const inv = vi.spyOn(queryClient, "invalidateQueries");
+    await act(async () => {
+      await result.current.create.mutateAsync({ sheetId: "s1" });
+      await result.current.revoke.mutateAsync({ linkId: "l1" });
+    });
+    expect(inv).toHaveBeenCalledWith({ queryKey: ["run-of-show"] });
+    expect(inv).toHaveBeenCalledTimes(2);
+  });
+
+  it("toasts the translated too_many_links message", async () => {
+    const spy = vi.spyOn(toast, "error").mockImplementation(() => "");
+    useFakeFns({ data: null, error: { context: { json: async () => ({ error: "too_many_links" }) } } });
+    const { result } = renderHookWithProviders(() => useCreateRunOfShowShareLink());
+    await act(async () => {
+      result.current.mutate({ sheetId: "s1" });
+    });
+    await waitFor(() => expect(spy).toHaveBeenCalledWith(i18n.t("runOfShow:errors.tooManyLinks")));
+  });
+
+  describe("useRunOfShowPublicSnapshot", () => {
+    const snap = { date: "2026-12-20" };
+    const refusal = (reason: string, status: number) => ({
+      data: null,
+      error: { context: { status, json: async () => ({ ok: false, reason }) } },
+    });
+    const interval = (
+      queryClient: ReturnType<typeof renderHookWithProviders>["queryClient"],
+      data: unknown,
+      status: "pending" | "error" | "success" = data === undefined ? "pending" : "success",
+    ) => {
+      const query = queryClient.getQueryCache().getAll()[0];
+      const fn = query.observers[0].options.refetchInterval as (q: {
+        state: { data: unknown; status: string };
+      }) => number | false;
+      return fn({ state: { data, status } });
+    };
+
+    it("stays disabled without a token and uses the public key", () => {
+      const { result } = renderHookWithProviders(() => useRunOfShowPublicSnapshot(null));
+      expect(result.current.fetchStatus).toBe("idle");
+      const { queryClient } = renderHookWithProviders(() => useRunOfShowPublicSnapshot("tok"));
+      expect(queryClient.getQueryCache().getAll()[0].queryKey).toEqual(["run-of-show", "public", "tok"]);
+    });
+
+    it("polls every 30 s while ok or rate limited and stops once refused for good", async () => {
+      useFakeFns({ data: { ok: true, snapshot: snap }, error: null });
+      const { result, queryClient } = renderHookWithProviders(() => useRunOfShowPublicSnapshot("tok"));
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      expect(PUBLIC_SNAPSHOT_POLL_MS).toBe(30_000);
+      expect(interval(queryClient, { ok: true, snapshot: snap })).toBe(30_000);
+      expect(interval(queryClient, { ok: false, reason: "rate_limited" })).toBe(30_000);
+      for (const reason of ["not_found", "revoked", "expired"]) {
+        expect(interval(queryClient, { ok: false, reason })).toBe(false);
+      }
+    });
+
+    it("polls while loading but stops when the first load fails with no data", async () => {
+      useFakeFns({ data: { ok: true, snapshot: snap }, error: null });
+      const { result, queryClient } = renderHookWithProviders(() => useRunOfShowPublicSnapshot("tok"));
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      expect(interval(queryClient, undefined, "pending")).toBe(30_000);
+      expect(interval(queryClient, undefined, "error")).toBe(false);
+      // A failed refresh keeps the last good snapshot, so polling carries on.
+      expect(interval(queryClient, { ok: true, snapshot: snap }, "error")).toBe(30_000);
+    });
+
+    it("reports a revoked link and does not poll", async () => {
+      useFakeFns(refusal("revoked", 410));
+      const { result, queryClient } = renderHookWithProviders(() => useRunOfShowPublicSnapshot("tok"));
+      await waitFor(() => expect(result.current.data).toEqual({ ok: false, reason: "revoked" }));
+      expect(interval(queryClient, result.current.data)).toBe(false);
+    });
+
+    it("keeps the last snapshot when a refresh is rate limited", async () => {
+      const invoke = useFakeFns({ data: { ok: true, snapshot: snap }, error: null });
+      const { result } = renderHookWithProviders(() => useRunOfShowPublicSnapshot("tok"));
+      await waitFor(() => expect(result.current.data).toEqual({ ok: true, snapshot: snap }));
+      invoke.mockResolvedValue(refusal("rate_limited", 429));
+      await act(async () => {
+        await result.current.refetch();
+      });
+      expect(invoke).toHaveBeenCalledTimes(2);
+      expect(result.current.data).toEqual({ ok: true, snapshot: snap });
+    });
+
+    it("shows rate_limited when there is no earlier snapshot", async () => {
+      useFakeFns(refusal("rate_limited", 429));
+      const { result } = renderHookWithProviders(() => useRunOfShowPublicSnapshot("tok"));
+      await waitFor(() => expect(result.current.data).toEqual({ ok: false, reason: "rate_limited" }));
     });
   });
 });

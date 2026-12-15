@@ -1,0 +1,359 @@
+import { assertEquals } from "../_shared/test-asserts.ts";
+import { bindFakeRpc, makeFakeDeps, makeRequest, type RecordedCall, setFakeRpc } from "../_shared/testing.ts";
+import { handle } from "./index.ts";
+
+const ORG = "11111111-1111-4111-8111-111111111111";
+const SHEET = "33333333-3333-4333-8333-333333333333";
+const SHOW_DATE = "44444444-4444-4444-8444-444444444444";
+const SHOW = "77777777-7777-4777-8777-777777777777";
+const TOKEN = "ab".repeat(32);
+const IP = "203.0.113.9";
+
+// The fake's default clock: 2026-06-01T12:00Z.
+const FUTURE = "2026-06-21T22:00:00+00:00";
+const PAST = "2026-05-01T22:00:00+00:00";
+
+interface Setup {
+  link?: { revoked_at?: string | null; expires_at?: string } | null;
+  runOfShow?: boolean | "error";
+  languagePackages?: boolean;
+  throttle?: boolean | "error" | "null";
+  org?: "missing" | "suspended";
+  sheetUpdatedAt?: string;
+  showDateUpdatedAt?: string;
+  showUpdatedAt?: string;
+  sheet?: boolean;
+  showDate?: boolean;
+}
+
+const ROWS = [
+  { position: 0, kind: "section", title: "Act one", duration_seconds: null, cells: {} },
+  { position: 1, kind: "item", title: "Opening", duration_seconds: 300, cells: { cue: "Q1", crew: "hidden", light: 3 } },
+  { position: 2, kind: "note", title: "<b>Doors</b>", duration_seconds: null, cells: { light: "blue" } },
+];
+
+function setup(o: Setup = {}) {
+  const link = o.link === null ? null : {
+    org_id: ORG,
+    sheet_id: SHEET,
+    expires_at: o.link?.expires_at ?? FUTURE,
+    revoked_at: o.link?.revoked_at ?? null,
+  };
+  const fake = makeFakeDeps({
+    envVars: { SUPABASE_SERVICE_ROLE_KEY: "service-key" },
+    tables: {
+      run_of_show_share_links: [{ when: { token: TOKEN }, data: link }],
+      run_of_show_sheets: [{
+        when: { id: SHEET },
+        data: o.sheet === false ? null : {
+          updated_at: o.sheetUpdatedAt ?? "2026-06-01T10:00:00+00:00",
+          show_date_id: SHOW_DATE,
+          columns: [
+            { key: "cue", label: "Cue", width: 120, visible: true },
+            { key: "crew", label: "Crew only", width: 200, visible: false },
+            { key: "light", label: "Light", width: 140, visible: true },
+          ],
+        },
+      }],
+      show_dates: [{
+        when: { id: SHOW_DATE },
+        data: o.showDate === false ? null : {
+          date: "2026-06-20",
+          venue: "Main hall",
+          session_1: "19:30:00",
+          session_2: null,
+          session_3: null,
+          updated_at: o.showDateUpdatedAt ?? "2026-05-01T10:00:00+00:00",
+          show_id: SHOW,
+        },
+      }],
+      shows: [{
+        when: { id: SHOW },
+        data: { program: "Gala", sub_program: null, updated_at: o.showUpdatedAt ?? "2026-04-01T10:00:00+00:00" },
+      }],
+      organizations: [{ when: { id: ORG }, data: o.org === "missing" ? null : { org_kind: "staffing", status: o.org ?? "active" } }],
+      run_of_show_rows: [{ when: { sheet_id: SHEET }, data: ROWS }],
+    },
+  });
+  const original = bindFakeRpc(fake.client);
+  setFakeRpc(fake.client, (name, params) => {
+    const recorded = original(name, params);
+    if (name === "is_feature_enabled") {
+      const feature = (params as { _feature: string })._feature;
+      if (feature === "run_of_show") {
+        const v = o.runOfShow ?? true;
+        return recorded.then(() => v === "error" ? { data: null, error: { message: "boom" } } : { data: v, error: null });
+      }
+      if (feature === "language_packages") return recorded.then(() => ({ data: o.languagePackages ?? false, error: null }));
+    }
+    if (name === "claim_public_link_slot") {
+      const v = o.throttle ?? true;
+      if (v === "null") return recorded.then(() => ({ data: null, error: null }));
+      return recorded.then(() => v === "error" ? { data: null, error: { message: "boom" } } : { data: v, error: null });
+    }
+    return recorded;
+  });
+  return fake;
+}
+
+function get(token: string | null = TOKEN, headers: Record<string, string> = {}) {
+  const url = token === null
+    ? "http://localhost/run-of-show-view"
+    : `http://localhost/run-of-show-view?token=${encodeURIComponent(token)}`;
+  return makeRequest({ method: "GET", url, headers: { "x-forwarded-for": `${IP}, 10.0.0.1`, ...headers } });
+}
+
+const tablesRead = (calls: RecordedCall[]) => new Set(calls.filter((c) => c.method === "from").map((c) => c.table));
+
+async function liveEtag(o: Setup = {}): Promise<string> {
+  const { deps } = setup(o);
+  const res = await handle(get(), deps);
+  assertEquals(res.status, 200);
+  await res.body?.cancel();
+  return res.headers.get("ETag")!;
+}
+
+Deno.test("OPTIONS answers the preflight", async () => {
+  const { deps } = setup();
+  const res = await handle(makeRequest({ method: "OPTIONS" }), deps);
+  assertEquals(res.status, 204);
+});
+
+Deno.test("POST gives 405 with no-store", async () => {
+  const { deps } = setup();
+  const res = await handle(makeRequest({ method: "POST", body: { token: TOKEN } }), deps);
+  assertEquals(res.status, 405);
+  assertEquals(res.headers.get("Cache-Control"), "no-store");
+  assertEquals(res.headers.get("Allow"), "GET, OPTIONS");
+  await res.body?.cancel();
+});
+
+Deno.test("missing token gives 400 bad_request", async () => {
+  const { deps } = setup();
+  const res = await handle(get(null), deps);
+  assertEquals(res.status, 400);
+  assertEquals(await res.json(), { ok: false, reason: "bad_request" });
+});
+
+for (const bad of ["abc", "AB".repeat(32), "g".repeat(64), "a".repeat(65), " " + "a".repeat(63)]) {
+  Deno.test(`malformed token ${JSON.stringify(bad.slice(0, 6))}... gives 404 with no table read`, async () => {
+    const { deps, calls } = setup();
+    const res = await handle(get(bad), deps);
+    assertEquals(res.status, 404);
+    assertEquals(await res.json(), { ok: false, reason: "not_found" });
+    assertEquals(res.headers.get("Cache-Control"), "no-store");
+    assertEquals(tablesRead(calls).size, 0);
+  });
+}
+
+Deno.test("unknown token gives 404 not_found", async () => {
+  const { deps } = setup({ link: null });
+  const res = await handle(get(), deps);
+  assertEquals(res.status, 404);
+  assertEquals(await res.json(), { ok: false, reason: "not_found" });
+  assertEquals(res.headers.get("Cache-Control"), "no-store");
+});
+
+Deno.test("revoked link gives 410 revoked", async () => {
+  const { deps } = setup({ link: { revoked_at: "2026-06-01T11:00:00+00:00" } });
+  const res = await handle(get(), deps);
+  assertEquals(res.status, 410);
+  assertEquals(await res.json(), { ok: false, reason: "revoked" });
+  assertEquals(res.headers.get("Cache-Control"), "no-store");
+});
+
+Deno.test("expired link gives 410 expired (also exactly at expires_at)", async () => {
+  for (const expires_at of [PAST, "2026-06-01T12:00:00.000Z"]) {
+    const { deps } = setup({ link: { expires_at } });
+    const res = await handle(get(), deps);
+    assertEquals(res.status, 410);
+    assertEquals(await res.json(), { ok: false, reason: "expired" });
+  }
+});
+
+Deno.test("entitlement off or erroring gives 410 revoked", async () => {
+  for (const runOfShow of [false, "error"] as const) {
+    const { deps, calls } = setup({ runOfShow });
+    const res = await handle(get(), deps);
+    assertEquals(res.status, 410);
+    assertEquals(await res.json(), { ok: false, reason: "revoked" });
+    assertEquals(tablesRead(calls).has("run_of_show_sheets"), false);
+  }
+});
+
+Deno.test("revoked, expired and entitlement-off links never answer 304", async () => {
+  const etag = await liveEtag();
+  const cases: Setup[] = [
+    { link: { revoked_at: "2026-06-01T11:00:00+00:00" } },
+    { link: { expires_at: PAST } },
+    { runOfShow: false },
+    { link: null },
+  ];
+  for (const c of cases) {
+    for (const inm of [etag, "*"]) {
+      const { deps } = setup(c);
+      const res = await handle(get(TOKEN, { "If-None-Match": inm }), deps);
+      assertEquals(res.status === 304, false);
+      assertEquals(res.status === 404 || res.status === 410, true);
+      const body = await res.json();
+      assertEquals(body.ok, false);
+      assertEquals("snapshot" in body, false);
+    }
+  }
+});
+
+Deno.test("live link answers 200 with the curated snapshot and cache headers", async () => {
+  const { deps } = setup({ languagePackages: true });
+  const res = await handle(get(), deps);
+  assertEquals(res.status, 200);
+  assertEquals(res.headers.get("Cache-Control"), "private, max-age=15");
+  assertEquals(/^W\/"[0-9a-f]{32}"$/.test(res.headers.get("ETag") ?? ""), true);
+  assertEquals(res.headers.get("Access-Control-Expose-Headers"), "ETag");
+  assertEquals(res.headers.get("Access-Control-Allow-Origin"), "*");
+  assertEquals(await res.json(), {
+    ok: true,
+    snapshot: {
+      show: { program: "Gala", subProgram: null },
+      date: "2026-06-20",
+      venue: "Main hall",
+      sessions: [{ number: 1, start: "19:30:00" }],
+      columns: [
+        { key: "cue", label: "Cue", width: 120 },
+        { key: "light", label: "Light", width: 140 },
+      ],
+      rows: [
+        { position: 0, kind: "section", title: "Act one", durationSeconds: null, cells: {} },
+        { position: 1, kind: "item", title: "Opening", durationSeconds: 300, cells: { cue: "Q1" } },
+        { position: 2, kind: "note", title: "<b>Doors</b>", durationSeconds: null, cells: { light: "blue" } },
+      ],
+      updatedAt: "2026-06-01T10:00:00+00:00",
+      orgKind: "staffing",
+      allowGerman: true,
+    },
+  });
+});
+
+Deno.test("live link reads only allowed tables, scoped to the link's org, rows capped", async () => {
+  const { deps, calls } = setup();
+  const res = await handle(get(), deps);
+  assertEquals(res.status, 200);
+  await res.body?.cancel();
+  const read = tablesRead(calls);
+  for (const forbidden of ["run_of_show_row_artists", "artists", "bookings", "profiles"]) {
+    assertEquals(read.has(forbidden), false);
+  }
+  assertEquals([...read].sort(), [
+    "organizations", "run_of_show_rows", "run_of_show_share_links", "run_of_show_sheets", "show_dates", "shows",
+  ]);
+  for (const table of ["run_of_show_sheets", "show_dates", "shows", "run_of_show_rows"]) {
+    const scoped = calls.some((c) => c.table === table && c.method === "eq" && c.args[0] === "org_id" && c.args[1] === ORG);
+    assertEquals(scoped, true, `${table} not scoped to the link's org`);
+  }
+  const limit = calls.find((c) => c.table === "run_of_show_rows" && c.method === "limit");
+  assertEquals(limit?.args[0], 300);
+  const rowSelect = calls.find((c) => c.table === "run_of_show_rows" && c.method === "select");
+  assertEquals(rowSelect?.args[0], "position, kind, title, duration_seconds, cells");
+});
+
+Deno.test("If-None-Match with the current ETag gives 304, no body, rows never read", async () => {
+  const etag = await liveEtag();
+  for (const inm of [etag, etag.slice(2), `"nope", ${etag}`]) {
+    const { deps, calls } = setup();
+    const res = await handle(get(TOKEN, { "If-None-Match": inm }), deps);
+    assertEquals(res.status, 304);
+    assertEquals(await res.text(), "");
+    assertEquals(res.headers.get("ETag"), etag);
+    assertEquals(res.headers.get("Cache-Control"), "private, max-age=15");
+    assertEquals(res.headers.get("Access-Control-Allow-Origin"), "*");
+    assertEquals(tablesRead(calls).has("run_of_show_rows"), false);
+  }
+});
+
+Deno.test("a stale If-None-Match gives 200", async () => {
+  const { deps } = setup();
+  const res = await handle(get(TOKEN, { "If-None-Match": 'W/"00000000000000000000000000000000"' }), deps);
+  assertEquals(res.status, 200);
+  await res.body?.cancel();
+});
+
+Deno.test("ETag changes with the sheet, show date or show updated_at, and only then", async () => {
+  const base = await liveEtag();
+  assertEquals(await liveEtag(), base);
+  // A deleted row or a changed column bumps the sheet.
+  assertEquals((await liveEtag({ sheetUpdatedAt: "2026-06-01T10:05:00+00:00" })) === base, false);
+  // A moved session time bumps the show date.
+  assertEquals((await liveEtag({ showDateUpdatedAt: "2026-06-01T10:05:00+00:00" })) === base, false);
+  // A renamed show bumps the show.
+  assertEquals((await liveEtag({ showUpdatedAt: "2026-06-01T10:05:00+00:00" })) === base, false);
+  // German switched on changes the snapshot, so the ETag too.
+  assertEquals((await liveEtag({ languagePackages: true })) === base, false);
+});
+
+Deno.test("missing sheet or show date gives 404 not_found", async () => {
+  for (const o of [{ sheet: false }, { showDate: false }]) {
+    const { deps } = setup(o);
+    const res = await handle(get(), deps);
+    assertEquals(res.status, 404);
+    assertEquals(await res.json(), { ok: false, reason: "not_found" });
+  }
+});
+
+Deno.test("throttle refusal gives 429 with Retry-After and no link read", async () => {
+  const { deps, calls } = setup({ throttle: false });
+  const res = await handle(get(), deps);
+  assertEquals(res.status, 429);
+  assertEquals(res.headers.get("Retry-After"), "60");
+  assertEquals(res.headers.get("Cache-Control"), "no-store");
+  assertEquals(await res.json(), { ok: false, reason: "rate_limited" });
+  assertEquals(tablesRead(calls).size, 0);
+});
+
+Deno.test("throttle RPC error fails open", async () => {
+  const { deps } = setup({ throttle: "error" });
+  const res = await handle(get(), deps);
+  assertEquals(res.status, 200);
+  await res.body?.cancel();
+});
+
+Deno.test("throttle is claimed per hashed IP: 120 per 60 seconds, raw IP never sent", async () => {
+  const { deps, calls } = setup();
+  const res = await handle(get(), deps);
+  await res.body?.cancel();
+  const claim = calls.find((c) => c.table === "rpc:claim_public_link_slot");
+  const params = claim?.args[0] as { p_bucket: string; p_limit: number; p_window_seconds: number };
+  assertEquals(params.p_limit, 120);
+  assertEquals(params.p_window_seconds, 60);
+  assertEquals(/^ros-view:[0-9a-f]{64}$/.test(params.p_bucket), true);
+  assertEquals(JSON.stringify(calls).includes(IP), false);
+});
+
+Deno.test("throttle runs before the token is checked", async () => {
+  const { deps, calls } = setup({ throttle: false });
+  const res = await handle(get("bad"), deps);
+  assertEquals(res.status, 429);
+  await res.body?.cancel();
+  assertEquals(calls.some((c) => c.table === "rpc:claim_public_link_slot"), true);
+});
+
+Deno.test("throttle RPC returning no data and no error still fails open", async () => {
+  const { deps } = setup({ throttle: "null" });
+  const res = await handle(get(), deps);
+  assertEquals(res.status, 200);
+  await res.body?.cancel();
+});
+
+Deno.test("suspended org answers 410 revoked, never 304, even with the live ETag", async () => {
+  const etag = await liveEtag();
+  const { deps } = setup({ org: "suspended" });
+  const res = await handle(get(TOKEN, { "If-None-Match": etag }), deps);
+  assertEquals(res.status, 410);
+  assertEquals(res.headers.get("Cache-Control"), "no-store");
+  assertEquals(await res.json(), { ok: false, reason: "revoked" });
+});
+
+Deno.test("missing org answers 404 not_found", async () => {
+  const { deps } = setup({ org: "missing" });
+  const res = await handle(get(), deps);
+  assertEquals(res.status, 404);
+  assertEquals(await res.json(), { ok: false, reason: "not_found" });
+});

@@ -1,0 +1,234 @@
+// run-of-show-view: the public, read-only view of a run of show share link.
+//
+// `GET run-of-show-view?token=<64 lowercase hex>`. verify_jwt = false: crew open the
+// link on a phone with no login. The token is the credential. Like sandbox-view, every
+// read is an inline service-role read over an explicit column list, with no
+// SECURITY DEFINER RPC for content (so no service-role-grant footgun), and the answer
+// is the curated snapshot from snapshot.ts: no artist names, no ids, no token, no
+// hidden column. run_of_show_row_artists, artists and bookings are never read.
+//
+// Check order, and why every check precedes the 304 shortcut:
+//   1. OPTIONS preflight; anything but GET is 405.
+//   2. Per-IP throttle (claim_public_link_slot, 120 per 60 s) on a keyed HMAC of the
+//      IP; the raw IP is never stored or logged. The IP comes from cf-connecting-ip,
+//      then x-real-ip, then the leftmost x-forwarded-for entry (client-controlled,
+//      last resort only); IPv6 is bucketed by /64. Fails open on an RPC error: it
+//      protects availability and is not an access check.
+//   3. Token shape (missing 400, malformed 404 with no table read).
+//   4. Link: unknown 404, revoked 410, expired 410.
+//   5. run_of_show entitlement (fails closed): off answers exactly like a revoked link.
+//   6. Org (missing 404, suspended 410), then sheet, show date, show, org kind,
+//      language_packages, all scoped to the link's org.
+//   7. ETag over those rows' updated_at; If-None-Match hit answers 304.
+//   8. Rows (capped) and the snapshot, 200.
+// A 304 tells a client its cached snapshot is still good, so it may only ever be
+// sent for a link that is live right now. A revoked, expired or switched-off link
+// must refuse even a client that sends the ETag it got a moment before.
+//
+// Caching: 200 and 304 carry `Cache-Control: private, max-age=15` and the ETag, so
+// a polling browser revalidates on its own. Every refusal is `no-store`.
+import { corsHeaders, preflight } from "../_shared/http.ts";
+import { checkFeature } from "../_shared/entitlements.ts";
+import { coerceOrgKind } from "../_shared/orgKind.ts";
+import { realDeps, type Deps } from "../_shared/deps.ts";
+import {
+  buildPublicSnapshot,
+  clientIp,
+  etagFor,
+  ifNoneMatchHits,
+  MAX_PUBLIC_ROWS,
+  throttleBucket,
+} from "./snapshot.ts";
+
+export const THROTTLE_LIMIT = 120;
+export const THROTTLE_WINDOW_SECONDS = 60;
+
+const TOKEN = /^[0-9a-f]{64}$/;
+const CACHE_OK = "private, max-age=15";
+
+type Reason = "bad_request" | "not_found" | "revoked" | "expired" | "rate_limited" | "method_not_allowed" | "error";
+
+function refuse(reason: Reason, status: number, extra: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify({ ok: false, reason }), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store", ...extra },
+  });
+}
+
+function okHeaders(etag: string): Record<string, string> {
+  return { ...corsHeaders, "Cache-Control": CACHE_OK, ETag: etag, "Access-Control-Expose-Headers": "ETag" };
+}
+
+/**
+ * claim_public_link_slot is service-role-only and not in the generated types.
+ * Narrow local cast; delete it at the next `supabase gen types` regeneration.
+ */
+type ClaimSlotRpc = {
+  rpc: (
+    fn: "claim_public_link_slot",
+    args: { p_bucket: string; p_limit: number; p_window_seconds: number },
+  ) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+};
+
+let loggedIpHeaders = false;
+
+/**
+ * One-time-per-instance log of which client-IP header NAMES arrive (never values).
+ * Follow-up check: the owner confirms on the deployed function that cf-connecting-ip
+ * (or x-real-ip) is present, so the throttle is not falling back to the
+ * client-controlled x-forwarded-for entry. Remove once confirmed.
+ */
+function logIpHeaderNames(headers: Headers): void {
+  if (loggedIpHeaders) return;
+  loggedIpHeaders = true;
+  const present = ["cf-connecting-ip", "x-real-ip", "x-forwarded-for"].filter((n) => headers.has(n));
+  console.log("run-of-show-view: client ip headers present", { present });
+}
+
+/** True when the caller may proceed (under the limit, or the throttle itself failed). */
+async function claimSlot(deps: Deps, req: Request): Promise<boolean> {
+  try {
+    const key = deps.env("SUPABASE_SERVICE_ROLE_KEY");
+    if (!key) {
+      console.error("run-of-show-view: throttle skipped, no service role key");
+      return true;
+    }
+    logIpHeaderNames(req.headers);
+    const bucket = await throttleBucket(clientIp(req.headers), key);
+    const { data, error } = await (deps.admin as unknown as ClaimSlotRpc).rpc("claim_public_link_slot", {
+      p_bucket: bucket,
+      p_limit: THROTTLE_LIMIT,
+      p_window_seconds: THROTTLE_WINDOW_SECONDS,
+    });
+    if (error) {
+      console.error("run-of-show-view: throttle failed open", { error: error.message });
+      return true;
+    }
+    if (data === null || data === undefined) {
+      console.error("run-of-show-view: throttle failed open, claim_public_link_slot returned no data");
+      return true;
+    }
+    return data !== false;
+  } catch (e) {
+    console.error("run-of-show-view: throttle failed open", { error: e instanceof Error ? e.message : String(e) });
+    return true;
+  }
+}
+
+interface LinkRow { org_id: string; sheet_id: string; expires_at: string; revoked_at: string | null }
+interface SheetRow { updated_at: string; columns: unknown; show_date_id: string }
+interface ShowDateRow {
+  date: string; venue: string | null;
+  session_1: string | null; session_2: string | null; session_3: string | null;
+  updated_at: string; show_id: string;
+}
+interface ShowRow { program: string | null; sub_program: string | null; updated_at: string }
+interface PublicRow { position: number; kind: string; title: string; duration_seconds: number | null; cells: unknown }
+
+export async function handle(req: Request, deps: Deps): Promise<Response> {
+  if (req.method === "OPTIONS") return preflight();
+  if (req.method !== "GET") return refuse("method_not_allowed", 405, { Allow: "GET, OPTIONS" });
+
+  if (!(await claimSlot(deps, req))) return refuse("rate_limited", 429, { "Retry-After": String(THROTTLE_WINDOW_SECONDS) });
+
+  const token = new URL(req.url).searchParams.get("token");
+  if (token === null || token === "") return refuse("bad_request", 400);
+  if (!TOKEN.test(token)) return refuse("not_found", 404);
+
+  const admin = deps.admin;
+  const readFailed = (what: string, message: string) => {
+    console.error(`run-of-show-view: ${what} lookup failed`, { error: message });
+    return refuse("error", 500);
+  };
+
+  const { data: linkData, error: linkErr } = await admin
+    .from("run_of_show_share_links")
+    .select("org_id, sheet_id, expires_at, revoked_at")
+    .eq("token", token)
+    .maybeSingle();
+  if (linkErr) return readFailed("link", linkErr.message);
+  const link = linkData as LinkRow | null;
+  if (!link) return refuse("not_found", 404);
+  if (link.revoked_at) return refuse("revoked", 410);
+  if (new Date(link.expires_at).getTime() <= deps.now().getTime()) return refuse("expired", 410);
+
+  // checkFeature fails closed for every feature but booking_flow.
+  if (!(await checkFeature(admin, link.org_id, "run_of_show"))) return refuse("revoked", 410);
+
+  const org = link.org_id;
+  const { data: orgData, error: orgErr } = await admin
+    .from("organizations").select("org_kind, status").eq("id", org).maybeSingle();
+  if (orgErr) return readFailed("org", orgErr.message);
+  const orgRow = orgData as { org_kind: string; status: string } | null;
+  if (!orgRow) return refuse("not_found", 404);
+  // A suspended org's links stop working like a revoked one (ProtectedRoute does the same for members).
+  if (orgRow.status === "suspended") return refuse("revoked", 410);
+
+  const { data: sheetData, error: sheetErr } = await admin
+    .from("run_of_show_sheets")
+    .select("updated_at, columns, show_date_id")
+    .eq("id", link.sheet_id)
+    .eq("org_id", org)
+    .maybeSingle();
+  if (sheetErr) return readFailed("sheet", sheetErr.message);
+  const sheet = sheetData as SheetRow | null;
+  if (!sheet) return refuse("not_found", 404);
+
+  const { data: sdData, error: sdErr } = await admin
+    .from("show_dates")
+    .select("date, venue, session_1, session_2, session_3, updated_at, show_id")
+    .eq("id", sheet.show_date_id)
+    .eq("org_id", org)
+    .maybeSingle();
+  if (sdErr) return readFailed("show date", sdErr.message);
+  const showDate = sdData as ShowDateRow | null;
+  if (!showDate) return refuse("not_found", 404);
+
+  const { data: showData, error: showErr } = await admin
+    .from("shows")
+    .select("program, sub_program, updated_at")
+    .eq("id", showDate.show_id)
+    .eq("org_id", org)
+    .maybeSingle();
+  if (showErr) return readFailed("show", showErr.message);
+  const show = showData as ShowRow | null;
+  if (!show) return refuse("not_found", 404);
+
+  const orgKind = coerceOrgKind(orgRow.org_kind);
+  const allowGerman = await checkFeature(admin, org, "language_packages");
+
+  const etag = await etagFor({
+    sheetUpdatedAt: sheet.updated_at,
+    showDateUpdatedAt: showDate.updated_at,
+    showUpdatedAt: show.updated_at,
+    orgKind,
+    allowGerman,
+  });
+  if (ifNoneMatchHits(req.headers.get("If-None-Match"), etag)) {
+    return new Response(null, { status: 304, headers: okHeaders(etag) });
+  }
+
+  const { data: rowsData, error: rowsErr } = await admin
+    .from("run_of_show_rows")
+    .select("position, kind, title, duration_seconds, cells")
+    .eq("sheet_id", link.sheet_id)
+    .eq("org_id", org)
+    .order("position")
+    .limit(MAX_PUBLIC_ROWS);
+  if (rowsErr) return readFailed("rows", rowsErr.message);
+
+  const snapshot = buildPublicSnapshot({
+    sheet,
+    showDate,
+    show,
+    rows: (rowsData ?? []) as PublicRow[],
+    orgKind,
+    allowGerman,
+  });
+  return new Response(JSON.stringify({ ok: true, snapshot }), {
+    status: 200,
+    headers: { ...okHeaders(etag), "Content-Type": "application/json" },
+  });
+}
+
+if (import.meta.main) Deno.serve((req) => handle(req, realDeps()));

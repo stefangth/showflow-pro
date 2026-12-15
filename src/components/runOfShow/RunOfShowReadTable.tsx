@@ -18,6 +18,8 @@ type Props = {
   /** Department columns. Hidden ones are skipped; pass [] for the compact layout. */
   columns: RunOfShowColumn[];
   showArtists: boolean;
+  /** Apply each column's saved width (the public page, where the table scrolls sideways). */
+  useColumnWidths?: boolean;
 };
 
 /**
@@ -25,7 +27,7 @@ type Props = {
  * artists, departments) so the read-only mode and the editor match. Shared by the cockpit tab, the editor's read-only mode and
  * the public page. Clock times when the sheet has an anchor, otherwise offsets from the start.
  */
-export function RunOfShowReadTable({ view, columns, showArtists }: Props) {
+export function RunOfShowReadTable({ view, columns, showArtists, useColumnWidths = false }: Props) {
   const { t } = useTranslation('runOfShow');
   const cols = visibleColumns(columns);
   const span = 3 + (showArtists ? 1 : 0) + cols.length;
@@ -39,7 +41,9 @@ export function RunOfShowReadTable({ view, columns, showArtists }: Props) {
           <TableHead>{t('columns.title')}</TableHead>
           {showArtists && <TableHead>{t('columns.artists')}</TableHead>}
           {cols.map((c) => (
-            <TableHead key={c.key}>{c.label}</TableHead>
+            <TableHead key={c.key} style={useColumnWidths ? { width: c.width, minWidth: c.width } : undefined}>
+              {c.label}
+            </TableHead>
           ))}
         </TableRow>
       </TableHeader>

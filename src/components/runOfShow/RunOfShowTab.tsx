@@ -10,11 +10,14 @@ import { runOfShowPath } from '@/config/app.config';
 import { useRunOfShowView } from '@/hooks/useRunOfShowView';
 import { useRunOfShowRealtime } from '@/hooks/useRunOfShowRealtime';
 import { anchorForSession } from '@/lib/runOfShow/timing';
+import { ShareRunOfShowButton } from './ShareRunOfShowDialog';
 import { RunOfShowReadTable } from './RunOfShowReadTable';
 import { TotalVsPlan } from './TotalVsPlan';
 
 export type RunOfShowTabDate = {
   id: string;
+  /** Show date (YYYY-MM-DD); the share dialog defaults its expiry from it. */
+  date?: string | null;
   session_1: string | null;
   session_2: string | null;
   session_3: string | null;
@@ -85,9 +88,12 @@ export function RunOfShowTab({ showDate, canEdit }: { showDate: RunOfShowTabDate
         )}
       </p>
       <RunOfShowReadTable view={view} columns={[]} showArtists={showArtists} />
-      <Button asChild variant={canEdit ? 'default' : 'secondary'}>
-        <Link to={href}>{canEdit ? t('tab.openEditor') : t('tab.openFullView')}</Link>
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button asChild variant={canEdit ? 'default' : 'secondary'}>
+          <Link to={href}>{canEdit ? t('tab.openEditor') : t('tab.openFullView')}</Link>
+        </Button>
+        {canEdit && <ShareRunOfShowButton sheetId={sheet.id} dateIso={showDate.date ?? null} />}
+      </div>
     </div>
   );
 }

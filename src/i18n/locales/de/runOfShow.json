@@ -13,6 +13,9 @@
     "columnLimit": "Du kannst bis zu 12 Spalten anlegen.",
     "copyNotEmpty": "Inzwischen hat jemand Zeilen zu diesem Termin hinzugefügt.",
     "copySourceGone": "Dieser Termin hat keinen Ablaufplan mehr, den Du kopieren kannst.",
+    "tooManyLinks": "Es können höchstens 10 Links gleichzeitig aktiv sein. Widerrufe zuerst einen.",
+    "invalidExpiry": "Wähle einen Tag ab heute, höchstens 90 Tage im Voraus.",
+    "linkFailed": "Der Link konnte nicht gespeichert werden. Versuche es erneut.",
     "generic": "Etwas ist schiefgelaufen. Versuche es erneut."
   },
   "kinds": {
@@ -127,5 +130,44 @@
     "replaced": "Ablaufplan ersetzt.",
     "copied": "Ablaufplan kopiert.",
     "copiedFrom": "Kopiert von {{dateLabel}}"
+  },
+  "share": {
+    "button": "Teilen",
+    "title": "{{moduleName}} teilen",
+    "description": "Erstelle einen Link zum Lesen für Crew ohne Login.",
+    "warning": "Jeder mit dem Link kann alles in diesem Ablauf lesen, auch Namen oder Telefonnummern, die in eine Zelle getippt wurden. Mit Zeilen verknüpfte {{Artist}}-Namen werden nie angezeigt.",
+    "revokeNote": "Beim Widerrufen ist der Link für neue Besucher sofort ungültig. Eine bereits geöffnete Seite kann ihn noch bis zu {{seconds}} Sekunden weiter anzeigen.",
+    "expires": "Läuft ab",
+    "expiresHint": "Endet um Mitternacht, Berliner Zeit.",
+    "create": "Link erstellen",
+    "created": "Link erstellt und kopiert.",
+    "createdNotCopied": "Link erstellt. Er konnte nicht automatisch kopiert werden, kopiere ihn aus der Liste.",
+    "copied": "Link kopiert.",
+    "copyFailed": "Der Link konnte nicht kopiert werden.",
+    "activeLinks": "Aktive Links",
+    "expiresOn": "Läuft ab am {{dateLabel}}",
+    "copy": "Kopieren",
+    "copyLabel": "Link kopieren, der am {{dateLabel}} abläuft",
+    "revoke": "Widerrufen",
+    "revokeLabel": "Link widerrufen, der am {{dateLabel}} abläuft",
+    "revoked": "Link widerrufen.",
+    "none": "Keine aktiven Links."
+  },
+  "public": {
+    "notFound": "Diesen Link gibt es nicht.",
+    "notFoundReason": "Prüfe, ob Du den ganzen Link kopiert hast.",
+    "revoked": "Dieser Link wurde abgeschaltet.",
+    "revokedReason": "Bitte die Person, die ihn geschickt hat, um einen neuen.",
+    "expired": "Dieser Link ist abgelaufen.",
+    "expiredReason": "Bitte die Person, die ihn geschickt hat, um einen neuen.",
+    "loadError": "Der Ablauf konnte nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "rateLimited": "Zu viele Anfragen aus Deinem Netzwerk. Wir versuchen es gleich noch einmal.",
+    "lastUpdated": "Zuletzt aktualisiert <m>{{time}}</m>",
+    "untitled": "Ohne Titel",
+    "empty": "Für diesen Termin ist noch nichts geplant.",
+    "emptyReason": "Schau später noch einmal vorbei, diese Seite aktualisiert sich selbst.",
+    "total": "Gesamt <m>{{duration}}</m>",
+    "sessionSwitch": "Session auswählen"
   }
 }

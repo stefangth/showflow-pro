@@ -1,0 +1,215 @@
+// Pure helpers for run-of-show-view: the curated public snapshot, its ETag, the
+// If-None-Match check, the client IP and the keyed throttle bucket.
+//
+// The snapshot is the whole public surface of a share link. It is built from an
+// explicit allow-list: never spread a row. The payload guard test in
+// snapshot.test.ts pins every key; read its comment before adding one.
+import type { OrgKind } from "../_shared/orgKind.ts";
+
+/** Bump whenever the snapshot shape changes, so cached ETags stop matching. */
+export const SNAPSHOT_VERSION = "1";
+
+/** At most this many visible columns leave the server. */
+export const MAX_PUBLIC_COLUMNS = 12;
+
+/** At most this many rows are read and sent. */
+export const MAX_PUBLIC_ROWS = 300;
+
+export type PublicRowKind = "item" | "section" | "note";
+
+/**
+ * The public run of show snapshot. Mirrored by hand in src/data/runOfShow.ts.
+ * No ids of any kind, no artist names, no planned duration, no city, no token.
+ */
+export interface RunOfShowPublicSnapshot {
+  show: { program: string | null; subProgram: string | null };
+  /** YYYY-MM-DD */
+  date: string;
+  venue: string | null;
+  /** Only set sessions, in order. `start` is the Postgres time, e.g. "19:30:00". */
+  sessions: { number: 1 | 2 | 3; start: string }[];
+  /** Visible columns only, in sheet order. */
+  columns: { key: string; label: string; width: number }[];
+  rows: {
+    position: number;
+    kind: PublicRowKind;
+    title: string;
+    durationSeconds: number | null;
+    /** Visible column keys only, string values only. */
+    cells: Record<string, string>;
+  }[];
+  /** run_of_show_sheets.updated_at */
+  updatedAt: string;
+  orgKind: OrgKind;
+  /** The language_packages entitlement. */
+  allowGerman: boolean;
+}
+
+export interface SnapshotInput {
+  sheet: { updated_at: string; columns: unknown };
+  showDate: {
+    date: string;
+    venue: string | null;
+    session_1: string | null;
+    session_2: string | null;
+    session_3: string | null;
+  };
+  show: { program: string | null; sub_program: string | null };
+  rows: Array<{
+    position: number;
+    kind: string;
+    title: string;
+    duration_seconds: number | null;
+    cells: unknown;
+  }>;
+  orgKind: OrgKind;
+  allowGerman: boolean;
+}
+
+const ROW_KINDS: readonly PublicRowKind[] = ["item", "section", "note"];
+const isRowKind = (v: unknown): v is PublicRowKind => ROW_KINDS.includes(v as PublicRowKind);
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** Visible, well-formed columns in sheet order, capped at MAX_PUBLIC_COLUMNS. */
+function publicColumns(raw: unknown): RunOfShowPublicSnapshot["columns"] {
+  if (!Array.isArray(raw)) return [];
+  const out: RunOfShowPublicSnapshot["columns"] = [];
+  for (const c of raw) {
+    if (out.length >= MAX_PUBLIC_COLUMNS) break;
+    if (!isRecord(c) || c.visible !== true) continue;
+    if (typeof c.key !== "string" || typeof c.label !== "string" || typeof c.width !== "number") continue;
+    out.push({ key: c.key, label: c.label, width: c.width });
+  }
+  return out;
+}
+
+export function buildPublicSnapshot(input: SnapshotInput): RunOfShowPublicSnapshot {
+  const columns = publicColumns(input.sheet.columns);
+  const visibleKeys = columns.map((c) => c.key);
+
+  const rows: RunOfShowPublicSnapshot["rows"] = [];
+  for (const r of input.rows) {
+    if (!isRowKind(r.kind)) continue;
+    const cells: Record<string, string> = {};
+    if (isRecord(r.cells)) {
+      for (const key of visibleKeys) {
+        const v = r.cells[key];
+        if (typeof v === "string") cells[key] = v;
+      }
+    }
+    rows.push({
+      position: r.position,
+      kind: r.kind,
+      title: typeof r.title === "string" ? r.title : "",
+      durationSeconds: typeof r.duration_seconds === "number" ? r.duration_seconds : null,
+      cells,
+    });
+  }
+
+  const sessions: RunOfShowPublicSnapshot["sessions"] = [];
+  const sd = input.showDate;
+  ([[1, sd.session_1], [2, sd.session_2], [3, sd.session_3]] as const).forEach(([number, start]) => {
+    if (typeof start === "string" && start !== "") sessions.push({ number, start });
+  });
+
+  return {
+    show: { program: input.show.program, subProgram: input.show.sub_program },
+    date: sd.date,
+    venue: sd.venue,
+    sessions,
+    columns,
+    rows,
+    updatedAt: input.sheet.updated_at,
+    orgKind: input.orgKind,
+    allowGerman: input.allowGerman,
+  };
+}
+
+export interface EtagParts {
+  sheetUpdatedAt: string;
+  showDateUpdatedAt: string;
+  showUpdatedAt: string;
+  orgKind: OrgKind;
+  allowGerman: boolean;
+}
+
+const hex = (buf: ArrayBuffer) =>
+  Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+
+/**
+ * Weak ETag over everything the snapshot is derived from. Row, column and session
+ * edits bump the sheet's or the show date's updated_at (Task 1 triggers), a show
+ * rename bumps the show's, so rows never have to be read to answer a 304.
+ */
+export async function etagFor(p: EtagParts): Promise<string> {
+  const material = [
+    SNAPSHOT_VERSION, p.sheetUpdatedAt, p.showDateUpdatedAt, p.showUpdatedAt, p.orgKind, String(p.allowGerman),
+  ].join("|");
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(material));
+  return `W/"${hex(digest).slice(0, 32)}"`;
+}
+
+/** Weak comparison (RFC 9110 13.1.2): `W/` prefixes are ignored, `*` matches. */
+export function ifNoneMatchHits(header: string | null, etag: string): boolean {
+  if (!header) return false;
+  const opaque = (tag: string) => (tag.startsWith("W/") ? tag.slice(2) : tag);
+  const want = opaque(etag);
+  for (const part of header.split(",")) {
+    const tag = part.trim();
+    if (tag === "*") return true;
+    if (!/^(W\/)?"[^"]*"$/.test(tag)) continue;
+    if (opaque(tag) === want) return true;
+  }
+  return false;
+}
+
+/** Expand an IPv6 literal to its first four 16-bit groups, or null when it is not plain IPv6. */
+function ipv6Prefix64(raw: string): string | null {
+  const addr = raw.split("%")[0];
+  if (!addr.includes(":") || addr.includes(".")) return null;
+  const halves = addr.split("::");
+  if (halves.length > 2) return null;
+  const head = halves[0] === "" ? [] : halves[0].split(":");
+  const tail = halves.length === 2 && halves[1] !== "" ? halves[1].split(":") : [];
+  const fill = 8 - head.length - tail.length;
+  if (halves.length === 1 ? head.length !== 8 : fill < 1) return null;
+  const groups = halves.length === 1 ? head : [...head, ...Array<string>(fill).fill("0"), ...tail];
+  if (!groups.every((g) => /^[0-9a-fA-F]{1,4}$/.test(g))) return null;
+  return groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(":") + "::/64";
+}
+
+/**
+ * The caller's address for throttling, "unknown" when no header carries one.
+ * Precedence: `cf-connecting-ip` (set by Cloudflare, which overwrites any client
+ * copy), then `x-real-ip`, then the leftmost `x-forwarded-for` entry as a last
+ * resort: the client controls that one, so it can only ever be a fallback (the
+ * rightmost entry may be an internal proxy that would merge every visitor into one
+ * bucket). IPv6 addresses collapse to their /64 prefix so a caller cannot dodge the
+ * limit by rotating within its own allocation.
+ */
+export function clientIp(headers: Headers): string {
+  const cf = (headers.get("cf-connecting-ip") ?? "").trim();
+  const real = (headers.get("x-real-ip") ?? "").trim();
+  const xff = (headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
+  const ip = cf || real || xff;
+  if (ip === "") return "unknown";
+  return ipv6Prefix64(ip) ?? ip;
+}
+
+async function hmac(key: ArrayBuffer, message: string): Promise<ArrayBuffer> {
+  const k = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return crypto.subtle.sign("HMAC", k, new TextEncoder().encode(message));
+}
+
+const utf8 = (s: string): ArrayBuffer => new TextEncoder().encode(s).buffer as ArrayBuffer;
+
+/**
+ * Throttle bucket for an IP: `ros-view:` + HMAC-SHA-256(subkey, ip), where the
+ * subkey is HMAC-SHA-256(serviceRoleKey, "public-link-throttle"). The raw IP never
+ * leaves this function; rotating the service role key only resets the counters.
+ */
+export async function throttleBucket(ip: string, serviceRoleKey: string): Promise<string> {
+  const subkey = await hmac(utf8(serviceRoleKey), "public-link-throttle");
+  return `ros-view:${hex(await hmac(subkey, ip))}`;
+}

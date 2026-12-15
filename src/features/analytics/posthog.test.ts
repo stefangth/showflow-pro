@@ -5,7 +5,10 @@ import {
   bootstrapAnalytics,
   captureException,
   capturePageview,
+  isTokenRoute,
   readAnalyticsConfig,
+  redactCaptureResult,
+  redactTokenUrl,
   resetAnalyticsForTests,
   type AnalyticsClient,
   type AnalyticsConfig,
@@ -192,5 +195,127 @@ describe('bootstrapAnalytics', () => {
     bootstrapAnalytics(client, configured, null);
 
     expect(client.init).not.toHaveBeenCalled();
+  });
+});
+
+describe('redactTokenUrl', () => {
+  it('replaces a run of show share token in a full URL', () => {
+    expect(redactTokenUrl('https://app.example.com/run-of-show/share/abc123?x=1#h')).toBe(
+      'https://app.example.com/run-of-show/share/:token?x=1#h',
+    );
+  });
+
+  it('replaces a sandbox token in a bare pathname', () => {
+    expect(redactTokenUrl('/sandbox/s3cr3t')).toBe('/sandbox/:token');
+  });
+
+  it('leaves unrelated URLs untouched, including the authenticated run of show editor', () => {
+    expect(redactTokenUrl('/run-of-show/1234-uuid')).toBe('/run-of-show/1234-uuid');
+    expect(redactTokenUrl('https://app.example.com/today')).toBe('https://app.example.com/today');
+  });
+});
+
+describe('isTokenRoute', () => {
+  it('matches the share and sandbox routes only', () => {
+    expect(isTokenRoute('/run-of-show/share/abc')).toBe(true);
+    expect(isTokenRoute('/sandbox/abc')).toBe(true);
+    expect(isTokenRoute('/run-of-show/abc')).toBe(false);
+    expect(isTokenRoute('/today')).toBe(false);
+  });
+});
+
+describe('redactCaptureResult', () => {
+  it('scrubs every URL-bearing property, including person properties', () => {
+    const out = redactCaptureResult({
+      uuid: 'u',
+      event: '$pageview',
+      properties: {
+        $current_url: 'https://app.example.com/run-of-show/share/tok1',
+        $pathname: '/run-of-show/share/tok1',
+        $referrer: 'https://app.example.com/sandbox/tok2',
+        $initial_current_url: 'https://app.example.com/sandbox/tok2',
+        $initial_pathname: '/sandbox/tok2',
+        $prev_pageview_pathname: '/run-of-show/share/tok1',
+        $host: 'app.example.com',
+        count: 3,
+      },
+      $set: { $current_url: 'https://app.example.com/run-of-show/share/tok1' },
+      $set_once: {
+        $initial_current_url: 'https://app.example.com/sandbox/tok2',
+        $initial_pathname: '/sandbox/tok2',
+      },
+    });
+
+    expect(JSON.stringify(out)).not.toMatch(/tok1|tok2/);
+    expect(out?.properties.$pathname).toBe('/run-of-show/share/:token');
+    expect(out?.properties.$initial_pathname).toBe('/sandbox/:token');
+    expect(out?.properties.$host).toBe('app.example.com');
+    expect(out?.properties.count).toBe(3);
+  });
+
+  it('passes a null (dropped) event through', () => {
+    expect(redactCaptureResult(null)).toBeNull();
+  });
+
+  it('is installed as the before_send hook at init', () => {
+    resetAnalyticsForTests();
+    const client = makeClient();
+    applyConsent(client, configured, choices({ analytics: true }));
+    const [, opts] = (client.init as ReturnType<typeof vi.fn>).mock.calls[0];
+    const hook = opts.before_send as (cr: unknown) => { properties: Record<string, unknown> } | null;
+    const out = hook({ uuid: 'u', event: '$pageview', properties: { $pathname: '/sandbox/tok3' } });
+    expect(out?.properties.$pathname).toBe('/sandbox/:token');
+  });
+
+  it('scrubs nested exception data and mixed-case routes', () => {
+    const out = redactCaptureResult(
+      {
+        uuid: 'u',
+        event: '$exception',
+        properties: {
+          $exception_list: [
+            {
+              value: 'GET https://app.example.com/Run-Of-Show/Share/tok4 failed',
+              stacktrace: { frames: [{ filename: 'https://app.example.com/SANDBOX/tok5' }] },
+            },
+          ],
+        },
+      },
+      '/dashboard',
+    );
+    expect(JSON.stringify(out)).not.toMatch(/tok4|tok5/);
+  });
+
+  it('drops session replay chunks while a token route is open', () => {
+    const snapshot = { uuid: 'u', event: '$snapshot', properties: { $snapshot_data: [] } };
+    expect(redactCaptureResult(snapshot, '/run-of-show/share/tok6')).toBeNull();
+    expect(redactCaptureResult(snapshot, '/dashboard')).not.toBeNull();
+  });
+});
+
+describe('session recording on token routes', () => {
+  beforeEach(() => resetAnalyticsForTests());
+
+  it('does not record while a token route is open, and resumes elsewhere', () => {
+    const client = makeClient();
+    const all = choices({ analytics: true, sessionReplay: true });
+
+    applyConsent(client, configured, all, '/run-of-show/share/abc');
+    expect(client.startSessionRecording).not.toHaveBeenCalled();
+    expect(client.stopSessionRecording).toHaveBeenCalledTimes(1);
+
+    applyConsent(client, configured, all, '/today');
+    expect(client.startSessionRecording).toHaveBeenCalledTimes(1);
+  });
+
+  it('bootstraps without recording when the page loads on a token route', () => {
+    const client = makeClient();
+    bootstrapAnalytics(
+      client,
+      configured,
+      { hasDecided: true, choices: choices({ analytics: true, sessionReplay: true }) },
+      '/sandbox/abc',
+    );
+    expect(client.startSessionRecording).not.toHaveBeenCalled();
   });
 });
