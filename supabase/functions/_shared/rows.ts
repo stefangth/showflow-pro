@@ -93,3 +93,26 @@ export interface SeedDemoOrgArgs {
 export interface RunDemoCueResult {
   affected: number;
 }
+
+/** Run of show RPCs (20261215132624_run_of_show_schema.sql) whose SQL takes NULL on
+ *  purpose, with those arguments widened back to nullable. Same type-gen limitation as
+ *  ResolveShowAssignmentsArgs: the generated types mark every argument non-null.
+ *  - insert_run_of_show_row: a NULL p_after_row appends at the end; p_duration_seconds is
+ *    NULL for a section or note (the function forces it NULL for non-items anyway).
+ *  - set_run_of_show_row_kind: NULL p_duration_seconds for a section or note.
+ *  - set_run_of_show_cell: a NULL p_value removes the key from the row's cells.
+ *  Cast at the `.rpc()` call only. See scripts/generatedTypes.test.ts. */
+export type InsertRunOfShowRowArgs =
+  & Omit<
+    Database["public"]["Functions"]["insert_run_of_show_row"]["Args"],
+    "p_after_row" | "p_duration_seconds"
+  >
+  & { p_after_row: string | null; p_duration_seconds: number | null };
+
+export type SetRunOfShowRowKindArgs =
+  & Omit<Database["public"]["Functions"]["set_run_of_show_row_kind"]["Args"], "p_duration_seconds">
+  & { p_duration_seconds: number | null };
+
+export type SetRunOfShowCellArgs =
+  & Omit<Database["public"]["Functions"]["set_run_of_show_cell"]["Args"], "p_value">
+  & { p_value: string | null };

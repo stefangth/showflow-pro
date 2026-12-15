@@ -15,6 +15,8 @@ import {
   updateRunOfShowColumn,
   setRunOfShowColumns,
   setRowArtists,
+  setRunOfShowRowDuration,
+  clearRunOfShow,
 } from "@/data/runOfShow";
 
 /** The sheet and its ordered rows for a show date, or null when none exists yet. */
@@ -76,3 +78,7 @@ export const useSetRunOfShowColumns = () =>
   useRunOfShowMutation((a: Args<typeof setRunOfShowColumns>) => setRunOfShowColumns(supabase, a));
 export const useSetRowArtists = () =>
   useRunOfShowMutation((a: Args<typeof setRowArtists>) => setRowArtists(supabase, a));
+export const useSetRunOfShowRowDuration = () =>
+  useRunOfShowMutation((a: Args<typeof setRunOfShowRowDuration>) => setRunOfShowRowDuration(supabase, a));
+export const useClearRunOfShow = () =>
+  useRunOfShowMutation((a: Args<typeof clearRunOfShow>) => clearRunOfShow(supabase, a));
