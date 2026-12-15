@@ -18,6 +18,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: client }));
 
 const sheet = {
   id: "s1",
+  show_date_id: "d1",
   columns: [
     { key: "audio", label: "Audio", width: 160, visible: true },
     { key: "light", label: "Light", width: 160, visible: false },
@@ -441,5 +442,46 @@ describe("RunOfShowGrid columns", () => {
     rerenderColumns(sheet.columns);
     expect(header().style.width).toBe("160px");
     vi.unstubAllGlobals();
+  });
+
+  it("switching item to note and back to item keeps the duration", async () => {
+    const { rerender } = renderGrid();
+    openMenu(3);
+    fireEvent.keyDown(
+      await screen.findByRole("menuitem", { name: "Change type" }),
+      { key: "ArrowRight" },
+    );
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Note" }));
+    await waitFor(() =>
+      expect(call("rpc:set_run_of_show_row_kind")).toHaveLength(1),
+    );
+    expect(call("rpc:set_run_of_show_row_kind")[0].args[0]).toEqual({
+      p_row: "r3",
+      p_kind: "note",
+      p_duration_seconds: null,
+    });
+    // the server moved r3 to a note (no duration)
+    const asNote = [
+      ROWS[0],
+      ROWS[1],
+      row({ id: "r3", kind: "note", title: "", duration_seconds: null }),
+    ];
+    rerender(
+      <RunOfShowGrid sheet={sheet} view={view(asNote)} columns={sheet.columns} />,
+    );
+    openMenu(3);
+    fireEvent.keyDown(
+      await screen.findByRole("menuitem", { name: "Change type" }),
+      { key: "ArrowRight" },
+    );
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Item" }));
+    await waitFor(() =>
+      expect(call("rpc:set_run_of_show_row_kind")).toHaveLength(2),
+    );
+    expect(call("rpc:set_run_of_show_row_kind")[1].args[0]).toEqual({
+      p_row: "r3",
+      p_kind: "item",
+      p_duration_seconds: 120,
+    });
   });
 });

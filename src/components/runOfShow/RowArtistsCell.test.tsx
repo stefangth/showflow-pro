@@ -66,7 +66,7 @@ describe("RowArtistsCell", () => {
     renderCell({
       artists: [{ artistId: "gone", name: "Cy", stillBooked: false }],
     });
-    expect(screen.getByText("No longer booked")).toBeInTheDocument();
+    expect(screen.getByText("Not booked on this date")).toBeInTheDocument();
     open();
     fireEvent.click(await screen.findByRole("option", { name: /Cy/ }));
     await waitFor(() => expect(rpc()).toHaveLength(1));

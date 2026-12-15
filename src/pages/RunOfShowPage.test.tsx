@@ -13,6 +13,9 @@ vi.mock("@/hooks/useRunOfShow", () => ({
   useRunOfShowArtistNames: vi.fn(),
   useBookedArtistsForDate: vi.fn(),
   useEnsureRunOfShowSheet: vi.fn(),
+  useRunOfShowCopySources: vi.fn(),
+  useRunOfShowSheetDate: vi.fn(),
+  useCopyRunOfShow: vi.fn(),
   // The grid's own mutations are covered in RunOfShowGrid.test.tsx.
   useInsertRunOfShowRow: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useUpdateRunOfShowRow: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
@@ -38,6 +41,9 @@ import {
   useRunOfShowArtistNames,
   useBookedArtistsForDate,
   useEnsureRunOfShowSheet,
+  useRunOfShowCopySources,
+  useRunOfShowSheetDate,
+  useCopyRunOfShow,
 } from "@/hooks/useRunOfShow";
 import { useRunOfShowRealtime } from "@/hooks/useRunOfShowRealtime";
 import RunOfShowPage from "./RunOfShowPage";
@@ -67,6 +73,9 @@ function setup(opts: {
   role?: "admin" | "producer" | "artist";
   statusLoading?: boolean;
   myStatus?: string | null;
+  sources?: unknown[];
+  copiedDate?: string | null;
+  copyMutate?: ReturnType<typeof vi.fn>;
 }) {
   const role = opts.role ?? "admin";
   vi.mocked(useAuth).mockReturnValue({ hasRole: (r: string) => r === role } as never);
@@ -84,6 +93,11 @@ function setup(opts: {
   vi.mocked(useRunOfShowArtistNames).mockReturnValue({ data: [] } as never);
   vi.mocked(useBookedArtistsForDate).mockReturnValue({ data: [] } as never);
   vi.mocked(useEnsureRunOfShowSheet).mockReturnValue({ mutate: ensureMutate, isPending: false } as never);
+  vi.mocked(useRunOfShowCopySources).mockReturnValue({ data: opts.sources ?? [], isLoading: false, isError: false } as never);
+  vi.mocked(useRunOfShowSheetDate).mockReturnValue({
+    data: opts.copiedDate ? { date: opts.copiedDate } : null,
+  } as never);
+  vi.mocked(useCopyRunOfShow).mockReturnValue({ mutate: opts.copyMutate ?? vi.fn(), isPending: false } as never);
   return renderWithProviders(
     <MemoryRouter initialEntries={["/run-of-show/sd-1"]}>
       <Routes>
@@ -140,7 +154,7 @@ describe("RunOfShowPage", () => {
   it("offers Start blank to an editor and ensures the sheet with the app language", () => {
     setup({ sheetData: null });
     fireEvent.click(screen.getByRole("button", { name: "Start blank" }));
-    expect(ensureMutate).toHaveBeenCalledWith({ showDateId: "sd-1", lang: "en" });
+    expect(ensureMutate.mock.calls[0][0]).toEqual({ showDateId: "sd-1", lang: "en" });
     expect(screen.queryByText("Start from an earlier date")).not.toBeInTheDocument();
   });
 
@@ -227,6 +241,97 @@ describe("RunOfShowPage", () => {
     const readerLabels = Array.from(reader.querySelectorAll("th")).map((h) => h.textContent).filter(Boolean);
     expect(readerLabels).toEqual(editor.slice(0, readerLabels.length));
     expect(readerLabels.slice(0, 3)).toEqual(["Time", "Length", "Title"]);
+  });
+
+  describe("start from panel visibility", () => {
+    const SOURCE = {
+      sheetId: "sh-old", showDateId: "sd-0", date: "2026-01-17", venue: "Main Hall",
+      status: "fully_filled", rowCount: 5, suggested: true,
+    };
+
+    it("shows for an editor with no sheet", () => {
+      setup({ sheetData: null, sources: [SOURCE] });
+      expect(screen.getByTestId("start-from-panel")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Use this" })).toBeInTheDocument();
+    });
+
+    it("shows for an editor above a sheet with zero rows", () => {
+      setup({ sheetData: { sheet, rows: [] }, sources: [SOURCE] });
+      expect(screen.getByTestId("start-from-panel")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Add row" })).toBeInTheDocument();
+    });
+
+    it("is absent when the sheet has rows", () => {
+      setup({ sheetData: withRows, sources: [SOURCE] });
+      expect(screen.queryByTestId("start-from-panel")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Use this" })).not.toBeInTheDocument();
+    });
+
+    it("is absent for a non-editor, who still sees the not ready state", () => {
+      setup({ sheetData: null, sources: [SOURCE], access: { canView: true, canEdit: false }, role: "producer" });
+      expect(screen.queryByTestId("start-from-panel")).not.toBeInTheDocument();
+      expect(screen.getByText(/not ready/i)).toBeInTheDocument();
+    });
+
+    it("is absent for a non-editor, who still sees the read table for an empty sheet", () => {
+      setup({ sheetData: { sheet, rows: [] }, sources: [SOURCE], access: { canView: true, canEdit: false }, role: "producer" });
+      expect(screen.queryByTestId("start-from-panel")).not.toBeInTheDocument();
+      expect(screen.getByRole("table")).toBeInTheDocument();
+    });
+  });
+
+  describe("replace from another date, provenance", () => {
+    const SOURCE = {
+      sheetId: "sh-old", showDateId: "sd-0", date: "2026-01-17", venue: "Main Hall",
+      status: "fully_filled", rowCount: 5, suggested: false,
+    };
+    const copied = { sheet: { id: "s1", columns: [], copied_from_sheet_id: "sh-old" }, rows: withRows.rows };
+
+    it("offers Replace from another date to an editor with rows, and confirms before copying", async () => {
+      const copyMutate = vi.fn();
+      setup({ sheetData: withRows, sources: [SOURCE], copyMutate });
+      fireEvent.click(screen.getByRole("button", { name: "Replace from another date" }));
+      fireEvent.click(await screen.findByRole("option", { name: /Main Hall/ }));
+      expect(copyMutate).not.toHaveBeenCalled();
+      expect(screen.getByText("Replace this running order?")).toBeInTheDocument();
+      expect(screen.getByText(/All 2 rows of this date/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Replace" }));
+      expect(copyMutate.mock.calls[0][0]).toEqual({ showDateId: "sd-1", sourceSheetId: "sh-old", replace: true });
+    });
+
+    it("has no Replace button for an empty sheet, without sources or for a reader", () => {
+      setup({ sheetData: { sheet, rows: [] }, sources: [SOURCE] });
+      expect(screen.queryByRole("button", { name: "Replace from another date" })).not.toBeInTheDocument();
+      setup({ sheetData: withRows, sources: [] });
+      expect(screen.queryByRole("button", { name: "Replace from another date" })).not.toBeInTheDocument();
+      setup({ sheetData: withRows, sources: [SOURCE], access: { canView: true, canEdit: false }, role: "producer" });
+      expect(screen.queryByRole("button", { name: "Replace from another date" })).not.toBeInTheDocument();
+    });
+
+    it("a copyNotEmpty answer from the panel opens the same confirm instead of toasting", async () => {
+      const copyMutate = vi.fn((_a: unknown, o?: { onError?: (e: unknown) => void }) =>
+        o?.onError?.({ message: "run_of_show_copy_target_not_empty" }),
+      );
+      setup({ sheetData: null, sources: [{ ...SOURCE, suggested: true }], copyMutate });
+      fireEvent.click(screen.getByRole("button", { name: "Use this" }));
+      expect(await screen.findByText("Replace this running order?")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Replace" }));
+      expect(copyMutate.mock.calls[1][0]).toEqual({ showDateId: "sd-1", sourceSheetId: "sh-old", replace: true });
+    });
+
+    it("shows Copied from for an editor when the source date resolves", () => {
+      setup({ sheetData: copied, copiedDate: "2026-01-17" });
+      expect(screen.getByText(/^Copied from .*2026/)).toBeInTheDocument();
+      expect(useRunOfShowSheetDate).toHaveBeenCalledWith("sh-old");
+    });
+
+    it("shows no Copied from line when the source is gone, or to a reader", () => {
+      setup({ sheetData: copied, copiedDate: null });
+      expect(screen.queryByText(/Copied from/)).not.toBeInTheDocument();
+      setup({ sheetData: copied, copiedDate: "2026-01-17", access: { canView: true, canEdit: false }, role: "producer" });
+      expect(screen.queryByText(/Copied from/)).not.toBeInTheDocument();
+      expect(useRunOfShowSheetDate).toHaveBeenLastCalledWith(null);
+    });
   });
 
   it("the back link takes staff to the dates list", () => {

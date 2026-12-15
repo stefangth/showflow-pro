@@ -2942,6 +2942,10 @@ export type Database = {
       accept_invitation: { Args: { p_token: string }; Returns: Json }
       active_org_id: { Args: Record<PropertyKey, never>; Returns: string }
       add_platform_admin: { Args: { p_email: string }; Returns: string }
+      add_run_of_show_column: {
+        Args: { p_label: string; p_sheet: string }
+        Returns: string
+      }
       admin_anonymize_removed_user: {
         Args: { p_org: string; p_user: string }
         Returns: undefined
@@ -3037,6 +3041,10 @@ export type Database = {
       ensure_invitation_membership: {
         Args: { p_invitation: string; p_user: string }
         Returns: boolean
+      }
+      ensure_run_of_show_sheet: {
+        Args: { p_lang?: string; p_show_date: string }
+        Returns: string
       }
       expire_soft_bookings: {
         Args: Record<PropertyKey, never>
@@ -3177,6 +3185,10 @@ export type Database = {
         Args: { p_losers: string[]; p_survivor: string }
         Returns: undefined
       }
+      move_run_of_show_column: {
+        Args: { p_dir: number; p_key: string; p_sheet: string }
+        Returns: undefined
+      }
       my_has_password: { Args: Record<PropertyKey, never>; Returns: boolean }
       open_sample: {
         Args: { p_from_org: string; p_lang: string }
@@ -3263,6 +3275,10 @@ export type Database = {
         Returns: undefined
       }
       remove_platform_admin: { Args: { p_user_id: string }; Returns: undefined }
+      remove_run_of_show_column: {
+        Args: { p_key: string; p_sheet: string }
+        Returns: undefined
+      }
       rename_org: {
         Args: { p_name: string; p_org: string }
         Returns: undefined

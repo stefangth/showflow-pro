@@ -15,12 +15,18 @@
  *   2. The seeded artist has NO booking on the date, so the page shows the same not-found state
  *      as a missing date (RLS hides the sheet; the UI does not reveal that the date exists).
  *
+ *   3. Start from an earlier date: a second describe seeds its OWN show with an empty target date
+ *      and a source date one week earlier at the same venue (spaced and cased differently, to
+ *      prove the normalization), the source with a two-row sheet. The editor on the target offers
+ *      "Use this", and after the click both copied titles are there. A separate show keeps the
+ *      fixture date of test 1 free of copy sources, so its "Start blank" flow is unchanged.
+ *
  * Teardown: a BEFORE DELETE trigger on show_dates refuses to delete a date whose sheet has rows
  * (`run_of_show_not_empty`), so the sheet's rows are deleted first, then the shared booking
  * fixture teardown runs.
  */
 import { expect, test } from "@playwright/test";
-import { adminClient, tagEmail } from "./helpers/supabase";
+import { adminClient, E2E_TAG, tagEmail } from "./helpers/supabase";
 import { BOOTSTRAP_ORG_ID, deleteUserByEmail } from "./helpers/users";
 import { loginAsAndAwaitDashboard, navViaSidebar } from "./helpers/auth";
 import { openBookingsDate } from "./helpers/bookingsUi";
@@ -150,5 +156,127 @@ test.describe("Run of show editor", () => {
     await page.goto(`/run-of-show/${fixture.showDateId}`);
     await expect(page.getByText("This sheet could not be found.")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("button", { name: /^add row$/i })).toHaveCount(0);
+  });
+});
+
+const COPY_TARGET_ISO = isoDays(62);
+const COPY_SOURCE_ISO = isoDays(55);
+const COPY_TARGET_VENUE = "Tempodrom  Halle 2";
+const COPY_SOURCE_VENUE = "tempodrom halle 2";
+const COPY_TITLES = ["Copy test opener", "Copy test finale"];
+
+test.describe("Run of show start from an earlier date", () => {
+  let showId: string;
+  let targetDateId: string;
+  let sourceDateId: string;
+  let sourceSheetId: string | null = null;
+
+  test.beforeAll(async () => {
+    const admin = adminClient();
+    // The first describe's teardown has already removed every e2e show; seed afresh.
+    await setRunOfShowEntitlement(true);
+
+    const { data: show, error: showErr } = await admin
+      .from("shows")
+      .insert({
+        program: `${E2E_TAG}-ros-copy-program`,
+        sub_program: `${E2E_TAG}-ros-copy-sub`,
+        org_id: BOOTSTRAP_ORG_ID,
+      })
+      .select("id")
+      .single();
+    if (showErr || !show) throw new Error(`seed copy show failed: ${showErr?.message}`);
+    showId = show.id;
+
+    const { data: target, error: targetErr } = await admin
+      .from("show_dates")
+      .insert({ show_id: showId, date: COPY_TARGET_ISO, session_1: "20:00:00", venue: COPY_TARGET_VENUE })
+      .select("id")
+      .single();
+    if (targetErr || !target) throw new Error(`seed copy target date failed: ${targetErr?.message}`);
+    targetDateId = target.id;
+
+    const { data: source, error: sourceErr } = await admin
+      .from("show_dates")
+      .insert({ show_id: showId, date: COPY_SOURCE_ISO, session_1: "20:00:00", venue: COPY_SOURCE_VENUE })
+      .select("id")
+      .single();
+    if (sourceErr || !source) throw new Error(`seed copy source date failed: ${sourceErr?.message}`);
+    sourceDateId = source.id;
+
+    const { data: sheet, error: sheetErr } = await admin
+      .from("run_of_show_sheets")
+      .insert({ org_id: BOOTSTRAP_ORG_ID, show_date_id: sourceDateId })
+      .select("id")
+      .single();
+    if (sheetErr || !sheet) throw new Error(`seed copy source sheet failed: ${sheetErr?.message}`);
+    sourceSheetId = sheet.id;
+
+    const { error: rowsErr } = await admin.from("run_of_show_rows").insert(
+      COPY_TITLES.map((title, position) => ({
+        org_id: BOOTSTRAP_ORG_ID,
+        sheet_id: sheet.id,
+        position,
+        kind: "item",
+        title,
+        duration_seconds: 600 + position * 300,
+      })),
+    );
+    if (rowsErr) throw new Error(`seed copy source rows failed: ${rowsErr.message}`);
+  });
+
+  test.afterAll(async () => {
+    const admin = adminClient();
+    const dateIds = [targetDateId, sourceDateId].filter(Boolean);
+    try {
+      if (dateIds.length > 0) {
+        // The show_dates delete guard refuses a date whose sheet has rows: rows, then sheets, then dates.
+        const { data: sheets, error: sheetsErr } = await admin
+          .from("run_of_show_sheets")
+          .select("id")
+          .in("show_date_id", dateIds);
+        if (sheetsErr) throw sheetsErr;
+        const sheetIds = (sheets ?? []).map((s) => (s as { id: string }).id);
+        if (sheetIds.length > 0) {
+          const { error: rowsErr } = await admin.from("run_of_show_rows").delete().in("sheet_id", sheetIds);
+          if (rowsErr) throw rowsErr;
+          const { error: sheetDelErr } = await admin.from("run_of_show_sheets").delete().in("id", sheetIds);
+          if (sheetDelErr) throw sheetDelErr;
+        }
+        const { error: datesErr } = await admin.from("show_dates").delete().in("id", dateIds);
+        if (datesErr) throw datesErr;
+      }
+      if (showId) {
+        const { error: showErr } = await admin.from("shows").delete().eq("id", showId);
+        if (showErr) throw showErr;
+      }
+    } finally {
+      // Never leave the shared bootstrap org with run_of_show enabled; it ships dark.
+      await clearRunOfShowEntitlement();
+    }
+  });
+
+  test.beforeEach(async ({ page }) => {
+    await seedConsent(page);
+  });
+
+  test("an empty date suggests the earlier date at the same venue and copies its rows", async ({ page }) => {
+    expect(sourceSheetId).not.toBeNull();
+    await loginAsAndAwaitDashboard(page, TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD);
+    await page.goto(`/run-of-show/${targetDateId}`);
+
+    // The venue differs in spacing and case between the two dates: the suggestion still shows.
+    const panel = page.getByTestId("start-from-panel");
+    await expect(panel).toBeVisible({ timeout: 15_000 });
+    await expect(panel).toContainText(/Start from .* at tempodrom halle 2/);
+    await expect(panel).toContainText("2 rows");
+
+    await panel.getByRole("button", { name: /^use this$/i }).click();
+
+    await expect(page.getByRole("button", { name: "Title, row 1" })).toHaveText(COPY_TITLES[0], {
+      timeout: 15_000,
+    });
+    await expect(page.getByRole("button", { name: "Title, row 2" })).toHaveText(COPY_TITLES[1]);
+    await expect(page.getByTestId("start-from-panel")).toHaveCount(0);
   });
 });

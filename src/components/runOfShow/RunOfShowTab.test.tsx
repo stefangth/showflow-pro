@@ -87,7 +87,7 @@ describe("RunOfShowTab", () => {
     renderTab(true);
     expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
     expect(screen.getByText("Bo Peep")).toBeInTheDocument();
-    expect(screen.getAllByText("No longer booked")).toHaveLength(1);
+    expect(screen.getAllByText("Not booked on this date")).toHaveLength(1);
   });
 
   it("does not look up bookings for an artist and never flags anyone", () => {
@@ -96,7 +96,7 @@ describe("RunOfShowTab", () => {
     vi.mocked(useRunOfShowArtistNames).mockReturnValue({ data: [{ artist_id: "a2", name: "Bo Peep" }] } as never);
     renderTab(false);
     expect(useBookedArtistsForDate).toHaveBeenCalledWith(null);
-    expect(screen.queryByText("No longer booked")).not.toBeInTheDocument();
+    expect(screen.queryByText("Not booked on this date")).not.toBeInTheDocument();
   });
 
   it("links to the editor for an editor and to the full view for a reader", () => {

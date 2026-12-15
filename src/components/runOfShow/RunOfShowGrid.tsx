@@ -3,7 +3,6 @@ import { Reorder } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { Plus } from "lucide-react";
 import { useFeature } from "@/hooks/useEntitlements";
-import type { BookedArtist } from "@/data/runOfShow";
 import { Button } from "@/components/ui/button";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import {
@@ -12,6 +11,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import type {
+  BookedArtist,
   RunOfShowColumn,
   RunOfShowRowKind,
   RunOfShowSheet,
@@ -45,7 +45,7 @@ import { sameOrder, takeDragOrder } from "./dragOrder";
 const NO_BOOKED: BookedArtist[] = [];
 
 type Props = {
-  sheet: Pick<RunOfShowSheet, "id">;
+  sheet: Pick<RunOfShowSheet, "id" | "show_date_id">;
   view: { rows: RunOfShowViewRow[] };
   /** Department columns. Hidden ones are skipped. */
   columns: RunOfShowColumn[];
@@ -94,12 +94,14 @@ export function RunOfShowGrid({
   const count = rows.length;
   const atLimit = count >= RUN_OF_SHOW_LIMITS.rows;
 
+  // Last item duration per row, so item to section and back keeps it. Session only.
+  const lastItemSeconds = useRef(new Map<string, number>());
   const bookingFlowOn = useFeature("booking_flow");
   const insert = useInsertRunOfShowRow();
   const update = useUpdateRunOfShowRow();
-  const setDuration = useSetRunOfShowRowDuration();
-  const setKind = useSetRunOfShowRowKind();
-  const setCell = useSetRunOfShowCell();
+  const setDuration = useSetRunOfShowRowDuration(sheet.show_date_id);
+  const setKind = useSetRunOfShowRowKind(sheet.show_date_id);
+  const setCell = useSetRunOfShowCell(sheet.show_date_id);
   const remove = useDeleteRunOfShowRow();
   const reorder = useReorderRunOfShowRows();
   const updateColumn = useUpdateRunOfShowColumn();
@@ -167,13 +169,19 @@ export function RunOfShowGrid({
     onInsert: (rowId: string, kind: RunOfShowRowKind) =>
       insertAfter(rowId, kind),
     onChangeKind: (rowId: string, kind: RunOfShowRowKind) => {
+      const current = byId.get(rowId);
       if (kind === "item") {
         setKind.mutate({
           rowId,
           kind,
-          durationSeconds: RUN_OF_SHOW_LIMITS.defaultItemSeconds,
+          durationSeconds:
+            lastItemSeconds.current.get(rowId) ??
+            RUN_OF_SHOW_LIMITS.defaultItemSeconds,
         });
       } else {
+        if (current?.kind === "item" && current.durationSeconds != null) {
+          lastItemSeconds.current.set(rowId, current.durationSeconds);
+        }
         setKind.mutate({ rowId, kind });
       }
     },

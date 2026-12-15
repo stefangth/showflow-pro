@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import i18n from "@/i18n";
-import { runOfShowErrorKey } from "@/lib/runOfShow/errors";
+import { runOfShowErrorKey, type RunOfShowErrorKey } from "@/lib/runOfShow/errors";
 import {
   fetchRunOfShow,
   fetchBookedArtistsForDate,
@@ -22,6 +22,9 @@ import {
   setRowArtists,
   setRunOfShowRowDuration,
   clearRunOfShow,
+  fetchRunOfShowCopySources,
+  fetchRunOfShowSheetDate,
+  copyRunOfShow,
 } from "@/data/runOfShow";
 
 /** The sheet and its ordered rows for a show date, or null when none exists yet. */
@@ -60,13 +63,43 @@ export function useRunOfShowRowCount(showDateId: string | null | undefined) {
   });
 }
 
+/** Which row a forbidden answer should be checked against, and the sheet query to refetch. */
+type ForbiddenTarget = { showDateId: string; rowId: string };
+
 /** Every mutation busts the whole `['run-of-show']` prefix, never a sub-key. */
-export function useRunOfShowMutation<TArgs, TResult>(fn: (args: TArgs) => Promise<TResult>) {
+export function useRunOfShowMutation<TArgs, TResult>(
+  fn: (args: TArgs) => Promise<TResult>,
+  options: {
+    skipToastFor?: RunOfShowErrorKey[];
+    invalidateOnError?: RunOfShowErrorKey[];
+    /**
+     * The cell, duration and kind RPCs raise run_of_show_forbidden for a row that no longer
+     * exists as well as for a missing right. Given the target, a forbidden error refetches the
+     * sheet and toasts rowGone when the row is gone, else forbidden. It lives here, not in a
+     * per-call callback, because TanStack drops per-call callbacks once the caller unmounts.
+     */
+    explainForbidden?: (args: TArgs) => ForbiddenTarget;
+  } = {},
+) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["run-of-show"] }),
-    onError: (e: unknown) => toast.error(i18n.t(`runOfShow:${runOfShowErrorKey(e)}`)),
+    onError: async (e: unknown, args: TArgs) => {
+      const key = runOfShowErrorKey(e);
+      if (options.invalidateOnError?.includes(key)) void qc.invalidateQueries({ queryKey: ["run-of-show"] });
+      if (key === "errors.forbidden" && options.explainForbidden) {
+        const { showDateId, rowId } = options.explainForbidden(args);
+        const queryKey = ["run-of-show", "date", showDateId];
+        await qc.refetchQueries({ queryKey });
+        const data = qc.getQueryData<{ rows: { id: string }[] } | null>(queryKey);
+        const gone = !data || !data.rows.some((r) => r.id === rowId);
+        toast.error(i18n.t(gone ? "runOfShow:errors.rowGone" : "runOfShow:errors.forbidden"));
+        return;
+      }
+      if (options.skipToastFor?.includes(key)) return;
+      toast.error(i18n.t(`runOfShow:${key}`));
+    },
   });
 }
 
@@ -78,10 +111,14 @@ export const useInsertRunOfShowRow = () =>
   useRunOfShowMutation((a: Args<typeof insertRunOfShowRow>) => insertRunOfShowRow(supabase, a));
 export const useUpdateRunOfShowRow = () =>
   useRunOfShowMutation((a: Args<typeof updateRunOfShowRow>) => updateRunOfShowRow(supabase, a));
-export const useSetRunOfShowRowKind = () =>
-  useRunOfShowMutation((a: Args<typeof setRunOfShowRowKind>) => setRunOfShowRowKind(supabase, a));
-export const useSetRunOfShowCell = () =>
-  useRunOfShowMutation((a: Args<typeof setRunOfShowCell>) => setRunOfShowCell(supabase, a));
+export const useSetRunOfShowRowKind = (showDateId: string) =>
+  useRunOfShowMutation((a: Args<typeof setRunOfShowRowKind>) => setRunOfShowRowKind(supabase, a), {
+    explainForbidden: (a) => ({ showDateId, rowId: a.rowId }),
+  });
+export const useSetRunOfShowCell = (showDateId: string) =>
+  useRunOfShowMutation((a: Args<typeof setRunOfShowCell>) => setRunOfShowCell(supabase, a), {
+    explainForbidden: (a) => ({ showDateId, rowId: a.rowId }),
+  });
 export const useDeleteRunOfShowRow = () =>
   useRunOfShowMutation((a: Args<typeof deleteRunOfShowRow>) => deleteRunOfShowRow(supabase, a));
 export const useReorderRunOfShowRows = () =>
@@ -96,7 +133,37 @@ export const useRemoveRunOfShowColumn = () =>
   useRunOfShowMutation((a: Args<typeof removeRunOfShowColumn>) => removeRunOfShowColumn(supabase, a));
 export const useSetRowArtists = () =>
   useRunOfShowMutation((a: Args<typeof setRowArtists>) => setRowArtists(supabase, a));
-export const useSetRunOfShowRowDuration = () =>
-  useRunOfShowMutation((a: Args<typeof setRunOfShowRowDuration>) => setRunOfShowRowDuration(supabase, a));
+export const useSetRunOfShowRowDuration = (showDateId: string) =>
+  useRunOfShowMutation((a: Args<typeof setRunOfShowRowDuration>) => setRunOfShowRowDuration(supabase, a), {
+    explainForbidden: (a) => ({ showDateId, rowId: a.rowId }),
+  });
 export const useClearRunOfShow = () =>
   useRunOfShowMutation((a: Args<typeof clearRunOfShow>) => clearRunOfShow(supabase, a));
+
+/** Dates the editor can copy from, with one suggestion marked. Empty for non-editors. */
+export function useRunOfShowCopySources(showDateId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["run-of-show", "copy-sources", showDateId],
+    enabled: !!showDateId,
+    queryFn: () => fetchRunOfShowCopySources(supabase, { showDateId: showDateId! }),
+  });
+}
+
+/** The source date behind a copied sheet (provenance line). */
+export function useRunOfShowSheetDate(sheetId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["run-of-show", "sheet-date", sheetId],
+    enabled: !!sheetId,
+    queryFn: () => fetchRunOfShowSheetDate(supabase, { sheetId: sheetId! }),
+  });
+}
+
+/**
+ * copyNotEmpty is not toasted: the caller answers it with a replace confirm. The sheet changed
+ * under the caller, so the whole prefix is refreshed to drop the stale empty view.
+ */
+export const useCopyRunOfShow = () =>
+  useRunOfShowMutation((a: Args<typeof copyRunOfShow>) => copyRunOfShow(supabase, a), {
+    skipToastFor: ["errors.copyNotEmpty"],
+    invalidateOnError: ["errors.copyNotEmpty"],
+  });

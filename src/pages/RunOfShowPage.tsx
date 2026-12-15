@@ -6,7 +6,8 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useLanguage } from '@/features/i18n/LanguageContext';
-import { useEnsureRunOfShowSheet } from '@/hooks/useRunOfShow';
+import type { RunOfShowCopySource } from '@/data/runOfShow';
+import { useRunOfShowCopySources, useRunOfShowSheetDate } from '@/hooks/useRunOfShow';
 import { useMyBookingStatusOnDate } from '@/hooks/useMyBookingStatusOnDate';
 import { useRunOfShowAccess } from '@/hooks/useRunOfShowAccess';
 import { useRunOfShowBackLink } from '@/hooks/useRunOfShowBackLink';
@@ -14,9 +15,13 @@ import { useRunOfShowDate } from '@/hooks/useRunOfShowDate';
 import { useRunOfShowRealtime } from '@/hooks/useRunOfShowRealtime';
 import { useRunOfShowView } from '@/hooks/useRunOfShowView';
 import { anchorForSession } from '@/lib/runOfShow/timing';
+import { formatDateWithWeekday } from '@/lib/dates';
 import { showIdentityLabel } from '@/types';
 import { RunOfShowHeader, type RunOfShowSession } from '@/components/runOfShow/RunOfShowHeader';
 import { RunOfShowGrid } from '@/components/runOfShow/RunOfShowGrid';
+import { CopySourcePicker } from '@/components/runOfShow/CopySourcePicker';
+import { ReplaceFromDateDialog } from '@/components/runOfShow/ReplaceFromDateDialog';
+import { StartFromPanel } from '@/components/runOfShow/StartFromPanel';
 import { RunOfShowReadTable } from '@/components/runOfShow/RunOfShowReadTable';
 
 const SESSIONS: RunOfShowSession[] = [1, 2, 3];
@@ -42,7 +47,6 @@ export default function RunOfShowPage() {
   const date = dateQuery.data ?? null;
   const myBooking = useMyBookingStatusOnDate(showDateId);
   const { canView, canEdit, pending } = useRunOfShowAccess(myBooking.status);
-  const ensure = useEnsureRunOfShowSheet();
 
   const sessions = date ? SESSIONS.filter((n) => anchorForSession(date, n) !== null) : [];
   const [picked, setPicked] = useState<RunOfShowSession | null>(null);
@@ -56,6 +60,12 @@ export default function RunOfShowPage() {
     enabled: canView,
   });
   useRunOfShowRealtime(sheet?.id ?? null, canView);
+
+  const [replaceSource, setReplaceSource] = useState<RunOfShowCopySource | null>(null);
+  const hasRows = view.rows.length > 0;
+  // Replace needs a non-empty sheet; the source list and provenance are editor-only.
+  const replaceSources = useRunOfShowCopySources(canEdit && !!sheet && hasRows ? showDateId : null);
+  const copiedFrom = useRunOfShowSheetDate(canEdit ? (sheet?.copied_from_sheet_id ?? null) : null);
 
   if (dateQuery.isLoading || pending || myBooking.isLoading) {
     return (
@@ -75,6 +85,16 @@ export default function RunOfShowPage() {
     );
   }
 
+  const startFrom = (
+    <StartFromPanel
+      showDateId={date.id}
+      showTitle={showIdentityLabel(date.show)}
+      hasSheet={!!sheet}
+      lang={lang}
+      onTargetNotEmpty={setReplaceSource}
+    />
+  );
+
   let body: React.ReactNode;
   if (sheetQuery.isLoading) {
     body = <Skeleton className="h-40 w-full" data-testid="run-of-show-loading" />;
@@ -87,24 +107,23 @@ export default function RunOfShowPage() {
     );
   } else if (!sheet) {
     body = canEdit ? (
-      <EmptyState
-        title={t('editor.emptyTitle')}
-        body={t('editor.emptyBody')}
-        action={{
-          label: t('editor.startBlank'),
-          onClick: () => {
-            if (!ensure.isPending) ensure.mutate({ showDateId: date.id, lang });
-          },
-        }}
-      />
+      startFrom
     ) : (
       <EmptyState title={t('editor.notReady')} reason={t('editor.notReadyReason')} />
     );
   } else {
-    body = canEdit ? (
+    const grid = canEdit ? (
       <RunOfShowGrid sheet={sheet} view={view} columns={sheet.columns} showArtists={showArtists} booked={booked} />
     ) : (
       <RunOfShowReadTable view={view} columns={sheet.columns} showArtists={showArtists} />
+    );
+    body = canEdit && view.rows.length === 0 ? (
+      <div className="space-y-4">
+        {startFrom}
+        {grid}
+      </div>
+    ) : (
+      grid
     );
   }
 
@@ -119,12 +138,29 @@ export default function RunOfShowPage() {
         onSessionChange={setPicked}
         totalSeconds={view.totalSeconds}
         delta={view.delta}
+        copiedFromLabel={
+          canEdit && copiedFrom.data
+            ? t('copy.copiedFrom', { dateLabel: formatDateWithWeekday(copiedFrom.data.date) })
+            : undefined
+        }
+        note={sheet ? (canEdit ? t('editor.artistsCanRead') : t('editor.readOnly')) : undefined}
+        extraActions={
+          canEdit && sheet && hasRows && (replaceSources.data?.length ?? 0) > 0 ? (
+            <CopySourcePicker
+              sources={replaceSources.data ?? []}
+              onPick={setReplaceSource}
+              label={t('copy.replaceFrom')}
+            />
+          ) : undefined
+        }
       />
-      {sheet && (
-        <p className="m-0 text-control text-muted-foreground">
-          {canEdit ? t('editor.artistsCanRead') : t('editor.readOnly')}
-        </p>
-      )}
+      <ReplaceFromDateDialog
+        showDateId={showDateId}
+        source={replaceSource}
+        currentRowCount={view.rows.length}
+        refreshing={sheetQuery.isFetching}
+        onClose={() => setReplaceSource(null)}
+      />
       <div className="overflow-x-auto">{body}</div>
     </div>
   );

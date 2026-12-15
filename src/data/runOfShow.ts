@@ -32,16 +32,12 @@ export interface BookedArtist {
 }
 
 /**
- * ensure_run_of_show_sheet and the single-column RPCs (add, move, remove) come from
- * 20261215154053_run_of_show_editor.sql, which is not live until this PR merges, so the
- * generated types do not list them. This cast covers exactly those calls; delete it (and
- * call client.rpc directly) at the next type regeneration after the merge.
+ * run_of_show_copy_sources and copy_run_of_show come from 20261215184315_run_of_show_copy.sql,
+ * which is not live until its PR merges, so the generated types do not list them. This cast
+ * covers exactly those calls; delete it (and call client.rpc directly) at the next type
+ * regeneration after the merge.
  */
-type PendingRpc =
-  | "ensure_run_of_show_sheet"
-  | "add_run_of_show_column"
-  | "move_run_of_show_column"
-  | "remove_run_of_show_column";
+type PendingRpc = "run_of_show_copy_sources" | "copy_run_of_show";
 interface PendingRpcClient {
   rpc(fn: PendingRpc, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: Error | null }>;
 }
@@ -93,11 +89,12 @@ export async function ensureRunOfShowSheet(
   client: SupabaseClient<Database>,
   args: { showDateId: string; lang: "en" | "de" },
 ): Promise<string> {
-  const data = await callPendingRpc(client, "ensure_run_of_show_sheet", {
+  const { data, error } = await client.rpc("ensure_run_of_show_sheet", {
     p_show_date: args.showDateId,
     p_lang: args.lang,
   });
-  return data as string;
+  if (error) throw error;
+  return data;
 }
 
 export async function insertRunOfShowRow(
@@ -220,11 +217,12 @@ export async function addRunOfShowColumn(
   client: SupabaseClient<Database>,
   args: { sheetId: string; label: string },
 ): Promise<string> {
-  const data = await callPendingRpc(client, "add_run_of_show_column", {
+  const { data, error } = await client.rpc("add_run_of_show_column", {
     p_sheet: args.sheetId,
     p_label: args.label,
   });
-  return data as string;
+  if (error) throw error;
+  return data;
 }
 
 /** Swap one column with its nearest visible neighbour. A no-op at either end. */
@@ -232,11 +230,12 @@ export async function moveRunOfShowColumn(
   client: SupabaseClient<Database>,
   args: { sheetId: string; key: string; dir: -1 | 1 },
 ): Promise<void> {
-  await callPendingRpc(client, "move_run_of_show_column", {
+  const { error } = await client.rpc("move_run_of_show_column", {
     p_sheet: args.sheetId,
     p_key: args.key,
     p_dir: args.dir,
   });
+  if (error) throw error;
 }
 
 /**
@@ -247,10 +246,11 @@ export async function removeRunOfShowColumn(
   client: SupabaseClient<Database>,
   args: { sheetId: string; key: string },
 ): Promise<void> {
-  await callPendingRpc(client, "remove_run_of_show_column", {
+  const { error } = await client.rpc("remove_run_of_show_column", {
     p_sheet: args.sheetId,
     p_key: args.key,
   });
+  if (error) throw error;
 }
 
 export async function setRowArtists(
@@ -368,4 +368,73 @@ export async function fetchMyBookingStatusOnDate(
     .limit(1);
   if (error) throw error;
   return ((data ?? []) as { status: string }[])[0]?.status ?? null;
+}
+
+/** A date whose sheet can seed another date's running order (run_of_show_copy_sources). */
+export interface RunOfShowCopySource {
+  sheetId: string;
+  showDateId: string;
+  date: string;
+  venue: string | null;
+  status: string;
+  rowCount: number;
+  suggested: boolean;
+}
+
+interface CopySourceRow {
+  sheet_id: string;
+  show_date_id: string;
+  date: string;
+  venue: string | null;
+  status: string;
+  row_count: number;
+  suggested: boolean;
+}
+
+/** Dates of the same show with a non-empty sheet, newest first. Empty for non-editors. */
+export async function fetchRunOfShowCopySources(
+  client: SupabaseClient<Database>,
+  args: { showDateId: string },
+): Promise<RunOfShowCopySource[]> {
+  const data = await callPendingRpc(client, "run_of_show_copy_sources", { p_show_date: args.showDateId });
+  return ((data ?? []) as CopySourceRow[]).map((r) => ({
+    sheetId: r.sheet_id,
+    showDateId: r.show_date_id,
+    date: r.date,
+    venue: r.venue,
+    status: r.status,
+    rowCount: r.row_count,
+    suggested: r.suggested,
+  }));
+}
+
+/**
+ * Copy a source sheet onto the date, all or nothing. Returns the target sheet id. Without
+ * `replace`, a target that has rows answers run_of_show_copy_target_not_empty.
+ */
+export async function copyRunOfShow(
+  client: SupabaseClient<Database>,
+  args: { showDateId: string; sourceSheetId: string; replace: boolean },
+): Promise<string> {
+  const data = await callPendingRpc(client, "copy_run_of_show", {
+    p_show_date: args.showDateId,
+    p_source_sheet: args.sourceSheetId,
+    p_replace: args.replace,
+  });
+  return data as string;
+}
+
+/** The date a sheet belongs to (provenance line), or null when the sheet is gone or unreadable. */
+export async function fetchRunOfShowSheetDate(
+  client: SupabaseClient<Database>,
+  args: { sheetId: string },
+): Promise<{ date: string } | null> {
+  const { data, error } = await client
+    .from("run_of_show_sheets")
+    .select("id, show_dates(date)")
+    .eq("id", args.sheetId)
+    .maybeSingle();
+  if (error) throw error;
+  const row = data as unknown as { show_dates: { date: string } | null } | null;
+  return row?.show_dates ? { date: row.show_dates.date } : null;
 }
