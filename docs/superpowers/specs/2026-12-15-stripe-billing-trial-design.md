@@ -96,10 +96,11 @@ Stefan picked 1.
    in `user_metadata` as `signup_org_name`, `signup_org_kind`) and sends it through a new
    branded Resend template `signup-confirm` (registry + EN/DE), same pattern as
    `send-login-link`. It is existence-hiding: an email that already has an account gets
-   the same 200 and a magic-link email pointing to `/signup/workspace` instead. Both paths
-   do the same work (one lookup, one link mint, one email send) before responding, and the
-   email subject and screen copy are identical, so neither timing nor wording reveals
-   whether the account exists. Throttled
+   the same 200 and a magic-link email pointing to `/signup/workspace` instead (that user
+   then takes the "Start your own workspace" path: name and type come from the form on
+   `/signup/workspace`, not metadata). The function validates input and the Turnstile token,
+   responds 200, and does the lookup, link mint and send **after** responding
+   (`EdgeRuntime.waitUntil`), so response timing is identical; the screen copy is identical. Throttled
    with the existing `claim_login_link_slot` pattern. Screen: "Check your inbox."
 3. The confirmation link lands on `/auth/callback?redirect=/signup/workspace`.
 4. **`/signup/workspace`** (authenticated, outside the org gate). Shows the workspace name
@@ -135,7 +136,7 @@ New migration, new table **`org_billing`** (one row per *billed* org):
 | `current_period_end` | timestamptz null | |
 | `cancel_at_period_end` | boolean default false | |
 | `price_id` | text null | for tiers later |
-| `past_due_since` | timestamptz null | set when status first becomes `past_due`, cleared when it leaves |
+| `past_due_since` | timestamptz null | set by the upsert when it sees the stored status change into `past_due` (our own transition, not a payload timestamp), cleared when it leaves |
 | `action_url` | text null | Stripe hosted invoice URL while a payment needs 3D Secure confirmation |
 | `created_by` | uuid FK auth.users | the self-serve signer |
 | `created_at`, `updated_at` | timestamptz | `update_updated_at_column()` trigger |
@@ -152,7 +153,7 @@ Every existing org becomes `exempt` by default; only `self_serve_create_org` set
 Stefan can flip an org between the two in the Platform console.
 
 New table **`stripe_events`** (`id text PK` = Stripe event id, `type`, `received_at`,
-`processed_at` null, `org_id` null): webhook log. An event counts as handled only once
+`processing_started_at` null, `processed_at` null, `org_id` null): webhook log. An event counts as handled only once
 `processed_at` is set, so a handler that fails mid-way is retried by Stripe and applied then. Not tenant-scoped for writes; service role only;
 no client policies. Purged after 90 days by the existing cleanup pattern.
 
@@ -164,8 +165,8 @@ New RPC **`self_serve_create_org(p_name, p_kind)`** SECURITY DEFINER, granted to
 `service_role` only and called by `billing-checkout`, not by browsers. It takes the user id
 as an argument from the verified JWT. It checks `self_serve_signup_enabled` itself, so the
 flag cannot be bypassed by calling it directly, and requires the user to have a confirmed
-email and the `signup_org_name` metadata set by `self-serve-signup` (or to come from the
-"Start your own workspace" link, which also goes through `billing-checkout`). If the caller
+email. Name and kind come from `billing-checkout`'s validated body, so new signups and
+existing users starting another workspace use the same path. If the caller
 already has an `incomplete` self-serve org it returns that one; otherwise it creates the org (`billing_mode='stripe'`,
 slug derived from the name with a numeric suffix on collision), the caller's `admin`
 membership, the `org_billing` row (`incomplete`), and seeds entitlements and the "off"
@@ -204,17 +205,23 @@ misconfigured schedule can't leave `past_due` running silently.
   of a locked workspace. **Exception:** offer expiry keeps running for locked orgs (it is a
   silent DB sweep that sends nothing), so an offer sent before the lock can't be accepted
   long after its response window once the org is reactivated.
-- **Server-side (v1, not advisory):** a `billing_allows(p_org uuid)` SQL helper (STABLE,
-  SECURITY DEFINER, one PK lookup on `org_billing` plus `organizations.billing_mode`) returns
-  the same answer as `billingAccess`. It is added to the RESTRICTIVE `org_isolation` policy
-  of every tenant table **except** `organizations`, `org_memberships`, `org_billing`,
+- **Server-side (v1, not advisory):** `organizations.billing_locked boolean not null default
+  false` is a denormalized flag kept in sync by a trigger on `org_billing` and on
+  `organizations.billing_mode` (same answer as `billingAccess`). Policies read it through a
+  `billing_allows(p_org)` STABLE helper that is a single indexed column read, so the per-row
+  cost on large lists (bookings, show_dates) stays at the level of the existing
+  `is_org_member` check; the PR notes an `EXPLAIN ANALYZE` before and after on bookings for
+  a 5k-row org. The helper is added to the RESTRICTIVE `org_isolation` policy of every
+  tenant table **except** `organizations`, `org_memberships`, `org_billing`,
   `profiles` and `notifications`, which a locked org still needs to render the lock screen,
   switch orgs and see billing notices. `requireOrgRole` and `requireFeature` in
   `_shared/auth.ts` return `402 billing_locked` for a locked org, except in the billing
   functions themselves. Super-admins and the service role bypass, as today. Without this an
   `incomplete` org's admin could use the product through the REST API without ever adding a
   card (review finding). pgTAP proves a locked org's admin cannot read or write shows,
-  bookings or artists, and that an exempt org is unaffected.
+  bookings or artists, and that an exempt org is unaffected. A pgTAP guard (like
+  `sample_readonly_guard.test.sql`) fails when any `org_id` table outside the exclusion list
+  lacks `billing_allows` in its policies, so new tables can't silently open a hole.
 
 ## Edge functions
 
@@ -242,10 +249,12 @@ All use `realDeps()`; Stripe client constructed in a new `_shared/stripe.ts` via
   a super-admin "Re-sync" button. Idempotent.
 - **`stripe-webhook`** (`verify_jwt = false`). Verifies `Stripe-Signature` with
   `constructEventAsync` + `createSubtleCryptoProvider()` against `STRIPE_WEBHOOK_SECRET`;
-  400 on failure. Upserts the event id into `stripe_events` and locks the row
-  (`select … for update skip locked`). If `processed_at` is already set, returns 200. If the
-  row is locked by a concurrent delivery, returns 409 so Stripe retries later. Otherwise
-  processes, sets `processed_at`, returns 200. A handler error returns 500 with
+  400 on failure. Edge functions can't hold a transaction across PostgREST calls, so the
+  claim is a SECURITY DEFINER RPC `claim_stripe_event(p_id, p_type)`: it inserts the row or,
+  if it exists, takes it only when `processed_at` is null and `processing_started_at` is null
+  or older than 5 minutes (a lease), stamping `processing_started_at = now()`. It returns
+  `done`, `busy` or `claimed`. `done` → 200; `busy` → 409 so Stripe retries later;
+  `claimed` → process, then `complete_stripe_event(p_id)` sets `processed_at`, 200. A handler error returns 500 with
   `processed_at` still null, so Stripe's retry applies the event. Handles:
   - `checkout.session.completed` → link `stripe_subscription_id` to the org from
     `client_reference_id`, then fetch the subscription and upsert.
@@ -257,6 +266,9 @@ All use `realDeps()`; Stripe client constructed in a new `_shared/stripe.ts` via
     "Confirm your payment" linking to it; cleared on the next `invoice.paid`.
   - `customer.subscription.trial_will_end` → in-app notification to admins (Stripe sends the
     email).
+  Reactivation writes the new `stripe_subscription_id` over the old one. Events whose
+  subscription id is not the org's current one are ignored (and, if that old subscription
+  is somehow still live, cancelled).
   Every handler re-reads the subscription from Stripe rather than trusting the payload, so
   event order does not matter and there is no timestamp gating. Returns 200 for unhandled
   types. An event for an org that no longer exists (deleted by cleanup) is logged, marked
@@ -269,8 +281,10 @@ payment for a deleted workspace. `delete_org` requires a
   `delete_abandoned_signup_org(p_org)`, granted to `service_role` only, deletes an org only
   if `billing_mode='stripe'`, billing status `incomplete`, older than 7 days, exactly one
   member and no shows. pgTAP covers each refusal.
-- **`billing-plan`** (`verify_jwt = false`): returns the display price of `STRIPE_PRICE_ID`
-  (amount, currency, interval) for the signup page, cached in memory for an hour. The price
+- **`billing-plan`** (`verify_jwt = false`): returns the display price for the signup page.
+  It reads a `billing_plan_display` platform setting that `billing-admin` refreshes from
+  Stripe (and the webhook refreshes on `price.updated`), so a public request never calls
+  Stripe. The price
   is never hardcoded in copy.
 - **`billing-admin`** (`verify_jwt = true`, `requireSuperAdmin`): set billing mode (refuses
   `stripe` for demo and sample orgs; a DB check constraint enforces the same), cancel at
@@ -319,9 +333,11 @@ No `VITE_` Stripe key is needed: the browser only follows URLs.
   addresses free up for their real owner.
 - Trial ledger timing: the ledger row is written **only** by the webhook when a subscription
   with a trial is confirmed (`trialing`), never at Checkout creation, so abandoning Checkout
-  does not burn a trial. Two concurrent Checkout sessions for one org: the second
-  `trialing` subscription to land is detected by the webhook (org already has a live
-  subscription) and cancelled immediately in Stripe, without charge.
+  does not burn a trial. Duplicate detection is **per user**: when a `trialing`
+  subscription lands and the ledger insert hits the `user_id` PK (the same user got a
+  second trial through concurrent Checkouts, for the same org or another one), the webhook
+  cancels that subscription in Stripe without charge and notifies the user in-app that the
+  trial is already used and the workspace needs a paid subscription.
 - The email part of the ledger check is a soft check: emails are lowercased and, for
   Gmail and Googlemail only, dots and `+tag` are stripped. Other plus-addressing still gets
   through; Radar's trial abuse setting is the real backstop.
@@ -383,6 +399,10 @@ Q1. Price and currency (e.g. EUR per month), and whether a yearly price is offer
 Q2. VAT: turn on Stripe Tax (automatic tax, reverse charge for EU businesses), or are prices
     tax-inclusive and handled elsewhere?
 Q3. Terms of service: is there a customer agreement / AGB to link from the signup checkbox?
+Q5. Retention for lapsed workspaces: how long do we keep a `canceled` workspace's data
+    before deleting it? My proposal: 12 months, with warning emails to admins at 30 and 7
+    days before, using the existing `delete_org` path from a cron. This goes into the privacy
+    policy. Until decided, lapsed data is kept indefinitely.
 Q4. Modules for a self-serve org: `provision-org` seeds platform `default_entitlements`, so
     Hire orders and Language packages start off (and German would be unavailable). With one
     paid plan, should a self-serve org get every module on, or the platform defaults?
