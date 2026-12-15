@@ -72,6 +72,11 @@ The owner decides when, per organisation, in Platform → Organizations. Open it
    right and the run of show rows, each saying "only if your organisation turns on run of show".
    Owner call: keep, or hide until the first organisation has it.
 5. **Demo org:** reset a demo org once after #422 merges so its sheets appear.
+6. **Artists have no way in yet.** The route allows booked artists and RLS lets them read, but
+   nothing in the artist's screens links to `/run-of-show/:showDateId`: the only link is the
+   cockpit tab, which artists never see. Help item R3.7 and the artist mini therefore tell
+   them to ask for the link. Owner call: add a "Run of show" link on the artist's booked date
+   (availability or dashboard) before switching the module on, or launch as is.
 
 Known follow-ups, not blocking:
 
