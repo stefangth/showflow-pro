@@ -169,5 +169,16 @@
     "emptyReason": "Schau später noch einmal vorbei, diese Seite aktualisiert sich selbst.",
     "total": "Gesamt <m>{{duration}}</m>",
     "sessionSwitch": "Session auswählen"
+  },
+  "export": {
+    "button": "Exportieren",
+    "pdf": "PDF zum Drucken",
+    "csv": "CSV für Tabellen",
+    "preparing": "PDF wird erstellt",
+    "failed": "Der Export konnte nicht erstellt werden. Versuch es noch einmal.",
+    "kind": "Art",
+    "sessionAt": "Session {{n}}, Beginn {{time}}",
+    "exportedAt": "Exportiert am {{when}}",
+    "page": "Seite {{page}} von {{total}}"
   }
 }

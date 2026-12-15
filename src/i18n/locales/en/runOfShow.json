@@ -169,5 +169,16 @@
     "emptyReason": "Check again later, this page refreshes by itself.",
     "total": "Total <m>{{duration}}</m>",
     "sessionSwitch": "Choose the session"
+  },
+  "export": {
+    "button": "Export",
+    "pdf": "PDF for printing",
+    "csv": "CSV for spreadsheets",
+    "preparing": "Preparing the PDF",
+    "failed": "The export could not be created. Try again.",
+    "kind": "Type",
+    "sessionAt": "Session {{n}}, starting at {{time}}",
+    "exportedAt": "Exported {{when}}",
+    "page": "Page {{page}} of {{total}}"
   }
 }

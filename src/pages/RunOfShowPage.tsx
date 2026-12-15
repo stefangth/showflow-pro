@@ -17,6 +17,7 @@ import { useRunOfShowView } from '@/hooks/useRunOfShowView';
 import { anchorForSession } from '@/lib/runOfShow/timing';
 import { formatDateWithWeekday } from '@/lib/dates';
 import { showIdentityLabel } from '@/types';
+import { ExportRunOfShowMenu } from '@/components/runOfShow/ExportRunOfShowMenu';
 import { ShareRunOfShowButton } from '@/components/runOfShow/ShareRunOfShowDialog';
 import { RunOfShowHeader, type RunOfShowSession } from '@/components/runOfShow/RunOfShowHeader';
 import { RunOfShowGrid } from '@/components/runOfShow/RunOfShowGrid';
@@ -156,6 +157,19 @@ export default function RunOfShowPage() {
                 />
               )}
               <ShareRunOfShowButton sheetId={sheet.id} dateIso={date.date} />
+              {hasRows && (
+                <ExportRunOfShowMenu
+                  showTitle={showIdentityLabel(date.show)}
+                  dateIso={date.date}
+                  venue={date.venue}
+                  session={anchor ? session : null}
+                  anchor={anchor}
+                  multipleSessions={sessions.length > 1}
+                  view={view}
+                  columns={sheet.columns}
+                  showArtists={showArtists}
+                />
+              )}
             </>
           ) : undefined
         }
