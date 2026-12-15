@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -34,8 +35,11 @@ export function StartFromPanel({ showDateId, showTitle, hasSheet, lang, onTarget
   const copy = useCopyRunOfShow();
   const ensure = useEnsureRunOfShowSheet();
   const busy = copy.isPending || ensure.isPending;
+  // Two clicks in one tick both see isPending false; the ref closes that gap until settle.
+  const inFlight = useRef(false);
 
   if (sources.isLoading) {
+    if (hasSheet) return null;
     return <Skeleton className="h-24 w-full" data-testid="start-from-loading" />;
   }
 
@@ -43,15 +47,28 @@ export function StartFromPanel({ showDateId, showTitle, hasSheet, lang, onTarget
   const suggested = list.find((s) => s.suggested) ?? null;
 
   const startBlank = () => {
-    if (!busy) ensure.mutate({ showDateId, lang });
+    if (busy || inFlight.current) return;
+    inFlight.current = true;
+    ensure.mutate(
+      { showDateId, lang },
+      {
+        onSettled: () => {
+          inFlight.current = false;
+        },
+      },
+    );
   };
   const copyFrom = (source: RunOfShowCopySource) => {
-    if (busy) return;
+    if (busy || inFlight.current) return;
+    inFlight.current = true;
     copy.mutate(
       { showDateId, sourceSheetId: source.sheetId, replace: false },
       {
         onError: (e: unknown) => {
           if (runOfShowErrorKey(e) === 'errors.copyNotEmpty') onTargetNotEmpty(source);
+        },
+        onSettled: () => {
+          inFlight.current = false;
         },
       },
     );
@@ -82,7 +99,7 @@ export function StartFromPanel({ showDateId, showTitle, hasSheet, lang, onTarget
             <p className="m-0 text-body font-medium">
               {t('copy.suggestion', {
                 showTitle,
-                venueName: suggested.venue ?? t('copy.noVenue'),
+                venueName: suggested.venue || t('copy.noVenue'),
                 dateLabel: formatDateWithWeekday(suggested.date),
               })}
             </p>

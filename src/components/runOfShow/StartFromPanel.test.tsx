@@ -67,7 +67,7 @@ describe("StartFromPanel", () => {
     renderPanel();
     expect(screen.getByText("Nothing is planned for this date yet")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Start blank" }));
-    expect(ensureMutate).toHaveBeenCalledWith({ showDateId: "sd-4", lang: "en" });
+    expect(ensureMutate.mock.calls[0][0]).toEqual({ showDateId: "sd-4", lang: "en" });
     expect(screen.queryByText("Pick another date")).toBeNull();
   });
 
@@ -161,5 +161,48 @@ describe("StartFromPanel", () => {
     const { onTargetNotEmpty } = renderPanel();
     fireEvent.click(screen.getByRole("button", { name: "Use this" }));
     expect(onTargetNotEmpty).not.toHaveBeenCalled();
+  });
+
+  it("falls back to No venue for an empty string venue", () => {
+    setSources({ data: [src({ sheetId: "sh-2", suggested: true, venue: "" })] });
+    renderPanel();
+    expect(screen.getByText(/Start from Winter Gala at No venue, /)).toBeInTheDocument();
+  });
+
+  it("renders nothing while sources load when the sheet already exists", () => {
+    setSources({ isLoading: true });
+    const { container } = renderWithProviders(
+      <StartFromPanel showDateId="sd-4" showTitle="Gala" hasSheet lang="en" onTargetNotEmpty={vi.fn()} />,
+    );
+    expect(container).toBeEmptyDOMElement();
+    expect(screen.queryByTestId("start-from-loading")).toBeNull();
+  });
+
+  it("ignores a second click while a copy is in flight", () => {
+    setSources({ data: [SUGGESTED] });
+    renderPanel();
+    const btn = screen.getByRole("button", { name: "Use this" });
+    fireEvent.click(btn);
+    fireEvent.click(btn);
+    expect(copyMutate).toHaveBeenCalledTimes(1);
+  });
+
+  it("allows another copy after the first settles", () => {
+    setSources({ data: [SUGGESTED] });
+    copyMutate.mockImplementation((_a: unknown, o: { onSettled: () => void }) => o.onSettled());
+    renderPanel();
+    const btn = screen.getByRole("button", { name: "Use this" });
+    fireEvent.click(btn);
+    fireEvent.click(btn);
+    expect(copyMutate).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores a second Start blank click while ensure is in flight", () => {
+    setSources({ data: [] });
+    renderPanel();
+    const btn = screen.getByRole("button", { name: "Start blank" });
+    fireEvent.click(btn);
+    fireEvent.click(btn);
+    expect(ensureMutate).toHaveBeenCalledTimes(1);
   });
 });

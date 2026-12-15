@@ -68,6 +68,22 @@ describe("useCopyRunOfShow", () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
+  it("refreshes the run-of-show prefix after copyNotEmpty, but not after other errors", async () => {
+    vi.spyOn(toast, "error").mockImplementation(() => "");
+    const fake = createFakeSupabase({
+      "rpc:copy_run_of_show": { data: null, error: { message: "run_of_show_copy_target_not_empty" } as unknown as Error },
+    });
+    vi.spyOn(supabase, "rpc").mockImplementation(((n: string, a: unknown) =>
+      (fake as unknown as { rpc: (n: string, a: unknown) => unknown }).rpc(n, a)) as never);
+    const { result, queryClient } = renderHookWithProviders(() => useCopyRunOfShow());
+    const inv = vi.spyOn(queryClient, "invalidateQueries");
+    await act(async () => {
+      result.current.mutate({ showDateId: "t", sourceSheetId: "s", replace: false });
+    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(inv).toHaveBeenCalledWith({ queryKey: ["run-of-show"] });
+  });
+
   it("toasts every other error through the i18n path", async () => {
     const spy = vi.spyOn(toast, "error").mockImplementation(() => "");
     await run({ message: "run_of_show_copy_source_not_found" });

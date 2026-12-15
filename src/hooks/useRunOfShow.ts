@@ -66,7 +66,7 @@ export function useRunOfShowRowCount(showDateId: string | null | undefined) {
 /** Every mutation busts the whole `['run-of-show']` prefix, never a sub-key. */
 export function useRunOfShowMutation<TArgs, TResult>(
   fn: (args: TArgs) => Promise<TResult>,
-  options: { skipToastFor?: RunOfShowErrorKey[] } = {},
+  options: { skipToastFor?: RunOfShowErrorKey[]; invalidateOnError?: RunOfShowErrorKey[] } = {},
 ) {
   const qc = useQueryClient();
   return useMutation({
@@ -74,6 +74,7 @@ export function useRunOfShowMutation<TArgs, TResult>(
     onSuccess: () => qc.invalidateQueries({ queryKey: ["run-of-show"] }),
     onError: (e: unknown) => {
       const key = runOfShowErrorKey(e);
+      if (options.invalidateOnError?.includes(key)) void qc.invalidateQueries({ queryKey: ["run-of-show"] });
       if (options.skipToastFor?.includes(key)) return;
       toast.error(i18n.t(`runOfShow:${key}`));
     },
@@ -129,8 +130,12 @@ export function useRunOfShowSheetDate(sheetId: string | null | undefined) {
   });
 }
 
-/** copyNotEmpty is not toasted: the caller answers it with a replace confirm. */
+/**
+ * copyNotEmpty is not toasted: the caller answers it with a replace confirm. The sheet changed
+ * under the caller, so the whole prefix is refreshed to drop the stale empty view.
+ */
 export const useCopyRunOfShow = () =>
   useRunOfShowMutation((a: Args<typeof copyRunOfShow>) => copyRunOfShow(supabase, a), {
     skipToastFor: ["errors.copyNotEmpty"],
+    invalidateOnError: ["errors.copyNotEmpty"],
   });

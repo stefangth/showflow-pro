@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Command, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
+import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Metric } from '@/components/ui/metric';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { StatusPill } from '@/components/ui/status-pill';
@@ -23,9 +23,22 @@ type Props = {
 export function CopySourcePicker({ sources, onPick, disabled = false, label, variant = 'outline' }: Props) {
   const { t } = useTranslation('runOfShow');
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const needle = query.trim().toLowerCase();
+  const shown = needle
+    ? sources.filter((s) =>
+        `${formatDateWithWeekday(s.date)} ${s.venue ?? ''}`.toLowerCase().includes(needle),
+      )
+    : sources;
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setQuery('');
+      }}
+    >
       <PopoverTrigger asChild>
         <Button type="button" variant={variant} disabled={disabled}>
           {label ?? t('copy.pickAnother')}
@@ -36,10 +49,16 @@ export function CopySourcePicker({ sources, onPick, disabled = false, label, var
         <p className="m-0 border-b border-border px-3 py-2 text-caption text-muted-foreground">
           {t('copy.pickerHint')}
         </p>
-        <Command shouldFilter={false}>
+        <Command shouldFilter={false} label={t('copy.pickerLabel')} aria-label={t('copy.pickerLabel')}>
+          <CommandInput
+            value={query}
+            onValueChange={setQuery}
+            placeholder={t('copy.pickerLabel')}
+            aria-label={t('copy.pickerLabel')}
+          />
           <CommandList aria-label={t('copy.pickerLabel')}>
             <CommandGroup>
-              {sources.map((s) => (
+              {shown.map((s) => (
                 <CommandItem
                   key={s.sheetId}
                   value={s.sheetId}

@@ -71,6 +71,7 @@ function setup(opts: {
   role?: "admin" | "producer" | "artist";
   statusLoading?: boolean;
   myStatus?: string | null;
+  sources?: unknown[];
 }) {
   const role = opts.role ?? "admin";
   vi.mocked(useAuth).mockReturnValue({ hasRole: (r: string) => r === role } as never);
@@ -88,7 +89,7 @@ function setup(opts: {
   vi.mocked(useRunOfShowArtistNames).mockReturnValue({ data: [] } as never);
   vi.mocked(useBookedArtistsForDate).mockReturnValue({ data: [] } as never);
   vi.mocked(useEnsureRunOfShowSheet).mockReturnValue({ mutate: ensureMutate, isPending: false } as never);
-  vi.mocked(useRunOfShowCopySources).mockReturnValue({ data: [], isLoading: false, isError: false } as never);
+  vi.mocked(useRunOfShowCopySources).mockReturnValue({ data: opts.sources ?? [], isLoading: false, isError: false } as never);
   vi.mocked(useCopyRunOfShow).mockReturnValue({ mutate: vi.fn(), isPending: false } as never);
   return renderWithProviders(
     <MemoryRouter initialEntries={["/run-of-show/sd-1"]}>
@@ -146,7 +147,7 @@ describe("RunOfShowPage", () => {
   it("offers Start blank to an editor and ensures the sheet with the app language", () => {
     setup({ sheetData: null });
     fireEvent.click(screen.getByRole("button", { name: "Start blank" }));
-    expect(ensureMutate).toHaveBeenCalledWith({ showDateId: "sd-1", lang: "en" });
+    expect(ensureMutate.mock.calls[0][0]).toEqual({ showDateId: "sd-1", lang: "en" });
     expect(screen.queryByText("Start from an earlier date")).not.toBeInTheDocument();
   });
 
@@ -233,6 +234,43 @@ describe("RunOfShowPage", () => {
     const readerLabels = Array.from(reader.querySelectorAll("th")).map((h) => h.textContent).filter(Boolean);
     expect(readerLabels).toEqual(editor.slice(0, readerLabels.length));
     expect(readerLabels.slice(0, 3)).toEqual(["Time", "Length", "Title"]);
+  });
+
+  describe("start from panel visibility", () => {
+    const SOURCE = {
+      sheetId: "sh-old", showDateId: "sd-0", date: "2026-01-17", venue: "Main Hall",
+      status: "fully_filled", rowCount: 5, suggested: true,
+    };
+
+    it("shows for an editor with no sheet", () => {
+      setup({ sheetData: null, sources: [SOURCE] });
+      expect(screen.getByTestId("start-from-panel")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Use this" })).toBeInTheDocument();
+    });
+
+    it("shows for an editor above a sheet with zero rows", () => {
+      setup({ sheetData: { sheet, rows: [] }, sources: [SOURCE] });
+      expect(screen.getByTestId("start-from-panel")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Add row" })).toBeInTheDocument();
+    });
+
+    it("is absent when the sheet has rows", () => {
+      setup({ sheetData: withRows, sources: [SOURCE] });
+      expect(screen.queryByTestId("start-from-panel")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Use this" })).not.toBeInTheDocument();
+    });
+
+    it("is absent for a non-editor, who still sees the not ready state", () => {
+      setup({ sheetData: null, sources: [SOURCE], access: { canView: true, canEdit: false }, role: "producer" });
+      expect(screen.queryByTestId("start-from-panel")).not.toBeInTheDocument();
+      expect(screen.getByText(/not ready/i)).toBeInTheDocument();
+    });
+
+    it("is absent for a non-editor, who still sees the read table for an empty sheet", () => {
+      setup({ sheetData: { sheet, rows: [] }, sources: [SOURCE], access: { canView: true, canEdit: false }, role: "producer" });
+      expect(screen.queryByTestId("start-from-panel")).not.toBeInTheDocument();
+      expect(screen.getByRole("table")).toBeInTheDocument();
+    });
   });
 
   it("the back link takes staff to the dates list", () => {
