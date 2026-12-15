@@ -1,0 +1,26 @@
+{
+  "errors": {
+    "rowLimit": "Dieser Plan ist voll. Entferne eine Zeile, bevor Du eine neue anlegst.",
+    "forbidden": "Du darfst diesen Plan nicht ändern.",
+    "badColumns": "Die Spalten sind nicht gültig. Prüfe sie und versuche es erneut.",
+    "unknownColumn": "Diese Spalte gibt es nicht mehr. Lade neu und versuche es erneut.",
+    "duration": "Nur Punkte haben eine Dauer. Gib eine Zeit wie 90, 1:30 oder 1:02:03 ein.",
+    "stale": "Der Plan hat sich inzwischen geändert. Lade neu und versuche es erneut.",
+    "sampleReadOnly": "Beispiel-Workspaces sind schreibgeschützt.",
+    "titleTooLong": "Der Titel ist zu lang. Nutze höchstens 200 Zeichen.",
+    "cellsTooLarge": "Der Text ist zu lang. Nutze höchstens 2.000 Zeichen pro Zelle.",
+    "columnLimit": "Du kannst bis zu 12 Spalten anlegen.",
+    "generic": "Etwas ist schiefgelaufen. Versuche es erneut."
+  },
+  "kinds": {
+    "item": "Punkt",
+    "section": "Abschnitt",
+    "note": "Notiz"
+  },
+  "total": {
+    "over": "{{duration}} über Plan",
+    "under": "{{duration}} unter Plan",
+    "on": "Im Plan",
+    "noPlan": "Keine geplante Länge"
+  }
+}

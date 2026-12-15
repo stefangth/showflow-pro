@@ -1,6 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import i18n from "@/i18n";
+import { runOfShowErrorKey } from "@/lib/runOfShow/errors";
 import {
   fetchRunOfShow,
   fetchBookedArtistsForDate,
@@ -47,12 +49,12 @@ export function useRunOfShowRowCount(showDateId: string | null | undefined) {
 }
 
 /** Every mutation busts the whole `['run-of-show']` prefix, never a sub-key. */
-function useRunOfShowMutation<TArgs, TResult>(fn: (args: TArgs) => Promise<TResult>) {
+export function useRunOfShowMutation<TArgs, TResult>(fn: (args: TArgs) => Promise<TResult>) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["run-of-show"] }),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: unknown) => toast.error(i18n.t(`runOfShow:${runOfShowErrorKey(e)}`)),
   });
 }
 

@@ -210,10 +210,11 @@ describe("createInvalidationBatcher", () => {
 });
 
 describe("REALTIME_INVALIDATIONS — run of show", () => {
+  // Scoped to the open sheet by useRunOfShowRealtime, not subscribed globally.
   it.each(["run_of_show_sheets", "run_of_show_rows", "run_of_show_row_artists"])(
-    "%s busts the ['run-of-show'] domain",
+    "%s is not in the global table",
     (table) => {
-      expect(keysFor(table)).toEqual([["run-of-show"]]);
+      expect(REALTIME_INVALIDATIONS.some((e) => e.table === table)).toBe(false);
     },
   );
 });

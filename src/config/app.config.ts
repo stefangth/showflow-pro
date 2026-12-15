@@ -23,6 +23,7 @@ export const ROUTE_FEATURES: Record<string, FeatureKey> = {
   '/contracts/:id/edit': 'hire_orders',
   '/settings/contracts/template': 'hire_orders',
   '/availability': 'booking_flow',
+  '/run-of-show/:showDateId': 'run_of_show',
 };
 
 /** Whether a route pattern (which may carry `:param` segments) matches a
@@ -283,7 +284,13 @@ export const ROUTES = {
   SANDBOX: '/sandbox/:token',
   /** The demo script in its own window, so a screen share never shows the script. */
   DEMO_SCRIPT: '/demo/script',
+  RUN_OF_SHOW: '/run-of-show/:showDateId',
 } as const;
+
+/** Concrete path of the run of show editor for one show date. */
+export function runOfShowPath(showDateId: string): string {
+  return ROUTES.RUN_OF_SHOW.replace(':showDateId', encodeURIComponent(showDateId));
+}
 
 /** Number of days after a show date that its chat is hidden from the UI */
 export const CHAT_ARCHIVE_DAYS = 30;

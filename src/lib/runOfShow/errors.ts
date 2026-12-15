@@ -1,16 +1,19 @@
 /** Keys inside the `runOfShow` i18n namespace. */
-export type RunOfShowErrorKey =
-  | 'errors.rowLimit'
-  | 'errors.forbidden'
-  | 'errors.badColumns'
-  | 'errors.unknownColumn'
-  | 'errors.duration'
-  | 'errors.stale'
-  | 'errors.sampleReadOnly'
-  | 'errors.titleTooLong'
-  | 'errors.cellsTooLarge'
-  | 'errors.columnLimit'
-  | 'errors.generic';
+export const RUN_OF_SHOW_ERROR_KEYS = [
+  'errors.rowLimit',
+  'errors.forbidden',
+  'errors.badColumns',
+  'errors.unknownColumn',
+  'errors.duration',
+  'errors.stale',
+  'errors.sampleReadOnly',
+  'errors.titleTooLong',
+  'errors.cellsTooLarge',
+  'errors.columnLimit',
+  'errors.generic',
+] as const;
+
+export type RunOfShowErrorKey = (typeof RUN_OF_SHOW_ERROR_KEYS)[number];
 
 const MESSAGE_MAP: [string, RunOfShowErrorKey][] = [
   ['run_of_show_row_limit', 'errors.rowLimit'],

@@ -104,3 +104,12 @@ describe("requiredFeatureForPath", () => {
     expect(requiredFeatureForPath("/availability")).toBe("booking_flow");
   });
 });
+
+describe("run of show route", () => {
+  it("is gated by the run_of_show entitlement and builds a concrete path", async () => {
+    const { ROUTES, runOfShowPath, requiredFeatureForPath } = await import("./app.config");
+    expect(ROUTES.RUN_OF_SHOW).toBe("/run-of-show/:showDateId");
+    expect(runOfShowPath("abc-123")).toBe("/run-of-show/abc-123");
+    expect(requiredFeatureForPath(runOfShowPath("abc-123"))).toBe("run_of_show");
+  });
+});
