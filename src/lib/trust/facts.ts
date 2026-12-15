@@ -297,7 +297,7 @@ export const VISIBILITY_MATRIX: MatrixRow[] = [
     admin: {
       value: "Full",
       tone: "gated",
-      note: "Only if your organisation turns on run of show. Create, edit and share every sheet.",
+      note: "Only if your organisation turns on run of show. Create and edit every sheet.",
     },
     producer: {
       value: "Full",
