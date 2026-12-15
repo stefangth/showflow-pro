@@ -23,8 +23,8 @@ export const runOfShowArt = (vocab: Vocabulary): readonly [ReactNode, ReactNode,
     <MiniField label="Session 1">
       <Metric>19:30</Metric>
     </MiniField>
-    <MiniField label="19:30">Opening number</MiniField>
-    <MiniField label="19:42">Scene change</MiniField>
+    <MiniRow name="Opening number" trailing={<Metric className="text-eyebrow">19:30</Metric>} />
+    <MiniRow name="Scene change" trailing={<Metric className="text-eyebrow">19:42</Metric>} />
     <MiniField label="Total">
       <Metric>1:00:00</Metric> <Badge variant="neutral">On plan</Badge>
     </MiniField>

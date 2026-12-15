@@ -762,23 +762,23 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     q: { en: 'What is the run of show, and where do I find it?', de: 'Was ist der Ablaufplan, und wo finde ich ihn?' },
     a: {
       en: 'This applies only if run of show is turned on for your workspace. It is the running order of one {{showDate}}: a sheet of items, sections and notes with calculated start times and a column for each department. Open a {{showDate}} and choose the Run of show tab for a compact read view, then Open editor for the full page.',
-      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist. Er ist der Ablauf eines einzelnen {{showDate}}: ein Blatt aus Punkten, Abschnitten und Notizen mit berechneten Startzeiten und einer Spalte für jede Abteilung. Öffne einen {{showDate}} und wähle den Tab Ablaufplan für eine kompakte Leseansicht, dann Editor öffnen für die ganze Seite.',
+      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist. Es gibt ihn einmal pro {{showDate}}: ein Blatt aus Punkten, Abschnitten und Notizen mit berechneten Startzeiten und einer Spalte für jede Abteilung. Öffne die Detailansicht und wähle den Tab Ablaufplan für eine kompakte Leseansicht, dann Editor öffnen für die ganze Seite.',
     },
   },
   {
-    id: 'A3.25', role: 'admin', stage: 3, status: 'new', surface: 'Settings · Roles and rights', updated: '2026-12-15',
+    id: 'A3.25', role: 'admin', stage: 3, status: 'new', surface: 'Settings · Roles & rights', updated: '2026-12-15',
     q: { en: 'Who can edit the run of show, and who can read it?', de: 'Wer kann den Ablaufplan bearbeiten, und wer kann ihn lesen?' },
     a: {
-      en: 'This applies only if run of show is turned on for your workspace. Admins can always edit. The {{roleProducer}} can edit with the Edit run of show right, which you can switch in Settings, Roles and rights. Without it they can still read. Booked {{artists}} read the sheet of their own {{showDate}}, including {{artists}} who said yes but are not confirmed yet. Nobody else can open it.',
-      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist. Admins können immer bearbeiten. Das {{roleProducer}} kann mit dem Recht „Ablaufplan bearbeiten“ bearbeiten, das du unter Einstellungen, Rollen & Rechte schaltest. Ohne dieses Recht kann es trotzdem lesen. Gebuchte {{artists}} lesen das Blatt ihres eigenen {{showDate}}, auch {{artists}}, die zugesagt haben, aber noch nicht bestätigt sind. Sonst kann niemand es öffnen.',
+      en: 'This applies only if run of show is turned on for your workspace. Admins can always edit. The {{roleProducer}} can edit with the Edit run of show right, which you can switch in Settings, Roles & rights. Without it they can still read. Booked {{artists}} read the sheet of their own {{showDate}}, including {{artists}} who said yes but are not confirmed yet. Nobody else in your organization can open it in the app.',
+      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist. Admins können immer bearbeiten. Das {{roleProducer}} kann mit dem Recht „Ablaufplan bearbeiten“ bearbeiten, das du unter Einstellungen, Rollen & Rechte schaltest. Ohne dieses Recht kann es trotzdem lesen. Gebuchte {{artists}} lesen das Blatt dort, wo sie gebucht sind, auch {{artists}}, die zugesagt haben, aber noch nicht bestätigt sind. Sonst kann es in deiner Organisation niemand in der App öffnen.',
     },
   },
   {
     id: 'P4.9', role: 'producer', stage: 4, status: 'new', surface: 'Run of show · Start from', updated: '2026-12-15',
-    q: { en: 'How do I start a running order for a {{showDate}}?', de: 'Wie starte ich einen Ablaufplan für einen {{showDate}}?' },
+    q: { en: 'How do I start a running order for a {{showDate}}?', de: 'Wie starte ich einen neuen Ablaufplan?' },
     a: {
       en: 'This applies only if run of show is turned on for your workspace, and you need the right to edit it. On an empty {{showDate}} choose Start blank, or Start from an earlier {{showDate}} of the same {{show}} to copy its rows. A {{showDate}} at the same venue is suggested first. Replacing a sheet that already has rows cannot be undone.',
-      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist und du das Recht zum Bearbeiten hast. Auf einem leeren {{showDate}} wählst du Leer starten oder startest mit einem früheren Termin, um die Zeilen eines früheren {{showDate}} derselben Reihe zu kopieren. Ein {{showDate}} am selben Ort wird zuerst vorgeschlagen. Ein Blatt, das schon Zeilen hat, zu ersetzen lässt sich nicht rückgängig machen.',
+      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist und du das Recht zum Bearbeiten hast. Ist der Ablaufplan noch leer, wählst du Leer starten oder kopierst einen früheren Ablauf aus dem gleichen Bereich ({{Show}}), um dessen Zeilen zu übernehmen. Ein Ablauf vom selben Ort wird zuerst vorgeschlagen. Ein Blatt, das schon Zeilen hat, zu ersetzen lässt sich nicht rückgängig machen.',
     },
   },
   {
@@ -786,14 +786,14 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     q: { en: 'How are the times in the run of show calculated?', de: 'Wie werden die Zeiten im Ablaufplan berechnet?' },
     a: {
       en: 'This applies only if run of show is turned on for your workspace. Each item starts when the one before it ends, counting from the start of the session you picked. Sections and notes have no length. The total is compared with the planned length of the {{showDate}}. If the {{showDate}} has no session time, times count from the start instead of the clock.',
-      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist. Jeder Punkt beginnt, wenn der vorherige endet, gerechnet ab dem Beginn der gewählten Session. Abschnitte und Notizen haben keine Länge. Die Summe wird mit der geplanten Länge des {{showDate}} verglichen. Hat der {{showDate}} keine Session-Zeit, zählen die Zeiten ab dem Start statt nach der Uhr.',
+      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist. Jeder Punkt beginnt, wenn der vorherige endet, gerechnet ab dem Beginn der gewählten Session. Abschnitte und Notizen haben keine Länge. Die Summe wird mit der geplanten Länge verglichen. Ist keine Session-Zeit hinterlegt, zählen die Zeiten ab dem Start statt nach der Uhr.',
     },
   },
   {
     id: 'P4.11', role: 'producer', stage: 4, status: 'new', surface: 'Run of show · Share', updated: '2026-12-15',
     q: { en: 'How do I share the run of show with crew who have no login?', de: 'Wie teile ich den Ablaufplan mit Crew ohne Login?' },
     a: {
-      en: 'This applies only if run of show is turned on for your workspace, and you need the right to edit it. Choose Share, pick an expiry day up to 90 days ahead, and copy the link. It ends at midnight Berlin time, and you can revoke it any time. An already open page can keep showing it for up to about 45 seconds. Up to 10 links can be active. The link shows no {{artist}} names, but everything typed into a cell is visible, so keep private details out.',
+      en: 'This applies only if run of show is turned on for your workspace, and you need the right to edit it. Choose Share, pick an expiry day up to 90 days ahead, and copy the link. It ends at midnight Berlin time, and you can revoke it any time. An already open page can keep showing it for up to about 45 seconds. Up to 10 links can be active. The link displays no {{artist}} names, but everything typed into a cell is visible, so keep private details out.',
       de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist und du das Recht zum Bearbeiten hast. Wähle Teilen, ein Ablaufdatum bis zu 90 Tage im Voraus und kopiere den Link. Er endet um Mitternacht Berliner Zeit, und du kannst ihn jederzeit widerrufen. Eine bereits geöffnete Seite kann ihn noch bis zu etwa 45 Sekunden weiter zeigen. Bis zu 10 Links können gleichzeitig aktiv sein. Der Link zeigt keine Namen von {{artists}}, aber alles, was in eine Zelle getippt wurde, ist sichtbar, lass private Angaben also weg.',
     },
   },
@@ -807,10 +807,10 @@ export const HELP_ITEMS: readonly HelpItem[] = [
   },
   {
     id: 'R3.7', role: 'artist', stage: 3, status: 'new', surface: 'Run of show', updated: '2026-12-15',
-    q: { en: 'Can I see the running order of a {{showDate}} I am booked on?', de: 'Kann ich den Ablaufplan eines {{showDate}} sehen, auf den ich gebucht bin?' },
+    q: { en: 'Can I see the running order of a {{showDate}} I am booked on?', de: 'Kann ich den Ablaufplan sehen, wenn ich gebucht bin?' },
     a: {
       en: 'This applies only if run of show is turned on for your workspace. Once you are booked on a {{showDate}}, including after you said yes but before it is confirmed, you can read its running order: each item with its start time and length, and the rows that name you. It is read only. Ask your {{roleProducer}} for the link to the page of that {{showDate}}.',
-      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist. Sobald du auf einen {{showDate}} gebucht bist, auch nachdem du zugesagt hast und bevor er bestätigt ist, kannst du seinen Ablaufplan lesen: jeden Punkt mit Startzeit und Länge und die Zeilen, in denen du genannt wirst. Er ist nur lesbar. Frag das {{roleProducer}} nach dem Link zur Seite dieses {{showDate}}.',
+      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist. Sobald du gebucht bist, auch nachdem du zugesagt hast und bevor die Buchung bestätigt ist, kannst du den Ablaufplan lesen: jeden Punkt mit Startzeit und Länge und die Zeilen, in denen du genannt wirst. Er ist nur lesbar. Frag das {{roleProducer}} nach dem Link zum Ablaufplan.',
     },
   },
 ] as const;

@@ -110,7 +110,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     term: 'runOfShow',
     def: {
       en: 'The running order of one {{showDate}}: items, sections and notes with start times calculated from the session start and each length. Only where your workspace has it turned on.',
-      de: 'Der Ablauf eines einzelnen {{showDate}}: Punkte, Abschnitte und Notizen mit Startzeiten, die sich aus dem Beginn der Session und den Längen ergeben. Nur dort, wo dein Arbeitsbereich ihn eingeschaltet hat.',
+      de: 'Der Ablauf, den es einmal pro {{showDate}} gibt: Punkte, Abschnitte und Notizen mit Startzeiten, die sich aus dem Beginn der Session und den Längen ergeben. Nur dort, wo dein Arbeitsbereich ihn eingeschaltet hat.',
     },
   },
 ] as const;

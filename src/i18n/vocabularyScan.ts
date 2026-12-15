@@ -12,7 +12,8 @@ export interface VocabHit { path: string; text: string; count: number }
 export const NOUN = /\b(shows?|artists?|productions?|casts?|understud(?:y|ies)|hire orders?|contracts?|skills?)\b/gi;
 
 // Removed before counting: the brand, interpolation variables, and nested-key references.
-const IGNORE = [/ShowFlow/g, /\{\{[^}]*\}\}/g, /\$t\([^)]*\)/g];
+/** "run of show" is the module's fixed name (a stage term for the timed running order), not the show entity. */
+const IGNORE = [/ShowFlow/g, /\brun of show\b/gi, /\{\{[^}]*\}\}/g, /\$t\([^)]*\)/g];
 
 function walk(node: unknown, path: string, out: Array<[string, string]>): void {
   if (typeof node === "string") out.push([path, node]);

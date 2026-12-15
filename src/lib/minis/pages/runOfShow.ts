@@ -16,10 +16,10 @@ const editorTimes = {
   },
 };
 const editorStart = {
-  label: { en: 'Start from', de: 'Von Datum starten' },
+  label: { en: 'Start from', de: 'Ablauf kopieren' },
   text: {
     en: 'Copy the order of an earlier {{showDate}} of the same {{show}}. A {{showDate}} at the same venue is suggested.',
-    de: 'Kopiere den Ablauf eines früheren {{showDate}} derselben Reihe. Eines am selben Ort wird vorgeschlagen.',
+    de: 'Kopiere einen früheren Ablauf aus dem gleichen Bereich ({{Show}}). Ein Ablauf vom selben Ort wird zuerst vorgeschlagen.',
   },
 };
 
@@ -37,9 +37,27 @@ const admin: MiniSteps = [
 ];
 
 const producer: MiniSteps = [
-  editorBuild,
-  editorTimes,
-  editorStart,
+  {
+    label: editorBuild.label,
+    text: {
+      en: 'With the Edit run of show right, add items, sections and notes row by row. Drag to reorder and type department notes into the columns.',
+      de: 'Mit dem Recht „Ablaufplan bearbeiten“ fügst du Punkte, Abschnitte und Notizen Zeile für Zeile hinzu, sortierst per Ziehen und schreibst Hinweise je Abteilung in die Spalten.',
+    },
+  },
+  {
+    label: editorTimes.label,
+    text: {
+      en: 'Start times come from the session start and each item\'s length. With the right to edit, changing a length shifts everything below.',
+      de: 'Startzeiten ergeben sich aus dem Beginn der Session und der Länge jedes Punkts. Mit dem Recht zum Bearbeiten rutscht alles darunter nach, wenn du eine Länge änderst.',
+    },
+  },
+  {
+    label: editorStart.label,
+    text: {
+      en: 'With the right to edit, you can copy the order of an earlier {{showDate}} of the same {{show}}. A {{showDate}} at the same venue is suggested.',
+      de: 'Mit dem Recht zum Bearbeiten kannst du einen früheren Ablauf aus dem gleichen Bereich ({{Show}}) kopieren. Ein Ablauf vom selben Ort wird zuerst vorgeschlagen.',
+    },
+  },
   {
     label: { en: 'Share and export', de: 'Teilen und exportieren' },
     text: {
@@ -51,10 +69,10 @@ const producer: MiniSteps = [
 
 const artist: MiniSteps = [
   {
-    label: { en: 'Your night', de: 'Dein Abend' },
+    label: { en: 'Your running order', de: 'Dein Ablauf' },
     text: {
       en: 'The running order of a {{showDate}} you are booked on, one row per item in the order it happens.',
-      de: 'Der Ablaufplan eines {{showDate}}, auf den du gebucht bist, eine Zeile pro Punkt in der Reihenfolge des Abends.',
+      de: 'Hier siehst du den Ablaufplan, sobald du gebucht bist: eine Zeile pro Punkt, in der Reihenfolge des Ablaufs.',
     },
   },
   {
@@ -67,8 +85,8 @@ const artist: MiniSteps = [
   {
     label: { en: 'Rows with you', de: 'Zeilen mit dir' },
     text: {
-      en: 'Rows that name you list the {{artists}} on stage together. Look for your name.',
-      de: 'Zeilen, in denen du genannt wirst, zeigen die {{artists}}, die zusammen auf der Bühne stehen. Achte auf deinen Namen.',
+      en: 'Rows that name you list the {{artists}} working together on that item. Look for your name.',
+      de: 'Zeilen, in denen du genannt wirst, zeigen die {{artists}}, die zusammen an diesem Punkt arbeiten. Achte auf deinen Namen.',
     },
   },
   {
