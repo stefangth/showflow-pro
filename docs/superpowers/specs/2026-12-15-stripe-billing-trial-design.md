@@ -84,35 +84,34 @@ Stefan picked 1.
 ## The flow, as the prospect meets it
 
 1. **`/signup`** (public, replaces today's redirect to `/login`). Fields: your name, email,
-   password, workspace name, workspace type (production or staffing, from `ORG_KINDS`),
-   a checkbox accepting the terms and privacy policy. Button: "Start your 14 day trial".
-   Copy under the button: "We ask for a card. You won't be charged before {{date}}. Cancel
-   any time before then." The date comes from `billing-plan` (server trial length), and the
-   line is replaced by the plain price for flows without a trial (reactivation, a user's
-   second workspace).
+   workspace name, workspace type (production or staffing, from `ORG_KINDS`), a Turnstile
+   check, and a checkbox accepting the terms and privacy policy. **No password here.**
+   Button: "Start your 14 day trial". Copy under the button: "We ask for a card. You won't
+   be charged before {{date}}. Cancel any time before then." The date comes from
+   `billing-plan` (server trial length), and the line is replaced by the plain price for
+   flows without a trial (reactivation, a user's second workspace).
 2. The form posts to a new public edge function **`self-serve-signup`** (`verify_jwt = false`),
-   not a client `auth.signUp`. It refuses with 403 unless the platform setting
-   `self_serve_signup_enabled` is true, so Supabase's project-wide "Allow new users to sign
-   up" stays **off** and the flag is enforced server-side (builder check finding). It mints
-   a `signup` link with `generateLink` (password set there; workspace name and type stored
-   in `user_metadata` as `signup_org_name`, `signup_org_kind`) and sends it through a new
-   branded Resend template `signup-confirm` (registry + EN/DE), same pattern as
-   `send-login-link`. It is existence-hiding: an email that already has an account gets
-   the same 200 and a magic-link email pointing to `/signup/workspace` instead. An existing
-   but **unconfirmed** account (someone else may have squatted the address) is treated as
-   new: the function replaces its password and metadata and sends a fresh confirmation
-   link, so the real owner is never blocked and an attacker's password never survives.
-   Every branch, including the unconfirmed one, claims the per-email `claim_login_link_slot`
-   cooldown before sending, so rotating IPs can't email-bomb one address. The throttle trips identically
-   (same 200, nothing sent) for every branch (that user
-   then takes the "Start your own workspace" path: name and type come from the form on
-   `/signup/workspace`, not metadata). The function validates input and the Turnstile token,
-   responds 200, and does the lookup, link mint and send **after** responding
-   (`EdgeRuntime.waitUntil`), so response timing is identical; the screen copy is identical. Throttled
-   with the existing `claim_login_link_slot` pattern. Screen: "Check your inbox."
-3. The confirmation link lands on `/auth/callback?redirect=/signup/workspace`.
-4. **`/signup/workspace`** (authenticated, outside the org gate). Shows the workspace name
-   and type prefilled from metadata (editable), and "Continue to payment". It calls
+   not a client `auth.signUp`, so Supabase's project-wide "Allow new users to sign up" stays
+   **off**. It refuses with 403 unless the platform setting `self_serve_signup_enabled` is
+   true. It validates input and the Turnstile token, claims the per-email
+   `claim_login_link_slot` cooldown (a tripped cooldown returns the same 200 and sends
+   nothing), responds 200, and does the rest **after** responding (`EdgeRuntime.waitUntil`),
+   so response timing and body are identical for every branch:
+   - no account, or an unconfirmed one: create the user if missing **without a password**,
+     store `signup_org_name` / `signup_org_kind` in `user_metadata`, and send a confirmation
+     magic link through a new branded Resend template `signup-confirm` (registry + EN/DE),
+     same pattern as `send-login-link`;
+   - a confirmed account: send a magic link to `/signup/workspace` (that user takes the
+     "Start your own workspace" path).
+   Because no password exists until the email owner has clicked the link, an attacker who
+   submits someone else's address gains nothing: there is no credential to pre-seed, which
+   rules out account pre-hijacking. Screen: "Check your inbox."
+3. The link lands on `/auth/callback?redirect=/signup/workspace`; clicking it is what
+   confirms the email.
+4. **`/signup/workspace`** (authenticated, outside the org gate). A user without a password
+   sets one here first (`updateUser`, the existing password schema), holding the confirmed
+   session. Then it shows the workspace name and type prefilled from metadata (editable),
+   and "Continue to payment". It calls
    `billing-checkout`, which creates the org (if this user has no self-serve org yet) and
    returns a Stripe Checkout URL. The browser goes to Stripe.
 5. Stripe Checkout: card, billing address, tax id (optional). Shows "14 days free, then
@@ -143,6 +142,7 @@ New migration, new table **`org_billing`** (one row per *billed* org):
 | `trial_end` | timestamptz null | |
 | `current_period_end` | timestamptz null | |
 | `cancel_at_period_end` | boolean default false | |
+| `had_subscription` | boolean default false | set once any subscription links; never cleared; blocks a second trial on the same org |
 | `price_id` | text null | for tiers later |
 | `past_due_since` | timestamptz null | set when the status changes into `past_due` (our own transition, not a payload timestamp), cleared when it leaves. All writes go through one SECURITY DEFINER RPC `apply_subscription_state(p_org, …)` that reads the old row `for update` and writes the new one in a single transaction, so concurrent events can't lose the transition |
 | `last_sync_at` | timestamptz null | throttle for `billing-sync` (refuses with 429 if under 10 s ago) |
@@ -150,14 +150,17 @@ New migration, new table **`org_billing`** (one row per *billed* org):
 | `created_by` | uuid FK auth.users | the self-serve signer |
 | `created_at`, `updated_at` | timestamptz | `update_updated_at_column()` trigger |
 
-New table **`billing_trial_ledger`** (`user_id uuid PK`, `email_lower text`, `stripe_customer_id`,
-`trial_started_at`): records who has used a trial. **No FK to `organizations`**, so it
+New table **`billing_trial_ledger`** (`user_id uuid PK`, `email_hash text unique` (salted
+SHA-256 of the normalized email, never the address), `trial_started_at`): records who has used a trial. **No FK to `organizations`**, so it
 survives org deletion and abandoned-signup cleanup. Trial eligibility in `billing-checkout`
 checks this ledger (by user id and by normalized email), never `org_billing` history.
-`email_lower` has a unique index too, so a race between two Checkouts from different
+`email_hash` is unique too, so a race between two Checkouts from different
 accounts with the same normalized email is caught at the webhook the same way as a
 `user_id` conflict.
-Service role only; not tenant-scoped.
+Service role only; not tenant-scoped. Lawful basis: legitimate interest in preventing trial
+abuse (GDPR Art. 6(1)(f)). Rows are kept 3 years, then purged by `billing-cleanup`;
+`anonymize_user` sets `user_id` to a random uuid (the hash stays, so the trial stays used);
+`export_my_data` includes the row. Listed in the privacy policy retention table.
 
 Plus on **`organizations`**: `billing_mode text not null default 'exempt' check in ('exempt','stripe')`,
 and a check that `billing_mode = 'exempt'` whenever `is_demo` or `sample_kind is not null`.
@@ -203,8 +206,8 @@ One pure function, `billingAccess(org, billingRow)` in `src/lib/billing.ts`, mir
 existing personal `export_my_data`; a whole-workspace export for org admins is a follow-up); others: "Waiting on your admin" (with the personal data export) |
 
 Grace on `past_due` lasts as long as Stripe's own retry schedule (configured in Stripe,
-recommended: retry for 2 weeks, then mark the subscription **unpaid**). So the app never
-counts days itself. Because that schedule lives in the Stripe dashboard, the System Health
+recommended: retry for 2 weeks, then mark the subscription **unpaid**). Our own
+ceiling (below) is the one place the app counts days. Because that schedule lives in the Stripe dashboard, the System Health
 tab flags any org that has been `past_due` for more than 21 days (from `org_billing.past_due_since`, since I don't know of an API that exposes the dashboard retry setting), so a
 misconfigured schedule can't leave `past_due` running silently.
 
@@ -212,18 +215,21 @@ misconfigured schedule can't leave `past_due` running silently.
 
 - **Hard ceiling:** `past_due` with `past_due_since` older than 30 days counts as `locked`,
   even if Stripe is still retrying, so a misconfigured retry schedule can't grant unlimited
-  free access. The `billing_locked` flag is recomputed by the nightly `billing-cleanup`
-  for this time-based case.
+  free access. `past_due_since` is denormalized onto `organizations` next to
+  `billing_locked`, and `billing_allows` evaluates
+  `not billing_locked and (billing_past_due_since is null or billing_past_due_since > now() - interval '30 days')`
+  on that one row, so the ceiling applies the moment it passes, with no cron involved.
 - **Exempt from the lock:** the routes `/signup/workspace`, `/billing/return` and
   Settings > Billing render outside the billing gate; the functions `billing-checkout`,
   `billing-portal`, `billing-sync` and `billing-plan` skip the `402 billing_locked` check.
 - **UI:** `ProtectedRoute` checks `billingAccess` right after the suspended-org check and
   renders a new `BillingLockedScreen` (same shape as `SuspendedOrgScreen`, including the
   org switcher for multi-org users). Super-admins bypass, like suspension.
-- **Background work:** `getActiveOrgs()` in `_shared/settings.ts` excludes locked orgs, so
+- **Background work:** `getActiveOrgs()` in `_shared/settings.ts` gains an
+  `{ includeLocked }` option and excludes locked orgs by default, so
   digests, Airtable polling and watchers stop for them, and no emails go out on behalf
-  of a locked workspace. **Exception:** offer expiry keeps running for locked orgs (it is a
-  silent DB sweep that sends nothing), so an offer sent before the lock can't be accepted
+  of a locked workspace. **Exception:** offer expiry keeps running for locked orgs: `expire-offers`
+  calls `getActiveOrgs(admin, { includeLocked: true })` and its sweep sends nothing, so an offer sent before the lock can't be accepted
   long after its response window once the org is reactivated.
 - **Server-side (v1, not advisory):** `organizations.billing_locked boolean not null default
   false` is a denormalized flag kept in sync by a trigger on `org_billing` and on
@@ -232,7 +238,7 @@ misconfigured schedule can't leave `past_due` running silently.
   cost on large lists (bookings, show_dates) stays at the level of the existing
   `is_org_member` check; the PR notes an `EXPLAIN ANALYZE` before and after on bookings for
   a 5k-row org, with an acceptance threshold of under 5% regression. The helper is added to the RESTRICTIVE `org_isolation` policy of every
-  tenant table **except** `organizations`, `org_memberships`, `org_billing`,
+  tenant table, and to the `hire-orders` storage bucket's select policy, **except** `organizations`, `org_memberships`, `org_billing`,
   `profiles` and `notifications`, which a locked org still needs to render the lock screen,
   switch orgs and see billing notices. `requireOrgRole` and `requireFeature` in
   `_shared/auth.ts` return `402 billing_locked` for a locked org, except in the billing
@@ -241,7 +247,9 @@ misconfigured schedule can't leave `past_due` running silently.
   card (review finding). pgTAP proves a locked org's admin cannot read or write shows,
   bookings or artists, and that an exempt org is unaffected. A pgTAP guard (like
   `sample_readonly_guard.test.sql`) fails when any `org_id` table outside the exclusion list
-  lacks `billing_allows` in its policies, so new tables can't silently open a hole.
+  lacks `billing_allows` in its policies, so new tables can't silently open a hole. A Deno
+  test enumerates every edge function that takes an `org_id` and asserts it goes through
+  `requireOrgRole`/`requireFeature` (so gets the 402) or is on the billing allowlist.
   Service-role and SECURITY DEFINER paths bypass RLS by design; the ones that must keep
   working for a locked org are `expire_soft_bookings` (offer expiry), the billing functions,
   `export_my_data`, `delete-my-account` and `billing-cleanup`, each with a pgTAP or Deno
@@ -268,8 +276,10 @@ All use `realDeps()`; Stripe client constructed in a new `_shared/stripe.ts` via
   customer if missing (metadata `org_id`, email of the caller, name = org name), then a
   Checkout Session: `mode: 'subscription'`, `line_items: [{ price: STRIPE_PRICE_ID, quantity: 1 }]`,
   `payment_method_collection: 'always'`, `subscription_data.trial_period_days: 14` **only if
-  the user has no row in `billing_trial_ledger`** (the single eligibility rule; no
-  `org_billing` history check), `subscription_data.metadata.org_id`,
+  the user has no row in `billing_trial_ledger` and the org has never had a subscription**
+  (`org_billing.stripe_subscription_id is null`, and `org_billing.had_subscription` is
+  false, a flag that is never cleared). Trials are per user **and** per org, so a
+  different admin reactivating a lapsed org gets no trial, `subscription_data.metadata.org_id`,
   `client_reference_id: org_id`, `allow_promotion_codes: true`, `billing_address_collection:
   'required'`, `tax_id_collection.enabled: true`, `automatic_tax.enabled` per decision Q2,
   `locale` from the app language, `success_url`/`cancel_url` on `app_origin` (validated with
@@ -306,8 +316,9 @@ All use `realDeps()`; Stripe client constructed in a new `_shared/stripe.ts` via
   subscription other than the org's current one is ignored **only when the current one is
   live** (`trialing`, `active`, `past_due`); otherwise the event's subscription becomes the
   current one, so a `subscription.created` arriving before `checkout.session.completed`
-  still links. A non-current subscription that is itself live while the current one is
-  also live is cancelled.
+  still links. When two subscriptions are both live, nothing is cancelled until the
+  `checkout.session.completed` link step for the newer one has run; then the one that is
+  **not** linked as current is cancelled, never a freshly paid one.
   Every handler re-reads the subscription from Stripe rather than trusting the payload, so
   event order does not matter and there is no timestamp gating. Returns 200 for unhandled
   types. An event for an org that no longer exists (deleted by cleanup) is logged, marked
