@@ -152,6 +152,15 @@ Decisions made for this phase (flagged for the owner):
 - **CSV**: one row per sheet row with the calculated start time.
 - Both are generated in the browser (my call), so there is no new edge function for export.
 
+Decisions made for this phase (flagged for the owner):
+
+1. **Who can export:** editors only (admin, or production team with the edit right), from the editor page header and the date tab, once the sheet has rows. Booked artists read the sheet in the app but get no export, matching "Who can do what" above.
+2. **What is exported** is the whole sheet as the editor shows it: the chosen session's clock times (the date tab always uses session 1; times count from the start when the date has no session time), every visible department column (a hidden column never reaches a file), and the linked artist names, which editors already see. The date tab's compact table leaves the department columns out to save room, but its export still includes them, so the file is the same from both places.
+3. **CSV format:** UTF-8 with a byte order mark so umlauts open correctly in Excel; comma separated in English and semicolon separated in German, because German spreadsheet apps split on semicolons. Columns: time, length, type, title, artists, then the visible department columns. Every field that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading apostrophe, so text typed into a cell can never run as a spreadsheet formula (a phone number like "+49 ..." therefore shows the apostrophe in the raw file).
+4. **PDF:** A4 landscape with the embedded Geist fonts (no network), the table header repeats on every page, rows are kept on one page unless they hold a lot of text, long unbroken words (links) wrap. Header: module name, show, date, venue, session and start time, total against the plan. Footer: export time and "Page x of y". The renderer is loaded only when someone exports.
+5. **File names:** `run-of-show-<date>-<show>[-s<session>].pdf|csv` (German: `ablaufplan-...`), with the session only when the date has more than one.
+6. **Share page:** no PDF download for now. It would put a file of the sheet in the hands of anyone with the link, which the share link deliberately does not offer yet (see the hashing checklist item below).
+
 ### Public share function
 
 `run-of-show-view` edge function, `verify_jwt = false`, with its own `[functions.run-of-show-view]` block in `supabase/config.toml`:
@@ -195,6 +204,6 @@ Decisions made for this phase (flagged for the owner):
 
 - Grid implementation: native drag (as `ProductionsPage` does) or a small library. No grid or dnd library is in the dependencies today.
 - Concurrent editing beyond last write wins per cell, if it proves to be a problem in testing.
-- Whether the share page should also offer the PDF download.
+- Whether the share page should also offer the PDF download. Decided in PR 6: not for now.
 - Exact limits are fixed in PR 1 as table checks, because they also bound the public payload: at most 300 rows per sheet, 12 columns, 2,000 characters per cell, 200 per title (my call).
 - Whether to add a demo cue for run of show (for example "a producer shortens the opening"); not required by the owner.

@@ -10,6 +10,8 @@ import { runOfShowPath } from '@/config/app.config';
 import { useRunOfShowView } from '@/hooks/useRunOfShowView';
 import { useRunOfShowRealtime } from '@/hooks/useRunOfShowRealtime';
 import { anchorForSession } from '@/lib/runOfShow/timing';
+import { showIdentityLabel } from '@/types';
+import { ExportRunOfShowMenu } from './ExportRunOfShowMenu';
 import { ShareRunOfShowButton } from './ShareRunOfShowDialog';
 import { RunOfShowReadTable } from './RunOfShowReadTable';
 import { TotalVsPlan } from './TotalVsPlan';
@@ -22,6 +24,8 @@ export type RunOfShowTabDate = {
   session_2: string | null;
   session_3: string | null;
   duration_minutes?: number | null;
+  venue?: string | null;
+  show?: { program: string | null; sub_program: string | null } | null;
 };
 
 /** "20:00:00" to "20:00" for display. */
@@ -93,6 +97,19 @@ export function RunOfShowTab({ showDate, canEdit }: { showDate: RunOfShowTabDate
           <Link to={href}>{canEdit ? t('tab.openEditor') : t('tab.openFullView')}</Link>
         </Button>
         {canEdit && <ShareRunOfShowButton sheetId={sheet.id} dateIso={showDate.date ?? null} />}
+        {canEdit && showDate.date && (
+          <ExportRunOfShowMenu
+            showTitle={showIdentityLabel(showDate.show)}
+            dateIso={showDate.date}
+            venue={showDate.venue ?? null}
+            session={anchor ? 1 : null}
+            anchor={anchor}
+            multipleSessions={!!(showDate.session_2 || showDate.session_3)}
+            view={view}
+            columns={sheet.columns}
+            showArtists={showArtists}
+          />
+        )}
       </div>
     </div>
   );

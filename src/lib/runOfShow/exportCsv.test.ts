@@ -1,0 +1,142 @@
+import { describe, expect, it } from 'vitest';
+import type { RunOfShowColumn } from '@/data/runOfShow';
+import type { RunOfShowViewRow } from './viewModel';
+import { buildRunOfShowCsv, csvCell, csvDelimiterFor, exportFileName, type RunOfShowExportLabels } from './exportCsv';
+
+const labels: RunOfShowExportLabels = {
+  time: 'Time',
+  duration: 'Length',
+  kind: 'Type',
+  title: 'Title',
+  artists: 'Artists',
+  kinds: { item: 'Item', section: 'Section', note: 'Note' },
+};
+
+function row(over: Partial<RunOfShowViewRow>): RunOfShowViewRow {
+  return {
+    id: 'r',
+    kind: 'item',
+    title: 'Opening',
+    durationSeconds: 300,
+    startClock: '20:00',
+    offsetSeconds: 0,
+    cells: {},
+    artists: [],
+    ...over,
+  };
+}
+
+const columns: RunOfShowColumn[] = [
+  { key: 'audio', label: 'Audio', width: 160, visible: true },
+  { key: 'secret', label: 'Hidden', width: 160, visible: false },
+  { key: 'light', label: 'Light', width: 160, visible: true },
+];
+
+describe('csvCell', () => {
+  it('leaves plain text alone', () => {
+    expect(csvCell('Opening', ',')).toBe('Opening');
+  });
+
+  it('quotes text with the delimiter, quotes or line breaks and doubles inner quotes', () => {
+    expect(csvCell('a,b', ',')).toBe('"a,b"');
+    expect(csvCell('a;b', ';')).toBe('"a;b"');
+    expect(csvCell('a;b', ',')).toBe('a;b');
+    expect(csvCell('say "hi"', ',')).toBe('"say ""hi"""');
+    expect(csvCell('line 1\nline 2', ',')).toBe('"line 1\nline 2"');
+    expect(csvCell('cr\rhere', ',')).toBe('"cr\rhere"');
+  });
+
+  it('defuses spreadsheet formulas typed into a cell', () => {
+    expect(csvCell('=HYPERLINK("http://x")', ',')).toBe('"\'=HYPERLINK(""http://x"")"');
+    expect(csvCell('+49 30 1234', ',')).toBe("'+49 30 1234");
+    expect(csvCell('-1', ',')).toBe("'-1");
+    expect(csvCell('@SUM(A1)', ',')).toBe("'@SUM(A1)");
+    expect(csvCell('\tcmd', ',')).toBe("'\tcmd");
+    expect(csvCell('  =1+1', ',')).toBe("'  =1+1");
+    expect(csvCell('\n=1+1', ',')).toBe('"\'\n=1+1"');
+  });
+});
+
+describe('csvDelimiterFor', () => {
+  it('uses a semicolon for German, where spreadsheets expect it, and a comma otherwise', () => {
+    expect(csvDelimiterFor('de')).toBe(';');
+    expect(csvDelimiterFor('en')).toBe(',');
+  });
+});
+
+describe('buildRunOfShowCsv', () => {
+  it('starts with a byte order mark and a header of fixed then visible columns', () => {
+    const csv = buildRunOfShowCsv({ rows: [], columns, showArtists: true, labels, delimiter: ',' });
+    expect(csv.startsWith('﻿')).toBe(true);
+    expect(csv.slice(1)).toBe('Time,Length,Type,Title,Artists,Audio,Light\r\n');
+  });
+
+  it('leaves out the artists column when artists are not shown', () => {
+    const csv = buildRunOfShowCsv({ rows: [], columns, showArtists: false, labels, delimiter: ',' });
+    expect(csv.slice(1)).toBe('Time,Length,Type,Title,Audio,Light\r\n');
+  });
+
+  it('writes one line per row with the calculated start, length, kind and cells of visible columns only', () => {
+    const rows = [
+      row({ id: 'a', title: 'Welcome', cells: { audio: 'Mic 1', secret: 'never', light: 'Spot' }, artists: [
+        { artistId: '1', name: 'Ana', stillBooked: true },
+        { artistId: '2', name: 'Ben', stillBooked: false },
+      ] }),
+      row({ id: 'b', kind: 'section', title: 'Act 1', durationSeconds: null, startClock: '20:05', offsetSeconds: 300 }),
+      row({ id: 'c', kind: 'note', title: 'Doors close', durationSeconds: null, startClock: '20:05', offsetSeconds: 300 }),
+      row({ id: 'd', title: 'Long set', durationSeconds: 3725, startClock: '20:05', offsetSeconds: 300 }),
+    ];
+    const lines = buildRunOfShowCsv({ rows, columns, showArtists: true, labels, delimiter: ',' })
+      .slice(1)
+      .split('\r\n');
+    expect(lines).toEqual([
+      'Time,Length,Type,Title,Artists,Audio,Light',
+      '20:00,5:00,Item,Welcome,"Ana, Ben",Mic 1,Spot',
+      '20:05,,Section,Act 1,,,',
+      '20:05,,Note,Doors close,,,',
+      '20:05,1:02:05,Item,Long set,,,',
+      '',
+    ]);
+    expect(lines.join('\n')).not.toContain('never');
+  });
+
+  it('uses offsets from the start when the sheet has no session time', () => {
+    const rows = [
+      row({ id: 'a', startClock: null, offsetSeconds: 0 }),
+      row({ id: 'b', startClock: null, offsetSeconds: 300 }),
+    ];
+    const lines = buildRunOfShowCsv({ rows, columns: [], showArtists: false, labels, delimiter: ';' })
+      .slice(1)
+      .split('\r\n');
+    expect(lines[1]).toBe('0:00;5:00;Item;Opening');
+    expect(lines[2]).toBe('5:00;5:00;Item;Opening');
+  });
+
+  it('skips artist links whose name is unknown', () => {
+    const rows = [row({ artists: [{ artistId: '1', name: '', stillBooked: true }] })];
+    const lines = buildRunOfShowCsv({ rows, columns: [], showArtists: true, labels, delimiter: ',' })
+      .slice(1)
+      .split('\r\n');
+    expect(lines[1]).toBe('20:00,5:00,Item,Opening,');
+  });
+});
+
+describe('exportFileName', () => {
+  it('builds a safe file name from the stem, date and show title', () => {
+    expect(exportFileName({ stem: 'Run of show', dateIso: '2026-12-15', showTitle: 'Die Großen Tänze: Berlin!', ext: 'csv' }))
+      .toBe('run-of-show-2026-12-15-die-grossen-taenze-berlin.csv');
+  });
+
+  it('adds the session when the date has more than one', () => {
+    expect(exportFileName({ stem: 'Ablaufplan', dateIso: '2026-12-15', showTitle: 'Gala', session: 2, ext: 'pdf' }))
+      .toBe('ablaufplan-2026-12-15-gala-s2.pdf');
+  });
+
+  it('falls back when the title has nothing usable and caps the length', () => {
+    expect(exportFileName({ stem: 'Run of show', dateIso: '2026-12-15', showTitle: '***', ext: 'csv' }))
+      .toBe('run-of-show-2026-12-15.csv');
+    const long = exportFileName({ stem: 'Run of show', dateIso: '2026-12-15', showTitle: 'x'.repeat(300), ext: 'csv' });
+    expect(long.length).toBeLessThanOrEqual(100);
+    expect(long.endsWith('.csv')).toBe(true);
+  });
+});
