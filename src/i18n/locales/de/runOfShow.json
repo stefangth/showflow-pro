@@ -121,8 +121,11 @@
     "replaceTitle": "Diesen Ablaufplan ersetzen?",
     "replaceBody_one": "Die {{count}} Zeile dieses Termins wird durch die Zeilen vom {{dateLabel}} ersetzt. Das lässt sich nicht rückgängig machen.",
     "replaceBody_other": "Alle {{count}} Zeilen dieses Termins werden durch die Zeilen vom {{dateLabel}} ersetzt. Das lässt sich nicht rückgängig machen.",
+    "replaceBodyUnknown": "Die Zeilen dieses Termins werden durch die Zeilen vom {{dateLabel}} ersetzt. Das lässt sich nicht rückgängig machen.",
     "replaceAction": "Ersetzen",
     "replaceCancel": "Abbrechen",
+    "replaced": "Ablaufplan ersetzt.",
+    "copied": "Ablaufplan kopiert.",
     "copiedFrom": "Kopiert von {{dateLabel}}"
   }
 }

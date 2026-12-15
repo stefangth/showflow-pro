@@ -4,6 +4,9 @@ import { renderWithProviders } from "@/test/renderWithProviders";
 import type { RunOfShowCopySource } from "@/data/runOfShow";
 import i18n from "@/i18n";
 
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+import { toast } from "sonner";
+
 vi.mock("@/hooks/useRunOfShow", () => ({ useCopyRunOfShow: vi.fn() }));
 import { useCopyRunOfShow } from "@/hooks/useRunOfShow";
 import { ReplaceFromDateDialog } from "./ReplaceFromDateDialog";
@@ -50,15 +53,44 @@ describe("ReplaceFromDateDialog", () => {
 
   it("uses the singular for one row", () => {
     renderDialog({ currentRowCount: 1 });
-    expect(screen.getByText(/The 1 row of this date is replaced/)).toBeInTheDocument();
+    expect(screen.getByText(/This date's 1 row is replaced/)).toBeInTheDocument();
   });
 
-  it("copies with replace true only after Replace is pressed", () => {
+  it("shows a count-less body when the row count is 0", () => {
+    renderDialog({ currentRowCount: 0 });
+    expect(screen.getByText(/The rows of this date are replaced by the rows from/)).toBeInTheDocument();
+    expect(screen.queryByText(/0 rows/)).toBeNull();
+  });
+
+  it("disables Replace while the sheet is refetching", () => {
+    renderDialog({ refreshing: true });
+    expect(screen.getByRole("button", { name: "Replace" })).toBeDisabled();
+  });
+
+  it("copies with replace true only after Replace is pressed, and closes on success", () => {
     const { onClose } = renderDialog();
     fireEvent.click(screen.getByRole("button", { name: "Replace" }));
     expect(mutate).toHaveBeenCalledTimes(1);
     expect(mutate.mock.calls[0][0]).toEqual({ showDateId: "sd-4", sourceSheetId: "sh-2", replace: true });
-    expect(onClose).toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    mutate.mock.calls[0][1].onSuccess();
+    expect(toast.success).toHaveBeenCalledWith("Running order replaced.");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes on error too and keeps the action disabled while pending", () => {
+    const { onClose } = renderDialog();
+    fireEvent.click(screen.getByRole("button", { name: "Replace" }));
+    mutate.mock.calls[0][1].onError();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("disables Replace while pending", () => {
+    vi.mocked(useCopyRunOfShow).mockReturnValue({ mutate, isPending: true } as never);
+    renderDialog();
+    expect(screen.getByRole("button", { name: "Replace" })).toBeDisabled();
   });
 
   it("Cancel calls nothing and closes", () => {

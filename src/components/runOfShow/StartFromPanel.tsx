@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -64,6 +65,9 @@ export function StartFromPanel({ showDateId, showTitle, hasSheet, lang, onTarget
     copy.mutate(
       { showDateId, sourceSheetId: source.sheetId, replace: false },
       {
+        onSuccess: () => {
+          toast.success(t('copy.copied'));
+        },
         onError: (e: unknown) => {
           if (runOfShowErrorKey(e) === 'errors.copyNotEmpty') onTargetNotEmpty(source);
         },

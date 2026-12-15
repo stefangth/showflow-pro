@@ -30,6 +30,13 @@ describe("RunOfShowHeader", () => {
     expect(screen.getByText("Copied from Sat, 17 Jan 2026")).toBeInTheDocument();
   });
 
+  it("puts the note and the copied from label on one line", () => {
+    render({ copiedFromLabel: "Copied from Sat", note: "Artists can read this." });
+    const a = screen.getByText("Copied from Sat");
+    const b = screen.getByText("Artists can read this.");
+    expect(a.parentElement).toBe(b.parentElement);
+  });
+
   it("shows no copied from line without a label", () => {
     render();
     expect(screen.queryByText(/Copied from/)).toBeNull();

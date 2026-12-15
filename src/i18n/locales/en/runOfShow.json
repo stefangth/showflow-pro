@@ -119,10 +119,13 @@
     "cancelled": "Cancelled",
     "replaceFrom": "Replace from another date",
     "replaceTitle": "Replace this running order?",
-    "replaceBody_one": "The {{count}} row of this date is replaced by the rows from {{dateLabel}}. This cannot be undone.",
+    "replaceBody_one": "This date's {{count}} row is replaced by the rows from {{dateLabel}}. This cannot be undone.",
     "replaceBody_other": "All {{count}} rows of this date are replaced by the rows from {{dateLabel}}. This cannot be undone.",
+    "replaceBodyUnknown": "The rows of this date are replaced by the rows from {{dateLabel}}. This cannot be undone.",
     "replaceAction": "Replace",
     "replaceCancel": "Cancel",
+    "replaced": "Running order replaced.",
+    "copied": "Running order copied.",
     "copiedFrom": "Copied from {{dateLabel}}"
   }
 }

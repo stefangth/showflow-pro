@@ -143,6 +143,7 @@ export default function RunOfShowPage() {
             ? t('copy.copiedFrom', { dateLabel: formatDateWithWeekday(copiedFrom.data.date) })
             : undefined
         }
+        note={sheet ? (canEdit ? t('editor.artistsCanRead') : t('editor.readOnly')) : undefined}
         extraActions={
           canEdit && sheet && hasRows && (replaceSources.data?.length ?? 0) > 0 ? (
             <CopySourcePicker
@@ -157,13 +158,9 @@ export default function RunOfShowPage() {
         showDateId={showDateId}
         source={replaceSource}
         currentRowCount={view.rows.length}
+        refreshing={sheetQuery.isFetching}
         onClose={() => setReplaceSource(null)}
       />
-      {sheet && (
-        <p className="m-0 text-control text-muted-foreground">
-          {canEdit ? t('editor.artistsCanRead') : t('editor.readOnly')}
-        </p>
-      )}
       <div className="overflow-x-auto">{body}</div>
     </div>
   );
