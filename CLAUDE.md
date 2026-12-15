@@ -349,7 +349,7 @@ src/
                    #   index.ts MINIS registry, resolveMiniRole; illustrations live in
                    #   src/components/minis. See the New page checklist),
                    #   runOfShow/ (timing.ts: computed clock times from durations; durationInput.ts,
-                   #   viewModel.ts, errors.ts, columns.ts: editor helpers)
+                   #   viewModel.ts, errors.ts: editor helpers)
   pages/           # One file per route, default-exported
                    #   Key pages: DashboardPage, ShowsBookingsPage (ROUTES.BOOKINGS),
                    #   ProductionsPage (ROUTES.PRODUCTIONS) — admin+producer catalog CRUD + drag-reorder,
