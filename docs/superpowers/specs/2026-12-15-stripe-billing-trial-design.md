@@ -96,7 +96,9 @@ Stefan picked 1.
    true. It validates input and the Turnstile token, claims the per-email
    `claim_login_link_slot` cooldown (a tripped cooldown returns the same 200 and sends
    nothing), responds 200, and does the rest **after** responding (`EdgeRuntime.waitUntil`),
-   so response timing and body are identical for every branch:
+   so response timing and body are identical for every branch after validation (a
+   failed Turnstile check or a tripped cooldown answers faster; neither reveals whether the
+   account exists):
    - an unconfirmed account that has a pending `org_invitations` row is an invitee, not a
      squatter: it is handled like a confirmed account (magic link only, metadata untouched);
    - no account, or an unconfirmed one: create the user if missing **without a password**,
@@ -162,7 +164,8 @@ checks this ledger (by user id and by normalized email), plus the org's `had_sub
 accounts with the same normalized email is caught at the webhook the same way as a
 `user_id` conflict.
 Service role only; not tenant-scoped. Lawful basis: legitimate interest in preventing trial
-abuse (GDPR Art. 6(1)(f)). Rows are kept 3 years, then purged by `billing-cleanup`;
+abuse (GDPR Art. 6(1)(f)). Rows are kept 3 years, then purged by `billing-cleanup`; the privacy policy states that
+this fraud-prevention record is retained after an erasure request on that basis;
 `anonymize_user` sets `user_id` to a random uuid (the hash stays, so the trial stays used);
 `export_my_data` includes the row. Listed in the privacy policy retention table.
 
@@ -220,7 +223,9 @@ misconfigured schedule can't leave `past_due` running silently.
 
 - **Hard ceiling:** `past_due` with `past_due_since` older than 30 days counts as `locked`,
   even if Stripe is still retrying, so a misconfigured retry schedule can't grant unlimited
-  free access. `past_due_since` is denormalized onto `organizations` next to
+  free access. `org_billing.past_due_since` is the source of truth; the same trigger that
+  maintains `billing_locked` copies it to `organizations.billing_past_due_since`, and both
+  the System Health check and the ceiling read the `organizations` copy. It is denormalized onto `organizations` next to
   `billing_locked`, and `billing_allows` evaluates
   `not billing_locked and (billing_past_due_since is null or billing_past_due_since > now() - interval '30 days')`
   on that one row, so the ceiling applies the moment it passes, with no cron involved.
@@ -246,7 +251,9 @@ misconfigured schedule can't leave `past_due` running silently.
   `is_org_member` check; the PR notes an `EXPLAIN ANALYZE` before and after on bookings for
   a 5k-row org, with an acceptance threshold of under 5% regression, and the same check on
   `show_dates` and `artists`. The helper is added to the RESTRICTIVE `org_isolation` policy of every
-  tenant table, and to the `hire-orders` storage bucket's select policy, **except** `organizations`, `org_memberships`, `org_billing`,
+  tenant table, and to the `hire-orders` storage bucket's select policy for producers and
+admins (a linked artist can still download an order already issued to them, since a signed
+contract is their own record), **except** `organizations`, `org_memberships`, `org_billing`,
   `profiles` and `notifications`, which a locked org still needs to render the lock screen,
   switch orgs and see billing notices. `requireOrgRole` and `requireFeature` in
   `_shared/auth.ts` return `402 billing_locked` for a locked org, except in the billing
@@ -255,7 +262,10 @@ misconfigured schedule can't leave `past_due` running silently.
   card (review finding). pgTAP proves a locked org's admin cannot read or write shows,
   bookings or artists, and that an exempt org is unaffected. A pgTAP guard (like
   `sample_readonly_guard.test.sql`) fails when any `org_id` table outside the exclusion list
-  lacks `billing_allows` in its policies, so new tables can't silently open a hole. A Deno
+  lacks `billing_allows` in its policies, so new tables can't silently open a hole. pgTAP
+  also asserts an org admin cannot update `billing_mode`, `billing_locked` or
+  `billing_past_due_since` on `organizations`, and that `delete_abandoned_signup_org`
+  refuses an org with a linked subscription. A Deno
   test enumerates every edge function that takes an `org_id` and asserts it goes through
   `requireOrgRole`/`requireFeature` (so gets the 402) or is on the billing allowlist.
   Service-role and SECURITY DEFINER paths bypass RLS by design; the ones that must keep
@@ -290,7 +300,8 @@ All use `realDeps()`; Stripe client constructed in a new `_shared/stripe.ts` via
   `client_reference_id: org_id`, `allow_promotion_codes: true`, `billing_address_collection:
   'required'`, `tax_id_collection.enabled: true`, `automatic_tax.enabled` per decision Q2,
   `locale` from the app language, and before creating a session it lists open Checkout
-  Sessions for the customer and expires them, so only one can complete at a time, `success_url`/`cancel_url` on `app_origin` (validated with
+  Sessions for the customer and expires those created more than 30 seconds earlier (two
+  admins clicking at once each keep their own), so only one can complete at a time, `success_url`/`cancel_url` on `app_origin` (validated with
   the existing `appOrigin` helper). Returns `{ url }`. Refuses with 409 if the org already
   has a `trialing`/`active`/`past_due` subscription.
 - **`billing-portal`** (`verify_jwt = true`). `requireOrgRole(org_id, ['admin'])`; returns a
@@ -306,8 +317,8 @@ All use `realDeps()`; Stripe client constructed in a new `_shared/stripe.ts` via
   400 on failure. Edge functions can't hold a transaction across PostgREST calls, so the
   claim is a SECURITY DEFINER RPC `claim_stripe_event(p_id, p_type)`: it inserts the row or,
   if it exists, takes it only when `processed_at` is null and `processing_started_at` is null
-  or older than 5 minutes (a lease), stamping `processing_started_at = now()`. It returns
-  `done`, `busy` or `claimed`. `done` → 200; `busy` → 409 so Stripe retries later;
+  or older than 2 minutes (a lease), stamping `processing_started_at = now()`. It returns
+  `done`, `busy` or `claimed`. `done` → 200; `busy` → 503 so Stripe retries later (lease 2 minutes);
   `claimed` → process, then `complete_stripe_event(p_id)` sets `processed_at`, 200. A handler error returns 500 with
   `processed_at` still null, so Stripe's retry applies the event. Handles:
   - `checkout.session.completed` → link `stripe_subscription_id` to the org from
@@ -349,8 +360,9 @@ is live (a webhook outage hid it), it runs `billing-sync` instead of deleting. `
 - **`billing-plan`** (`verify_jwt = false`): returns the display price for the signup page.
   It reads a `billing_plan_display` platform setting that `billing-admin` refreshes from
   Stripe (and the webhook refreshes on `price.updated`), so a public request never calls
-  Stripe. The price
-  is never hardcoded in copy.
+  Stripe. The price is never hardcoded in copy. Rollout step 2 seeds the setting by running
+  `billing-admin` "Refresh plan" once after the secrets are set; if it is still empty the
+  signup page shows no price line rather than a made-up one.
 - **`billing-admin`** (`verify_jwt = true`, `requireSuperAdmin`): set billing mode (refuses
   `stripe` for demo and sample orgs; a DB check constraint enforces the same), cancel at
   period end, and re-sync. Writes `platform_audit_log`.
@@ -404,8 +416,8 @@ alone if it can't be trusted) in a small `signup_throttle` table (hashed IPs, se
   does not burn a trial. Duplicate detection is **per user**: when a `trialing`
   subscription lands and the ledger insert hits the `user_id` PK (the same user got a
   second trial through concurrent Checkouts, for the same org or another one), the webhook
-  cancels that subscription in Stripe without charge and notifies the user in-app that the
-  trial is already used and the workspace needs a paid subscription.
+  cancels that subscription in Stripe without charge, and notifies the user in-app **and by
+  email** that the trial is already used, with a button to a no-trial Checkout.
 - The email part of the ledger check is a soft check: emails are lowercased and, for
   Gmail and Googlemail only, dots and `+tag` are stripped. Other plus-addressing still gets
   through; Radar's trial abuse setting is the real backstop.
