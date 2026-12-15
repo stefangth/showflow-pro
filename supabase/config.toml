@@ -168,6 +168,13 @@ verify_jwt = false
 [functions.sandbox-view]
 verify_jwt = false
 
+# run-of-show-view: public read-only GET for a run of show share link that crew
+# open with no login. Auth is the 64-hex run_of_show_share_links token, validated
+# inline (revoked/expired + the run_of_show entitlement), behind a per-IP throttle;
+# the response is a curated snapshot with no artist names or ids (see snapshot.ts).
+[functions.run-of-show-view]
+verify_jwt = false
+
 # sample-ops: dispatched nightly by pg_cron with X-Cron-Secret (the sample-reseed job), or run
 # by a platform super-admin with a JWT. It self-authorizes (requireCronSecret or
 # requireSuperAdmin), so the gateway must not demand a JWT on the cron path.
