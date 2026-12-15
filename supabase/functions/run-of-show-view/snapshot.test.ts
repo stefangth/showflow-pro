@@ -160,11 +160,30 @@ Deno.test("ifNoneMatchHits handles weak, strong, lists, star and garbage", () =>
   assertEquals(ifNoneMatchHits("garbage,,;", etag), false);
 });
 
-Deno.test("clientIp takes the first x-forwarded-for entry, else unknown", () => {
+Deno.test("clientIp prefers cf-connecting-ip over x-real-ip and x-forwarded-for", () => {
+  const h = new Headers({ "cf-connecting-ip": "198.51.100.7", "x-real-ip": "192.0.2.1", "x-forwarded-for": "203.0.113.9" });
+  assertEquals(clientIp(h), "198.51.100.7");
+});
+
+Deno.test("clientIp falls back to x-real-ip, then the leftmost x-forwarded-for entry", () => {
+  assertEquals(clientIp(new Headers({ "x-real-ip": " 192.0.2.1 ", "x-forwarded-for": "203.0.113.9" })), "192.0.2.1");
   assertEquals(clientIp(new Headers({ "x-forwarded-for": " 203.0.113.9 , 10.0.0.1" })), "203.0.113.9");
-  assertEquals(clientIp(new Headers({ "x-forwarded-for": "2001:db8::1" })), "2001:db8::1");
+});
+
+Deno.test("clientIp is unknown when no header carries an address", () => {
   assertEquals(clientIp(new Headers({ "x-forwarded-for": "  " })), "unknown");
   assertEquals(clientIp(new Headers()), "unknown");
+});
+
+Deno.test("clientIp buckets IPv6 by /64", () => {
+  assertEquals(clientIp(new Headers({ "cf-connecting-ip": "2001:db8:1:2:aaaa:bbbb:cccc:dddd" })), "2001:db8:1:2::/64");
+  assertEquals(
+    clientIp(new Headers({ "cf-connecting-ip": "2001:db8:1:2::1" })),
+    clientIp(new Headers({ "cf-connecting-ip": "2001:0db8:0001:0002:ffff::9" })),
+  );
+  assertEquals(clientIp(new Headers({ "x-forwarded-for": "2001:db8::1" })), "2001:db8:0:0::/64");
+  assertEquals(clientIp(new Headers({ "x-forwarded-for": "::1" })), "0:0:0:0::/64");
+  assertEquals(clientIp(new Headers({ "cf-connecting-ip": "2001:db8:1:3::1" })) === "2001:db8:1:2::/64", false);
 });
 
 Deno.test("throttleBucket is a keyed hash that never contains the IP", async () => {

@@ -10,12 +10,15 @@
 // Check order, and why every check precedes the 304 shortcut:
 //   1. OPTIONS preflight; anything but GET is 405.
 //   2. Per-IP throttle (claim_public_link_slot, 120 per 60 s) on a keyed HMAC of the
-//      IP; the raw IP is never stored or logged. Fails open on an RPC error: it
+//      IP; the raw IP is never stored or logged. The IP comes from cf-connecting-ip,
+//      then x-real-ip, then the leftmost x-forwarded-for entry (client-controlled,
+//      last resort only); IPv6 is bucketed by /64. Fails open on an RPC error: it
 //      protects availability and is not an access check.
 //   3. Token shape (missing 400, malformed 404 with no table read).
 //   4. Link: unknown 404, revoked 410, expired 410.
 //   5. run_of_show entitlement (fails closed): off answers exactly like a revoked link.
-//   6. Sheet, show date, show, org kind, language_packages, all scoped to the link's org.
+//   6. Org (missing 404, suspended 410), then sheet, show date, show, org kind,
+//      language_packages, all scoped to the link's org.
 //   7. ETag over those rows' updated_at; If-None-Match hit answers 304.
 //   8. Rows (capped) and the snapshot, 200.
 // A 304 tells a client its cached snapshot is still good, so it may only ever be
@@ -67,6 +70,21 @@ type ClaimSlotRpc = {
   ) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
 };
 
+let loggedIpHeaders = false;
+
+/**
+ * One-time-per-instance log of which client-IP header NAMES arrive (never values).
+ * Follow-up check: the owner confirms on the deployed function that cf-connecting-ip
+ * (or x-real-ip) is present, so the throttle is not falling back to the
+ * client-controlled x-forwarded-for entry. Remove once confirmed.
+ */
+function logIpHeaderNames(headers: Headers): void {
+  if (loggedIpHeaders) return;
+  loggedIpHeaders = true;
+  const present = ["cf-connecting-ip", "x-real-ip", "x-forwarded-for"].filter((n) => headers.has(n));
+  console.log("run-of-show-view: client ip headers present", { present });
+}
+
 /** True when the caller may proceed (under the limit, or the throttle itself failed). */
 async function claimSlot(deps: Deps, req: Request): Promise<boolean> {
   try {
@@ -75,6 +93,7 @@ async function claimSlot(deps: Deps, req: Request): Promise<boolean> {
       console.error("run-of-show-view: throttle skipped, no service role key");
       return true;
     }
+    logIpHeaderNames(req.headers);
     const bucket = await throttleBucket(clientIp(req.headers), key);
     const { data, error } = await (deps.admin as unknown as ClaimSlotRpc).rpc("claim_public_link_slot", {
       p_bucket: bucket,
@@ -83,6 +102,10 @@ async function claimSlot(deps: Deps, req: Request): Promise<boolean> {
     });
     if (error) {
       console.error("run-of-show-view: throttle failed open", { error: error.message });
+      return true;
+    }
+    if (data === null || data === undefined) {
+      console.error("run-of-show-view: throttle failed open, claim_public_link_slot returned no data");
       return true;
     }
     return data !== false;
@@ -104,7 +127,7 @@ interface PublicRow { position: number; kind: string; title: string; duration_se
 
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (req.method === "OPTIONS") return preflight();
-  if (req.method !== "GET") return refuse("method_not_allowed", 405);
+  if (req.method !== "GET") return refuse("method_not_allowed", 405, { Allow: "GET, OPTIONS" });
 
   if (!(await claimSlot(deps, req))) return refuse("rate_limited", 429, { "Retry-After": String(THROTTLE_WINDOW_SECONDS) });
 
@@ -133,6 +156,14 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (!(await checkFeature(admin, link.org_id, "run_of_show"))) return refuse("revoked", 410);
 
   const org = link.org_id;
+  const { data: orgData, error: orgErr } = await admin
+    .from("organizations").select("org_kind, status").eq("id", org).maybeSingle();
+  if (orgErr) return readFailed("org", orgErr.message);
+  const orgRow = orgData as { org_kind: string; status: string } | null;
+  if (!orgRow) return refuse("not_found", 404);
+  // A suspended org's links stop working like a revoked one (ProtectedRoute does the same for members).
+  if (orgRow.status === "suspended") return refuse("revoked", 410);
+
   const { data: sheetData, error: sheetErr } = await admin
     .from("run_of_show_sheets")
     .select("updated_at, columns, show_date_id")
@@ -163,10 +194,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const show = showData as ShowRow | null;
   if (!show) return refuse("not_found", 404);
 
-  const { data: orgData, error: orgErr } = await admin
-    .from("organizations").select("org_kind").eq("id", org).maybeSingle();
-  if (orgErr) return readFailed("org", orgErr.message);
-  const orgKind = coerceOrgKind((orgData as { org_kind: string } | null)?.org_kind);
+  const orgKind = coerceOrgKind(orgRow.org_kind);
   const allowGerman = await checkFeature(admin, org, "language_packages");
 
   const etag = await etagFor({

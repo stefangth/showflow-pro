@@ -164,10 +164,37 @@ export function ifNoneMatchHits(header: string | null, etag: string): boolean {
   return false;
 }
 
-/** First x-forwarded-for entry, trimmed; "unknown" when absent or empty. */
+/** Expand an IPv6 literal to its first four 16-bit groups, or null when it is not plain IPv6. */
+function ipv6Prefix64(raw: string): string | null {
+  const addr = raw.split("%")[0];
+  if (!addr.includes(":") || addr.includes(".")) return null;
+  const halves = addr.split("::");
+  if (halves.length > 2) return null;
+  const head = halves[0] === "" ? [] : halves[0].split(":");
+  const tail = halves.length === 2 && halves[1] !== "" ? halves[1].split(":") : [];
+  const fill = 8 - head.length - tail.length;
+  if (halves.length === 1 ? head.length !== 8 : fill < 1) return null;
+  const groups = halves.length === 1 ? head : [...head, ...Array<string>(fill).fill("0"), ...tail];
+  if (!groups.every((g) => /^[0-9a-fA-F]{1,4}$/.test(g))) return null;
+  return groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(":") + "::/64";
+}
+
+/**
+ * The caller's address for throttling, "unknown" when no header carries one.
+ * Precedence: `cf-connecting-ip` (set by Cloudflare, which overwrites any client
+ * copy), then `x-real-ip`, then the leftmost `x-forwarded-for` entry as a last
+ * resort: the client controls that one, so it can only ever be a fallback (the
+ * rightmost entry may be an internal proxy that would merge every visitor into one
+ * bucket). IPv6 addresses collapse to their /64 prefix so a caller cannot dodge the
+ * limit by rotating within its own allocation.
+ */
 export function clientIp(headers: Headers): string {
-  const first = (headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
-  return first === "" ? "unknown" : first;
+  const cf = (headers.get("cf-connecting-ip") ?? "").trim();
+  const real = (headers.get("x-real-ip") ?? "").trim();
+  const xff = (headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
+  const ip = cf || real || xff;
+  if (ip === "") return "unknown";
+  return ipv6Prefix64(ip) ?? ip;
 }
 
 async function hmac(key: ArrayBuffer, message: string): Promise<ArrayBuffer> {

@@ -17,7 +17,8 @@ interface Setup {
   link?: { revoked_at?: string | null; expires_at?: string } | null;
   runOfShow?: boolean | "error";
   languagePackages?: boolean;
-  throttle?: boolean | "error";
+  throttle?: boolean | "error" | "null";
+  org?: "missing" | "suspended";
   sheetUpdatedAt?: string;
   showDateUpdatedAt?: string;
   showUpdatedAt?: string;
@@ -70,7 +71,7 @@ function setup(o: Setup = {}) {
         when: { id: SHOW },
         data: { program: "Gala", sub_program: null, updated_at: o.showUpdatedAt ?? "2026-04-01T10:00:00+00:00" },
       }],
-      organizations: [{ when: { id: ORG }, data: { org_kind: "staffing" } }],
+      organizations: [{ when: { id: ORG }, data: o.org === "missing" ? null : { org_kind: "staffing", status: o.org ?? "active" } }],
       run_of_show_rows: [{ when: { sheet_id: SHEET }, data: ROWS }],
     },
   });
@@ -87,6 +88,7 @@ function setup(o: Setup = {}) {
     }
     if (name === "claim_public_link_slot") {
       const v = o.throttle ?? true;
+      if (v === "null") return recorded.then(() => ({ data: null, error: null }));
       return recorded.then(() => v === "error" ? { data: null, error: { message: "boom" } } : { data: v, error: null });
     }
     return recorded;
@@ -122,6 +124,7 @@ Deno.test("POST gives 405 with no-store", async () => {
   const res = await handle(makeRequest({ method: "POST", body: { token: TOKEN } }), deps);
   assertEquals(res.status, 405);
   assertEquals(res.headers.get("Cache-Control"), "no-store");
+  assertEquals(res.headers.get("Allow"), "GET, OPTIONS");
   await res.body?.cancel();
 });
 
@@ -330,4 +333,27 @@ Deno.test("throttle runs before the token is checked", async () => {
   assertEquals(res.status, 429);
   await res.body?.cancel();
   assertEquals(calls.some((c) => c.table === "rpc:claim_public_link_slot"), true);
+});
+
+Deno.test("throttle RPC returning no data and no error still fails open", async () => {
+  const { deps } = setup({ throttle: "null" });
+  const res = await handle(get(), deps);
+  assertEquals(res.status, 200);
+  await res.body?.cancel();
+});
+
+Deno.test("suspended org answers 410 revoked, never 304, even with the live ETag", async () => {
+  const etag = await liveEtag();
+  const { deps } = setup({ org: "suspended" });
+  const res = await handle(get(TOKEN, { "If-None-Match": etag }), deps);
+  assertEquals(res.status, 410);
+  assertEquals(res.headers.get("Cache-Control"), "no-store");
+  assertEquals(await res.json(), { ok: false, reason: "revoked" });
+});
+
+Deno.test("missing org answers 404 not_found", async () => {
+  const { deps } = setup({ org: "missing" });
+  const res = await handle(get(), deps);
+  assertEquals(res.status, 404);
+  assertEquals(await res.json(), { ok: false, reason: "not_found" });
 });

@@ -13,7 +13,7 @@
 --   sheet 000000007001, rows 00000000800N, share link 000000009001
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(30);
+SELECT plan(31);
 
 -- ── Fixtures (triggers off) ─────────────────────────────────────────────────
 SET session_replication_role = replica;
@@ -148,6 +148,8 @@ RESET ROLE;
 
 SELECT is((SELECT hits FROM public.public_link_throttle WHERE bucket = 'rsl-bucket-a'), 3,
   'the other bucket did not touch the first bucket count');
+SELECT is((SELECT hits FROM public.public_link_throttle WHERE bucket = 'rsl-bucket-b'), 1,
+  'the other bucket counted its own single claim');
 
 -- now() is constant inside the test transaction: move the window into the past instead.
 UPDATE public.public_link_throttle SET window_start = now() - interval '61 seconds' WHERE bucket = 'rsl-bucket-a';

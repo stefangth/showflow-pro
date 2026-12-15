@@ -300,23 +300,30 @@ Deno.test("run-of-show-ops: an artist gets 403 on both actions, nothing written"
   }
 });
 
-Deno.test("run-of-show-ops: admin or producer of another org gets 403 on both actions, nothing written", async () => {
-  for (const role of ["admin", "producer"]) {
-    for (const req of [create(), revoke()]) {
-      const { deps, calls } = setup({
-        capability: true,
-        memberships: [
-          // No seat in the row's org; a seat elsewhere.
-          { when: { org_id: ORG }, data: null },
-          { data: { role } },
-        ],
-      });
-      const res = await handle(req, deps);
-      assertEquals(res.status, 403, role);
-      assertEquals(await res.json(), { error: "Forbidden" });
-      assertEquals(wrote(calls), false);
-    }
+Deno.test("run-of-show-ops: a member of another org gets 403 on both actions, nothing written", async () => {
+  for (const req of [create(), revoke()]) {
+    const { deps, calls } = setup({
+      capability: true,
+      memberships: [
+        // No seat in the row's org; a seat elsewhere (the seat's role is irrelevant here).
+        { when: { org_id: ORG }, data: null },
+        { data: { role: "admin" } },
+      ],
+    });
+    const res = await handle(req, deps);
+    assertEquals(res.status, 403);
+    assertEquals(await res.json(), { error: "Forbidden" });
+    assertEquals(wrote(calls), false);
   }
+});
+
+Deno.test("run-of-show-ops: a non-member gets 403 Forbidden even with the feature off, entitlement never asked", async () => {
+  const { deps, calls } = setup({ role: null, feature: false });
+  const res = await handle(create(), deps);
+  assertEquals(res.status, 403);
+  assertEquals(await res.json(), { error: "Forbidden" });
+  assertEquals(calls.some((c) => c.table === "rpc:is_feature_enabled"), false);
+  assertEquals(wrote(calls), false);
 });
 
 Deno.test("run-of-show-ops: a super-admin passes the admin branch", async () => {
