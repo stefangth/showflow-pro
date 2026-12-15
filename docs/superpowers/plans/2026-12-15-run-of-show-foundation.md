@@ -31,8 +31,9 @@
 3. An artist from another org linked to a row: the insert must fail (same-org guard), not leak a name across tenants.
 4. An artist with only a `suggested` offer on the date: must not get read access to the sheet.
 5. A sample org: every write to the four tables must be rejected by the sample guard.
+6. Two editors changing different cells of the same row at once: both edits survive.
 
-Each line has a test in Task 3 (1, 2) or Task 2 (3, 4, 5).
+Each line has a test in Task 3 (1, 2) or Task 2 (3, 4, 5, 6).
 
 ---
 
@@ -46,6 +47,7 @@ Each line has a test in Task 3 (1, 2) or Task 2 (3, 4, 5).
 - Modify: `src/App.tsx` (route for `ROUTES.DEMO_SCRIPT`, plus `<Route path="/demo/run-of-show" element={<Navigate to={ROUTES.DEMO_SCRIPT} replace />} />`)
 - Modify: `src/components/layout/AppLayout.tsx`, `AppLayout.test.tsx`, `src/components/demo/DemoBar.tsx`, `SceneSelect.tsx`, `DemoBadge.tsx`, `SandboxLinkDialog.test.tsx`, `DemoSpotlight.test.tsx`, `src/features/demo/DemoContext.tsx`, `DemoContext.test.tsx`, `src/hooks/useDemo.ts`, `src/lib/demo/events.ts`, `channel.ts`, `scenes.ts`, `src/index.css` (comments and identifiers)
 - Modify: `e2e/demo-mode.spec.ts` (rail filter text and pop-out URL `/\/demo\/script$/`)
+- Modify: any hit outside the list above found by Step 4's grep (checked 2026-12-15: none in `docs/` outside `docs/superpowers`, `public/`, `src/i18n/locales/`, `src/lib/help/` or `src/data/systemMap.ts`, but re-run before the PR)
 - Modify: `CLAUDE.md` (demo section: `RunOfShowRail` → `DemoScriptRail`, `ROUTES.DEMO_RUN_OF_SHOW (DemoRunOfShowPage)` → `ROUTES.DEMO_SCRIPT (DemoScriptPage)`)
 
 **Interfaces:**
@@ -54,7 +56,7 @@ Each line has a test in Task 3 (1, 2) or Task 2 (3, 4, 5).
 - [ ] **Step 1: Update the tests first.** In `DemoScriptRail.test.tsx` and `e2e/demo-mode.spec.ts`, expect the rail eyebrow text `Demo script` and the pop-out URL `/demo/script`. In `DemoContext.test.tsx`, expect `window.open` to be called with `'/demo/script'`. Add to `AppLayout.test.tsx` (or a new `src/App.redirects.test.tsx`): rendering `/demo/run-of-show` lands on `/demo/script`.
 - [ ] **Step 2: Run** `npx vitest run src/components/demo src/features/demo src/components/layout` and confirm the new expectations fail.
 - [ ] **Step 3: Do the renames** with `git mv`, then update identifiers, the eyebrow text (`<Eyebrow section>Demo script</Eyebrow>`), comments and `CLAUDE.md`.
-- [ ] **Step 4: Check nothing is left:** `grep -rniE "run.?of.?show" src e2e CLAUDE.md` prints nothing.
+- [ ] **Step 4: Check nothing is left:** `grep -rniE "run.?of.?show" src e2e docs public CLAUDE.md --exclude-dir=superpowers` prints only the redirect line in `src/App.tsx` and its test.
 - [ ] **Step 5: Verify:** `npm run verify:fast` passes.
 - [ ] **Step 6: Commit and open PR A:** `git commit -m "rename demo run of show to demo script"`.
 
@@ -78,12 +80,17 @@ Each line has a test in Task 3 (1, 2) or Task 2 (3, 4, 5).
 - `run_of_show_share_links`: shape of `demo_sandbox_links` plus `sheet_id ... on delete cascade`; SELECT for admin/producer only; no authenticated write policy.
 - Artist read: an extra SELECT policy on sheets, rows and row artists for a user whose linked artist has a booking with status in (`soft_booked`,`confirmed`) on the sheet's show date.
 - All four tables gated on `is_feature_enabled(org_id, 'run_of_show')` in their write policies, like `hire_orders`.
+- Write policies: `has_org_role(auth.uid(), org_id, 'admin')` OR (`has_org_role(auth.uid(), org_id, 'producer')` AND `is_capability_enabled(org_id, 'producer_can_edit_run_of_show')`), the same shape as the `producer_can_manage_show_dates` policies.
+- RPC `set_run_of_show_cell(p_row uuid, p_key text, p_value text) returns void`: `cells = cells || jsonb_build_object(p_key, p_value)`; `p_value` null removes the key. SECURITY INVOKER so RLS applies.
+- RPC `update_run_of_show_column(p_sheet uuid, p_key text, p_patch jsonb) returns void`: merges `p_patch` (any of `label`, `width`, `visible`) into the one column with that key; adding, removing and reordering columns go through `set_run_of_show_columns(p_sheet uuid, p_columns jsonb)`, which replaces the list (rare, structural). SECURITY INVOKER.
+- RPC `set_run_of_show_row_artists(p_row uuid, p_artist_ids uuid[]) returns void`: in one statement pair, delete links whose `artist_id <> all(p_artist_ids)`, then insert the rest `on conflict do nothing`. SECURITY INVOKER.
+- Note in the migration: the deferrable `unique (sheet_id, position)` cannot be an `ON CONFLICT` arbiter; upserts go by `id` only.
 - RPC `reorder_run_of_show_rows(p_sheet uuid, p_row_ids uuid[]) returns void`: admin/producer only, rewrites `position` to the array order in one statement; raises if the array is not exactly the sheet's row ids.
 
 **Interfaces:**
-- Produces: tables and types `RunOfShowSheet`, `RunOfShowRow`, `RunOfShowRowArtist` (row types from `Database`, re-exported in `src/types/index.ts`), RPC `reorder_run_of_show_rows`, capability action `edit_run_of_show`, feature key `run_of_show`.
+- Produces: tables and types `RunOfShowSheet`, `RunOfShowRow`, `RunOfShowRowArtist` (row types from `Database`, re-exported in `src/types/index.ts`), RPCs `reorder_run_of_show_rows`, `set_run_of_show_cell`, `update_run_of_show_column`, `set_run_of_show_columns`, `set_run_of_show_row_artists`, capability action `edit_run_of_show`, feature key `run_of_show`.
 
-- [ ] **Step 1: Write the pgTAP test** `run_of_show_rls.test.sql` with these cases: producer of org A inserts a sheet, rows and row artists (passes); member of org B sees zero rows; an artist with a `confirmed` booking sees the sheet; an artist with a `suggested` offer sees nothing; linking an org B artist to an org A row raises; writes in a sample org raise the sample guard error; writes with the entitlement off raise; `reorder_run_of_show_rows` with a missing id raises; an `item` row without a duration and a `section` row with one both violate the check.
+- [ ] **Step 1: Write the pgTAP test** `run_of_show_rls.test.sql` with these cases: producer of org A inserts a sheet, rows and row artists (passes); member of org B sees zero rows; an artist with a `confirmed` booking sees the sheet; an artist with a `suggested` offer sees nothing; linking an org B artist to an org A row raises; writes in a sample org raise the sample guard error; writes with the entitlement off raise; `reorder_run_of_show_rows` with a missing id raises; a producer with `producer_can_edit_run_of_show` turned off cannot insert or update (an admin still can); two `set_run_of_show_cell` calls on different keys of one row both survive; `set_run_of_show_row_artists` from `[a,b]` to `[b,c]` leaves exactly `[b,c]`; an `item` row without a duration and a `section` row with one both violate the check.
 - [ ] **Step 2: Write the failing unit tests:** `catalog.test.ts` case `canHardDeleteDate({ synced: false, bookingCount: 0, runOfShowRowCount: 3 })` is `false`; entitlement registry test expects `run_of_show` default off; `capabilityDefaultsSql.test.ts` passes only once the SQL twin is updated.
 - [ ] **Step 3: Run** `supabase test db` and `npx vitest run src/lib` and confirm the new cases fail.
 - [ ] **Step 4: Create the migration** with `supabase migration new run_of_show_schema` and write it per the decisions above; update the entitlement and capability registries, run `npm run sync:mirrors`, regenerate types.
@@ -137,16 +144,17 @@ Each line has a test in Task 3 (1, 2) or Task 2 (3, 4, 5).
 - Produces (all take `client: SupabaseClient<Database>` first):
   - `fetchRunOfShow(client, { showDateId }): Promise<{ sheet: RunOfShowSheet; rows: (RunOfShowRow & { artistIds: string[] })[] } | null>` (rows ordered by `position`)
   - `createRunOfShowSheet(client, { showDateId }): Promise<RunOfShowSheet>`
-  - `upsertRunOfShowRow(client, { sheetId, row: Partial<RunOfShowRow> & { kind; position } }): Promise<RunOfShowRow>`
+  - `upsertRunOfShowRow(client, { sheetId, row: Partial<Omit<RunOfShowRow, 'cells'>> & { kind; position } }): Promise<RunOfShowRow>` (never sends `cells`)
+  - `setRunOfShowCell(client, { rowId, key, value: string | null }): Promise<void>` (calls `set_run_of_show_cell`)
   - `deleteRunOfShowRow(client, { rowId }): Promise<void>`
   - `reorderRunOfShowRows(client, { sheetId, rowIds }): Promise<void>` (calls the RPC)
-  - `updateRunOfShowColumns(client, { sheetId, columns: RunOfShowColumn[] }): Promise<void>` with `type RunOfShowColumn = { key: string; label: string; width: number; visible: boolean }`
-  - `setRowArtists(client, { rowId, artistIds }): Promise<void>` (delete missing, insert new)
+  - `updateRunOfShowColumn(client, { sheetId, key, patch: Partial<Omit<RunOfShowColumn, 'key'>> }): Promise<void>` and `setRunOfShowColumns(client, { sheetId, columns: RunOfShowColumn[] }): Promise<void>` with `type RunOfShowColumn = { key: string; label: string; width: number; visible: boolean }`
+  - `setRowArtists(client, { rowId, artistIds }): Promise<void>` (calls `set_run_of_show_row_artists`)
   - `fetchBookedArtistsForDate(client, { showDateId }): Promise<{ artistId: string; name: string; status: 'soft_booked' | 'confirmed' }[]>`
   - `fetchRunOfShowRowCount(client, { showDateId }): Promise<number>`
   - Hooks: `useRunOfShow(showDateId)` with key `['run-of-show', 'date', showDateId]`, `useBookedArtistsForDate(showDateId)` with key `['bookings', 'run-of-show-artists', showDateId]`, and mutations that invalidate `['run-of-show']`.
 
-- [ ] **Step 1: Write the failing tests** in `runOfShow.test.ts`: `fetchRunOfShow` returns `null` when no sheet exists and orders rows by position; `fetchBookedArtistsForDate` filters `status in ('soft_booked','confirmed')`; `setRowArtists` from `[a,b]` to `[b,c]` deletes `a` and inserts `c` only; `reorderRunOfShowRows` calls `rpc('reorder_run_of_show_rows', { p_sheet, p_row_ids })`; an error from the client is thrown, not swallowed.
+- [ ] **Step 1: Write the failing tests** in `runOfShow.test.ts`: `fetchRunOfShow` returns `null` when no sheet exists and orders rows by position; `fetchBookedArtistsForDate` filters `status in ('soft_booked','confirmed')`; `setRowArtists` calls `rpc('set_run_of_show_row_artists', { p_row, p_artist_ids })`; `setRunOfShowCell` calls `rpc('set_run_of_show_cell', { p_row, p_key, p_value })` and `upsertRunOfShowRow` never includes `cells` in its payload; `reorderRunOfShowRows` calls `rpc('reorder_run_of_show_rows', { p_sheet, p_row_ids })`; an error from the client is thrown, not swallowed.
 - [ ] **Step 2: Run** `npx vitest run src/data/runOfShow.test.ts`, expect failures.
 - [ ] **Step 3: Implement** the functions and the hooks; cast joined rows once with an explicit local interface (`as unknown as Row[]`), no `any`.
 - [ ] **Step 4: Run** the tests, expect PASS; then `npx vitest run src/components/shows` to confirm the delete guard change didn't break the sheet tests.
