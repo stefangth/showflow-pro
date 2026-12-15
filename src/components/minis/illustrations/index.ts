@@ -9,6 +9,7 @@ import { productionsArt } from './ProductionsMini';
 import { artistsArt } from './ArtistsMini';
 import { platformArt } from './PlatformMini';
 import { hireOrdersArt } from './HireOrdersMini';
+import { runOfShowArt } from './RunOfShowMini';
 
 export type ArtTuple = readonly [ReactNode, ReactNode, ReactNode, ReactNode];
 /** An illustration set is either static nodes, or a factory taking the org's workspace-type
@@ -27,6 +28,7 @@ export const ART: Record<RegisteredPageKey, ArtEntry> = {
   artists: artistsArt,
   platform: platformArt,
   hireOrders: hireOrdersArt,
+  runOfShow: runOfShowArt,
 };
 
 /** Resolve an ART entry to its four nodes, passing vocabulary to the factory forms. */

@@ -361,6 +361,38 @@ The DB enforces the legal transitions and the issued-order freeze; the client is
 
 ---
 
+## Run of show
+
+A **run of show** is the minute-by-minute running order for one show date: what happens, in what order, when, for how long, and what each department (sound, light, video) does at that moment. Spec: `docs/superpowers/specs/2026-12-15-run-of-show-design.md`.
+
+**Module.** The `run_of_show` entitlement ships **off** for every org, like hire orders, and a super-admin turns it on per org in the Platform console. Demo orgs get it switched on with a seeded sheet on every date; the shared sample workspaces do not. Turning the module off keeps the data but closes the surface: the route and the cockpit tab disappear, so nobody reads a sheet in the app, booked artists lose read access at RLS (their policy checks the entitlement), admins and the Production Team keep RLS read access only, nothing can be created, edited, copied, shared or exported, and every share link answers like a revoked one.
+
+**Where it lives.** The date cockpit has a "Run of show" tab with a compact read view (time, title, length, artists) and the total against the plan. "Open editor" leads to the full-page editor at `/run-of-show/:showDateId` (`RunOfShowPage`), which has the grid, the share dialog and export.
+
+**Who can do what.**
+
+| Role | Can |
+|---|---|
+| Admin | Create, edit, copy, share and export, always. |
+| Production Team | The same, with the "Edit run of show" right (`producer_can_edit_run_of_show`, on by default, Settings > Roles and rights). Without it they read. |
+| Artist | Read the whole sheet of a date they are booked on (`soft_booked` or `confirmed`), including every column and the other linked artists. No share or export. They reach it from Availability: tap the date, then the Run of show tab in the date sheet, then Open full view. |
+
+Access is enforced by RLS and the edge functions, not only the UI. The editor shows a hint that booked artists can read the sheet, so nobody types internal notes assuming only crew see them.
+
+**Data.** One sheet per date (`run_of_show_sheets`, unique per `show_date_id`) with an ordered list of columns (default Audio, Light, Video, Notes; rename, hide, reorder, resize, add, remove). Rows (`run_of_show_rows`) are `item` (has a length), `section` (a heading) or `note` (a line of text), with cell text keyed by column. Rows link artists directly (`run_of_show_row_artists`), because bookings are not tied to show slots. Limits: 300 rows, 12 columns, 2,000 characters per cell, 200 per title. A date whose sheet has rows cannot be hard deleted; cancelling a date keeps its sheet.
+
+**Timing.** Clock times are calculated, never stored: the start of a row is the chosen session's start time plus the lengths of the items above it. A date with two or three sessions shows a session switch; the rows stay the same and only the clock times shift. With no session time, times count from 0:00. The total of all item lengths is shown against the date's `duration_minutes` as over, under or on plan.
+
+**Artists on rows.** The picker lists the artists booked on that date. A linked artist who is not (or no longer) booked on the date keeps the name with a "Not booked on this date" chip, whether the booking was cancelled or the link was copied from another date. With `booking_flow` off the picker is empty; artists whose `soft_booked` or `confirmed` bookings already exist keep read access, because the booked check does not look at `booking_flow`.
+
+**Start from an earlier date.** An empty sheet offers to copy another date of the same show (`run_of_show_copy_sources`, `copy_run_of_show`): the latest earlier date at the same venue (venue text compared after trimming, lowercasing and collapsing spaces) is suggested, and any other date of the show with rows can be picked, later and cancelled dates included. Copying takes columns, rows, cells and artist links in one transaction and records "Copied from". A sheet with rows can be replaced from another date after a confirm; that cannot be undone.
+
+**Share links.** Editors create read-only links for crew without a login (`run-of-show-ops`, page `/run-of-show/share/:token` read through the public `run-of-show-view` function). A link ends at midnight Berlin time on a day picked from today to 90 days ahead, can be revoked at once, and at most 10 are active per sheet. The public page shows the visible columns and rows only: no artist names, emails, fees, booking statuses or ids. Everything typed into a cell is visible to anyone with the link, and the dialog says so. The page polls every 30 seconds, so an open page can keep showing a revoked link for up to about 45 seconds. Requests are throttled per IP (120 a minute, IP kept only as a keyed hash).
+
+**Export.** Editors export a PDF (A4 landscape, header repeats on every page) or a CSV (comma separated in English, semicolon in German, formula-safe), both built in the browser. Exports carry the chosen session's times, every visible column and the linked artist names; hidden columns never reach a file. Booked artists and share-link visitors get no export.
+
+---
+
 ## Airtable Sync
 
 ### Custom (Airtable-synced) fields

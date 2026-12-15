@@ -26,7 +26,8 @@ export type PageKey =
   | 'productions'
   | 'artists'
   | 'platform'
-  | 'hireOrders';
+  | 'hireOrders'
+  | 'runOfShow';
 
 export interface MiniStepCopy {
   /** Short uppercase step label, e.g. "Booking engine". */

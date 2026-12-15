@@ -3,6 +3,9 @@ import { fireEvent, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
+vi.mock("@/components/minis/PageMini", () => ({
+  PageMini: ({ page }: { page: string }) => <div data-testid={`page-mini-${page}`} />,
+}));
 vi.mock("@/hooks/useEntitlements", () => ({ useFeature: () => true }));
 vi.mock("@/features/auth/AuthContext", () => ({ useAuth: vi.fn(), useEffectiveUserId: () => "user-1" }));
 vi.mock("@/hooks/useRunOfShowDate", () => ({ useRunOfShowDate: vi.fn() }));
@@ -195,6 +198,11 @@ describe("RunOfShowPage", () => {
     setup({ sheetData: withRows, access: { canView: true, canEdit: false }, role: "producer" });
     expect(screen.getByText(/read only/i)).toBeInTheDocument();
     expect(screen.queryByText(/can read this sheet/)).not.toBeInTheDocument();
+  });
+
+  it("renders the run of show page mini below the header", () => {
+    setup({ sheetData: withRows });
+    expect(screen.getByTestId("page-mini-runOfShow")).toBeInTheDocument();
   });
 
   it("shows the artists hint to an editor", () => {

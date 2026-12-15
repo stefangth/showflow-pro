@@ -1,5 +1,39 @@
 [
   {
+    "version": "2.0.0",
+    "date": "2026-12-15",
+    "dateLabel": "December 15, 2026",
+    "title": "The running order for every night",
+    "changes": {
+      "new": [
+        {
+          "title": "Run of show",
+          "description": "Plan each show night minute by minute, next to the date it belongs to. Open the Run of show tab on a date, then the editor, and build the running order row by row: items with a length, sections to group them, and notes. Columns for sound, light, video or anything else you need hold the cues, and you can rename, hide, reorder and resize them. Run of show is a module your workspace can have turned on."
+        },
+        {
+          "title": "Times that add up by themselves",
+          "description": "Start times follow from the session start and the length of each item, and update as soon as you change a length. The total shows how far you are over or under the planned length of the show."
+        },
+        {
+          "title": "Name who is on",
+          "description": "A row can name the artists booked on that date, and the editor flags anyone who is no longer booked."
+        },
+        {
+          "title": "Start from an earlier date",
+          "description": "A new running order can start as a copy of another date of the same show. When the same show played the same venue before, that date is suggested first."
+        },
+        {
+          "title": "Share with crew who have no login",
+          "description": "Create a read-only link that ends on a day you pick, and switch it off any time. The page refreshes by itself and works on a phone. It never shows artist names, but everything typed into the sheet is visible to anyone with the link."
+        },
+        {
+          "title": "Print it or open it in a spreadsheet",
+          "description": "Export the running order as a PDF that fits an A4 landscape page, or as a CSV file."
+        }
+      ]
+    }
+  },
+  {
     "version": "1.21.0",
     "date": "2026-12-04",
     "dateLabel": "December 4, 2026",

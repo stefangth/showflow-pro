@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { format } from 'date-fns';
 import { Download, FileSpreadsheet, FileText, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -12,7 +11,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import type { RunOfShowColumn } from '@/data/runOfShow';
 import { termLabel } from '@/i18n/terms';
-import { formatDateWithWeekday } from '@/lib/dates';
+import { formatDateWithWeekday, formatTimestampLocal } from '@/lib/dates';
 import {
   buildRunOfShowCsv,
   csvDelimiterFor,
@@ -109,7 +108,7 @@ export function ExportRunOfShowMenu(props: ExportRunOfShowProps) {
         showTitle: props.showTitle,
         subtitle: [formatDateWithWeekday(props.dateIso), props.venue, timing].filter(Boolean).join(' · '),
         totalLine,
-        exportedLine: t('export.exportedAt', { when: format(new Date(), 'dd/MM/yyyy HH:mm') }),
+        exportedLine: t('export.exportedAt', { when: formatTimestampLocal(new Date().toISOString()) }),
         labels,
         pageLabel: (page, total) => t('export.page', { page, total }),
         emptyLine: t('tab.empty'),
