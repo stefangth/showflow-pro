@@ -1,0 +1,325 @@
+# Stripe payment gate with a 14 day trial: design
+
+**Status:** Draft for review
+**Date:** 2026-12-15
+**Requested by:** Stefan
+
+## Intent
+
+Let a prospect sign up on their own, create their workspace, put a card into
+Stripe, and use Showflow Pro for 14 days without being charged. On day 15 Stripe
+charges the card automatically. A workspace without a valid subscription is
+locked. This is the first piece of a paid product: one plan now, tiers later.
+
+Until today Showflow Pro has no billing at all (the multi-tenancy spec deferred
+it) and no public signup (ADR 0005, invite-only). This design adds both.
+
+## Decisions made with Stefan
+
+| # | Decision | Choice |
+|---|----------|--------|
+| 1 | Who pays | The **organization** (workspace). Every artist, producer and admin in it is covered. |
+| 2 | Where the card comes in | **New public self-serve signup.** A prospect creates their own org and adds a card. Reverses ADR 0005 for org creation only. |
+| 3 | Plans | **One plan** for now. Its price lives in Stripe, not in code. Tiers are a later, separate design. |
+| 4 | Build approach | **Account first, then Stripe hosted Checkout** (see Approaches). |
+
+## Goals
+
+- A stranger can go from the landing page to a working workspace in a few
+  minutes: account, workspace, card, dashboard.
+- The trial starts only once a card is on file (Checkout collects it always).
+- After 14 days Stripe charges automatically; nobody at Showflow does anything.
+- Admins can change card, see invoices and cancel themselves (Stripe Customer Portal).
+- An org whose subscription is gone is locked, not deleted. Paying again unlocks it.
+- Stefan can see each org's billing state in the Platform console and can exempt an org.
+
+## Non-goals
+
+- Tiers, seat limits, usage-based pricing, coupons UI, annual plan switching in app.
+  (Coupons and annual prices can still be configured in Stripe and offered in
+  Checkout via `allow_promotion_codes`; no app UI for them.)
+- Our own card form (Stripe Elements). Checkout and Portal are hosted by Stripe.
+- Our own invoice PDFs, dunning emails or trial reminder emails: Stripe sends those
+  (enable in the Stripe dashboard; see Rollout).
+- Changing how team members join. Producers and artists still join by invite.
+
+## Anti-goals (would be a failure even if it works)
+
+- **Locking out any existing org.** Every org that exists before this ships, and
+  every org Stefan provisions in the Platform console, keeps working with no
+  billing record. Billing applies only to self-serve orgs.
+- Billing touching demo orgs or the shared sample orgs.
+- Card data passing through our servers or our database.
+- Blocking an artist from responding to offers because their *producer's* org has
+  a billing problem, without the admin being told first (see past_due grace).
+- Silently dropping a Stripe event: a missed webhook must self-heal on the next one.
+
+## Constraints from the codebase
+
+- All new UI follows `docs/ui-conventions.md` and the CLAUDE.md hard rules (primitives,
+  token-only styling, no dashes in copy, Du-form German, `{{vocabulary}}` nouns,
+  copy through `t()` in EN + DE).
+- Edge functions export `handle(req, deps)` and use `_shared/http.ts`, `_shared/auth.ts`,
+  `realDeps()`. Every new function gets a `[functions.<name>]` block in `supabase/config.toml`.
+- New tenant tables carry `org_id`, RLS with the org-isolation template, the RESTRICTIVE
+  `org_isolation` policy, and the `zz_sample_readonly_guard` trigger.
+- Schema changes go through new migration files only; `types.ts` regenerated, mirrors synced.
+- Stripe is a new subprocessor: `src/lib/trust/facts.ts` and the privacy policy EN + DE must
+  name it (enforced by `facts.privacy.test.ts`).
+- Automation changes update `docs/system-map.md` and `src/data/systemMap.ts` together.
+
+## Approaches considered
+
+1. **Account first, then Stripe hosted Checkout (chosen).** Signup creates the user and
+   the org; the org sits locked in `incomplete` until Stripe confirms the trial. Least
+   code; Stripe owns card security, 3D Secure and SCA; a prospect who drops out can come
+   back and finish. Trade-off: abandoned orgs, cleaned up nightly.
+2. **Card first, account created by the webhook.** No abandoned orgs, but a webhook
+   failure leaves a card on file with no account, and the return into the app is fragile.
+3. **Embedded card form (Stripe Elements) on our own page.** Fully on brand in one page,
+   roughly twice the work (SetupIntent, our own 3D Secure handling, more edge cases).
+
+Stefan picked 1.
+
+## The flow, as the prospect meets it
+
+1. **`/signup`** (public, replaces today's redirect to `/login`). Fields: your name, email,
+   password, workspace name, workspace type (production or staffing, from `ORG_KINDS`),
+   a checkbox accepting the terms and privacy policy. Button: "Start your 14 day trial".
+   Copy under the button: "We ask for a card. You won't be charged before {{date}}. Cancel
+   any time before then."
+2. The form posts to a new public edge function **`self-serve-signup`** (`verify_jwt = false`),
+   not a client `auth.signUp`. It refuses with 403 unless the platform setting
+   `self_serve_signup_enabled` is true, so Supabase's project-wide "Allow new users to sign
+   up" stays **off** and the flag is enforced server-side (builder check finding). It mints
+   a `signup` link with `generateLink` (password set there; workspace name and type stored
+   in `user_metadata` as `signup_org_name`, `signup_org_kind`) and sends it through a new
+   branded Resend template `signup-confirm` (registry + EN/DE), same pattern as
+   `send-login-link`. It is existence-hiding: an email that already has an account gets
+   the same 200 and a magic-link email pointing to `/signup/workspace` instead. Throttled
+   with the existing `claim_login_link_slot` pattern. Screen: "Check your inbox."
+3. The confirmation link lands on `/auth/callback?redirect=/signup/workspace`.
+4. **`/signup/workspace`** (authenticated, outside the org gate). Shows the workspace name
+   and type prefilled from metadata (editable), and "Continue to payment". It calls
+   `billing-checkout`, which creates the org (if this user has no self-serve org yet) and
+   returns a Stripe Checkout URL. The browser goes to Stripe.
+5. Stripe Checkout: card, billing address, tax id (optional). Shows "14 days free, then
+   {{price}}". Success returns to `/billing/return?session_id=…`.
+6. **`/billing/return`** polls the org's billing row (React Query, short interval, max ~30 s)
+   until status is `trialing` or `active`, then sends the user to the dashboard. If the
+   webhook is slow it calls `billing-sync` once (see below) to pull state from Stripe.
+   Cancel in Checkout returns to `/signup/workspace` with the org still `incomplete`.
+7. From then on: the dashboard's first-run onboarding as today; the admin invites the team.
+
+An existing Showflow user (already a member of an invited org) can also start a new
+workspace: `NoOrgScreen` gets a secondary "Start your own workspace" link to
+`/signup/workspace`, and the org switcher gets "New workspace". One self-serve trial per
+user account (see Abuse).
+
+## Data model
+
+New migration, new table **`org_billing`** (one row per *billed* org):
+
+| column | type | notes |
+|---|---|---|
+| `org_id` | uuid PK, FK organizations ON DELETE CASCADE | |
+| `stripe_customer_id` | text unique, null | created before Checkout |
+| `stripe_subscription_id` | text unique, null | set from the webhook |
+| `status` | text, check in Stripe subscription statuses plus `incomplete` | `incomplete`, `trialing`, `active`, `past_due`, `unpaid`, `canceled`, `incomplete_expired`, `paused` |
+| `trial_end` | timestamptz null | |
+| `current_period_end` | timestamptz null | |
+| `cancel_at_period_end` | boolean default false | |
+| `price_id` | text null | for tiers later |
+| `last_event_at` | timestamptz null | Stripe `event.created` of the last applied event; older events are ignored (out-of-order safety) |
+| `created_by` | uuid FK auth.users | the self-serve signer |
+| `created_at`, `updated_at` | timestamptz | `update_updated_at_column()` trigger |
+
+Plus on **`organizations`**: `billing_mode text not null default 'exempt' check in ('exempt','stripe')`.
+Every existing org becomes `exempt` by default; only `self_serve_create_org` sets `stripe`.
+Stefan can flip an org between the two in the Platform console.
+
+New table **`stripe_events`** (`id text PK` = Stripe event id, `type`, `received_at`,
+`org_id` null): webhook idempotency log. Not tenant-scoped for writes; service role only;
+no client policies. Purged after 90 days by the existing cleanup pattern.
+
+RLS on `org_billing`: members read their org's row (`is_org_member`); no insert/update/delete
+policies for `authenticated` (writes are service role from edge functions only); RESTRICTIVE
+`org_isolation`; `zz_sample_readonly_guard`. Super-admins read all (existing helper pattern).
+
+New RPC **`self_serve_create_org(p_name, p_kind)`** SECURITY DEFINER: requires `auth.uid()`
+with a confirmed email; refuses if the caller already created a self-serve org that is not
+`incomplete` (one trial per account); otherwise creates the org (`billing_mode='stripe'`,
+slug derived from the name with a numeric suffix on collision), the caller's `admin`
+membership, the `org_billing` row (`incomplete`), and seeds entitlements and the "off"
+booking flow the same way `provision-org` does (extract that seeding into a shared helper
+rather than copying it). Returns `org_id`. If the caller already has an `incomplete`
+self-serve org it returns that one instead of creating a second.
+
+## Access rule
+
+One pure function, `billingAccess(org, billingRow)` in `src/lib/billing.ts`, mirrored to
+`supabase/functions/_shared/billing.ts` via `sync:mirrors` (block mode):
+
+| condition | access | what members see |
+|---|---|---|
+| `billing_mode = 'exempt'`, demo org, sample org | `full` | nothing new |
+| `billing_mode = 'stripe'` but **no `org_billing` row** (Stefan just flipped an existing org) | `full` | admins: banner "Add a card to keep using Showflow Pro" with a Checkout button (no trial). Never locks an org that was working. |
+| `trialing`, `active` | `full` | admins: a small "Trial ends {{date}}" pill in the sidebar during the trial |
+| `past_due` | `full` (grace) | admins: a warning banner "Your last payment failed. Update your card." linking to the Portal; others see nothing |
+| `incomplete` | `locked` | admins: "Finish adding your card" screen with a Checkout button; others: "Waiting on your admin" |
+| `canceled`, `unpaid`, `incomplete_expired`, `paused` | `locked` | admins: "Your subscription has ended" with "Reactivate" (new Checkout, **no** second trial) and "Export your data" (v1: the
+existing personal `export_my_data`; a whole-workspace export for org admins is a follow-up); others: "Waiting on your admin" |
+
+Grace on `past_due` lasts as long as Stripe's own retry schedule (configured in Stripe,
+recommended: retry for 2 weeks, then mark the subscription **unpaid**). So the app never
+counts days itself.
+
+### Where it is enforced
+
+- **UI:** `ProtectedRoute` checks `billingAccess` right after the suspended-org check and
+  renders a new `BillingLockedScreen` (same shape as `SuspendedOrgScreen`, including the
+  org switcher for multi-org users). Super-admins bypass, like suspension.
+- **Background work:** `getActiveOrgs()` in `_shared/settings.ts` excludes locked orgs, so
+  digests, expiry sweeps, Airtable polling and watchers stop for them. No emails go out
+  on behalf of a locked workspace.
+- **Not in v1:** RLS-level enforcement. A locked org's member with a valid JWT could still
+  call the REST API directly. Acceptable for v1 (they are paying customers or lapsed
+  ones, not attackers, and the data is their own). Recorded as a follow-up.
+
+## Edge functions
+
+All use `realDeps()`; Stripe client constructed in a new `_shared/stripe.ts` via
+`npm:stripe` with `Stripe.createFetchHttpClient()`, injected through `Deps` so tests fake it.
+
+- **`billing-checkout`** (`verify_jwt = true`). Body `{ org_id? , org_name?, org_kind?, app_origin }`.
+  Without `org_id`: calls `self_serve_create_org`. With `org_id`: requires
+  `requireOrgRole(org_id, ['admin'])` and `billing_mode='stripe'`. Creates the Stripe
+  customer if missing (metadata `org_id`, email of the caller, name = org name), then a
+  Checkout Session: `mode: 'subscription'`, `line_items: [{ price: STRIPE_PRICE_ID, quantity: 1 }]`,
+  `payment_method_collection: 'always'`, `subscription_data.trial_period_days: 14` **only if
+  this org and this user have never had a subscription**, `subscription_data.metadata.org_id`,
+  `client_reference_id: org_id`, `allow_promotion_codes: true`, `billing_address_collection:
+  'required'`, `tax_id_collection.enabled: true`, `automatic_tax.enabled` per decision Q2,
+  `locale` from the app language, `success_url`/`cancel_url` on `app_origin` (validated with
+  the existing `appOrigin` helper). Returns `{ url }`. Refuses with 409 if the org already
+  has a `trialing`/`active`/`past_due` subscription.
+- **`billing-portal`** (`verify_jwt = true`). `requireOrgRole(org_id, ['admin'])`; returns a
+  Customer Portal session URL with `return_url` = Settings > Billing.
+- **`billing-sync`** (`verify_jwt = true`). Org member; fetches the org's subscription from
+  Stripe and upserts `org_billing`. Used by `/billing/return` when the webhook lags, and by
+  a super-admin "Re-sync" button. Idempotent.
+- **`stripe-webhook`** (`verify_jwt = false`). Verifies `Stripe-Signature` with
+  `constructEventAsync` + `createSubtleCryptoProvider()` against `STRIPE_WEBHOOK_SECRET`;
+  400 on failure. Inserts the event id into `stripe_events` (conflict = already handled,
+  return 200). Handles:
+  - `checkout.session.completed` → link `stripe_subscription_id` to the org from
+    `client_reference_id`, then fetch the subscription and upsert.
+  - `customer.subscription.created|updated|deleted|paused|resumed` → upsert from the
+    subscription object (org from `metadata.org_id`, falling back to the customer lookup).
+  - `invoice.payment_failed` → in-app notification to the org's admins ("Payment failed").
+  - `customer.subscription.trial_will_end` → in-app notification to admins (Stripe sends the
+    email).
+  Every handler re-reads the subscription from Stripe rather than trusting the payload
+  (self-healing, order-independent). Returns 200 for unhandled types.
+- **Cleanup:** a nightly `billing-cleanup` cron (`X-Cron-Secret`) deletes self-serve orgs
+  still `incomplete` after 7 days, and their Stripe customers. `delete_org` requires a
+  super-admin `auth.uid()`, so it is **not** reused: a new narrow RPC
+  `delete_abandoned_signup_org(p_org)`, granted to `service_role` only, deletes an org only
+  if `billing_mode='stripe'`, billing status `incomplete`, older than 7 days, exactly one
+  member and no shows. pgTAP covers each refusal.
+- **`billing-plan`** (`verify_jwt = false`): returns the display price of `STRIPE_PRICE_ID`
+  (amount, currency, interval) for the signup page, cached in memory for an hour. The price
+  is never hardcoded in copy.
+- **`billing-admin`** (`verify_jwt = true`, `requireSuperAdmin`): set billing mode, cancel at
+  period end, re-sync. Writes `platform_audit_log`.
+
+Every new function (`self-serve-signup`, `billing-plan`, `billing-checkout`, `billing-portal`,
+`billing-sync`, `billing-admin`, `stripe-webhook`, `billing-cleanup`) gets a `config.toml` block.
+
+Secrets: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID`. Test-mode keys first.
+No `VITE_` Stripe key is needed: the browser only follows URLs.
+
+## Frontend
+
+- `src/data/billing.ts` (`fetchOrgBilling`, `startCheckout`, `openPortal`, `syncBilling`) +
+  `src/hooks/useBilling.ts`; query key domain `['billing', ...]`; add `org_billing` to
+  `REALTIME_INVALIDATIONS` so a webhook update unlocks the app live.
+- Pages: `SignupPage` (`ROUTES.SIGNUP`, public), `SignupWorkspacePage`
+  (`ROUTES.SIGNUP_WORKSPACE`, authenticated, outside the org gate), `BillingReturnPage`
+  (`ROUTES.BILLING_RETURN`), `BillingLockedScreen`.
+- **Settings > Billing** tab (admins of `stripe` orgs only): status, trial end or next
+  charge date, "Manage billing" (Portal). Exempt orgs don't see the tab.
+- Login page gets "New here? Start a free trial" linking to `/signup`.
+- Platform console > Organizations: a billing column (Exempt, Trial until …, Active,
+  Past due, Locked) and in `EditOrgDialog` a billing mode switch plus "Re-sync from Stripe".
+  Flipping a `stripe` org with a live subscription to `exempt` asks for confirmation and
+  sets the Stripe subscription to cancel at period end (via `billing-admin`, super-admin
+  only), so Stripe never keeps charging an exempt org. Flipping to `stripe` creates no row
+  (see the access table).
+- New i18n namespace `billing` (EN + DE). New terms in `src/i18n/terms.ts`.
+- Page minis: none for the public signup and return pages (no module to explain);
+  Settings > Billing is a tab, not a route. State "No mini." in the PR.
+- Help center: add EN + DE items "How does the trial work", "How do I change my card or
+  cancel", "What happens if a payment fails".
+
+## Abuse and safety
+
+- Email confirmation is required before an org can be created (`self_serve_create_org`
+  checks `email_confirmed_at`). Supabase auth rate limits apply to signup.
+- One trial per user account; a reactivation Checkout never includes a trial. (A person
+  with many email addresses can still get several trials; Stripe Radar plus card
+  fingerprint checks are a later hardening step if that happens.)
+- Cards never touch our servers. We store only Stripe ids and statuses.
+- Webhook is signature-verified and idempotent; the handlers re-fetch from Stripe.
+
+## Docs and compliance in the same PR
+
+- New ADR `0014-self-serve-signup-and-billing.md`; ADR 0005 marked "amended by 0014".
+- `docs/adr/README.md` key decisions; CLAUDE.md edge function list and architecture tree.
+- Stripe added to `SUBPROCESSORS` in `src/lib/trust/facts.ts` and to the privacy policy
+  EN + DE (payment data, retention per Stripe's legal obligations).
+- `docs/system-map.md` + `src/data/systemMap.ts`: the webhook and cleanup automations.
+- `public/changelog.md` + regenerated JSON, version bump (MINOR).
+
+## Rollout
+
+1. Ship dark: `/signup` route exists but the login page link and the landing page CTA are
+   added only when Stefan flips a platform setting `self_serve_signup_enabled` (default
+   false; `/signup` shows "Signups open soon" while off).
+2. Stefan, in the Stripe dashboard (test mode first): create the product and price, enable
+   Customer Portal (cancel, update card, invoices), enable trial reminder and failed payment
+   emails, set the retry schedule to end in **unpaid**, register the webhook endpoint with
+   the events above, then set the three secrets in Supabase.
+3. Test the whole flow in test mode with Stripe test cards (including 3D Secure and a
+   declined card at trial end via a test clock).
+4. Switch to live keys, flip the setting.
+
+## Testing
+
+- Unit: `billingAccess` truth table; data functions with `supabaseFake`; the signup and
+  locked screens' render states.
+- Edge (Deno): every webhook event type with a faked Stripe client, signature failure, a
+  duplicate event, an out-of-order older event; `billing-checkout` trial vs no-trial and the
+  409 path.
+- pgTAP: `org_billing` RLS (member read, no client write, cross-org isolation),
+  `self_serve_create_org` (unconfirmed email refused, one trial per account, returns existing
+  incomplete org), sample guard.
+- e2e: signup → workspace → (Checkout stubbed at the edge) → return → dashboard; locked
+  screen for a `canceled` org.
+
+## Open questions for Stefan
+
+Q1. Price and currency (e.g. EUR per month), and whether a yearly price is offered too.
+    Configured in Stripe, but the signup copy quotes it.
+Q2. VAT: turn on Stripe Tax (automatic tax, reverse charge for EU businesses), or are prices
+    tax-inclusive and handled elsewhere?
+Q3. Terms of service: is there a customer agreement / AGB to link from the signup checkbox?
+Q4. Modules for a self-serve org: `provision-org` seeds platform `default_entitlements`, so
+    Hire orders and Language packages start off (and German would be unavailable). With one
+    paid plan, should a self-serve org get every module on, or the platform defaults?
+
+## Left to the builder
+
+Exact component layout within the UI conventions, slug algorithm, polling interval, file
+names within the listed folders, how the entitlement seeding is extracted into a helper,
+and whether the cleanup is a new cron or a branch of an existing one.
