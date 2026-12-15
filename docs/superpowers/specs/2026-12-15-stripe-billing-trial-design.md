@@ -153,7 +153,7 @@ New migration, new table **`org_billing`** (one row per *billed* org):
 New table **`billing_trial_ledger`** (`user_id uuid PK`, `email_hash text unique` (salted
 SHA-256 of the normalized email, never the address), `trial_started_at`): records who has used a trial. **No FK to `organizations`**, so it
 survives org deletion and abandoned-signup cleanup. Trial eligibility in `billing-checkout`
-checks this ledger (by user id and by normalized email), never `org_billing` history.
+checks this ledger (by user id and by normalized email), plus the org's `had_subscription` flag (see `billing-checkout`).
 `email_hash` is unique too, so a race between two Checkouts from different
 accounts with the same normalized email is caught at the webhook the same way as a
 `user_id` conflict.
