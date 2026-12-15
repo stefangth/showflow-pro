@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { createInvalidationBatcher } from "@/features/auth/realtimeInvalidations";
 
 const KEYS: unknown[][] = [["run-of-show"]];
+const NO_EXTRA_KEYS: readonly (readonly unknown[])[] = [];
 
 /**
  * Page-scoped realtime for the open run of show sheet. The module is dark by default, so its
@@ -22,6 +23,8 @@ export function useRunOfShowRealtime(
   sheetId: string | null,
   enabled: boolean,
   client: Pick<typeof supabase, "channel" | "removeChannel"> = supabase,
+  /** Extra query-key prefixes to refresh on a change, for views cached outside ['run-of-show']. */
+  extraKeys: readonly (readonly unknown[])[] = NO_EXTRA_KEYS,
 ): void {
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -34,12 +37,13 @@ export function useRunOfShowRealtime(
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "run_of_show_sheets", filter: `id=eq.${sheetId}` },
-        () => batcher.push(KEYS),
+        () => batcher.push([...KEYS, ...extraKeys.map((k) => [...k])]),
       )
       .subscribe();
     return () => {
       batcher.dispose();
       void client.removeChannel(channel);
     };
-  }, [enabled, sheetId, client, queryClient]);
+    // Pass extraKeys as a module-level constant so the channel is not rebuilt every render.
+  }, [enabled, sheetId, client, queryClient, extraKeys]);
 }

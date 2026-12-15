@@ -70,4 +70,23 @@ describe("useRunOfShowRealtime", () => {
       vi.useRealTimers();
     }
   });
+
+  it("also refreshes the extra key prefixes a caller passes", () => {
+    vi.useFakeTimers();
+    try {
+      const { client, subs } = makeClient();
+      const queryClient = createTestQueryClient();
+      const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+      const extra = [["bookings", "run-of-show-mine"]] as const;
+      renderHookWithProviders(() => useRunOfShowRealtime("s1", true, asSupabase(client), extra), { queryClient });
+      act(() => {
+        subs[0].fire();
+        vi.advanceTimersByTime(300);
+      });
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ["run-of-show"] });
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ["bookings", "run-of-show-mine"] });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
