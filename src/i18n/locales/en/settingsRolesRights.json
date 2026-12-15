@@ -182,6 +182,10 @@
     "producer_can_edit_email_templates": {
       "label": "Edit email templates",
       "description": "{{roleProducer}} can change email copy and branding."
+    },
+    "producer_can_edit_run_of_show": {
+      "label": "Edit run of show",
+      "description": "{{roleProducer}} can build, copy and share run of show sheets."
     }
   },
   "capabilityGroups": {
@@ -192,6 +196,7 @@
     "hireOrders": "{{HireOrders}}",
     "settingsAndOrganization": "Settings & organization",
     "integrations": "Integrations",
-    "email": "Email"
+    "email": "Email",
+    "runOfShow": "Run of show"
   }
 }

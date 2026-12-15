@@ -18,10 +18,11 @@ function sorted(set: Set<string>): string[] {
   return Array.from(set).sort();
 }
 
-Deno.test("entitlements registry: registers booking_flow default-on and hire_orders default-off", () => {
+Deno.test("entitlements registry: registers booking_flow default-on, hire_orders and run_of_show default-off", () => {
   assertEquals(FEATURE_REGISTRY.booking_flow.defaultEnabled, true);
   assertEquals(FEATURE_REGISTRY.hire_orders.defaultEnabled, false);
-  assertEquals(FEATURE_KEYS, ["booking_flow", "hire_orders", "language_packages"]);
+  assertEquals(FEATURE_REGISTRY.run_of_show.defaultEnabled, false);
+  assertEquals(FEATURE_KEYS, ["booking_flow", "hire_orders", "language_packages", "run_of_show"]);
 });
 
 Deno.test("entitlements registry: falls back to registry defaults when no row exists", () => {

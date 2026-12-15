@@ -1,0 +1,78 @@
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  fetchRunOfShow,
+  fetchBookedArtistsForDate,
+  fetchRunOfShowRowCount,
+  createRunOfShowSheet,
+  insertRunOfShowRow,
+  updateRunOfShowRow,
+  setRunOfShowRowKind,
+  setRunOfShowCell,
+  deleteRunOfShowRow,
+  reorderRunOfShowRows,
+  updateRunOfShowColumn,
+  setRunOfShowColumns,
+  setRowArtists,
+} from "@/data/runOfShow";
+
+/** The sheet and its ordered rows for a show date, or null when none exists yet. */
+export function useRunOfShow(showDateId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["run-of-show", "date", showDateId],
+    enabled: !!showDateId,
+    queryFn: () => fetchRunOfShow(supabase, { showDateId: showDateId! }),
+  });
+}
+
+/** Booked (soft_booked or confirmed) artists for the row artist picker. */
+export function useBookedArtistsForDate(showDateId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["bookings", "run-of-show-artists", showDateId],
+    enabled: !!showDateId,
+    queryFn: () => fetchBookedArtistsForDate(supabase, { showDateId: showDateId! }),
+  });
+}
+
+/** Row count behind the date's hard-delete guard. */
+export function useRunOfShowRowCount(showDateId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["run-of-show", "row-count", showDateId],
+    enabled: !!showDateId,
+    queryFn: () => fetchRunOfShowRowCount(supabase, { showDateId: showDateId! }),
+  });
+}
+
+/** Every mutation busts the whole `['run-of-show']` prefix, never a sub-key. */
+function useRunOfShowMutation<TArgs, TResult>(fn: (args: TArgs) => Promise<TResult>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["run-of-show"] }),
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+type Args<T extends (c: typeof supabase, a: never) => unknown> = Parameters<T>[1];
+
+export const useCreateRunOfShowSheet = () =>
+  useRunOfShowMutation((a: Args<typeof createRunOfShowSheet>) => createRunOfShowSheet(supabase, a));
+export const useInsertRunOfShowRow = () =>
+  useRunOfShowMutation((a: Args<typeof insertRunOfShowRow>) => insertRunOfShowRow(supabase, a));
+export const useUpdateRunOfShowRow = () =>
+  useRunOfShowMutation((a: Args<typeof updateRunOfShowRow>) => updateRunOfShowRow(supabase, a));
+export const useSetRunOfShowRowKind = () =>
+  useRunOfShowMutation((a: Args<typeof setRunOfShowRowKind>) => setRunOfShowRowKind(supabase, a));
+export const useSetRunOfShowCell = () =>
+  useRunOfShowMutation((a: Args<typeof setRunOfShowCell>) => setRunOfShowCell(supabase, a));
+export const useDeleteRunOfShowRow = () =>
+  useRunOfShowMutation((a: Args<typeof deleteRunOfShowRow>) => deleteRunOfShowRow(supabase, a));
+export const useReorderRunOfShowRows = () =>
+  useRunOfShowMutation((a: Args<typeof reorderRunOfShowRows>) => reorderRunOfShowRows(supabase, a));
+export const useUpdateRunOfShowColumn = () =>
+  useRunOfShowMutation((a: Args<typeof updateRunOfShowColumn>) => updateRunOfShowColumn(supabase, a));
+export const useSetRunOfShowColumns = () =>
+  useRunOfShowMutation((a: Args<typeof setRunOfShowColumns>) => setRunOfShowColumns(supabase, a));
+export const useSetRowArtists = () =>
+  useRunOfShowMutation((a: Args<typeof setRowArtists>) => setRowArtists(supabase, a));

@@ -63,7 +63,7 @@ export function NewOrgDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild><Button>New organization</Button></DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>New organization</DialogTitle>
           <DialogDescription>Create an organization and invite its first admin.</DialogDescription>

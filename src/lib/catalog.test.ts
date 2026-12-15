@@ -13,9 +13,14 @@ describe("catalog helpers", () => {
   });
 
   it("canHardDeleteDate: only manual rows with zero bookings", () => {
-    expect(canHardDeleteDate({ synced: false, bookingCount: 0 })).toBe(true);
-    expect(canHardDeleteDate({ synced: false, bookingCount: 2 })).toBe(false);
-    expect(canHardDeleteDate({ synced: true, bookingCount: 0 })).toBe(false);
+    expect(canHardDeleteDate({ synced: false, bookingCount: 0, runOfShowRowCount: 0 })).toBe(true);
+    expect(canHardDeleteDate({ synced: false, bookingCount: 2, runOfShowRowCount: 0 })).toBe(false);
+    expect(canHardDeleteDate({ synced: true, bookingCount: 0, runOfShowRowCount: 0 })).toBe(false);
+  });
+
+  it("canHardDeleteDate: a date whose run of show has rows cannot be hard deleted", () => {
+    expect(canHardDeleteDate({ synced: false, bookingCount: 0, runOfShowRowCount: 3 })).toBe(false);
+    expect(canHardDeleteDate({ synced: false, bookingCount: 0, runOfShowRowCount: 0 })).toBe(true);
   });
 
   it("canHardDeleteShow: only manual shows with zero dates", () => {

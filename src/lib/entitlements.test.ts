@@ -5,7 +5,12 @@ describe("entitlements registry", () => {
   it("registers booking_flow default-on and hire_orders default-off", () => {
     expect(FEATURE_REGISTRY.booking_flow.defaultEnabled).toBe(true);
     expect(FEATURE_REGISTRY.hire_orders.defaultEnabled).toBe(false);
-    expect(FEATURE_KEYS).toEqual(["booking_flow", "hire_orders", "language_packages"]);
+    expect(FEATURE_KEYS).toEqual(["booking_flow", "hire_orders", "language_packages", "run_of_show"]);
+  });
+  it("run_of_show ships dark (defaults off when no row exists)", () => {
+    expect(FEATURE_REGISTRY.run_of_show.defaultEnabled).toBe(false);
+    expect(isFeatureEnabled([], "run_of_show")).toBe(false);
+    expect(enabledFeatures([{ feature: "run_of_show", enabled: true }])).toContain("run_of_show");
   });
   it("language_packages ships dark (defaults off when no row exists)", () => {
     expect(isFeatureEnabled([], "language_packages")).toBe(false);

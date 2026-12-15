@@ -31,10 +31,11 @@ const EXPECTED_CAPABILITY_DEFAULTS = {
   producer_can_configure_airtable: false,
   producer_can_trigger_sync: false,
   producer_can_edit_email_templates: false,
+  producer_can_edit_run_of_show: true,
 };
 
 describe("effective capability_default SQL twin", () => {
-  it("has exactly the 29 approved defaults and fails closed for unknown keys", () => {
+  it("has exactly the 30 approved defaults and fails closed for unknown keys", () => {
     const effective = readEffectiveCaseMap("capability_default");
 
     expect(effective.mapping).toEqual(EXPECTED_CAPABILITY_DEFAULTS);

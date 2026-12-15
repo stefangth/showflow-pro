@@ -11,10 +11,10 @@ import { resolveCapability, resolveAllCapabilities } from "./capabilities";
 import { CAPABILITY_GROUPS, capabilitiesByGroup } from "./capabilities";
 
 describe("capability registry", () => {
-  it("has 29 producer rights, all role=producer, unique keys", () => {
-    expect(CAPABILITY_DEFS).toHaveLength(29);
+  it("has 30 producer rights, all role=producer, unique keys", () => {
+    expect(CAPABILITY_DEFS).toHaveLength(30);
     expect(CAPABILITY_DEFS.every((d) => d.role === "producer")).toBe(true);
-    expect(new Set(CAPABILITY_KEYS).size).toBe(29);
+    expect(new Set(CAPABILITY_KEYS).size).toBe(30);
   });
 
   it("pins the spec defaults (§5 / §9)", () => {
@@ -102,14 +102,14 @@ describe("layered resolver", () => {
 
   it("resolveAllCapabilities covers every registry key", () => {
     const map = resolveAllCapabilities([], []);
-    expect(map.size).toBe(29);
+    expect(map.size).toBe(30);
     expect(map.get("producer_can_invite")!.effective).toBe(true);
     expect(map.get("producer_can_rename_org")!.effective).toBe(false);
   });
 });
 
 describe("capability grouping", () => {
-  it("lists the 8 groups in registry order", () => {
+  it("lists the 9 groups in registry order", () => {
     expect(CAPABILITY_GROUPS).toEqual([
       "Members & access",
       "Productions & dates",
@@ -119,12 +119,13 @@ describe("capability grouping", () => {
       "Settings & organization",
       "Integrations",
       "Email",
+      "Run of show",
     ]);
   });
-  it("capabilitiesByGroup partitions all 29 defs, preserving order", () => {
+  it("capabilitiesByGroup partitions all 30 defs, preserving order", () => {
     const groups = capabilitiesByGroup();
     expect(groups.map((g) => g.group)).toEqual(CAPABILITY_GROUPS);
-    expect(groups.reduce((n, g) => n + g.defs.length, 0)).toBe(29);
+    expect(groups.reduce((n, g) => n + g.defs.length, 0)).toBe(30);
     expect(groups[0].defs.every((d) => d.group === "Members & access")).toBe(true);
   });
 });

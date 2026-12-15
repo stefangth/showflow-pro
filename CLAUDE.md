@@ -273,7 +273,8 @@ src/
                    #   platform, platformUsers (cross-org user directory + membership/artist-link/
                    #   manage-user actions backing Platform → Users), profiles, remoteSheet, settings,
                    #   settingsAudit (settings change-audit log), shows, showDates, showAssignments
-                   #   (production ownership, explicitly active-org-scoped), skills, systemMap.
+                   #   (production ownership, explicitly active-org-scoped), skills, systemMap,
+                   #   runOfShow (sheets, rows, row artists, cells/columns RPCs, booked artists for a date).
                    #   Test with supabaseFake.ts (never vi.mock the client).
   features/
     auth/          # AuthContext (org-aware: currentOrg/orgs/switchOrg, isSuperAdmin),
@@ -315,7 +316,8 @@ src/
                    #   download-url actions, terms, useDatesReadyForHireOrder), useHireOrderSetup
                    #   (hire-orders-setup-rail readiness), useOrderBlockers (issuing blockers),
                    #   useMyBlockedDatesCount, usePlatformUsers (Platform → Users query/mutations),
-                   #   useSettingsAudit, useOrgKind (active org's workspace type + vocabulary))
+                   #   useSettingsAudit, useOrgKind (active org's workspace type + vocabulary),
+                   #   useRunOfShow (run-of-show sheet, row and cell queries/mutations))
                    #   + UI hooks (use-mobile, use-toast)
   integrations/
     supabase/
@@ -336,7 +338,8 @@ src/
                    #   _shared/identity.ts — see ADR-0011), notificationCategories.ts,
                    #   minis/ (page-mini content: types.ts, pages/<page>.ts bilingual MiniDefs,
                    #   index.ts MINIS registry, resolveMiniRole; illustrations live in
-                   #   src/components/minis. See the New page checklist)
+                   #   src/components/minis. See the New page checklist),
+                   #   runOfShow/ (timing.ts: computed clock times from durations)
   pages/           # One file per route, default-exported
                    #   Key pages: DashboardPage, ShowsBookingsPage (ROUTES.BOOKINGS),
                    #   ProductionsPage (ROUTES.PRODUCTIONS) — admin+producer catalog CRUD + drag-reorder,

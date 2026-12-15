@@ -10,7 +10,7 @@ import type { Deps } from "./deps.ts";
 import { json } from "./http.ts";
 
 // >>> ENTITLEMENTS REGISTRY MIRROR (keep byte-identical with the twin file) >>>
-export type FeatureKey = "booking_flow" | "hire_orders" | "language_packages";
+export type FeatureKey = "booking_flow" | "hire_orders" | "language_packages" | "run_of_show";
 
 export interface FeatureDef {
   key: FeatureKey;
@@ -18,7 +18,7 @@ export interface FeatureDef {
   description: string;
   defaultEnabled: boolean;
   /** Compact chip label for dense fleet views (e.g. the platform Organizations table). */
-  short: "BF" | "HO" | "LP";
+  short: "BF" | "HO" | "LP" | "RS";
 }
 
 export const FEATURE_REGISTRY: Record<FeatureKey, FeatureDef> = {
@@ -42,6 +42,13 @@ export const FEATURE_REGISTRY: Record<FeatureKey, FeatureDef> = {
     description: "Non-English UI languages and the in-app language switcher.",
     defaultEnabled: false,
     short: "LP",
+  },
+  run_of_show: {
+    key: "run_of_show",
+    label: "Run of show",
+    description: "Timed running order per show date with sharing and export.",
+    defaultEnabled: false,
+    short: "RS",
   },
 };
 

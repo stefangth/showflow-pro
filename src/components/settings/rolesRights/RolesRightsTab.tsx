@@ -54,6 +54,7 @@ export function RolesRightsTab({ orgId }: RolesRightsTabProps) {
   const qc = useQueryClient();
   const { cells, isLoading } = useCapabilityMatrix(orgId);
   const hireOrdersEnabled = useFeature("hire_orders");
+  const runOfShowEnabled = useFeature("run_of_show");
 
   const PRESET_OPTIONS: SegmentedControlOption<Preset>[] = [
     { value: "Restricted", label: t("tab.presets.restricted") },
@@ -95,9 +96,10 @@ export function RolesRightsTab({ orgId }: RolesRightsTabProps) {
       allRows.filter((row) => {
         const def = cellByKey.get(row.key)?.def;
         if (def?.module === "hire_orders") return hireOrdersEnabled;
+        if (def?.module === "run_of_show") return runOfShowEnabled;
         return true;
       }),
-    [allRows, cellByKey, hireOrdersEnabled],
+    [allRows, cellByKey, hireOrdersEnabled, runOfShowEnabled],
   );
 
   // Scoped to visibleRows (not allRows): a module-off row must never be staged,
