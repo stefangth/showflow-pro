@@ -8,8 +8,8 @@ What's new in ShowFlow, newest first.
 
 ### New
 - **Run of show** — Plan each show night minute by minute, next to the date it belongs to. Open the Run of show tab on a date, then the editor, and build the running order row by row: items with a length, sections to group them, and notes. Columns for sound, light, video or anything else you need hold the cues, and you can rename, hide, reorder and resize them. Run of show is a module your workspace can have turned on.
-- **Times that add up by themselves** — Start times follow from the session start and the length of each item, and update while you type. The total shows how far you are over or under the planned length of the show.
-- **Name who is on** — A row can name the artists booked on that date. Booked artists can read the running order of their date in the app.
+- **Times that add up by themselves** — Start times follow from the session start and the length of each item, and update as soon as you change a length. The total shows how far you are over or under the planned length of the show.
+- **Name who is on** — A row can name the artists booked on that date, and the editor flags anyone who is no longer booked.
 - **Start from an earlier date** — A new running order can start as a copy of another date of the same show. When the same show played the same venue before, that date is suggested first.
 - **Share with crew who have no login** — Create a read-only link that ends on a day you pick, and switch it off any time. The page refreshes by itself and works on a phone. It never shows artist names, but everything typed into the sheet is visible to anyone with the link.
 - **Print it or open it in a spreadsheet** — Export the running order as a PDF that fits an A4 landscape page, or as a CSV file.
