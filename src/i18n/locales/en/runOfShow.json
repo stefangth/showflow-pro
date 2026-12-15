@@ -105,5 +105,24 @@
     "deleteBody": "Its title, linked {{artists}} and text in the columns will be removed. This cannot be undone.",
     "deleteConfirm": "Delete row",
     "cancel": "Cancel"
+  },
+  "copy": {
+    "title": "Start from an earlier date",
+    "body": "Copy the running order of another date of this {{show}}, then adjust it.",
+    "suggestion": "Start from {{date}} at {{venue}}",
+    "rowCount_one": "<n>{{count}}</n> row",
+    "rowCount_other": "<n>{{count}}</n> rows",
+    "pickAnother": "Pick another date",
+    "pickDate": "Pick a date",
+    "copyFromAnother": "Copy from another date",
+    "dialogTitle": "Copy from another date",
+    "dialogBody": "Choose the date whose running order you want to copy.",
+    "noVenue": "No venue",
+    "replaceTitle_one": "Replace {{count}} row with the plan from {{date}}?",
+    "replaceTitle_other": "Replace {{count}} rows with the plan from {{date}}?",
+    "replaceBody": "The rows on this sheet and their linked {{artists}} are removed, and the plan from that date takes their place. This cannot be undone.",
+    "replaceConfirm": "Replace rows",
+    "cancel": "Cancel",
+    "copiedFrom": "Copied from {{date}}"
   }
 }

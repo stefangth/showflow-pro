@@ -105,5 +105,24 @@
     "deleteBody": "Titel, verknüpfte {{artists}} und Text in den Spalten werden entfernt. Das lässt sich nicht rückgängig machen.",
     "deleteConfirm": "Zeile löschen",
     "cancel": "Abbrechen"
+  },
+  "copy": {
+    "title": "Von einem früheren Datum starten",
+    "body": "Kopiere den Ablauf eines anderen Datums und passe ihn an.",
+    "suggestion": "Plan vom {{date}} in {{venue}} übernehmen",
+    "rowCount_one": "<n>{{count}}</n> Zeile",
+    "rowCount_other": "<n>{{count}}</n> Zeilen",
+    "pickAnother": "Anderes Datum wählen",
+    "pickDate": "Datum wählen",
+    "copyFromAnother": "Von anderem Datum kopieren",
+    "dialogTitle": "Von anderem Datum kopieren",
+    "dialogBody": "Wähle das Datum, dessen Ablauf Du kopieren willst.",
+    "noVenue": "Kein Ort",
+    "replaceTitle_one": "{{count}} Zeile durch den Plan vom {{date}} ersetzen?",
+    "replaceTitle_other": "{{count}} Zeilen durch den Plan vom {{date}} ersetzen?",
+    "replaceBody": "Die Zeilen dieses Plans und ihre verknüpften {{Artists}} werden entfernt, und der Plan vom anderen Datum tritt an ihre Stelle. Das lässt sich nicht rückgängig machen.",
+    "replaceConfirm": "Zeilen ersetzen",
+    "cancel": "Abbrechen",
+    "copiedFrom": "Kopiert vom {{date}}"
   }
 }
