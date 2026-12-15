@@ -96,7 +96,10 @@ Stefan picked 1.
    in `user_metadata` as `signup_org_name`, `signup_org_kind`) and sends it through a new
    branded Resend template `signup-confirm` (registry + EN/DE), same pattern as
    `send-login-link`. It is existence-hiding: an email that already has an account gets
-   the same 200 and a magic-link email pointing to `/signup/workspace` instead. Throttled
+   the same 200 and a magic-link email pointing to `/signup/workspace` instead. Both paths
+   do the same work (one lookup, one link mint, one email send) before responding, and the
+   email subject and screen copy are identical, so neither timing nor wording reveals
+   whether the account exists. Throttled
    with the existing `claim_login_link_slot` pattern. Screen: "Check your inbox."
 3. The confirmation link lands on `/auth/callback?redirect=/signup/workspace`.
 4. **`/signup/workspace`** (authenticated, outside the org gate). Shows the workspace name
@@ -130,26 +133,37 @@ New migration, new table **`org_billing`** (one row per *billed* org):
 | `current_period_end` | timestamptz null | |
 | `cancel_at_period_end` | boolean default false | |
 | `price_id` | text null | for tiers later |
+| `past_due_since` | timestamptz null | set when status first becomes `past_due`, cleared when it leaves |
 | `action_url` | text null | Stripe hosted invoice URL while a payment needs 3D Secure confirmation |
-| `last_event_at` | timestamptz null | Stripe `event.created` of the last applied event; older events are ignored (out-of-order safety) |
 | `created_by` | uuid FK auth.users | the self-serve signer |
 | `created_at`, `updated_at` | timestamptz | `update_updated_at_column()` trigger |
+
+New table **`billing_trial_ledger`** (`user_id uuid PK`, `email_lower text`, `stripe_customer_id`,
+`trial_started_at`): records who has used a trial. **No FK to `organizations`**, so it
+survives org deletion and abandoned-signup cleanup. Trial eligibility in `billing-checkout`
+checks this ledger (by user id and by lowercased email), never `org_billing` history.
+Service role only; not tenant-scoped.
 
 Plus on **`organizations`**: `billing_mode text not null default 'exempt' check in ('exempt','stripe')`.
 Every existing org becomes `exempt` by default; only `self_serve_create_org` sets `stripe`.
 Stefan can flip an org between the two in the Platform console.
 
 New table **`stripe_events`** (`id text PK` = Stripe event id, `type`, `received_at`,
-`org_id` null): webhook idempotency log. Not tenant-scoped for writes; service role only;
+`processed_at` null, `org_id` null): webhook log. An event counts as handled only once
+`processed_at` is set, so a handler that fails mid-way is retried by Stripe and applied then. Not tenant-scoped for writes; service role only;
 no client policies. Purged after 90 days by the existing cleanup pattern.
 
 RLS on `org_billing`: members read their org's row (`is_org_member`); no insert/update/delete
 policies for `authenticated` (writes are service role from edge functions only); RESTRICTIVE
 `org_isolation`; `zz_sample_readonly_guard`. Super-admins read all (existing helper pattern).
 
-New RPC **`self_serve_create_org(p_name, p_kind)`** SECURITY DEFINER: requires `auth.uid()`
-with a confirmed email; refuses if the caller already created a self-serve org that is not
-`incomplete` (one trial per account); otherwise creates the org (`billing_mode='stripe'`,
+New RPC **`self_serve_create_org(p_name, p_kind)`** SECURITY DEFINER, granted to
+`service_role` only and called by `billing-checkout`, not by browsers. It takes the user id
+as an argument from the verified JWT. It checks `self_serve_signup_enabled` itself, so the
+flag cannot be bypassed by calling it directly, and requires the user to have a confirmed
+email and the `signup_org_name` metadata set by `self-serve-signup` (or to come from the
+"Start your own workspace" link, which also goes through `billing-checkout`). It refuses if the caller already created a self-serve org that is not
+`incomplete`; otherwise creates the org (`billing_mode='stripe'`,
 slug derived from the name with a numeric suffix on collision), the caller's `admin`
 membership, the `org_billing` row (`incomplete`), and seeds entitlements and the "off"
 booking flow the same way `provision-org` does (extract that seeding into a shared helper
@@ -173,7 +187,9 @@ existing personal `export_my_data`; a whole-workspace export for org admins is a
 
 Grace on `past_due` lasts as long as Stripe's own retry schedule (configured in Stripe,
 recommended: retry for 2 weeks, then mark the subscription **unpaid**). So the app never
-counts days itself.
+counts days itself. Because that schedule lives in the Stripe dashboard, the System Health
+tab flags any org that has been `past_due` for more than 30 days (from `org_billing.past_due_since`, since I don't know of an API that exposes the dashboard retry setting), so a
+misconfigured schedule can't leave `past_due` running silently.
 
 ### Where it is enforced
 
@@ -185,7 +201,9 @@ counts days itself.
   on behalf of a locked workspace.
 - **Not in v1:** RLS-level enforcement. A locked org's member with a valid JWT could still
   call the REST API directly. Acceptable for v1 (they are paying customers or lapsed
-  ones, not attackers, and the data is their own). Recorded as a follow-up.
+  ones, not attackers, and the data is their own). Recorded as a follow-up. `org_billing`
+  is keyed by `org_id` so a later `billing_allows(org_id)` SQL helper used from RLS is a
+  single PK lookup.
 
 ## Edge functions
 
@@ -206,7 +224,8 @@ All use `realDeps()`; Stripe client constructed in a new `_shared/stripe.ts` via
   has a `trialing`/`active`/`past_due` subscription.
 - **`billing-portal`** (`verify_jwt = true`). `requireOrgRole(org_id, ['admin'])`; returns a
   Customer Portal session URL with `return_url` = Settings > Billing.
-- **`billing-sync`** (`verify_jwt = true`). Org member; fetches the org's subscription from
+- **`billing-sync`** (`verify_jwt = true`). Org admin (plus super-admin), throttled to one
+  Stripe call per org per 10 seconds; fetches the org's subscription from
   Stripe and upserts `org_billing`. Used by `/billing/return` when the webhook lags, and by
   a super-admin "Re-sync" button. Idempotent.
 - **`stripe-webhook`** (`verify_jwt = false`). Verifies `Stripe-Signature` with
@@ -223,10 +242,14 @@ All use `realDeps()`; Stripe client constructed in a new `_shared/stripe.ts` via
     "Confirm your payment" linking to it; cleared on the next `invoice.paid`.
   - `customer.subscription.trial_will_end` → in-app notification to admins (Stripe sends the
     email).
-  Every handler re-reads the subscription from Stripe rather than trusting the payload
-  (self-healing, order-independent). Returns 200 for unhandled types.
+  Every handler re-reads the subscription from Stripe rather than trusting the payload, so
+  event order does not matter and there is no timestamp gating. Returns 200 for unhandled
+  types. An event for an org that no longer exists (deleted by cleanup) is logged, marked
+  processed and acknowledged with 200, and the orphaned subscription is cancelled in Stripe.
 - **Cleanup:** a nightly `billing-cleanup` cron (`X-Cron-Secret`) deletes self-serve orgs
-  still `incomplete` after 7 days, and their Stripe customers. `delete_org` requires a
+  still `incomplete` after 7 days, and their Stripe customers. Before deleting, it expires any
+open Checkout Session for the org (`checkout.sessions.expire`), so nobody can complete a
+payment for a deleted workspace. `delete_org` requires a
   super-admin `auth.uid()`, so it is **not** reused: a new narrow RPC
   `delete_abandoned_signup_org(p_org)`, granted to `service_role` only, deletes an org only
   if `billing_mode='stripe'`, billing status `incomplete`, older than 7 days, exactly one
@@ -235,7 +258,7 @@ All use `realDeps()`; Stripe client constructed in a new `_shared/stripe.ts` via
   (amount, currency, interval) for the signup page, cached in memory for an hour. The price
   is never hardcoded in copy.
 - **`billing-admin`** (`verify_jwt = true`, `requireSuperAdmin`): set billing mode, cancel at
-  period end, re-sync. Writes `platform_audit_log`.
+  period end, and re-sync. Writes `platform_audit_log`.
 
 Every new function (`self-serve-signup`, `billing-plan`, `billing-checkout`, `billing-portal`,
 `billing-sync`, `billing-admin`, `stripe-webhook`, `billing-cleanup`) gets a `config.toml` block.
@@ -309,7 +332,7 @@ No `VITE_` Stripe key is needed: the browser only follows URLs.
 
 ## Testing
 
-- Unit: `billingAccess` truth table; data functions with `supabaseFake`; the signup and
+- Unit: `billingAccess` truth table; trial eligibility against the ledger after org deletion; data functions with `supabaseFake`; the signup and
   locked screens' render states.
 - Edge (Deno): every webhook event type with a faked Stripe client, signature failure, a
   duplicate event, an out-of-order older event; `billing-checkout` trial vs no-trial and the
