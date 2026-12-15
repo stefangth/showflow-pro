@@ -153,7 +153,9 @@ New migration, new table **`org_billing`** (one row per *billed* org):
 | `created_at`, `updated_at` | timestamptz | `update_updated_at_column()` trigger |
 
 New table **`billing_trial_ledger`** (`user_id uuid PK`, `email_hash text unique` (salted
-SHA-256 of the normalized email, never the address), `trial_started_at`): records who has used a trial. **No FK to `organizations`**, so it
+SHA-256 of the normalized email, never the address; the salt is the edge secret
+`BILLING_HASH_SALT`, never stored in the database, and is not rotated: rotating it would
+reset trial history, so a rotation is a deliberate, documented reset), `trial_started_at`): records who has used a trial. **No FK to `organizations`**, so it
 survives org deletion and abandoned-signup cleanup. Trial eligibility in `billing-checkout`
 checks this ledger (by user id and by normalized email), plus the org's `had_subscription` flag (see `billing-checkout`).
 `email_hash` is unique too, so a race between two Checkouts from different
@@ -229,7 +231,9 @@ misconfigured schedule can't leave `past_due` running silently.
   renders a new `BillingLockedScreen` (same shape as `SuspendedOrgScreen`, including the
   org switcher for multi-org users). Super-admins bypass, like suspension.
 - **Background work:** `getActiveOrgs()` in `_shared/settings.ts` gains an
-  `{ includeLocked }` option and excludes locked orgs by default, so
+  `{ includeLocked }` option and excludes locked orgs by default, using the **same SQL
+  predicate** as `billing_allows` (flag plus the 30 day ceiling), so a time-locked org stops
+  background work at the same moment it locks in the UI (tested), so
   digests, Airtable polling and watchers stop for them, and no emails go out on behalf
   of a locked workspace. **Exception:** offer expiry keeps running for locked orgs: `expire-offers`
   calls `getActiveOrgs(admin, { includeLocked: true })` and its sweep sends nothing, so an offer sent before the lock can't be accepted
@@ -240,7 +244,8 @@ misconfigured schedule can't leave `past_due` running silently.
   `billing_allows(p_org)` STABLE helper that is a single indexed column read, so the per-row
   cost on large lists (bookings, show_dates) stays at the level of the existing
   `is_org_member` check; the PR notes an `EXPLAIN ANALYZE` before and after on bookings for
-  a 5k-row org, with an acceptance threshold of under 5% regression. The helper is added to the RESTRICTIVE `org_isolation` policy of every
+  a 5k-row org, with an acceptance threshold of under 5% regression, and the same check on
+  `show_dates` and `artists`. The helper is added to the RESTRICTIVE `org_isolation` policy of every
   tenant table, and to the `hire-orders` storage bucket's select policy, **except** `organizations`, `org_memberships`, `org_billing`,
   `profiles` and `notifications`, which a locked org still needs to render the lock screen,
   switch orgs and see billing notices. `requireOrgRole` and `requireFeature` in
@@ -262,10 +267,9 @@ misconfigured schedule can't leave `past_due` running silently.
   for that org and switch to their other orgs as with a suspended org; nothing changes in
   their other orgs. Pending offers in the locked org simply expire (the expiry sweep runs as
   `expire_soft_bookings`, a SECURITY DEFINER function, so the lock doesn't block it; it
-  sends no notifications). Members get one in-app notice "{{org}} is paused" on the lock.
-- **Notice on lock:** when `billing_locked` flips to true, the webhook sends an in-app
-  notification to the org's admins ("Your workspace is locked"), in addition to Stripe's
-  own emails.
+  sends no notifications). Members get the lock notice described below.
+- **Notice on lock:** one transition, one notice per person: admins get "Your workspace is
+  locked" (with the next step), other members get "{{org}} is paused". Nobody gets both.
 
 ## Edge functions
 
@@ -292,7 +296,9 @@ All use `realDeps()`; Stripe client constructed in a new `_shared/stripe.ts` via
 - **`billing-portal`** (`verify_jwt = true`). `requireOrgRole(org_id, ['admin'])`; returns a
   Customer Portal session URL with `return_url` = Settings > Billing.
 - **`billing-sync`** (`verify_jwt = true`). Org admin (plus super-admin), throttled to one
-  Stripe call per org per 10 seconds via `org_billing.last_sync_at`; fetches the org's subscription from
+  Stripe call per org per 10 seconds via a single conditional
+  `update org_billing set last_sync_at = now() where org_id = $1 and (last_sync_at is null or last_sync_at < now() - interval '10 seconds') returning 1`
+  (no row back means 429); fetches the org's subscription from
   Stripe and upserts `org_billing`. Used by `/billing/return` when the webhook lags, and by
   a super-admin "Re-sync" button. Idempotent.
 - **`stripe-webhook`** (`verify_jwt = false`). Verifies `Stripe-Signature` with
@@ -322,7 +328,11 @@ All use `realDeps()`; Stripe client constructed in a new `_shared/stripe.ts` via
   current one, so a `subscription.created` arriving before `checkout.session.completed`
   still links. When two subscriptions are both live, nothing is cancelled until the
   `checkout.session.completed` link step for the newer one has run; then the one that is
-  **not** linked as current is cancelled, never a freshly paid one.
+  **not** linked as current is cancelled, never one tied to this org's latest
+  `checkout.session.completed`. This auto-cancel ships in **log-only mode** (platform setting
+  `billing_autocancel_enabled`, default false): it records the would-be cancellation in
+  `platform_audit_log` and alerts super-admins, and is switched on only after it has been
+  observed to choose correctly.
   Every handler re-reads the subscription from Stripe rather than trusting the payload, so
   event order does not matter and there is no timestamp gating. Returns 200 for unhandled
   types. An event for an org that no longer exists (deleted by cleanup) is logged, marked
@@ -330,7 +340,8 @@ All use `realDeps()`; Stripe client constructed in a new `_shared/stripe.ts` via
 - **Cleanup:** a nightly `billing-cleanup` cron (`X-Cron-Secret`) deletes self-serve orgs
   still `incomplete` after 7 days, and their Stripe customers. Before deleting, it expires any
 open Checkout Session for the org (`checkout.sessions.expire`), so nobody can complete a
-payment for a deleted workspace. `delete_org` requires a
+payment for a deleted workspace, and lists the customer's subscriptions in Stripe: if any
+is live (a webhook outage hid it), it runs `billing-sync` instead of deleting. `delete_org` requires a
   super-admin `auth.uid()`, so it is **not** reused: a new narrow RPC
   `delete_abandoned_signup_org(p_org)`, granted to `service_role` only, deletes an org only
   if `billing_mode='stripe'`, billing status `incomplete`, older than 7 days, exactly one
