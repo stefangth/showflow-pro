@@ -150,5 +150,21 @@
     "revoke": "Revoke",
     "revoked": "Link revoked.",
     "none": "No active links."
+  },
+  "public": {
+    "notFound": "This link does not exist.",
+    "notFoundReason": "Check that you copied the whole link.",
+    "revoked": "This link was switched off.",
+    "revokedReason": "Ask the person who sent it for a new one.",
+    "expired": "This link has expired.",
+    "expiredReason": "Ask the person who sent it for a new one.",
+    "loadError": "The running order could not be loaded.",
+    "retry": "Try again",
+    "rateLimited": "Too many requests from your network. Trying again shortly.",
+    "lastUpdated": "Last updated <m>{{time}}</m>",
+    "untitled": "Untitled",
+    "empty": "Nothing is planned for this date yet.",
+    "emptyReason": "Check again later, this page refreshes by itself.",
+    "total": "Total <m>{{duration}}</m>"
   }
 }

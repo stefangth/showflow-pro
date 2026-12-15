@@ -7,6 +7,19 @@
   ],
   "headers": [
     {
+      "source": "/run-of-show/share/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
+    },
+    {
       "source": "/changelog.md",
       "headers": [
         {

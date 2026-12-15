@@ -47,6 +47,7 @@ import HireOrderDetailPage from "./pages/HireOrderDetailPage";
 import HireOrderEditPage from "./pages/HireOrderEditPage";
 import RunOfShowPage from "./pages/RunOfShowPage";
 import SandboxViewerPage from "./pages/SandboxViewerPage";
+import RunOfShowSharePage from "./pages/RunOfShowSharePage";
 import DemoScriptPage from "./pages/DemoScriptPage";
 import GetRunningPage from "./pages/GetRunningPage";
 import NotFound from "./pages/NotFound";
@@ -166,6 +167,8 @@ const App = () => (
             <Route path={ROUTES.AUTH_CALLBACK} element={<AuthCallbackPage />} />
             <Route path={ROUTES.UNSUBSCRIBE} element={<UnsubscribePage />} />
             <Route path={ROUTES.SANDBOX} element={<SandboxViewerPage />} />
+            {/* Public run of show from a share link: no login, no org, no AppLayout. */}
+            <Route path={ROUTES.RUN_OF_SHOW_SHARE} element={<RunOfShowSharePage />} />
             {/* The demo script in its own window: no AppLayout, admin-only like the rail. */}
             <Route path={ROUTES.DEMO_SCRIPT} element={<ProtectedRoute requiredRoles={['admin']}><DemoScriptPage /></ProtectedRoute>} />
             <Route path={ROUTES.PRIVACY} element={<PrivacyPage />} />

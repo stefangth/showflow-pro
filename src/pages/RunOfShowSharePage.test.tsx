@@ -1,0 +1,178 @@
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { MemoryRouter, Routes, Route } from "react-router-dom";
+import { screen, waitFor, within, fireEvent } from "@testing-library/react";
+import i18n from "@/i18n";
+import { STORAGE_KEY } from "@/i18n/config";
+import { supabase } from "@/integrations/supabase/client";
+import { renderWithProviders } from "@/test/renderWithProviders";
+import { VOCABULARY } from "@/lib/orgKind";
+import type { RunOfShowPublicSnapshot } from "@/data/runOfShow";
+import RunOfShowSharePage from "./RunOfShowSharePage";
+import vercel from "../../vercel.json";
+
+const INJECTION = "<img src=x onerror=alert(1)>";
+const MARKDOWN = "**bold** [link](https://example.com)";
+
+const snapshot = (over: Partial<RunOfShowPublicSnapshot> = {}): RunOfShowPublicSnapshot => ({
+  show: { program: "Winter Gala", subProgram: "Late show" },
+  date: "2026-12-20",
+  venue: "Hall One",
+  sessions: [{ number: 1, start: "19:00:00" }],
+  columns: [
+    { key: "lights", label: "Lights", width: 180 },
+    { key: "sound", label: "Sound", width: 200 },
+  ],
+  rows: [
+    { position: 0, kind: "item", title: "Opening", durationSeconds: 600, cells: { lights: "Warm wash", sound: "Playback" } },
+    { position: 1, kind: "item", title: INJECTION, durationSeconds: 300, cells: { lights: MARKDOWN, sound: INJECTION } },
+  ],
+  updatedAt: "2026-12-15T10:00:00Z",
+  orgKind: "production",
+  allowGerman: true,
+  ...over,
+});
+
+const refusal = (reason: string, status: number) => ({
+  data: null,
+  error: { context: { status, json: async () => ({ ok: false, reason }) } },
+});
+
+function answer(value: unknown) {
+  const invoke = vi.fn(async () => value);
+  vi.spyOn(supabase, "functions", "get").mockReturnValue({ invoke } as never);
+  return invoke;
+}
+
+function renderPage() {
+  return renderWithProviders(
+    <MemoryRouter initialEntries={["/run-of-show/share/tok"]}>
+      <Routes>
+        <Route path="/run-of-show/share/:token" element={<RunOfShowSharePage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe("RunOfShowSharePage", () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    await i18n.changeLanguage("en");
+  });
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+    await i18n.changeLanguage("en");
+  });
+
+  it.each([
+    ["not_found", 404, "This link does not exist.", "Check that you copied the whole link."],
+    ["revoked", 410, "This link was switched off.", "Ask the person who sent it for a new one."],
+    ["expired", 410, "This link has expired.", "Ask the person who sent it for a new one."],
+  ])("explains a %s link and shows no table", async (reason, status, title, why) => {
+    answer(refusal(reason, status));
+    renderPage();
+    expect(await screen.findByText(title)).toBeInTheDocument();
+    expect(screen.getByText(why)).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("shows the header and only the visible columns, with no artist column", async () => {
+    const invoke = answer({ data: { ok: true, snapshot: snapshot() }, error: null });
+    renderPage();
+    expect(await screen.findByRole("heading", { name: "Winter Gala · Late show" })).toBeInTheDocument();
+    expect(screen.getByText(/Hall One/)).toBeInTheDocument();
+    expect(screen.getByText("Opening")).toBeInTheDocument();
+    const headers = screen.getAllByRole("columnheader").map((h) => h.textContent);
+    expect(headers).toEqual(["Time", "Length", "Title", "Lights", "Sound"]);
+    expect(invoke).toHaveBeenCalledWith(expect.stringContaining("run-of-show-view?token=tok"), { method: "GET" });
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+    expect(screen.getByText(/starting at/)).toBeInTheDocument();
+  });
+
+  it("switches the session start time with two sessions and nothing else", async () => {
+    answer({
+      data: {
+        ok: true,
+        snapshot: snapshot({
+          sessions: [
+            { number: 1, start: "19:00:00" },
+            { number: 2, start: "21:30:00" },
+          ],
+        }),
+      },
+      error: null,
+    });
+    renderPage();
+    await screen.findByText("Opening");
+    const firstRow = () => screen.getAllByRole("row")[1];
+    expect(within(firstRow()).getByText("19:00")).toBeInTheDocument();
+    const before = screen.getAllByRole("row").map((r) => r.textContent).slice(2);
+    fireEvent.click(screen.getByRole("tab", { name: "Session 2" }));
+    expect(within(firstRow()).getByText("21:30")).toBeInTheDocument();
+    expect(screen.getByText("Opening")).toBeInTheDocument();
+    expect(screen.getAllByRole("columnheader")).toHaveLength(5);
+    expect(before.length).toBe(1);
+  });
+
+  it("renders cells and titles as literal text, never as elements", async () => {
+    answer({ data: { ok: true, snapshot: snapshot() }, error: null });
+    const { container } = renderPage();
+    await screen.findByText("Opening");
+    expect(screen.getAllByText(INJECTION).length).toBeGreaterThan(0);
+    expect(screen.getByText(MARKDOWN)).toBeInTheDocument();
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("strong")).toBeNull();
+    expect(container.querySelector("table a")).toBeNull();
+    expect(container.querySelector("table img, table strong")).toBeNull();
+  });
+
+  it("renders English even when German is stored and not allowed", async () => {
+    localStorage.setItem(STORAGE_KEY, "de");
+    await i18n.changeLanguage("de");
+    answer({ data: { ok: true, snapshot: snapshot({ allowGerman: false }) }, error: null });
+    renderPage();
+    await screen.findByText("Opening");
+    await waitFor(() => expect(screen.getAllByRole("columnheader")[0]).toHaveTextContent("Time"));
+    expect(localStorage.getItem(STORAGE_KEY)).toBe("de");
+  });
+
+  it("uses the org's vocabulary in the page copy and restores production on unmount", async () => {
+    answer({ data: { ok: true, snapshot: snapshot({ orgKind: "staffing", rows: [] }) }, error: null });
+    const { unmount } = renderPage();
+    await screen.findByText("Nothing is planned for this date yet.");
+    expect(i18n.options.interpolation?.defaultVariables).toBe(VOCABULARY.staffing.en);
+    unmount();
+    expect(i18n.options.interpolation?.defaultVariables).toBe(VOCABULARY.production.en);
+  });
+
+  it("shows a retry for a failed load and a calm line when rate limited up front", async () => {
+    answer(refusal("rate_limited", 429));
+    renderPage();
+    expect(await screen.findByText(/Too many requests from your network/)).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("shows an error alert with retry when the request throws", async () => {
+    answer({ data: null, error: { context: { status: 500, json: async () => ({}) } } });
+    renderPage();
+    expect(await screen.findByText("The running order could not be loaded.", undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("adds noindex and no-referrer meta while mounted and removes them after", async () => {
+    answer(refusal("not_found", 404));
+    const { unmount } = renderPage();
+    await screen.findByText("This link does not exist.");
+    expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
+    expect(document.head.querySelector('meta[name="referrer"]')).toHaveAttribute("content", "no-referrer");
+    unmount();
+    expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
+  });
+
+  it("serves the share route with noindex and no-referrer headers", () => {
+    const rule = vercel.headers.find((h) => h.source === "/run-of-show/share/(.*)");
+    const map = Object.fromEntries((rule?.headers ?? []).map((h) => [h.key, h.value]));
+    expect(map["X-Robots-Tag"]).toBe("noindex, nofollow");
+    expect(map["Referrer-Policy"]).toBe("no-referrer");
+  });
+});

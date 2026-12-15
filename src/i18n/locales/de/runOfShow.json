@@ -150,5 +150,21 @@
     "revoke": "Widerrufen",
     "revoked": "Link widerrufen.",
     "none": "Keine aktiven Links."
+  },
+  "public": {
+    "notFound": "Diesen Link gibt es nicht.",
+    "notFoundReason": "Prüfe, ob Du den ganzen Link kopiert hast.",
+    "revoked": "Dieser Link wurde abgeschaltet.",
+    "revokedReason": "Bitte die Person, die ihn geschickt hat, um einen neuen.",
+    "expired": "Dieser Link ist abgelaufen.",
+    "expiredReason": "Bitte die Person, die ihn geschickt hat, um einen neuen.",
+    "loadError": "Der Ablauf konnte nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "rateLimited": "Zu viele Anfragen aus Deinem Netzwerk. Wir versuchen es gleich noch einmal.",
+    "lastUpdated": "Zuletzt aktualisiert <m>{{time}}</m>",
+    "untitled": "Ohne Titel",
+    "empty": "Für diesen Termin ist noch nichts geplant.",
+    "emptyReason": "Schau später noch einmal vorbei, diese Seite aktualisiert sich selbst.",
+    "total": "Gesamt <m>{{duration}}</m>"
   }
 }
