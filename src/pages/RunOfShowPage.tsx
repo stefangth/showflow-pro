@@ -16,6 +16,7 @@ import { useRunOfShowView } from '@/hooks/useRunOfShowView';
 import { anchorForSession } from '@/lib/runOfShow/timing';
 import { showIdentityLabel } from '@/types';
 import { RunOfShowHeader, type RunOfShowSession } from '@/components/runOfShow/RunOfShowHeader';
+import { RunOfShowGrid } from '@/components/runOfShow/RunOfShowGrid';
 import { RunOfShowReadTable } from '@/components/runOfShow/RunOfShowReadTable';
 
 const SESSIONS: RunOfShowSession[] = [1, 2, 3];
@@ -99,8 +100,11 @@ export default function RunOfShowPage() {
       <EmptyState title={t('editor.notReady')} reason={t('editor.notReadyReason')} />
     );
   } else {
-    // Task 6 replaces this with the editable grid for editors.
-    body = <RunOfShowReadTable view={view} columns={sheet.columns} showArtists={showArtists} />;
+    body = canEdit ? (
+      <RunOfShowGrid sheet={sheet} view={view} columns={sheet.columns} readOnly={false} showArtists={showArtists} />
+    ) : (
+      <RunOfShowReadTable view={view} columns={sheet.columns} showArtists={showArtists} />
+    );
   }
 
   return (

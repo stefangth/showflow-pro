@@ -54,5 +54,28 @@
     "readOnly": "This sheet is read only for you.",
     "artistsCanRead": "Booked {{artists}} can read this sheet",
     "session": "Session {{n}}"
+  },
+  "grid": {
+    "label": "Running order",
+    "badDuration": "Enter a length such as 90, 1:30 or 1:02:03.",
+    "rowLimit": "This sheet has the maximum of {{max}} rows.",
+    "addRow": "Add row",
+    "emptyRows": "No rows yet. Add the first one below.",
+    "dragHandle": "Drag to reorder row {{n}}",
+    "rowMenu": "Actions for row {{n}}",
+    "titleLabel": "Title, row {{n}}",
+    "durationLabel": "Length, row {{n}}",
+    "cellLabel": "{{column}}, row {{n}}",
+    "addItemBelow": "Add item below",
+    "addSectionBelow": "Add section below",
+    "addNoteBelow": "Add note below",
+    "changeKind": "Change type",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "deleteRow": "Delete row",
+    "deleteTitle": "Delete this row?",
+    "deleteBody": "Its title and text in the columns will be removed. This cannot be undone.",
+    "deleteConfirm": "Delete row",
+    "cancel": "Cancel"
   }
 }

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { StatusPill } from '@/components/ui/status-pill';
+import { RunOfShowArtistChips } from './RunOfShowArtistChips';
 import { Metric } from '@/components/ui/metric';
 import {
   Table,
@@ -75,16 +75,7 @@ export function RunOfShowReadTable({ view, columns, showArtists }: Props) {
               </TableCell>
               {showArtists && (
                 <TableCell>
-                  <div className="flex flex-wrap gap-1.5">
-                    {row.artists.map((a) => (
-                      <span key={a.artistId} className="inline-flex items-center gap-1.5">
-                        {a.name !== '' && <span>{a.name}</span>}
-                        {!a.stillBooked && (
-                          <StatusPill tone="risk">{t('artists.noLongerBooked')}</StatusPill>
-                        )}
-                      </span>
-                    ))}
-                  </div>
+                  <RunOfShowArtistChips artists={row.artists} />
                 </TableCell>
               )}
               {cols.map((c) => (

@@ -12,6 +12,14 @@ vi.mock("@/hooks/useRunOfShow", () => ({
   useRunOfShowArtistNames: vi.fn(),
   useBookedArtistsForDate: vi.fn(),
   useEnsureRunOfShowSheet: vi.fn(),
+  // The grid's own mutations are covered in RunOfShowGrid.test.tsx.
+  useInsertRunOfShowRow: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
+  useUpdateRunOfShowRow: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
+  useSetRunOfShowRowDuration: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
+  useSetRunOfShowRowKind: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
+  useSetRunOfShowCell: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
+  useDeleteRunOfShowRow: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
+  useReorderRunOfShowRows: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
 }));
 vi.mock("@/hooks/useRunOfShowRealtime", () => ({ useRunOfShowRealtime: vi.fn() }));
 

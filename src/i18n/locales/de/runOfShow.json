@@ -54,5 +54,28 @@
     "readOnly": "Dieser Plan ist für dich nur lesbar.",
     "artistsCanRead": "Gebuchte {{Artists}} können diesen Plan lesen",
     "session": "Session {{n}}"
+  },
+  "grid": {
+    "label": "Ablauf",
+    "badDuration": "Gib eine Länge ein, zum Beispiel 90, 1:30 oder 1:02:03.",
+    "rowLimit": "Dieser Plan hat die maximale Anzahl von {{max}} Zeilen.",
+    "addRow": "Zeile hinzufügen",
+    "emptyRows": "Noch keine Zeilen. Füge unten die erste hinzu.",
+    "dragHandle": "Ziehen, um Zeile {{n}} zu verschieben",
+    "rowMenu": "Aktionen für Zeile {{n}}",
+    "titleLabel": "Titel, Zeile {{n}}",
+    "durationLabel": "Länge, Zeile {{n}}",
+    "cellLabel": "{{column}}, Zeile {{n}}",
+    "addItemBelow": "Punkt darunter hinzufügen",
+    "addSectionBelow": "Abschnitt darunter hinzufügen",
+    "addNoteBelow": "Notiz darunter hinzufügen",
+    "changeKind": "Typ ändern",
+    "moveUp": "Nach oben",
+    "moveDown": "Nach unten",
+    "deleteRow": "Zeile löschen",
+    "deleteTitle": "Diese Zeile löschen?",
+    "deleteBody": "Titel und Text in den Spalten werden entfernt. Das lässt sich nicht rückgängig machen.",
+    "deleteConfirm": "Zeile löschen",
+    "cancel": "Abbrechen"
   }
 }
