@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle } from 'lucide-react';
@@ -8,15 +7,9 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Metric } from '@/components/ui/metric';
 import { Skeleton } from '@/components/ui/skeleton';
 import { runOfShowPath } from '@/config/app.config';
-import { useAuth } from '@/features/auth/AuthContext';
-import {
-  useBookedArtistsForDate,
-  useRunOfShow,
-  useRunOfShowArtistNames,
-} from '@/hooks/useRunOfShow';
+import { useRunOfShowView } from '@/hooks/useRunOfShowView';
 import { useRunOfShowRealtime } from '@/hooks/useRunOfShowRealtime';
 import { anchorForSession } from '@/lib/runOfShow/timing';
-import { buildRunOfShowView } from '@/lib/runOfShow/viewModel';
 import { RunOfShowReadTable } from './RunOfShowReadTable';
 import { TotalVsPlan } from './TotalVsPlan';
 
@@ -39,37 +32,16 @@ function clock(value: string): string {
  */
 export function RunOfShowTab({ showDate, canEdit }: { showDate: RunOfShowTabDate; canEdit: boolean }) {
   const { t } = useTranslation('runOfShow');
-  const { hasRole } = useAuth();
   const navigate = useNavigate();
-  const isStaff = hasRole('admin') || hasRole('producer');
-
-  const sheetQuery = useRunOfShow(showDate.id);
-  const sheet = sheetQuery.data?.sheet ?? null;
-  const rows = sheetQuery.data?.rows;
-  // The tab only mounts for someone who can view, so realtime is always wanted here.
-  useRunOfShowRealtime(sheet?.id ?? null, true);
-
-  const namesQuery = useRunOfShowArtistNames(sheet?.id);
-  // Booked-artist lookup is staff-only: an artist cannot read other artists' bookings.
-  const bookedQuery = useBookedArtistsForDate(isStaff ? showDate.id : null);
-
-  const bookedIds = useMemo(
-    () => (isStaff && bookedQuery.data ? new Set(bookedQuery.data.map((b) => b.artistId)) : null),
-    [isStaff, bookedQuery.data],
-  );
 
   const anchor = anchorForSession(showDate, 1);
-  const view = useMemo(
-    () =>
-      buildRunOfShowView({
-        rows: rows ?? [],
-        artistNames: namesQuery.data ?? [],
-        bookedArtistIds: bookedIds,
-        anchor,
-        plannedMinutes: showDate.duration_minutes ?? null,
-      }),
-    [rows, namesQuery.data, bookedIds, anchor, showDate.duration_minutes],
-  );
+  const { sheetQuery, sheet, rows, view, showArtists } = useRunOfShowView({
+    showDateId: showDate.id,
+    anchor,
+    plannedMinutes: showDate.duration_minutes ?? null,
+  });
+  // The tab only mounts for someone who can view, so realtime is always wanted here.
+  useRunOfShowRealtime(sheet?.id ?? null, true);
 
   if (sheetQuery.isLoading) {
     return (
@@ -112,7 +84,7 @@ export function RunOfShowTab({ showDate, canEdit }: { showDate: RunOfShowTabDate
           t('tab.relativeCaption')
         )}
       </p>
-      <RunOfShowReadTable view={view} columns={[]} showArtists={isStaff || (namesQuery.data ?? []).length > 0} />
+      <RunOfShowReadTable view={view} columns={[]} showArtists={showArtists} />
       <Button asChild variant={canEdit ? 'default' : 'secondary'}>
         <Link to={href}>{canEdit ? t('tab.openEditor') : t('tab.openFullView')}</Link>
       </Button>

@@ -40,5 +40,17 @@
   },
   "artists": {
     "noLongerBooked": "Nicht mehr gebucht"
+  },
+  "editor": {
+    "back": "Zurück zu den Terminen",
+    "loadError": "Der Ablauf konnte nicht geladen werden.",
+    "notFound": "Dieser Plan wurde nicht gefunden.",
+    "emptyTitle": "Noch kein Ablaufplan",
+    "emptyBody": "Starte mit einem leeren Plan und ergänze Zeilen, sobald der Ablauf steht.",
+    "startBlank": "Leer starten",
+    "notReady": "Der Ablaufplan ist noch nicht bereit. Schau bald wieder vorbei.",
+    "readOnly": "Dieser Plan ist für dich nur lesbar.",
+    "artistsCanRead": "Gebuchte {{Artists}} können diesen Plan lesen",
+    "session": "Session {{n}}"
   }
 }

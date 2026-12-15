@@ -293,3 +293,48 @@ export async function fetchRunOfShowArtistNames(
   if (error) throw error;
   return data ?? [];
 }
+
+/** A show date with the identity the editor header shows. */
+export interface RunOfShowDate {
+  id: string;
+  date: string;
+  session_1: string | null;
+  session_2: string | null;
+  session_3: string | null;
+  duration_minutes: number | null;
+  venue: string | null;
+  show: { program: string | null; sub_program: string | null } | null;
+  city: { id: string; name: string } | null;
+}
+
+/** The date behind a run of show page, or null when it does not exist or is not readable. */
+export async function fetchRunOfShowDate(
+  client: SupabaseClient<Database>,
+  args: { showDateId: string },
+): Promise<RunOfShowDate | null> {
+  const { data, error } = await client
+    .from("show_dates")
+    .select(
+      "id, date, session_1, session_2, session_3, duration_minutes, venue, show:shows(program, sub_program), city:cities(id, name)",
+    )
+    .eq("id", args.showDateId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as unknown as RunOfShowDate | null) ?? null;
+}
+
+/** The viewer's own active booking status on a date (null when none). */
+export async function fetchMyBookingStatusOnDate(
+  client: SupabaseClient<Database>,
+  args: { showDateId: string; artistId: string },
+): Promise<string | null> {
+  const { data, error } = await client
+    .from("bookings")
+    .select("status")
+    .eq("show_date_id", args.showDateId)
+    .eq("artist_id", args.artistId)
+    .neq("status", "cancelled")
+    .limit(1);
+  if (error) throw error;
+  return ((data ?? []) as { status: string }[])[0]?.status ?? null;
+}

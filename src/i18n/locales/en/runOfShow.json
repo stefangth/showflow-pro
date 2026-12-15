@@ -40,5 +40,17 @@
   },
   "artists": {
     "noLongerBooked": "No longer booked"
+  },
+  "editor": {
+    "back": "Back to dates",
+    "loadError": "The running order could not be loaded.",
+    "notFound": "This sheet could not be found.",
+    "emptyTitle": "Nothing is planned for this date yet",
+    "emptyBody": "Start with an empty sheet and add rows as the plan comes together.",
+    "startBlank": "Start blank",
+    "notReady": "The running order is not ready yet. Check back soon.",
+    "readOnly": "This sheet is read only for you.",
+    "artistsCanRead": "Booked {{artists}} can read this sheet",
+    "session": "Session {{n}}"
   }
 }

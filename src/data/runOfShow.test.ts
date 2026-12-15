@@ -19,6 +19,8 @@ import {
   fetchBookedArtistsForDate,
   fetchRunOfShowRowCount,
   fetchRunOfShowArtistNames,
+  fetchRunOfShowDate,
+  fetchMyBookingStatusOnDate,
 } from "./runOfShow";
 
 const asClient = (f: unknown) => f as never;
@@ -267,5 +269,30 @@ describe("fetchRunOfShowArtistNames", () => {
     const err = new Error("x");
     const bad = createFakeSupabase({ "rpc:run_of_show_artist_names": { data: null, error: err } });
     await expect(fetchRunOfShowArtistNames(asClient(bad), { sheetId: "s1" })).rejects.toBe(err);
+  });
+});
+
+describe("fetchRunOfShowDate", () => {
+  it("returns the date with its show and city", async () => {
+    const row = { id: "d1", date: "2026-03-14", venue: "Hall", show: { program: "Gala", sub_program: null }, city: null };
+    const fake = createFakeSupabase({ show_dates: { data: row } });
+    expect(await fetchRunOfShowDate(asClient(fake), { showDateId: "d1" })).toEqual(row);
+  });
+
+  it("returns null when the date is missing or unreadable", async () => {
+    const fake = createFakeSupabase({ show_dates: { data: null } });
+    expect(await fetchRunOfShowDate(asClient(fake), { showDateId: "d1" })).toBeNull();
+  });
+});
+
+describe("fetchMyBookingStatusOnDate", () => {
+  it("returns the status of the artist's active booking", async () => {
+    const fake = createFakeSupabase({ bookings: { data: [{ status: "confirmed" }] } });
+    expect(await fetchMyBookingStatusOnDate(asClient(fake), { showDateId: "d1", artistId: "a1" })).toBe("confirmed");
+  });
+
+  it("returns null when the artist has no active booking", async () => {
+    const fake = createFakeSupabase({ bookings: { data: [] } });
+    expect(await fetchMyBookingStatusOnDate(asClient(fake), { showDateId: "d1", artistId: "a1" })).toBeNull();
   });
 });
