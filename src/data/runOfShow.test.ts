@@ -4,7 +4,7 @@ import type { RunOfShowSheet, RunOfShowRow, RunOfShowRowArtist, RunOfShowColumn 
 import { createFakeSupabase } from "@/test/supabaseFake";
 import {
   fetchRunOfShow,
-  createRunOfShowSheet,
+  ensureRunOfShowSheet,
   insertRunOfShowRow,
   updateRunOfShowRow,
   setRunOfShowRowKind,
@@ -55,14 +55,20 @@ describe("fetchRunOfShow", () => {
   });
 });
 
-describe("createRunOfShowSheet", () => {
-  it("inserts for the date and returns the sheet", async () => {
-    const fake = createFakeSupabase({ run_of_show_sheets: { data: { id: "s1" } } });
-    const s = await createRunOfShowSheet(asClient(fake), { orgId: "o1", showDateId: "d1" });
-    expect(s.id).toBe("s1");
+describe("ensureRunOfShowSheet", () => {
+  it("calls the RPC with the date and language and returns the sheet id", async () => {
+    const fake = createFakeSupabase({ "rpc:ensure_run_of_show_sheet": { data: "s1", error: null } });
+    const id = await ensureRunOfShowSheet(asClient(fake), { showDateId: "d1", lang: "de" });
+    expect(id).toBe("s1");
     expect(fake.calls).toContainEqual({
-      table: "run_of_show_sheets", method: "insert", args: [{ org_id: "o1", show_date_id: "d1" }],
+      table: "rpc:ensure_run_of_show_sheet", method: "rpc", args: [{ p_show_date: "d1", p_lang: "de" }],
     });
+  });
+
+  it("throws the client error unchanged", async () => {
+    const err = new Error("run_of_show_forbidden");
+    const fake = createFakeSupabase({ "rpc:ensure_run_of_show_sheet": { data: null, error: err } });
+    await expect(ensureRunOfShowSheet(asClient(fake), { showDateId: "d1", lang: "en" })).rejects.toBe(err);
   });
 });
 

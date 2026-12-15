@@ -32,12 +32,12 @@ export interface BookedArtist {
 }
 
 /**
- * clear_run_of_show and set_run_of_show_row_duration come from
- * 20261215150153_run_of_show_review_fixes.sql, which is not live yet, so the generated
- * types do not list them. This cast covers exactly those two calls; delete it (and call
- * client.rpc directly) at the next type regeneration.
+ * ensure_run_of_show_sheet comes from 20261215154053_run_of_show_editor.sql, which is not
+ * live until this PR merges, so the generated types do not list it. This cast covers
+ * exactly that call; delete it (and call client.rpc directly) at the next type
+ * regeneration after the merge.
  */
-type PendingRpc = "clear_run_of_show" | "set_run_of_show_row_duration";
+type PendingRpc = "ensure_run_of_show_sheet";
 interface PendingRpcClient {
   rpc(fn: PendingRpc, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: Error | null }>;
 }
@@ -81,18 +81,19 @@ export async function fetchRunOfShow(
   return { sheet, rows };
 }
 
-/** org_id is also re-derived by trg_derive_org_id from the show date. */
-export async function createRunOfShowSheet(
+/**
+ * The one way to create a sheet: idempotent, returns the sheet id. `lang` picks the
+ * default column labels; an existing sheet keeps its columns.
+ */
+export async function ensureRunOfShowSheet(
   client: SupabaseClient<Database>,
-  args: { orgId: string; showDateId: string },
-): Promise<RunOfShowSheet> {
-  const { data, error } = await client
-    .from("run_of_show_sheets")
-    .insert({ org_id: args.orgId, show_date_id: args.showDateId })
-    .select("*")
-    .single();
-  if (error) throw error;
-  return data as unknown as RunOfShowSheet;
+  args: { showDateId: string; lang: "en" | "de" },
+): Promise<string> {
+  const data = await callPendingRpc(client, "ensure_run_of_show_sheet", {
+    p_show_date: args.showDateId,
+    p_lang: args.lang,
+  });
+  return data as string;
 }
 
 export async function insertRunOfShowRow(
@@ -137,10 +138,11 @@ export async function setRunOfShowRowDuration(
   client: SupabaseClient<Database>,
   args: { rowId: string; durationSeconds: number },
 ): Promise<void> {
-  await callPendingRpc(client, "set_run_of_show_row_duration", {
+  const { error } = await client.rpc("set_run_of_show_row_duration", {
     p_row: args.rowId,
     p_duration_seconds: args.durationSeconds,
   });
+  if (error) throw error;
 }
 
 /**
@@ -151,8 +153,9 @@ export async function clearRunOfShow(
   client: SupabaseClient<Database>,
   args: { sheetId: string },
 ): Promise<number> {
-  const data = await callPendingRpc(client, "clear_run_of_show", { p_sheet: args.sheetId });
-  return (data as number | null) ?? 0;
+  const { data, error } = await client.rpc("clear_run_of_show", { p_sheet: args.sheetId });
+  if (error) throw error;
+  return data ?? 0;
 }
 
 export async function setRunOfShowRowKind(

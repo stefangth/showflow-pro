@@ -5,7 +5,7 @@ import {
   fetchRunOfShow,
   fetchBookedArtistsForDate,
   fetchRunOfShowRowCount,
-  createRunOfShowSheet,
+  ensureRunOfShowSheet,
   insertRunOfShowRow,
   updateRunOfShowRow,
   setRunOfShowRowKind,
@@ -58,8 +58,8 @@ function useRunOfShowMutation<TArgs, TResult>(fn: (args: TArgs) => Promise<TResu
 
 type Args<T extends (c: typeof supabase, a: never) => unknown> = Parameters<T>[1];
 
-export const useCreateRunOfShowSheet = () =>
-  useRunOfShowMutation((a: Args<typeof createRunOfShowSheet>) => createRunOfShowSheet(supabase, a));
+export const useEnsureRunOfShowSheet = () =>
+  useRunOfShowMutation((a: Args<typeof ensureRunOfShowSheet>) => ensureRunOfShowSheet(supabase, a));
 export const useInsertRunOfShowRow = () =>
   useRunOfShowMutation((a: Args<typeof insertRunOfShowRow>) => insertRunOfShowRow(supabase, a));
 export const useUpdateRunOfShowRow = () =>
