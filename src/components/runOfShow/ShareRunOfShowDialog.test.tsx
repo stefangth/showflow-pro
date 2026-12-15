@@ -4,7 +4,7 @@ import { renderWithProviders } from "@/test/renderWithProviders";
 import i18n from "@/i18n";
 import { runOfShowSharePath } from "@/config/app.config";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 import { toast } from "sonner";
 
 vi.mock("@/hooks/useRunOfShow", () => ({
@@ -77,7 +77,8 @@ describe("ShareRunOfShowDialog", () => {
     setup();
     createMutate.mockImplementation((_a, opts) => opts.onSuccess({ id: "l1", token: "t", expiresAt: "x", createdAt: "x" }));
     fireEvent.click(screen.getByRole("button", { name: "Create link" }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/could not be copied/)));
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(expect.stringMatching(/could not be copied/)));
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("lists links with their last day (the day before the midnight end) and copies one", async () => {
@@ -86,14 +87,14 @@ describe("ShareRunOfShowDialog", () => {
     const row = screen.getByTestId("share-link");
     expect(within(row).getByText(`${window.location.origin}${runOfShowSharePath("abc")}`)).toBeInTheDocument();
     expect(within(row).getByText("Expires Mon, 21/12/2026")).toBeInTheDocument();
-    fireEvent.click(within(row).getByRole("button", { name: "Copy" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Copy the link that expires Mon, 21/12/2026" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Link copied."));
     expect(writeText).toHaveBeenCalledWith(`${window.location.origin}${runOfShowSharePath("abc")}`);
   });
 
   it("revokes by link id", () => {
     setup([{ id: "l1", token: "abc", expiresAt: "2026-12-21T23:00:00Z", createdAt: "x" }]);
-    fireEvent.click(screen.getByRole("button", { name: "Revoke" }));
+    fireEvent.click(screen.getByRole("button", { name: "Revoke the link that expires Mon, 21/12/2026" }));
     expect(revokeMutate).toHaveBeenCalledWith({ linkId: "l1" }, expect.anything());
   });
 
@@ -104,5 +105,24 @@ describe("ShareRunOfShowDialog", () => {
     renderWithProviders(<ShareRunOfShowButton sheetId="sh-1" dateIso="2026-12-20" />);
     fireEvent.click(screen.getByRole("button", { name: "Share" }));
     expect(screen.getByRole("button", { name: "Create link" })).toBeDisabled();
+  });
+
+  it("names the expiry trigger with the label and date and shows the date as a figure", () => {
+    setup();
+    const trigger = screen.getByTestId("share-expiry-trigger");
+    expect(trigger).toHaveAccessibleName("Expires Mon, 21/12/2026");
+    expect(within(trigger).getByText("Mon, 21/12/2026")).toHaveClass("tabular-nums");
+  });
+
+  it.each([
+    // Today is 2026-12-15 (Berlin); the window runs to today + 90 = 2027-03-15.
+    ["2026-12-20", "2026-12-14", "2026-12-15"],
+    ["2027-03-14", "2027-03-16", "2027-03-15"],
+  ])("disables days outside today to today + 90 (show date %s)", (dateIso, outside, inside) => {
+    setup([], dateIso);
+    fireEvent.click(screen.getByTestId("share-expiry-trigger"));
+    const day = (key: string) => document.querySelector(`[data-day="${key}"]`);
+    expect(day(outside)).toHaveAttribute("data-disabled", "true");
+    expect(day(inside)).not.toHaveAttribute("data-disabled", "true");
   });
 });

@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Eyebrow } from '@/components/ui/eyebrow';
+import { Metric } from '@/components/ui/metric';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Token } from '@/components/ui/token';
 import { runOfShowSharePath } from '@/config/app.config';
@@ -97,7 +98,8 @@ function ShareRunOfShowDialog({
       {
         onSuccess: async (link) => {
           const ok = await copyText(linkUrl(link.token));
-          toast.success(t(ok ? 'share.created' : 'share.createdNotCopied'));
+          if (ok) toast.success(t('share.created'));
+          else toast.warning(t('share.createdNotCopied'));
         },
       },
     );
@@ -131,8 +133,13 @@ function ShareRunOfShowDialog({
           <div className="flex flex-wrap items-center gap-2">
             <Popover>
               <PopoverTrigger asChild>
-                <Button type="button" variant="outline" data-testid="share-expiry-trigger">
-                  {formatDateWithWeekday(expiresOn)}
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-testid="share-expiry-trigger"
+                  aria-label={t('share.expiresOn', { dateLabel: formatDateWithWeekday(expiresOn) })}
+                >
+                  <Metric size="body">{formatDateWithWeekday(expiresOn)}</Metric>
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0">
@@ -162,30 +169,40 @@ function ShareRunOfShowDialog({
             <p className="m-0 text-control text-muted-foreground">{t('share.none')}</p>
           ) : (
             <ul className="m-0 list-none space-y-2 p-0">
-              {active.map((link) => (
-                <li key={link.id} className="flex flex-wrap items-center gap-2" data-testid="share-link">
-                  <div className="min-w-0 flex-1">
-                    <Token className="block truncate text-control">{linkUrl(link.token)}</Token>
-                    <span className="text-control text-muted-foreground">
-                      {t('share.expiresOn', { dateLabel: formatDateWithWeekday(lastDay(link.expiresAt)) })}
-                    </span>
-                  </div>
-                  <Button type="button" variant="secondary" size="sm" onClick={() => void onCopy(link)}>
-                    {t('share.copy')}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={revoke.isPending}
-                    onClick={() =>
-                      revoke.mutate({ linkId: link.id }, { onSuccess: () => toast.success(t('share.revoked')) })
-                    }
-                  >
-                    {t('share.revoke')}
-                  </Button>
-                </li>
-              ))}
+              {active.map((link) => {
+                const dateLabel = formatDateWithWeekday(lastDay(link.expiresAt));
+                return (
+                  <li key={link.id} className="flex flex-wrap items-center gap-2" data-testid="share-link">
+                    <div className="min-w-0 flex-1">
+                      <Token className="block truncate text-control">{linkUrl(link.token)}</Token>
+                      <span className="text-control text-muted-foreground">
+                        {t('share.expiresOn', { dateLabel })}
+                      </span>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      aria-label={t('share.copyLabel', { dateLabel })}
+                      onClick={() => void onCopy(link)}
+                    >
+                      {t('share.copy')}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={revoke.isPending}
+                      aria-label={t('share.revokeLabel', { dateLabel })}
+                      onClick={() =>
+                        revoke.mutate({ linkId: link.id }, { onSuccess: () => toast.success(t('share.revoked')) })
+                      }
+                    >
+                      {t('share.revoke')}
+                    </Button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

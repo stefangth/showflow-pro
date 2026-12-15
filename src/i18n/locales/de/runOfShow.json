@@ -147,7 +147,9 @@
     "activeLinks": "Aktive Links",
     "expiresOn": "Läuft ab am {{dateLabel}}",
     "copy": "Kopieren",
+    "copyLabel": "Link kopieren, der am {{dateLabel}} abläuft",
     "revoke": "Widerrufen",
+    "revokeLabel": "Link widerrufen, der am {{dateLabel}} abläuft",
     "revoked": "Link widerrufen.",
     "none": "Keine aktiven Links."
   },

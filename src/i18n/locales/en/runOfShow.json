@@ -147,7 +147,9 @@
     "activeLinks": "Active links",
     "expiresOn": "Expires {{dateLabel}}",
     "copy": "Copy",
+    "copyLabel": "Copy the link that expires {{dateLabel}}",
     "revoke": "Revoke",
+    "revokeLabel": "Revoke the link that expires {{dateLabel}}",
     "revoked": "Link revoked.",
     "none": "No active links."
   },
