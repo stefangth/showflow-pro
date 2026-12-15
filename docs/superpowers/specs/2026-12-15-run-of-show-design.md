@@ -148,7 +148,8 @@ Pure functions in `src/lib/runOfShow/timing.ts`, test-first:
 - Tokens are 64 hex characters from two `gen_random_uuid()` values (the `demo_sandbox_links` idiom, 244 random bits from the CSPRNG), looked up by unique index equality only. The token is stored as is, like `demo_sandbox_links`, so the share dialog can copy an existing link again; revoking or expiring a link is the protection (my call). Hashing can follow if a link ever grants more than a read-only view.
 - Turning the entitlement off makes every link answer like a revoked one; a test covers it.
 - The share dialog warns that anything typed into the sheet, including names or phone numbers in a cell, is visible to everyone with the link. The Trust Center gets a line for run of show share links in the same PR as the link feature, so the link never ships without it.
-- Responses carry `Cache-Control: private, max-age=15`.
+- Responses carry `Cache-Control: private, max-age=15` and an `ETag` from the sheet's latest `updated_at`, so an unchanged sheet answers 304 to the 30-second poll.
+- The Trust Center row says plainly that the in-app view shows linked artist names to booked artists, while the public link does not.
 - Link creation is refused for sample orgs at the edge (`403 sample_read_only`), on top of the table guard.
 - Resolves the token (404 `not_found`, 410 `revoked` or `expired`).
 - Checks the `run_of_show` entitlement for the org.
