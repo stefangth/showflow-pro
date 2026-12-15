@@ -38,7 +38,8 @@
     "openFullView": "Vollansicht öffnen",
     "sessionCaption": "Die Zeiten folgen Session {{session}} und beginnen um",
     "relativeCaption": "Es ist keine Session-Zeit gesetzt, daher zählen die Zeiten ab dem Start.",
-    "yourMoments": "Deine Einsätze"
+    "yourMoments": "Deine Einsätze",
+    "momentOffset": "+{{minutes}} Min."
   },
   "columns": {
     "time": "Zeit",

@@ -123,7 +123,7 @@ export function ArtistNextShowCard() {
           {later.length > 0 && (
             <div className="flex flex-col gap-1.5">
               <Eyebrow>{t('artist.nextShow.later')}</Eyebrow>
-              <ol aria-label={t('artist.nextShow.later')} className="m-0 flex list-none flex-col p-0 text-body">
+              <ol role="list" aria-label={t('artist.nextShow.later')} className="m-0 flex list-none flex-col p-0 text-body">
                 {later.map((m) => (
                   <li
                     key={m.rowId}
@@ -181,6 +181,7 @@ export function ArtistNextShowCard() {
           </div>
           {/* Scrolls when long, so it takes focus for keyboard users (axe scrollable-region-focusable). */}
           <ol
+            role="list"
             tabIndex={0}
             aria-label={t('artist.nextShow.runningOrder')}
             className="m-0 flex max-h-96 list-none flex-col overflow-y-auto rounded-control p-0 text-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

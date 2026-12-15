@@ -38,7 +38,8 @@
     "openFullView": "Open full view",
     "sessionCaption": "Times follow session {{session}}, starting at",
     "relativeCaption": "No session time is set, so times count from the start.",
-    "yourMoments": "Your moments"
+    "yourMoments": "Your moments",
+    "momentOffset": "+{{minutes}} min"
   },
   "columns": {
     "time": "Time",

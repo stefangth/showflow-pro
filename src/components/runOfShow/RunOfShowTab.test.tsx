@@ -171,4 +171,16 @@ describe("RunOfShowTab", () => {
     );
     expect(screen.queryByRole("region", { name: "Your moments" })).not.toBeInTheDocument();
   });
+
+  it("counts the artist's moments from the start when there is no session time", () => {
+    setRole("artist");
+    vi.mocked(useRunOfShowArtistNames).mockReturnValue({ data: [] } as never);
+    setData({ sheet, rows: [row({ id: "r1", duration_seconds: 720 }), row({ id: "r2", title: "Duet", artistIds: ["me"] })] });
+    renderWithProviders(
+      <MemoryRouter>
+        <RunOfShowTab showDate={{ ...DATE, session_1: null }} canEdit={false} myArtistId="me" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("region", { name: "Your moments" }).textContent).toBe("Your moments+12 minDuet");
+  });
 });
