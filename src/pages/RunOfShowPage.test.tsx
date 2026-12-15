@@ -3,6 +3,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
+vi.mock("@/hooks/useEntitlements", () => ({ useFeature: () => true }));
 vi.mock("@/features/auth/AuthContext", () => ({ useAuth: vi.fn(), useEffectiveUserId: () => "user-1" }));
 vi.mock("@/hooks/useRunOfShowDate", () => ({ useRunOfShowDate: vi.fn() }));
 vi.mock("@/hooks/useMyBookingStatusOnDate", () => ({ useMyBookingStatusOnDate: vi.fn() }));
@@ -22,6 +23,7 @@ vi.mock("@/hooks/useRunOfShow", () => ({
   useReorderRunOfShowRows: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useUpdateRunOfShowColumn: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useSetRunOfShowColumns: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
+  useSetRowArtists: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/useRunOfShowRealtime", () => ({ useRunOfShowRealtime: vi.fn() }));
 

@@ -49,6 +49,7 @@ export function useRunOfShowView(args: {
     rows,
     view,
     isStaff,
+    booked: bookedQuery.data ?? [],
     showArtists: isStaff || (namesQuery.data ?? []).length > 0,
   };
 }

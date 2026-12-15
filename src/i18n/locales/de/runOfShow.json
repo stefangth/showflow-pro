@@ -59,7 +59,11 @@
     "resize": "Breite von Spalte {{column}} ändern"
   },
   "artists": {
-    "noLongerBooked": "Nicht mehr gebucht"
+    "noLongerBooked": "Nicht mehr gebucht",
+    "noneBooked": "Für diesen Termin sind noch keine {{artists}} gebucht",
+    "choose": "{{Artists}} auswählen",
+    "search": "{{Artists}} suchen",
+    "noMatch": "Kein Treffer"
   },
   "editor": {
     "back": "Zurück zu den Terminen",

@@ -48,7 +48,7 @@ export default function RunOfShowPage() {
   const session = picked && sessions.includes(picked) ? picked : (sessions[0] ?? 1);
   const anchor = date ? anchorForSession(date, session) : null;
 
-  const { sheetQuery, sheet, view, showArtists } = useRunOfShowView({
+  const { sheetQuery, sheet, view, showArtists, booked } = useRunOfShowView({
     showDateId,
     anchor,
     plannedMinutes: date?.duration_minutes ?? null,
@@ -101,7 +101,7 @@ export default function RunOfShowPage() {
     );
   } else {
     body = canEdit ? (
-      <RunOfShowGrid sheet={sheet} view={view} columns={sheet.columns} readOnly={false} showArtists={showArtists} />
+      <RunOfShowGrid sheet={sheet} view={view} columns={sheet.columns} readOnly={false} showArtists={showArtists} booked={booked} />
     ) : (
       <RunOfShowReadTable view={view} columns={sheet.columns} showArtists={showArtists} />
     );

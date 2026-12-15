@@ -14,7 +14,8 @@ import { cn } from "@/lib/utils";
 import { GRID_WIDTH } from "./gridLayout";
 import { EditableCell } from "./EditableCell";
 import { RowMenu } from "./RowMenu";
-import { RunOfShowArtistChips } from "./RunOfShowArtistChips";
+import { RowArtistsCell } from "./RowArtistsCell";
+import type { BookedArtist } from "@/data/runOfShow";
 
 export type GridRowHandlers = {
   onTitle: (rowId: string, title: string) => Promise<unknown>;
@@ -33,6 +34,8 @@ type Props = {
   count: number;
   columns: RunOfShowColumn[];
   showArtists: boolean;
+  booked: BookedArtist[];
+  bookingFlowOn: boolean;
   readOnly: boolean;
   atLimit: boolean;
 } & GridRowHandlers;
@@ -50,6 +53,8 @@ export function GridRow({
   count,
   columns,
   showArtists,
+  booked,
+  bookingFlowOn,
   readOnly,
   atLimit,
   onTitle,
@@ -132,7 +137,13 @@ export function GridRow({
           role="gridcell"
           className={cn(GRID_WIDTH.artists, "shrink-0 px-2 py-2 text-control")}
         >
-          <RunOfShowArtistChips artists={row.artists} />
+          <RowArtistsCell
+            rowId={row.id}
+            artists={row.artists}
+            booked={booked}
+            readOnly={readOnly}
+            bookingFlowOn={bookingFlowOn}
+          />
         </div>
       )}
       {isItem &&

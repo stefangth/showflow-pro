@@ -59,7 +59,11 @@
     "resize": "Resize column {{column}}"
   },
   "artists": {
-    "noLongerBooked": "No longer booked"
+    "noLongerBooked": "No longer booked",
+    "noneBooked": "No {{artists}} booked on this date yet",
+    "choose": "Choose {{artists}}",
+    "search": "Search {{artists}}",
+    "noMatch": "No match"
   },
   "editor": {
     "back": "Back to dates",

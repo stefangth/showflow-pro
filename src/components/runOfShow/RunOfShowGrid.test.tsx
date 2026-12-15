@@ -7,6 +7,7 @@ import type { RunOfShowSheet } from "@/types";
 import { buildRunOfShowView } from "@/lib/runOfShow/viewModel";
 import { RunOfShowGrid } from "./RunOfShowGrid";
 
+vi.mock("@/hooks/useEntitlements", () => ({ useFeature: () => true }));
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));

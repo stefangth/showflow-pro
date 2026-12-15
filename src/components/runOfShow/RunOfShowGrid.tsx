@@ -2,6 +2,8 @@ import { useMemo, useRef, useState } from "react";
 import { Reorder } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { Plus } from "lucide-react";
+import { useFeature } from "@/hooks/useEntitlements";
+import type { BookedArtist } from "@/data/runOfShow";
 import { Button } from "@/components/ui/button";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import {
@@ -43,6 +45,8 @@ import { GRID_WIDTH } from "./gridLayout";
 import { nextCell, type CellKey } from "./gridKeyboard";
 import { sameOrder, takeDragOrder } from "./dragOrder";
 
+const NO_BOOKED: BookedArtist[] = [];
+
 type Props = {
   sheet: Pick<RunOfShowSheet, "id">;
   view: { rows: RunOfShowViewRow[] };
@@ -50,6 +54,8 @@ type Props = {
   columns: RunOfShowColumn[];
   readOnly: boolean;
   showArtists?: boolean;
+  /** Booked artists of the date, for the row artist picker. */
+  booked?: BookedArtist[];
 };
 
 
@@ -64,6 +70,7 @@ export function RunOfShowGrid({
   columns,
   readOnly,
   showArtists = true,
+  booked = NO_BOOKED,
 }: Props) {
   const { t } = useTranslation("runOfShow");
   // A column being dragged shows its live width until the saved width arrives (or the save fails).
@@ -83,6 +90,7 @@ export function RunOfShowGrid({
   const count = rows.length;
   const atLimit = count >= RUN_OF_SHOW_LIMITS.rows;
 
+  const bookingFlowOn = useFeature("booking_flow");
   const insert = useInsertRunOfShowRow();
   const update = useUpdateRunOfShowRow();
   const setDuration = useSetRunOfShowRowDuration();
@@ -310,6 +318,8 @@ export function RunOfShowGrid({
     count,
     columns: cols,
     showArtists,
+    booked,
+    bookingFlowOn,
     readOnly,
     atLimit,
     ...handlers,
