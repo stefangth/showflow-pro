@@ -5,11 +5,11 @@ import { AlertCircle } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ROUTES } from '@/config/app.config';
 import { useLanguage } from '@/features/i18n/LanguageContext';
 import { useEnsureRunOfShowSheet } from '@/hooks/useRunOfShow';
 import { useMyBookingStatusOnDate } from '@/hooks/useMyBookingStatusOnDate';
 import { useRunOfShowAccess } from '@/hooks/useRunOfShowAccess';
+import { useRunOfShowBackLink } from '@/hooks/useRunOfShowBackLink';
 import { useRunOfShowDate } from '@/hooks/useRunOfShowDate';
 import { useRunOfShowRealtime } from '@/hooks/useRunOfShowRealtime';
 import { useRunOfShowView } from '@/hooks/useRunOfShowView';
@@ -24,10 +24,11 @@ const SESSIONS: RunOfShowSession[] = [1, 2, 3];
 function NotFound() {
   const { t } = useTranslation('runOfShow');
   const navigate = useNavigate();
+  const back = useRunOfShowBackLink();
   return (
     <EmptyState
       title={t('editor.notFound')}
-      action={{ label: t('editor.back'), onClick: () => navigate(ROUTES.BOOKINGS) }}
+      action={{ label: t(back.labelKey), onClick: () => navigate(back.to) }}
     />
   );
 }
@@ -40,7 +41,7 @@ export default function RunOfShowPage() {
   const dateQuery = useRunOfShowDate(showDateId);
   const date = dateQuery.data ?? null;
   const myBooking = useMyBookingStatusOnDate(showDateId);
-  const { canView, canEdit, pending } = useRunOfShowAccess({ id: showDateId }, myBooking.status);
+  const { canView, canEdit, pending } = useRunOfShowAccess(myBooking.status);
   const ensure = useEnsureRunOfShowSheet();
 
   const sessions = date ? SESSIONS.filter((n) => anchorForSession(date, n) !== null) : [];
@@ -101,7 +102,7 @@ export default function RunOfShowPage() {
     );
   } else {
     body = canEdit ? (
-      <RunOfShowGrid sheet={sheet} view={view} columns={sheet.columns} readOnly={false} showArtists={showArtists} booked={booked} />
+      <RunOfShowGrid sheet={sheet} view={view} columns={sheet.columns} showArtists={showArtists} booked={booked} />
     ) : (
       <RunOfShowReadTable view={view} columns={sheet.columns} showArtists={showArtists} />
     );

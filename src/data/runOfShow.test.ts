@@ -12,7 +12,9 @@ import {
   deleteRunOfShowRow,
   reorderRunOfShowRows,
   updateRunOfShowColumn,
-  setRunOfShowColumns,
+  addRunOfShowColumn,
+  moveRunOfShowColumn,
+  removeRunOfShowColumn,
   setRowArtists,
   setRunOfShowRowDuration,
   clearRunOfShow,
@@ -125,15 +127,25 @@ describe("row RPCs", () => {
     });
   });
 
-  it("column RPCs pass the patch and columns", async () => {
-    const fake = createFakeSupabase();
+  it("column RPCs touch one key each and never send a whole column list", async () => {
+    const fake = createFakeSupabase({ "rpc:add_run_of_show_column": { data: "col_abcd1234", error: null } });
     await updateRunOfShowColumn(asClient(fake), { sheetId: "s1", key: "k", patch: { width: 120 } });
-    const cols = [{ key: "k", label: "K", width: 100, visible: true }];
-    await setRunOfShowColumns(asClient(fake), { sheetId: "s1", columns: cols });
+    const key = await addRunOfShowColumn(asClient(fake), { sheetId: "s1", label: "Pyro" });
+    await moveRunOfShowColumn(asClient(fake), { sheetId: "s1", key: "k", dir: -1 });
+    await removeRunOfShowColumn(asClient(fake), { sheetId: "s1", key: "k" });
+    expect(key).toBe("col_abcd1234");
     expect(fake.calls.map((c) => [c.table, c.args[0]])).toEqual([
       ["rpc:update_run_of_show_column", { p_sheet: "s1", p_key: "k", p_patch: { width: 120 } }],
-      ["rpc:set_run_of_show_columns", { p_sheet: "s1", p_columns: cols }],
+      ["rpc:add_run_of_show_column", { p_sheet: "s1", p_label: "Pyro" }],
+      ["rpc:move_run_of_show_column", { p_sheet: "s1", p_key: "k", p_dir: -1 }],
+      ["rpc:remove_run_of_show_column", { p_sheet: "s1", p_key: "k" }],
     ]);
+  });
+
+  it("column RPC errors are thrown", async () => {
+    const err = new Error("run_of_show_unknown_column");
+    const fake = createFakeSupabase({ "rpc:remove_run_of_show_column": { data: null, error: err } });
+    await expect(removeRunOfShowColumn(asClient(fake), { sheetId: "s1", key: "k" })).rejects.toBe(err);
   });
 
   it("throws RPC errors instead of swallowing them", async () => {

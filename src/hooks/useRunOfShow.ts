@@ -16,7 +16,9 @@ import {
   deleteRunOfShowRow,
   reorderRunOfShowRows,
   updateRunOfShowColumn,
-  setRunOfShowColumns,
+  addRunOfShowColumn,
+  moveRunOfShowColumn,
+  removeRunOfShowColumn,
   setRowArtists,
   setRunOfShowRowDuration,
   clearRunOfShow,
@@ -86,8 +88,12 @@ export const useReorderRunOfShowRows = () =>
   useRunOfShowMutation((a: Args<typeof reorderRunOfShowRows>) => reorderRunOfShowRows(supabase, a));
 export const useUpdateRunOfShowColumn = () =>
   useRunOfShowMutation((a: Args<typeof updateRunOfShowColumn>) => updateRunOfShowColumn(supabase, a));
-export const useSetRunOfShowColumns = () =>
-  useRunOfShowMutation((a: Args<typeof setRunOfShowColumns>) => setRunOfShowColumns(supabase, a));
+export const useAddRunOfShowColumn = () =>
+  useRunOfShowMutation((a: Args<typeof addRunOfShowColumn>) => addRunOfShowColumn(supabase, a));
+export const useMoveRunOfShowColumn = () =>
+  useRunOfShowMutation((a: Args<typeof moveRunOfShowColumn>) => moveRunOfShowColumn(supabase, a));
+export const useRemoveRunOfShowColumn = () =>
+  useRunOfShowMutation((a: Args<typeof removeRunOfShowColumn>) => removeRunOfShowColumn(supabase, a));
 export const useSetRowArtists = () =>
   useRunOfShowMutation((a: Args<typeof setRowArtists>) => setRowArtists(supabase, a));
 export const useSetRunOfShowRowDuration = () =>

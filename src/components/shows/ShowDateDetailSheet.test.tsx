@@ -24,10 +24,15 @@ vi.mock("react-router-dom", async (orig) => ({
   useNavigate: () => vi.fn(),
 }));
 vi.mock("@/features/auth/AuthContext", () => ({ useAuth: vi.fn() }));
-vi.mock("@/hooks/useCapabilities", async (orig) => ({
-  ...(await orig<typeof import("@/hooks/useCapabilities")>()),
-  useCan: vi.fn(),
-}));
+vi.mock("@/hooks/useCapabilities", async (orig) => {
+  const actual = await orig<typeof import("@/hooks/useCapabilities")>();
+  return {
+    ...actual,
+    useCan: vi.fn(),
+    // Real by default; one test holds it in the loading state.
+    useResolvedCapabilities: vi.fn(actual.useResolvedCapabilities),
+  };
+});
 vi.mock("@/hooks/useEntitlements", async (orig) => {
   const useFeature = vi.fn();
   return {
@@ -77,7 +82,7 @@ function seedClient(seed: Record<string, TableSeed>) {
 }
 
 import { useAuth } from "@/features/auth/AuthContext";
-import { useCan } from "@/hooks/useCapabilities";
+import { useCan, useResolvedCapabilities } from "@/hooks/useCapabilities";
 import { useFeature } from "@/hooks/useEntitlements";
 import { toast } from "sonner";
 import { ShowDateDetailSheet } from "./ShowDateDetailSheet";
@@ -250,6 +255,20 @@ describe("ShowDateDetailSheet capability gates", () => {
     renderSheet();
     await clickTab(/^run of show$/i);
     expect(await screen.findByTestId("run-of-show-tab")).toHaveTextContent("false");
+  });
+
+  it("run_of_show on: a producer sees a loading state, not the tab, while capabilities load", async () => {
+    vi.mocked(useFeature).mockImplementation((f) => f === "booking_flow" || f === "run_of_show");
+    const real = vi.mocked(useResolvedCapabilities).getMockImplementation()!;
+    vi.mocked(useResolvedCapabilities).mockImplementation(() => ({ resolved: new Map(), isLoading: true }));
+    try {
+      renderSheet();
+      await clickTab(/^run of show$/i);
+      expect(await screen.findByTestId("run-of-show-access-loading")).toBeInTheDocument();
+      expect(screen.queryByTestId("run-of-show-tab")).not.toBeInTheDocument();
+    } finally {
+      vi.mocked(useResolvedCapabilities).mockImplementation(real);
+    }
   });
 
   it("run_offer_engine off: TierTimeline receives canManage=false", async () => {

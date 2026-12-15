@@ -431,7 +431,7 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
   const myBookingStatus = myArtist
     ? ((bookingsForDate ?? []).find((b) => b.artist_id === myArtist.id && b.status !== 'cancelled')?.status ?? null)
     : null;
-  const runOfShowAccess = useRunOfShowAccess({ id: showDateId ?? '' }, myBookingStatus);
+  const runOfShowAccess = useRunOfShowAccess(myBookingStatus);
   const deletable = canHardDelete && showDate && runOfShowRowCount !== undefined && !runOfShowRowCountError
     ? canHardDeleteDate({ synced, bookingCount, runOfShowRowCount })
     : false;
@@ -1166,7 +1166,15 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
                 )}
 
                 {activeTab === 'run-of-show' && runOfShowAccess.canView && (
-                  <RunOfShowTab showDate={showDate} canEdit={runOfShowAccess.canEdit} />
+                  // While the edit right loads, show nothing that offers editing.
+                  runOfShowAccess.pending ? (
+                    <div className="space-y-2" data-testid="run-of-show-access-loading">
+                      <Skeleton className="h-6 w-48" />
+                      <Skeleton className="h-24 w-full" />
+                    </div>
+                  ) : (
+                    <RunOfShowTab showDate={showDate} canEdit={runOfShowAccess.canEdit} />
+                  )
                 )}
 
                 {activeTab === 'chat' && (

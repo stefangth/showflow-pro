@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowLeft } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { ROUTES } from '@/config/app.config';
+import { useRunOfShowBackLink } from '@/hooks/useRunOfShowBackLink';
 import { formatDateWithWeekday } from '@/lib/dates';
 import { termLabel } from '@/i18n/terms';
 import { TotalVsPlan } from './TotalVsPlan';
@@ -36,15 +36,16 @@ export function RunOfShowHeader({
   const { t, i18n } = useTranslation('runOfShow');
   const lang = i18n.language?.startsWith('de') ? 'de' : 'en';
   const sub = [formatDateWithWeekday(dateIso), venue].filter(Boolean).join(' · ');
+  const back = useRunOfShowBackLink();
 
   return (
     <div className="space-y-4">
       <Link
-        to={ROUTES.BOOKINGS}
+        to={back.to}
         className="inline-flex items-center gap-1.5 text-control text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" />
-        {t('editor.back')}
+        {t(back.labelKey)}
       </Link>
       <PageHeader
         eyebrow={termLabel('runOfShow', lang)}

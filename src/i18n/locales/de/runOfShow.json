@@ -63,7 +63,8 @@
     "noneBooked": "Für diesen Termin sind noch keine {{artists}} gebucht",
     "choose": "{{Artists}} auswählen",
     "search": "{{Artists}} suchen",
-    "noMatch": "Kein Treffer"
+    "noMatch": "Kein Treffer",
+    "linkedState": "Verknüpft"
   },
   "editor": {
     "back": "Zurück zu den Terminen",
@@ -76,7 +77,9 @@
     "notReadyReason": "Nur wer den Ablaufplan bearbeiten darf, kann ihn anlegen.",
     "readOnly": "Dieser Plan ist für dich nur lesbar.",
     "artistsCanRead": "Gebuchte {{Artists}} können diesen Plan lesen",
-    "session": "Session {{n}}"
+    "session": "Session {{n}}",
+    "backArtist": "Zurück zur Verfügbarkeit",
+    "backHome": "Zurück zu Heute"
   },
   "grid": {
     "label": "Ablauf",
@@ -97,7 +100,7 @@
     "moveDown": "Nach unten",
     "deleteRow": "Zeile löschen",
     "deleteTitle": "Diese Zeile löschen?",
-    "deleteBody": "Titel und Text in den Spalten werden entfernt. Das lässt sich nicht rückgängig machen.",
+    "deleteBody": "Titel, verknüpfte {{artists}} und Text in den Spalten werden entfernt. Das lässt sich nicht rückgängig machen.",
     "deleteConfirm": "Zeile löschen",
     "cancel": "Abbrechen"
   }

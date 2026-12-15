@@ -21,7 +21,8 @@ type Props = {
 };
 
 /**
- * Read-only run of show table. Shared by the cockpit tab, the editor's read-only mode and
+ * Read-only run of show table, in the editor grid's column order (Time, Length, Title,
+ * artists, departments) so the read-only mode and the editor match. Shared by the cockpit tab, the editor's read-only mode and
  * the public page. Clock times when the sheet has an anchor, otherwise offsets from the start.
  */
 export function RunOfShowReadTable({ view, columns, showArtists }: Props) {
@@ -34,8 +35,8 @@ export function RunOfShowReadTable({ view, columns, showArtists }: Props) {
       <TableHeader>
         <TableRow>
           <TableHead>{t('columns.time')}</TableHead>
-          <TableHead>{t('columns.title')}</TableHead>
           <TableHead>{t('columns.duration')}</TableHead>
+          <TableHead>{t('columns.title')}</TableHead>
           {showArtists && <TableHead>{t('columns.artists')}</TableHead>}
           {cols.map((c) => (
             <TableHead key={c.key}>{c.label}</TableHead>
@@ -67,12 +68,12 @@ export function RunOfShowReadTable({ view, columns, showArtists }: Props) {
               <TableCell>
                 <Metric size="body">{row.startClock ?? formatDuration(row.offsetSeconds)}</Metric>
               </TableCell>
-              <TableCell className="text-foreground">{row.title}</TableCell>
               <TableCell>
                 {row.durationSeconds === null ? null : (
                   <Metric size="body">{formatDuration(row.durationSeconds)}</Metric>
                 )}
               </TableCell>
+              <TableCell className="text-foreground">{row.title}</TableCell>
               {showArtists && (
                 <TableCell>
                   <RunOfShowArtistChips artists={row.artists} />

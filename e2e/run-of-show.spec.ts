@@ -6,9 +6,12 @@
  * `hire_orders`, and pins it back to the dark default afterwards.
  *
  *   1. Admin opens a date's cockpit, the Run of show tab, "Open editor", "Start blank", adds two
- *      rows, types durations `5` and `10` (whole minutes) plus a title, and sees the second
- *      row start 5 minutes after the first. The fixture date has session_1 at 20:00, so the rows
- *      read 20:00 and 20:05. A reload proves the rows, title and durations were saved.
+ *      rows (new items default to 300 s, so the durations typed here differ from 5:00 on
+ *      purpose: an unchanged value commits nothing), sets row 1 to `10` and row 2 to `15`
+ *      (whole minutes) plus a title, and sees the second row start 10 minutes after the
+ *      first. The fixture date has session_1 at 20:00, so the rows read 20:00 and 20:10. Row 2
+ *      reading 20:10 proves row 1's save and the refetch; it is awaited before the reload,
+ *      which proves the rows, title and durations were saved.
  *   2. The seeded artist has NO booking on the date, so the page shows the same not-found state
  *      as a missing date (RLS hides the sheet; the UI does not reveal that the date exists).
  *
@@ -106,34 +109,40 @@ test.describe("Run of show editor", () => {
     await addRow.click();
     await expect(page.getByRole("button", { name: "Length, row 2" })).toBeVisible({ timeout: 10_000 });
 
-    // Whole minutes: 5 then 10. Enter commits and the cell shows the canonical m:ss form.
+    const rows = page.getByRole("row");
+    const row2 = rows.filter({ has: page.getByRole("button", { name: "Length, row 2" }) });
+
+    // Whole minutes, both different from the 5:00 default so each one really saves.
+    // Enter commits and the cell shows the canonical m:ss form.
     await page.getByRole("button", { name: "Length, row 1" }).click();
-    await page.getByRole("textbox", { name: "Length, row 1" }).fill("5");
+    await page.getByRole("textbox", { name: "Length, row 1" }).fill("10");
     await page.getByRole("textbox", { name: "Length, row 1" }).press("Enter");
-    await expect(page.getByRole("button", { name: "Length, row 1" })).toHaveText("5:00");
+    await expect(page.getByRole("button", { name: "Length, row 1" })).toHaveText("10:00");
+    // Row 2's start is computed from the refetched rows: it only reads 20:10 once row 1's
+    // 10 minutes reached the server and came back.
+    await expect(row2).toContainText("20:10", { timeout: 10_000 });
 
     await page.getByRole("button", { name: "Length, row 2" }).click();
-    await page.getByRole("textbox", { name: "Length, row 2" }).fill("10");
+    await page.getByRole("textbox", { name: "Length, row 2" }).fill("15");
     await page.getByRole("textbox", { name: "Length, row 2" }).press("Enter");
-    await expect(page.getByRole("button", { name: "Length, row 2" })).toHaveText("10:00");
+    await expect(page.getByRole("button", { name: "Length, row 2" })).toHaveText("15:00");
 
     await page.getByRole("button", { name: "Title, row 1" }).click();
     await page.getByRole("textbox", { name: "Title, row 1" }).fill("Doors and welcome");
     await page.getByRole("textbox", { name: "Title, row 1" }).press("Enter");
 
-    // session_1 is 20:00, so row 1 starts at 20:00 and row 2 five minutes later.
-    const rows = page.getByRole("row");
+    // session_1 is 20:00, so row 1 starts at 20:00 and row 2 ten minutes later.
     await expect(rows.filter({ hasText: "Doors and welcome" })).toContainText("20:00");
-    await expect(rows.filter({ has: page.getByRole("button", { name: "Length, row 2" }) })).toContainText("20:05");
+    await expect(row2).toContainText("20:10");
 
     // Persistence: everything survives a reload.
     await page.reload();
     await expect(page.getByRole("button", { name: "Title, row 1" })).toHaveText("Doors and welcome", {
       timeout: 15_000,
     });
-    await expect(page.getByRole("button", { name: "Length, row 1" })).toHaveText("5:00");
-    await expect(page.getByRole("button", { name: "Length, row 2" })).toHaveText("10:00");
-    await expect(rows.filter({ has: page.getByRole("button", { name: "Length, row 2" }) })).toContainText("20:05");
+    await expect(page.getByRole("button", { name: "Length, row 1" })).toHaveText("10:00");
+    await expect(page.getByRole("button", { name: "Length, row 2" })).toHaveText("15:00");
+    await expect(row2).toContainText("20:10");
   });
 
   test("an artist with no booking on the date gets the not-found state", async ({ page }) => {

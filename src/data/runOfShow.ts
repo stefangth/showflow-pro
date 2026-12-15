@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database, Json } from "@/integrations/supabase/types";
+import type { Database } from "@/integrations/supabase/types";
 import type {
   InsertRunOfShowRowArgs,
   SetRunOfShowCellArgs,
@@ -32,12 +32,16 @@ export interface BookedArtist {
 }
 
 /**
- * ensure_run_of_show_sheet comes from 20261215154053_run_of_show_editor.sql, which is not
- * live until this PR merges, so the generated types do not list it. This cast covers
- * exactly that call; delete it (and call client.rpc directly) at the next type
- * regeneration after the merge.
+ * ensure_run_of_show_sheet and the single-column RPCs (add, move, remove) come from
+ * 20261215154053_run_of_show_editor.sql, which is not live until this PR merges, so the
+ * generated types do not list them. This cast covers exactly those calls; delete it (and
+ * call client.rpc directly) at the next type regeneration after the merge.
  */
-type PendingRpc = "ensure_run_of_show_sheet";
+type PendingRpc =
+  | "ensure_run_of_show_sheet"
+  | "add_run_of_show_column"
+  | "move_run_of_show_column"
+  | "remove_run_of_show_column";
 interface PendingRpcClient {
   rpc(fn: PendingRpc, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: Error | null }>;
 }
@@ -211,15 +215,42 @@ export async function updateRunOfShowColumn(
   if (error) throw error;
 }
 
-export async function setRunOfShowColumns(
+/** Append one column. The server picks the key and returns it. */
+export async function addRunOfShowColumn(
   client: SupabaseClient<Database>,
-  args: { sheetId: string; columns: RunOfShowColumn[] },
-): Promise<void> {
-  const { error } = await client.rpc("set_run_of_show_columns", {
+  args: { sheetId: string; label: string },
+): Promise<string> {
+  const data = await callPendingRpc(client, "add_run_of_show_column", {
     p_sheet: args.sheetId,
-    p_columns: args.columns as unknown as Json,
+    p_label: args.label,
   });
-  if (error) throw error;
+  return data as string;
+}
+
+/** Swap one column with its nearest visible neighbour. A no-op at either end. */
+export async function moveRunOfShowColumn(
+  client: SupabaseClient<Database>,
+  args: { sheetId: string; key: string; dir: -1 | 1 },
+): Promise<void> {
+  await callPendingRpc(client, "move_run_of_show_column", {
+    p_sheet: args.sheetId,
+    p_key: args.key,
+    p_dir: args.dir,
+  });
+}
+
+/**
+ * Remove one column and delete its text from every row. Destructive: hide keeps the text.
+ * Only this key is touched, so a column another editor just added is never lost.
+ */
+export async function removeRunOfShowColumn(
+  client: SupabaseClient<Database>,
+  args: { sheetId: string; key: string },
+): Promise<void> {
+  await callPendingRpc(client, "remove_run_of_show_column", {
+    p_sheet: args.sheetId,
+    p_key: args.key,
+  });
 }
 
 export async function setRowArtists(

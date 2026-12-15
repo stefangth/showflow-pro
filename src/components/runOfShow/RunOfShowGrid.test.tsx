@@ -55,20 +55,25 @@ function view(rows = ROWS) {
 
 let fake: ReturnType<typeof createFakeSupabase>;
 function renderGrid(
-  opts: { readOnly?: boolean; rows?: RunOfShowRowWithArtists[] } = {},
+  opts: {
+    rows?: RunOfShowRowWithArtists[];
+    columns?: RunOfShowSheet["columns"];
+  } = {},
 ) {
   fake = createFakeSupabase({
     "rpc:insert_run_of_show_row": { data: "new", error: null },
+    "rpc:add_run_of_show_column": { data: "col_abcd1234", error: null },
   });
   Object.assign(client, fake);
-  return renderWithProviders(
-    <RunOfShowGrid
-      sheet={sheet}
-      view={view(opts.rows)}
-      columns={sheet.columns}
-      readOnly={opts.readOnly ?? false}
-    />,
+  const grid = (columns: RunOfShowSheet["columns"]) => (
+    <RunOfShowGrid sheet={sheet} view={view(opts.rows)} columns={columns} />
   );
+  const result = renderWithProviders(grid(opts.columns ?? sheet.columns));
+  return {
+    ...result,
+    rerenderColumns: (columns: RunOfShowSheet["columns"]) =>
+      result.rerender(grid(columns)),
+  };
 }
 const call = (table: string, method?: string) =>
   fake.calls.filter(
@@ -253,16 +258,14 @@ describe("RunOfShowGrid", () => {
     expect(screen.getByRole("button", { name: "Title, row 2" })).toHaveFocus();
   });
 
-  it("readOnly renders no inputs, menu, handle or add button, and never mutates", () => {
-    renderGrid({ readOnly: true });
-    expect(screen.getByText("Opening")).toBeInTheDocument();
-    expect(screen.getByText("Playback")).toBeInTheDocument();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/Drag to reorder/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText("Opening"));
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-    expect(fake.calls.filter((c) => c.method !== "from")).toHaveLength(0);
+  it("a row with only linked artists counts as content and asks before deleting", async () => {
+    renderGrid({ rows: [row({ id: "r1", title: "", artistIds: ["a1"] })] });
+    openMenu(1);
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Delete row" }),
+    );
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    expect(call("run_of_show_rows", "delete")).toHaveLength(0);
   });
 });
 
@@ -319,7 +322,7 @@ describe("RunOfShowGrid columns", () => {
     });
   });
 
-  it("add column sends the full list with a new key", async () => {
+  it("add column sends only the label; the server picks the key", async () => {
     renderGrid();
     fireEvent.keyDown(screen.getByRole("button", { name: "Columns" }), {
       key: "Enter",
@@ -330,29 +333,49 @@ describe("RunOfShowGrid columns", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
-      expect(call("rpc:set_run_of_show_columns")).toHaveLength(1),
+      expect(call("rpc:add_run_of_show_column")).toHaveLength(1),
     );
-    const args = call("rpc:set_run_of_show_columns")[0].args[0] as {
-      p_sheet: string;
-      p_columns: { key: string; label: string }[];
-    };
-    expect(args.p_sheet).toBe("s1");
-    expect(args.p_columns.map((c) => c.label)).toEqual(["Audio", "Light", "Pyro"]);
-    expect(args.p_columns[2].key).toMatch(/^col_[a-z0-9]{8}$/);
+    expect(call("rpc:add_run_of_show_column")[0].args[0]).toEqual({
+      p_sheet: "s1",
+      p_label: "Pyro",
+    });
+    expect(call("rpc:set_run_of_show_columns")).toHaveLength(0);
   });
 
-  it("remove sends the list without the column after confirming", async () => {
+  it("move sends only the key and the direction", async () => {
+    renderGrid({
+      columns: [
+        { key: "audio", label: "Audio", width: 160, visible: true },
+        { key: "light", label: "Light", width: 160, visible: false },
+        { key: "video", label: "Video", width: 160, visible: true },
+      ],
+    });
+    openCol("Video");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Move left" }));
+    await waitFor(() =>
+      expect(call("rpc:move_run_of_show_column")).toHaveLength(1),
+    );
+    expect(call("rpc:move_run_of_show_column")[0].args[0]).toEqual({
+      p_sheet: "s1",
+      p_key: "video",
+      p_dir: -1,
+    });
+    expect(call("rpc:set_run_of_show_columns")).toHaveLength(0);
+  });
+
+  it("remove sends only that key after confirming", async () => {
     renderGrid();
     openCol("Audio");
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
     fireEvent.click(await screen.findByRole("button", { name: "Remove column" }));
     await waitFor(() =>
-      expect(call("rpc:set_run_of_show_columns")).toHaveLength(1),
+      expect(call("rpc:remove_run_of_show_column")).toHaveLength(1),
     );
-    const args = call("rpc:set_run_of_show_columns")[0].args[0] as {
-      p_columns: { key: string }[];
-    };
-    expect(args.p_columns.map((c) => c.key)).toEqual(["light"]);
+    expect(call("rpc:remove_run_of_show_column")[0].args[0]).toEqual({
+      p_sheet: "s1",
+      p_key: "audio",
+    });
+    expect(call("rpc:set_run_of_show_columns")).toHaveLength(0);
   });
 
   it("resize previews live on the header and commits the width once", async () => {
@@ -386,11 +409,36 @@ describe("RunOfShowGrid columns", () => {
     vi.unstubAllGlobals();
   });
 
-  it("readers get no column menus, handles or Columns control", () => {
-    renderGrid({ readOnly: true });
-    expect(screen.getByText("Audio")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Options for column/ })).toBeNull();
-    expect(screen.queryByRole("separator")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Columns" })).toBeNull();
+  it("the resize override is dropped once the saved width moves off its base", async () => {
+    class TestPointerEvent extends MouseEvent {
+      pointerId: number;
+      constructor(type: string, init: PointerEventInit = {}) {
+        super(type, init);
+        this.pointerId = init.pointerId ?? 0;
+      }
+    }
+    vi.stubGlobal("PointerEvent", TestPointerEvent);
+    const { rerenderColumns } = renderGrid();
+    const handle = screen.getByRole("separator", {
+      name: "Resize column Audio",
+    });
+    const header = () =>
+      screen
+        .getByRole("separator", { name: "Resize column Audio" })
+        .closest('[role="columnheader"]') as HTMLElement;
+    fireEvent.pointerDown(handle, { clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientX: 40, pointerId: 1 });
+    fireEvent.pointerUp(handle, { clientX: 40, pointerId: 1 });
+    expect(header().style.width).toBe("200px");
+    // The saved width arrives.
+    rerenderColumns([
+      { key: "audio", label: "Audio", width: 200, visible: true },
+      { key: "light", label: "Light", width: 160, visible: false },
+    ]);
+    expect(header().style.width).toBe("200px");
+    // Someone sets it back to the old base: the stale 200 override must not return.
+    rerenderColumns(sheet.columns);
+    expect(header().style.width).toBe("160px");
+    vi.unstubAllGlobals();
   });
 });

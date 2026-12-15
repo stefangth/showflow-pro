@@ -36,7 +36,6 @@ type Props = {
   showArtists: boolean;
   booked: BookedArtist[];
   bookingFlowOn: boolean;
-  readOnly: boolean;
   atLimit: boolean;
 } & GridRowHandlers;
 
@@ -55,7 +54,6 @@ export function GridRow({
   showArtists,
   booked,
   bookingFlowOn,
-  readOnly,
   atLimit,
   onTitle,
   onDuration,
@@ -70,13 +68,14 @@ export function GridRow({
   const controls = useDragControls();
   const n = index + 1;
   const isItem = row.kind === "item";
+  // Linked artists count as content: deleting the row drops those links too.
   const hasContent =
-    row.title !== "" || Object.values(row.cells).some((v) => v !== "");
+    row.title !== "" ||
+    row.artists.length > 0 ||
+    Object.values(row.cells).some((v) => v !== "");
   const time = row.startClock ?? formatDuration(row.offsetSeconds);
 
-  const titleCell = readOnly ? (
-    <span className="block px-2 py-1.5 text-control">{row.title}</span>
-  ) : (
+  const titleCell = (
     <EditableCell
       value={row.title}
       maxLength={RUN_OF_SHOW_LIMITS.titleChars}
@@ -101,26 +100,18 @@ export function GridRow({
             <Metric size="body">{time}</Metric>
           </div>
           <div role="gridcell" className={cn(GRID_WIDTH.duration, "shrink-0")}>
-            {readOnly ? (
-              <span className="block px-2 py-2">
-                <Metric size="body">
-                  {formatDuration(row.durationSeconds ?? 0)}
-                </Metric>
-              </span>
-            ) : (
-              <EditableCell
-                value={formatDurationInput(row.durationSeconds ?? 0)}
-                maxLength={8}
-                validate={validateDuration}
-                normalize={normalizeDuration}
-                ariaLabel={t("grid.durationLabel", { n })}
-                onCommit={(next) =>
-                  onDuration(row.id, parseDurationInput(next) ?? 0)
-                }
-                pos={{ row: index, col: 0 }}
-                className="tabular-nums"
-              />
-            )}
+            <EditableCell
+              value={formatDurationInput(row.durationSeconds ?? 0)}
+              maxLength={8}
+              validate={validateDuration}
+              normalize={normalizeDuration}
+              ariaLabel={t("grid.durationLabel", { n })}
+              onCommit={(next) =>
+                onDuration(row.id, parseDurationInput(next) ?? 0)
+              }
+              pos={{ row: index, col: 0 }}
+              className="tabular-nums"
+            />
           </div>
         </>
       )}
@@ -141,7 +132,6 @@ export function GridRow({
             rowId={row.id}
             artists={row.artists}
             booked={booked}
-            readOnly={readOnly}
             bookingFlowOn={bookingFlowOn}
           />
         </div>
@@ -154,20 +144,14 @@ export function GridRow({
             className="shrink-0"
             style={{ width: c.width }}
           >
-            {readOnly ? (
-              <span className="block whitespace-pre-wrap px-2 py-1.5 text-control">
-                {row.cells[c.key] ?? ""}
-              </span>
-            ) : (
-              <EditableCell
-                value={row.cells[c.key] ?? ""}
-                maxLength={RUN_OF_SHOW_LIMITS.cellChars}
-                multiline
-                ariaLabel={t("grid.cellLabel", { column: c.label, n })}
-                onCommit={(next) => onCell(row.id, c.key, next)}
-                pos={{ row: index, col: 2 + i }}
-              />
-            )}
+            <EditableCell
+              value={row.cells[c.key] ?? ""}
+              maxLength={RUN_OF_SHOW_LIMITS.cellChars}
+              multiline
+              ariaLabel={t("grid.cellLabel", { column: c.label, n })}
+              onCommit={(next) => onCell(row.id, c.key, next)}
+              pos={{ row: index, col: 2 + i }}
+            />
           </div>
         ))}
     </>
@@ -177,14 +161,6 @@ export function GridRow({
     "flex min-w-max items-start border-b border-border",
     row.kind === "section" && "bg-well-tint",
   );
-
-  if (readOnly) {
-    return (
-      <div role="row" className={rowClass}>
-        {body}
-      </div>
-    );
-  }
 
   return (
     <Reorder.Item

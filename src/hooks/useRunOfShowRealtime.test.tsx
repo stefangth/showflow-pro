@@ -56,11 +56,14 @@ describe("useRunOfShowRealtime", () => {
       );
       expect(subs.map((s) => s.config)).toEqual([
         { event: "*", schema: "public", table: "run_of_show_sheets", filter: "id=eq.s1" },
-        { event: "*", schema: "public", table: "run_of_show_rows" },
+        { event: "INSERT", schema: "public", table: "run_of_show_rows", filter: "sheet_id=eq.s1" },
+        { event: "UPDATE", schema: "public", table: "run_of_show_rows", filter: "sheet_id=eq.s1" },
+        // DELETE cannot be filtered on postgres_changes: unfiltered, RLS limits delivery.
+        { event: "DELETE", schema: "public", table: "run_of_show_rows" },
         { event: "*", schema: "public", table: "run_of_show_row_artists" },
       ]);
       act(() => {
-        subs[1].fire();
+        subs[3].fire();
         vi.advanceTimersByTime(300);
       });
       expect(invalidate).toHaveBeenCalledWith({ queryKey: ["run-of-show"] });

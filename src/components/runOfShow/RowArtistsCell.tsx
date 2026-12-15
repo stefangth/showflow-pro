@@ -25,12 +25,12 @@ type Props = {
   artists: RunOfShowViewRow["artists"];
   /** Booked (soft_booked or confirmed) artists of the date. */
   booked: BookedArtist[];
-  readOnly: boolean;
   bookingFlowOn: boolean;
 };
 
 /**
- * The artists of one row. Readers see chips. Editors also get a picker: each toggle saves
+ * The artists of one row for editors: chips plus a picker. (Readers get RunOfShowReadTable,
+ * which renders the chips alone.) Each toggle saves
  * the full new id list at once, keeping the linked order and appending new ones. Linked
  * artists whose booking is gone stay listed (checked) so they can be removed.
  */
@@ -38,14 +38,11 @@ export function RowArtistsCell({
   rowId,
   artists,
   booked,
-  readOnly,
   bookingFlowOn,
 }: Props) {
   const { t } = useTranslation("runOfShow");
   const [open, setOpen] = useState(false);
   const setArtists = useSetRowArtists();
-
-  if (readOnly) return <RunOfShowArtistChips artists={artists} />;
 
   const linkedIds = artists.map((a) => a.artistId);
   const bookedList = bookingFlowOn ? booked : [];
@@ -68,11 +65,7 @@ export function RowArtistsCell({
       <RunOfShowArtistChips artists={artists} />
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t("artists.choose")}
-          >
+          <Button variant="ghost" size="icon" aria-label={t("artists.choose")}>
             <UserPlus className="h-4 w-4" />
           </Button>
         </PopoverTrigger>
@@ -107,6 +100,11 @@ export function RowArtistsCell({
                             }
                           />
                           {o.name}
+                          {linked && (
+                            <span className="sr-only">
+                              {t("artists.linkedState")}
+                            </span>
+                          )}
                         </CommandItem>
                       );
                     })}

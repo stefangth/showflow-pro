@@ -31,7 +31,6 @@ function renderCell(
       rowId="r1"
       artists={[{ artistId: "a1", name: "Ada", stillBooked: true }]}
       booked={BOOKED}
-      readOnly={false}
       bookingFlowOn
       {...over}
     />,
@@ -74,10 +73,13 @@ describe("RowArtistsCell", () => {
     expect(rpc()[0].args[0]).toEqual({ p_row: "r1", p_artist_ids: [] });
   });
 
-  it("read only shows chips and no picker", () => {
-    renderCell({ readOnly: true });
-    expect(screen.getByText("Ada")).toBeInTheDocument();
-    expect(screen.queryByRole("button")).toBeNull();
+  it("tells assistive tech which artists are linked", async () => {
+    renderCell();
+    open();
+    expect(
+      await screen.findByRole("option", { name: "Ada Linked" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Bo" })).toBeInTheDocument();
   });
 
   it("booking flow off shows the hint", async () => {

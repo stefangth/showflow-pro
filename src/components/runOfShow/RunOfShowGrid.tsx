@@ -17,8 +17,10 @@ import type {
   RunOfShowSheet,
 } from "@/data/runOfShow";
 import {
+  useAddRunOfShowColumn,
   useDeleteRunOfShowRow,
-  useSetRunOfShowColumns,
+  useMoveRunOfShowColumn,
+  useRemoveRunOfShowColumn,
   useUpdateRunOfShowColumn,
   useInsertRunOfShowRow,
   useReorderRunOfShowRows,
@@ -27,11 +29,6 @@ import {
   useSetRunOfShowRowKind,
   useUpdateRunOfShowRow,
 } from "@/hooks/useRunOfShow";
-import {
-  addColumn,
-  moveColumn,
-  removeColumn,
-} from "@/lib/runOfShow/columns";
 import { RUN_OF_SHOW_LIMITS } from "@/lib/runOfShow/limits";
 import {
   visibleColumns,
@@ -52,23 +49,22 @@ type Props = {
   view: { rows: RunOfShowViewRow[] };
   /** Department columns. Hidden ones are skipped. */
   columns: RunOfShowColumn[];
-  readOnly: boolean;
   showArtists?: boolean;
   /** Booked artists of the date, for the row artist picker. */
   booked?: BookedArtist[];
 };
 
-
 /**
  * The run of show sheet as an editable grid: inline edits, keyboard movement, a row menu and
  * drag reorder. Every edit is its own mutation; the sheet refetches, nothing is optimistic.
- * Read only renders plain text with no controls.
+ * Editors only: readers get RunOfShowReadTable. Column edits (add, move, remove) each touch
+ * one key server-side, so a stale column list on this client never drops another editor's
+ * column.
  */
 export function RunOfShowGrid({
   sheet,
   view,
   columns,
-  readOnly,
   showArtists = true,
   booked = NO_BOOKED,
 }: Props) {
@@ -79,6 +75,14 @@ export function RunOfShowGrid({
     base: number;
     width: number;
   } | null>(null);
+  // Drop the override once the saved width moved off its base (saved, changed elsewhere, or
+  // the column is gone), so a stale override can never come back.
+  if (
+    resizing &&
+    columns.find((c) => c.key === resizing.key)?.width !== resizing.base
+  ) {
+    setResizing(null);
+  }
   const cols = visibleColumns(columns).map((c) =>
     resizing && resizing.key === c.key && resizing.base === c.width
       ? { ...c, width: resizing.width }
@@ -99,19 +103,15 @@ export function RunOfShowGrid({
   const remove = useDeleteRunOfShowRow();
   const reorder = useReorderRunOfShowRows();
   const updateColumn = useUpdateRunOfShowColumn();
-  const setColumns = useSetRunOfShowColumns();
+  const addColumn = useAddRunOfShowColumn();
+  const moveColumn = useMoveRunOfShowColumn();
+  const removeColumn = useRemoveRunOfShowColumn();
 
   const patchColumn = (
     key: string,
     patch: Partial<Omit<RunOfShowColumn, "key">>,
-    onError?: () => void,
-  ) =>
-    updateColumn.mutate(
-      { sheetId: sheet.id, key, patch },
-      onError ? { onError } : undefined,
-    );
-  const saveColumns = (next: RunOfShowColumn[]) =>
-    setColumns.mutate({ sheetId: sheet.id, columns: next });
+    options?: { onError?: () => void; onSuccess?: () => void },
+  ) => updateColumn.mutate({ sheetId: sheet.id, key, patch }, options);
 
   // A dragged order is shown until the server order changes (after the refetch, or a failure).
   const serverIds = useMemo(() => rows.map((r) => r.id), [rows]);
@@ -229,12 +229,7 @@ export function RunOfShowGrid({
       role="row"
       className="flex min-w-max border-b border-border bg-well-tint"
     >
-      {!readOnly && (
-        <div
-          role="columnheader"
-          className={cn(GRID_WIDTH.handle, "shrink-0")}
-        />
-      )}
+      <div role="columnheader" className={cn(GRID_WIDTH.handle, "shrink-0")} />
       <div
         role="columnheader"
         className={cn(GRID_WIDTH.time, "shrink-0 px-2 py-2")}
@@ -269,46 +264,59 @@ export function RunOfShowGrid({
           style={{ width: c.width }}
         >
           <Eyebrow className="min-w-0 truncate">{c.label}</Eyebrow>
-          {!readOnly && (
-            <>
-              <ColumnMenu
-                label={c.label}
-                isFirst={i === 0}
-                isLast={i === cols.length - 1}
-                onRename={(label) => patchColumn(c.key, { label })}
-                onHide={() => patchColumn(c.key, { visible: false })}
-                onMove={(dir) => saveColumns(moveColumn(columns, c.key, dir))}
-                // Destructive: set_run_of_show_columns deletes the removed column's keys from
-                // every row's cells, so its text is gone for good. Hide is the safe option.
-                onRemove={() => saveColumns(removeColumn(columns, c.key))}
-              />
-              <ColumnResizeHandle
-                label={t("columns.resize", { column: c.label })}
-                width={c.width}
-                onPreview={(width) =>
-                  setResizing({
-                    key: c.key,
-                    base: columns.find((x) => x.key === c.key)?.width ?? c.width,
-                    width,
-                  })
-                }
-                onCommit={(width) => {
-                  setResizing((r) =>
-                    r && r.key === c.key ? r : { key: c.key, base: c.width, width },
-                  );
-                  patchColumn(c.key, { width }, () => setResizing(null));
-                }}
-              />
-            </>
-          )}
+          <ColumnMenu
+            label={c.label}
+            isFirst={i === 0}
+            isLast={i === cols.length - 1}
+            onRename={(label) => patchColumn(c.key, { label })}
+            onHide={() => patchColumn(c.key, { visible: false })}
+            onMove={(dir) =>
+              moveColumn.mutate({ sheetId: sheet.id, key: c.key, dir })
+            }
+            // Destructive: remove_run_of_show_column deletes this column's key from every
+            // row's cells, so its text is gone for good. Hide is the safe option.
+            onRemove={() =>
+              removeColumn.mutate({ sheetId: sheet.id, key: c.key })
+            }
+          />
+          <ColumnResizeHandle
+            label={t("columns.resize", { column: c.label })}
+            width={c.width}
+            onPreview={(width) =>
+              setResizing({
+                key: c.key,
+                base: columns.find((x) => x.key === c.key)?.width ?? c.width,
+                width,
+              })
+            }
+            onCommit={(width) => {
+              const base =
+                columns.find((x) => x.key === c.key)?.width ?? c.width;
+              setResizing((r) =>
+                r && r.key === c.key
+                  ? { ...r, width }
+                  : { key: c.key, base, width },
+              );
+              patchColumn(
+                c.key,
+                { width },
+                {
+                  onError: () => setResizing(null),
+                  // An unchanged width never moves off its base, so clear it here.
+                  onSuccess: () =>
+                    setResizing((r) =>
+                      r && r.key === c.key && r.width === r.base ? null : r,
+                    ),
+                },
+              );
+            }}
+          />
         </div>
       ))}
-      {!readOnly && (
-        <div
-          role="columnheader"
-          className={cn(GRID_WIDTH.menu, "ml-auto shrink-0")}
-        />
-      )}
+      <div
+        role="columnheader"
+        className={cn(GRID_WIDTH.menu, "ml-auto shrink-0")}
+      />
     </div>
   );
 
@@ -320,7 +328,6 @@ export function RunOfShowGrid({
     showArtists,
     booked,
     bookingFlowOn,
-    readOnly,
     atLimit,
     ...handlers,
   });
@@ -348,61 +355,51 @@ export function RunOfShowGrid({
         className="min-w-max"
       >
         {header}
-        {readOnly ? (
-          <div role="rowgroup">
-            {rows.map((row, i) => (
-              <GridRow key={row.id} {...rowProps(row, i)} />
-            ))}
-          </div>
-        ) : (
-          <Reorder.Group
-            as="div"
-            axis="y"
-            role="rowgroup"
-            values={order}
-            onPointerDownCapture={() => {
-              dragRef.current = null;
-            }}
-            onReorder={(ids) => {
-              dragRef.current = ids;
-              setDragOrder(ids);
-            }}
-          >
-            {ordered.map(({ row, index }) => (
-              <GridRow key={row.id} {...rowProps(row, index)} />
-            ))}
-          </Reorder.Group>
-        )}
+        <Reorder.Group
+          as="div"
+          axis="y"
+          role="rowgroup"
+          values={order}
+          onPointerDownCapture={() => {
+            dragRef.current = null;
+          }}
+          onReorder={(ids) => {
+            dragRef.current = ids;
+            setDragOrder(ids);
+          }}
+        >
+          {ordered.map(({ row, index }) => (
+            <GridRow key={row.id} {...rowProps(row, index)} />
+          ))}
+        </Reorder.Group>
       </div>
       {count === 0 && (
         <p className="m-0 px-2 py-4 text-control text-muted-foreground">
           {t("grid.emptyRows")}
         </p>
       )}
-      {!readOnly && (
-        <div className="flex items-center gap-2 px-2 py-3">
-          {atLimit ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="inline-flex" tabIndex={0}>
-                  {addButton}
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>
-                {t("grid.rowLimit", { max: RUN_OF_SHOW_LIMITS.rows })}
-              </TooltipContent>
-            </Tooltip>
-          ) : (
-            addButton
-          )}
-          <ColumnsMenu
-            hidden={hiddenCols}
-            atLimit={columnsAtLimit}
-            onAdd={(label) => saveColumns(addColumn(columns, label))}
-            onShow={(key) => patchColumn(key, { visible: true })}
-          />
-        </div>
-      )}
+      <div className="flex items-center gap-2 px-2 py-3">
+        {atLimit ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="inline-flex" tabIndex={0}>
+                {addButton}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>
+              {t("grid.rowLimit", { max: RUN_OF_SHOW_LIMITS.rows })}
+            </TooltipContent>
+          </Tooltip>
+        ) : (
+          addButton
+        )}
+        <ColumnsMenu
+          hidden={hiddenCols}
+          atLimit={columnsAtLimit}
+          onAdd={(label) => addColumn.mutate({ sheetId: sheet.id, label })}
+          onShow={(key) => patchColumn(key, { visible: true })}
+        />
+      </div>
     </div>
   );
 }

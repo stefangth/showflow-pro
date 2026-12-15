@@ -63,7 +63,8 @@
     "noneBooked": "No {{artists}} booked on this date yet",
     "choose": "Choose {{artists}}",
     "search": "Search {{artists}}",
-    "noMatch": "No match"
+    "noMatch": "No match",
+    "linkedState": "Linked"
   },
   "editor": {
     "back": "Back to dates",
@@ -76,7 +77,9 @@
     "notReadyReason": "Only people who can edit the running order can start it.",
     "readOnly": "This sheet is read only for you.",
     "artistsCanRead": "Booked {{artists}} can read this sheet",
-    "session": "Session {{n}}"
+    "session": "Session {{n}}",
+    "backArtist": "Back to availability",
+    "backHome": "Back to Today"
   },
   "grid": {
     "label": "Running order",
@@ -97,7 +100,7 @@
     "moveDown": "Move down",
     "deleteRow": "Delete row",
     "deleteTitle": "Delete this row?",
-    "deleteBody": "Its title and text in the columns will be removed. This cannot be undone.",
+    "deleteBody": "Its title, linked {{artists}} and text in the columns will be removed. This cannot be undone.",
     "deleteConfirm": "Delete row",
     "cancel": "Cancel"
   }

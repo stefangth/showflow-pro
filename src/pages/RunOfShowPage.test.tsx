@@ -22,7 +22,9 @@ vi.mock("@/hooks/useRunOfShow", () => ({
   useDeleteRunOfShowRow: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useReorderRunOfShowRows: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useUpdateRunOfShowColumn: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
-  useSetRunOfShowColumns: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
+  useAddRunOfShowColumn: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
+  useMoveRunOfShowColumn: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
+  useRemoveRunOfShowColumn: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useSetRowArtists: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/useRunOfShowRealtime", () => ({ useRunOfShowRealtime: vi.fn() }));
@@ -64,6 +66,7 @@ function setup(opts: {
   access?: { canView: boolean; canEdit: boolean; pending?: boolean };
   role?: "admin" | "producer" | "artist";
   statusLoading?: boolean;
+  myStatus?: string | null;
 }) {
   const role = opts.role ?? "admin";
   vi.mocked(useAuth).mockReturnValue({ hasRole: (r: string) => r === role } as never);
@@ -72,8 +75,11 @@ function setup(opts: {
     isLoading: false,
     isError: false,
   } as never);
-  vi.mocked(useMyBookingStatusOnDate).mockReturnValue({ status: null, isLoading: opts.statusLoading ?? false });
   vi.mocked(useRunOfShowAccess).mockReturnValue({ pending: false, ...(opts.access ?? { canView: true, canEdit: true }) });
+  vi.mocked(useMyBookingStatusOnDate).mockReturnValue({
+    status: opts.myStatus ?? null,
+    isLoading: opts.statusLoading ?? false,
+  });
   vi.mocked(useRunOfShow).mockReturnValue({ data: opts.sheetData, isLoading: false, isError: false } as never);
   vi.mocked(useRunOfShowArtistNames).mockReturnValue({ data: [] } as never);
   vi.mocked(useBookedArtistsForDate).mockReturnValue({ data: [] } as never);
@@ -193,5 +199,51 @@ describe("RunOfShowPage", () => {
     vi.mocked(useRunOfShow).mockClear();
     setup({ sheetData: withRows });
     expect(useRunOfShow).toHaveBeenCalledWith("sd-1");
+  });
+  it("while access is pending (capabilities loading) shows loading, never the editor", () => {
+    setup({ sheetData: withRows, access: { canView: true, canEdit: true, pending: true }, role: "producer" });
+    expect(screen.getByTestId("run-of-show-page-loading")).toBeInTheDocument();
+    expect(screen.queryByRole("grid")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add row" })).not.toBeInTheDocument();
+  });
+
+  it("a reader gets the read table with no edit controls", () => {
+    setup({ sheetData: withRows, access: { canView: true, canEdit: false }, role: "artist", myStatus: "confirmed" });
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.queryByRole("grid")).not.toBeInTheDocument();
+    expect(screen.getByText("Opening")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Title, row/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add row" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Columns" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Drag to reorder/)).not.toBeInTheDocument();
+  });
+
+  it("the read table and the editor grid show the columns in the same order", () => {
+    const labels = (role: "columnheader") => screen.getAllByRole(role).map((h) => h.textContent).filter(Boolean);
+    setup({ sheetData: withRows });
+    const editor = labels("columnheader");
+    setup({ sheetData: withRows, access: { canView: true, canEdit: false }, role: "producer" });
+    const reader = screen.getByRole("table");
+    const readerLabels = Array.from(reader.querySelectorAll("th")).map((h) => h.textContent).filter(Boolean);
+    expect(readerLabels).toEqual(editor.slice(0, readerLabels.length));
+    expect(readerLabels.slice(0, 3)).toEqual(["Time", "Length", "Title"]);
+  });
+
+  it("the back link takes staff to the dates list", () => {
+    setup({ sheetData: withRows });
+    expect(screen.getByRole("link", { name: "Back to dates" })).toHaveAttribute("href", "/dates");
+  });
+
+  it("the back link takes an artist to Availability, not the staff dates list", () => {
+    setup({ sheetData: withRows, access: { canView: true, canEdit: false }, role: "artist", myStatus: "confirmed" });
+    expect(screen.getByRole("link", { name: "Back to availability" })).toHaveAttribute("href", "/availability");
+    expect(screen.queryByRole("link", { name: "Back to dates" })).not.toBeInTheDocument();
+  });
+
+  it("the not found state sends an artist back to Availability", () => {
+    setup({ sheetData: withRows, access: { canView: false, canEdit: false }, role: "artist" });
+    expect(screen.getByRole("button", { name: "Back to availability" })).toBeInTheDocument();
+    setup({ date: null, sheetData: null, access: { canView: false, canEdit: false }, role: "admin" });
+    expect(screen.getByRole("button", { name: "Back to dates" })).toBeInTheDocument();
   });
 });
