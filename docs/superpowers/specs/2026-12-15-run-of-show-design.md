@@ -121,9 +121,18 @@ Pure functions in `src/lib/runOfShow/timing.ts`, test-first:
 
 ### Copy from an earlier date
 
-- An empty sheet shows: "Start from [show] at [venue], [date]" for the latest earlier date of the same show whose venue matches after trimming, lowercasing and collapsing spaces, plus "Pick another date" (all dates of this show that have a sheet, newest first) and "Start blank".
-- Copying is one RPC (`copy_run_of_show(p_target_show_date, p_source_sheet)`) in one transaction: columns, rows, cells and artist links. Artist links to artists who are not booked on the target date are kept and flagged, as above.
-- Copy only fills an empty sheet. Replacing a non-empty sheet asks for confirmation first.
+- An empty sheet shows: "Start from [show] at [venue], [date]" for the latest earlier date of the same show whose venue matches after trimming, lowercasing and collapsing spaces, plus "Pick another date" and "Start blank". The sources come from the `run_of_show_copy_sources(p_show_date)` RPC, which returns every other date of the same show in the org whose sheet has at least one row, newest first, with the one suggestion marked. It returns nothing to anyone who cannot edit the target's org.
+- Copying is one RPC, `copy_run_of_show(p_show_date, p_source_sheet, p_replace default false)`, in one transaction: columns, rows, cells and artist links. It copies from the same show only, refuses a source in another show or org (`run_of_show_copy_source_not_found`) and the target's own sheet (`run_of_show_copy_same_sheet`), and records `copied_from_sheet_id`. Artist links to artists who are not booked on the target date are kept and flagged, as above. An empty source cannot be offered, so it is never copied.
+- Copy only fills an empty sheet. A non-empty target answers `run_of_show_copy_target_not_empty` unless `p_replace` is true, and the UI then asks to replace. Replacing deletes every row of the target inside the same transaction, after all checks, so a failure leaves the target as it was. The confirm dialog says how many rows go and that it cannot be undone.
+
+Decisions made for this phase (flagged for the owner):
+
+1. **Which dates can be picked:** every other date of the same show in the org whose sheet has at least one row, newest first, including later dates and cancelled dates. The spec said "any earlier date" in one place and "all dates of this show that have a sheet" in another; this reads it as all, because copying from a later, already planned date is useful when dates are planned out of order. The suggestion is still only an earlier date.
+2. **"Earlier"** means a strictly earlier calendar date. Two dates of the same show on the same day are offered in the picker but never suggested.
+3. **Venue match** is equality of `lower(btrim(regexp_replace(venue, '\s+', ' ', 'g')))`, and an empty or missing venue never matches, so a date without a venue gets no suggestion, only the picker.
+4. **Copied artist links** are kept even when the artist is not booked on the target date. The chip text changes from "No longer booked" to "Not booked on this date", because for a copied row the artist was never booked here.
+5. **Provenance** ("Copied from" plus the source date) shows to editors only, and only while the source sheet still exists.
+6. **Replace** deletes every row of the target first, inside the same transaction, after the confirm dialog.
 
 ### Screens
 
