@@ -254,7 +254,9 @@ src/
     runOfShow/     # Run of show editor (module `run_of_show`, ships dark): RunOfShowTab (read-only tab
                    #   in the date cockpit), RunOfShowGrid + GridRow + EditableCell + RowMenu + ColumnMenu +
                    #   ColumnResizeHandle + RowArtistsCell (the editor grid), RunOfShowReadTable +
-                   #   RunOfShowArtistChips (read-only views), TotalVsPlan, RunOfShowHeader, and pure
+                   #   RunOfShowArtistChips (read-only views), TotalVsPlan, RunOfShowHeader, StartFromPanel (empty-sheet
+                   #   start panel with the suggested earlier date) + CopySourceDialog (pick another date, replace
+                   #   confirmation), and pure
                    #   dragOrder.ts / gridKeyboard.ts. Copy lives in the `runOfShow` i18n namespace.
     ui/            # shadcn primitives — DO NOT edit by hand, regenerate via shadcn
   config/
@@ -280,7 +282,8 @@ src/
                    #   settingsAudit (settings change-audit log), shows, showDates, showAssignments
                    #   (production ownership, explicitly active-org-scoped), skills, systemMap,
                    #   runOfShow (sheets, rows, row artists, cells/columns RPCs, booked artists for a date,
-                   #   ensureRunOfShowSheet over the ensure_run_of_show_sheet RPC, own booking status on a date).
+                   #   ensureRunOfShowSheet over the ensure_run_of_show_sheet RPC, own booking status on a date,
+                   #   copy sources + copyRunOfShow over the copy_run_of_show RPC).
                    #   Test with supabaseFake.ts (never vi.mock the client).
   features/
     auth/          # AuthContext (org-aware: currentOrg/orgs/switchOrg, isSuperAdmin),
@@ -349,7 +352,7 @@ src/
                    #   index.ts MINIS registry, resolveMiniRole; illustrations live in
                    #   src/components/minis. See the New page checklist),
                    #   runOfShow/ (timing.ts: computed clock times from durations; durationInput.ts,
-                   #   viewModel.ts, errors.ts: editor helpers)
+                   #   viewModel.ts, errors.ts: editor helpers; copySource.ts: venue match + suggested copy source)
   pages/           # One file per route, default-exported
                    #   Key pages: DashboardPage, ShowsBookingsPage (ROUTES.BOOKINGS),
                    #   ProductionsPage (ROUTES.PRODUCTIONS) — admin+producer catalog CRUD + drag-reorder,

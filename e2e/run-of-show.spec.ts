@@ -15,12 +15,15 @@
  *   2. The seeded artist has NO booking on the date, so the page shows the same not-found state
  *      as a missing date (RLS hides the sheet; the UI does not reveal that the date exists).
  *
+ * A third test copies the fixture date's sheet onto a later date at the same venue through the
+ * "Start from" suggestion.
+ *
  * Teardown: a BEFORE DELETE trigger on show_dates refuses to delete a date whose sheet has rows
  * (`run_of_show_not_empty`), so the sheet's rows are deleted first, then the shared booking
  * fixture teardown runs.
  */
 import { expect, test } from "@playwright/test";
-import { adminClient, tagEmail } from "./helpers/supabase";
+import { adminClient, E2E_TAG, tagEmail } from "./helpers/supabase";
 import { BOOTSTRAP_ORG_ID, deleteUserByEmail } from "./helpers/users";
 import { loginAsAndAwaitDashboard, navViaSidebar } from "./helpers/auth";
 import { openBookingsDate } from "./helpers/bookingsUi";
@@ -63,6 +66,42 @@ async function deleteSheetRows(showDateId: string): Promise<void> {
   if (ids.length === 0) return;
   const { error } = await admin.from("run_of_show_rows").delete().in("sheet_id", ids);
   if (error) throw error;
+}
+
+/** Give the date a sheet (reusing an existing one) holding exactly two item rows. */
+async function seedSheetWithRows(
+  showDateId: string,
+  titles: [string, string],
+): Promise<void> {
+  const admin = adminClient();
+  await deleteSheetRows(showDateId);
+  const { data: existing } = await admin
+    .from("run_of_show_sheets")
+    .select("id")
+    .eq("show_date_id", showDateId)
+    .maybeSingle();
+  let sheetId = (existing as { id: string } | null)?.id;
+  if (!sheetId) {
+    const { data, error: sheetErr } = await admin
+      .from("run_of_show_sheets")
+      .insert({ show_date_id: showDateId, org_id: BOOTSTRAP_ORG_ID })
+      .select("id")
+      .single();
+    if (sheetErr || !data)
+      throw new Error(`seed sheet failed: ${sheetErr?.message}`);
+    sheetId = (data as { id: string }).id;
+  }
+  const { error } = await admin.from("run_of_show_rows").insert(
+    titles.map((title, position) => ({
+      sheet_id: sheetId,
+      org_id: BOOTSTRAP_ORG_ID,
+      kind: "item",
+      title,
+      position,
+      duration_seconds: 600,
+    })),
+  );
+  if (error) throw new Error(`seed rows failed: ${error.message}`);
 }
 
 test.describe.configure({ mode: "serial" });
@@ -150,5 +189,55 @@ test.describe("Run of show editor", () => {
     await page.goto(`/run-of-show/${fixture.showDateId}`);
     await expect(page.getByText("This sheet could not be found.")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("button", { name: /^add row$/i })).toHaveCount(0);
+  });
+
+  test("admin starts a later date from the earlier date at the same venue", async ({
+    page,
+  }) => {
+    const admin = adminClient();
+    const venue = `${E2E_TAG}-venue`;
+    const { error: venueErr } = await admin
+      .from("show_dates")
+      .update({ venue })
+      .eq("id", fixture.showDateId);
+    if (venueErr) throw venueErr;
+    const { data: later, error: laterErr } = await admin
+      .from("show_dates")
+      .insert({
+        show_id: fixture.showId,
+        date: isoDays(48),
+        venue,
+        session_1: "20:00:00",
+      })
+      .select("id")
+      .single();
+    if (laterErr || !later)
+      throw new Error(`seed later date failed: ${laterErr?.message}`);
+    const laterId = (later as { id: string }).id;
+
+    try {
+      // Own source sheet, so this test does not depend on the editor test above.
+      await seedSheetWithRows(fixture.showDateId, [
+        "Copy source opener",
+        "Copy source closer",
+      ]);
+
+      await loginAsAndAwaitDashboard(
+        page,
+        TEST_ADMIN_EMAIL,
+        TEST_ADMIN_PASSWORD,
+      );
+      await page.goto(`/run-of-show/${laterId}`);
+      await page.getByRole("button", { name: /^start from/i }).click();
+
+      await expect(page.getByText("Copy source opener")).toBeVisible({
+        timeout: 15_000,
+      });
+      await expect(page.getByText("Copy source closer")).toBeVisible();
+    } finally {
+      await deleteSheetRows(laterId);
+      await deleteSheetRows(fixture.showDateId);
+      await admin.from("show_dates").delete().eq("id", laterId);
+    }
   });
 });
