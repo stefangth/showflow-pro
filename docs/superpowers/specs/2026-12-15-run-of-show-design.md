@@ -84,7 +84,7 @@ All tables carry `org_id`, derive it in a BEFORE INSERT trigger from the parent,
 
 **`run_of_show_sheets`**: one per show date.
 - `id`, `org_id`, `show_date_id` (unique, cascade on delete). A sheet with zero rows is deleted silently with its date.
-- A date whose sheet has rows can no longer be hard deleted, the same way bookings block it today (`canHardDeleteShowDate` and its tests). Cancelling a date keeps its sheet, and it stays offered as a copy source (my call).
+- A date whose sheet has rows can no longer be hard deleted, the same way bookings block it today (`canHardDeleteDate` in `src/lib/catalog.ts` and its tests). Cancelling a date keeps its sheet, and it stays offered as a copy source (my call).
 - `columns jsonb`: ordered list of `{ key, label, width, visible }`. Defaults on creation: Audio, Light, Video, Notes. Users add, rename, hide, reorder and resize.
 - `copied_from_sheet_id` (nullable, set null on delete), for "copied from 12 Dec" provenance.
 - `created_by`, `created_at`, `updated_at`
@@ -130,7 +130,7 @@ Pure functions in `src/lib/runOfShow/timing.ts`, test-first:
   - Header: show, date, venue, session switch, total vs plan.
   - Grid: drag handle, start time, duration, title, artists, then the department columns. Inline editing, keyboard movement between cells, add row below, row kind switch, delete.
   - Column menu: rename, hide, reorder, add, and drag the column edge to resize.
-  - Live updates from other editors through realtime; last write wins **per cell** (my call for the MVP). This only holds because cell and column edits go through small RPCs that change one key in place (`set_run_of_show_cell`, `update_run_of_show_column`) instead of sending the whole `cells` object or `columns` array. Artist links on a row are replaced in one RPC (`set_run_of_show_row_artists`) so they never end up half written.
+  - Live updates from other editors through realtime; last write wins **per cell** (my call for the MVP). This only holds because cell and column edits go through small RPCs that change one key in place (`set_run_of_show_cell`, `update_run_of_show_column`) instead of sending the whole `cells` object. Column edits are serialized per sheet (the RPC locks the sheet row), so two people editing different columns at once both keep their change. Artist links on a row are replaced in one RPC (`set_run_of_show_row_artists`) so they never end up half written.
 - **Share dialog**: create a link with an expiry (default: the day after the show date), copy it, revoke it, list active links.
 - **Public view** at a new public route: read-only, phone-friendly, the same columns, a "last updated" time, no login, and the expired, revoked and not found states.
 - Follows `docs/ui-conventions.md`: existing primitives, times and durations as `<Metric>`, no raw values, all copy through `t()` in a new `runOfShow` namespace with vocabulary variables, German in Du-form, no dashes.
@@ -146,7 +146,9 @@ Pure functions in `src/lib/runOfShow/timing.ts`, test-first:
 `run-of-show-view` edge function, `verify_jwt = false`, with its own `[functions.run-of-show-view]` block in `supabase/config.toml`:
 - Tokens are 64 hex characters from two `gen_random_uuid()` values (the `demo_sandbox_links` idiom, 244 random bits from the CSPRNG), looked up by unique index equality only.
 - Turning the entitlement off makes every link answer like a revoked one; a test covers it.
-- The share dialog warns that anything typed into the sheet, including names or phone numbers in a cell, is visible to everyone with the link. The Trust Center gets a line for run of show share links.
+- The share dialog warns that anything typed into the sheet, including names or phone numbers in a cell, is visible to everyone with the link. The Trust Center gets a line for run of show share links in the same PR as the link feature, so the link never ships without it.
+- Responses carry `Cache-Control: private, max-age=15`.
+- Link creation is refused for sample orgs at the edge (`403 sample_read_only`), on top of the table guard.
 - Resolves the token (404 `not_found`, 410 `revoked` or `expired`).
 - Checks the `run_of_show` entitlement for the org.
 - Returns a curated snapshot: show name, date, venue, session times, columns and rows. No artist names (owner decision), and no emails, phones, fees, booking statuses or ids beyond what the page needs.
@@ -175,6 +177,6 @@ Pure functions in `src/lib/runOfShow/timing.ts`, test-first:
 
 - Grid implementation: native drag (as `ProductionsPage` does) or a small library. No grid or dnd library is in the dependencies today.
 - Concurrent editing beyond last write wins per cell, if it proves to be a problem in testing.
-- Exact limits: maximum rows per sheet, maximum columns, cell text length.
 - Whether the share page should also offer the PDF download.
+- Exact limits are fixed in PR 1 as table checks, because they also bound the public payload: at most 300 rows per sheet, 12 columns, 2,000 characters per cell, 200 per title (my call).
 - Whether to add a demo cue for run of show (for example "a producer shortens the opening"); not required by the owner.
