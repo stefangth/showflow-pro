@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { renderWithProviders } from "@/test/renderWithProviders";
+import { berlinDateKey } from "@/lib/dates";
 import { createFakeSupabase } from "@/test/supabaseFake";
 
 const { client } = vi.hoisted(() => ({ client: {} as Record<string, unknown> }));
@@ -25,7 +26,8 @@ vi.mock("@/hooks/useMyRunOfShowDates", () => ({
 }));
 const realtime = vi.fn();
 vi.mock("@/hooks/useRunOfShowRealtime", () => ({ useRunOfShowRealtime: (...a: unknown[]) => realtime(...a) }));
-vi.mock("@/hooks/useEntitlements", () => ({ useFeature: () => true }));
+const flags = { bookingFlow: true };
+vi.mock("@/hooks/useEntitlements", () => ({ useFeature: (f: string) => (f === "booking_flow" ? flags.bookingFlow : true) }));
 vi.mock("@/hooks/useBookingFlow", () => ({ useBookingFlow: () => ({ data: undefined }) }));
 
 import { ArtistNextShowCard as Card } from "./ArtistNextShowCard";
@@ -72,7 +74,11 @@ describe("ArtistNextShowCard", () => {
     expect(within(card).getByText("Booked")).toBeInTheDocument();
     // The later moment, and the whole running order marks the artist's rows.
     expect(within(card).getByText("Later")).toBeInTheDocument();
-    expect(within(card).getAllByText("19:48").length).toBe(2);
+    const later = within(card).getByRole("list", { name: "Later" });
+    expect(within(later).getByText("19:48")).toBeInTheDocument();
+    const order = within(card).getByRole("list", { name: "Running order" });
+    expect(within(order).getByText("Act one")).toBeInTheDocument();
+    expect(within(order).getByText("19:30")).toBeInTheDocument();
     expect(within(card).getAllByText("You")).toHaveLength(2);
     expect(within(card).queryByText("Doors")).not.toBeInTheDocument();
     expect(within(card).getByRole("link", { name: /Open run of show/ }).getAttribute("href")).toBe("/run-of-show/d1");
@@ -84,6 +90,8 @@ describe("ArtistNextShowCard", () => {
     renderWithProviders(<ArtistNextShowCard />);
     expect(screen.queryByText("You're on at")).not.toBeInTheDocument();
     expect(screen.getByText(/min after the start/).textContent).toBe("12 min after the start");
+    const order = screen.getByRole("list", { name: "Running order" });
+    expect(order.textContent).toContain("+12 min");
   });
 
   it("explains when the artist is on no row yet", () => {
@@ -91,5 +99,30 @@ describe("ArtistNextShowCard", () => {
     renderWithProviders(<ArtistNextShowCard />);
     expect(screen.getByText(/You are not on a row yet/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Open run of show/ })).toBeInTheDocument();
+  });
+
+  it("says Today by the Berlin day and shows a said-yes booking as waiting", () => {
+    flags.bookingFlow = true;
+    holder.data = [date({ date: berlinDateKey(new Date()), bookingStatus: "soft_booked" })];
+    renderWithProviders(<ArtistNextShowCard />);
+    expect(screen.getByText(/^Today/)).toBeInTheDocument();
+    expect(screen.getByText(/Said yes/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "All my dates" })).toBeInTheDocument();
+  });
+
+  it("hides the link to all dates when the booking module is off", () => {
+    flags.bookingFlow = false;
+    holder.data = [date()];
+    renderWithProviders(<ArtistNextShowCard />);
+    expect(screen.queryByRole("link", { name: /All my/ })).not.toBeInTheDocument();
+    flags.bookingFlow = true;
+  });
+
+  it("says right at the start when the artist opens the night", () => {
+    holder.data = [date({ session_1: null, rows: [row("r1", "item", "Opening", 90, ["me"])] })];
+    renderWithProviders(<ArtistNextShowCard />);
+    expect(screen.getByText("Right at the start")).toBeInTheDocument();
+    // 90 seconds floors to one minute, the same rule as the offsets.
+    expect(screen.getByRole("region").textContent).toContain("1 min");
   });
 });

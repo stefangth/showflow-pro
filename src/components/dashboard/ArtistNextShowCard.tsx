@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { format, formatDistanceToNow, isToday, isTomorrow } from 'date-fns';
+import { format, formatDistanceToNow } from 'date-fns';
 import { ListOrdered } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -16,7 +16,7 @@ import { useFeature } from '@/hooks/useEntitlements';
 import { useBookingFlow } from '@/hooks/useBookingFlow';
 import { BOOKING_FLOW_DEFAULTS } from '@/lib/bookingFlow';
 import { bookingStatusLabels } from '@/lib/flowCopy';
-import { dfLocale, parseDateOnly } from '@/lib/dates';
+import { berlinDateKey, dfLocale, parseDateOnly } from '@/lib/dates';
 import { viewForMyDate, wholeMinutes, type MyMoment } from '@/lib/runOfShow/myMoments';
 import { showIdentityLabel } from '@/types';
 import { cn } from '@/lib/utils';
@@ -40,10 +40,24 @@ function clock(value: string): string {
   return value.slice(0, 5);
 }
 
-/** Length of a row in whole minutes, at least 1 for any timed row; null when untimed. */
+/** Length of a row in whole minutes (floored like offsets, at least 1); null when untimed. */
 function lengthMinutes(seconds: number | null): number | null {
   if (seconds === null || seconds <= 0) return null;
-  return Math.max(1, Math.round(seconds / 60));
+  return Math.max(1, wholeMinutes(seconds));
+}
+
+/** "Today" / "Tomorrow" by the Berlin day (the same day the list's "upcoming" uses), else null. */
+function relativeDay(dateKey: string, now: Date): 'today' | 'tomorrow' | null {
+  if (dateKey === berlinDateKey(now)) return 'today';
+  if (dateKey === berlinDateKey(new Date(now.getTime() + 24 * 3600 * 1000))) return 'tomorrow';
+  return null;
+}
+
+/** "Updated 2 hours ago", or null when the timestamp cannot be read (never throw on the dashboard). */
+function updatedAgo(iso: string): string | null {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return null;
+  return formatDistanceToNow(at, { addSuffix: true, locale: dfLocale() });
 }
 
 /**
@@ -67,18 +81,13 @@ export function ArtistNextShowCard() {
   const { anchor, view, moments } = viewForMyDate(next, artistId, namesQuery.data ?? []);
   const mine = new Set(moments.map((m) => m.rowId));
   const [first, ...later] = moments;
-  const date = parseDateOnly(next.date);
-  const dayLabel = isToday(date)
-    ? t('artist.nextShow.today')
-    : isTomorrow(date)
-      ? t('artist.nextShow.tomorrow')
-      : format(date, 'EEE d MMM', { locale: dfLocale() });
+  const relative = relativeDay(next.date, new Date());
   const statusLabel = bookingStatusLabels(flow, tFlow)[next.bookingStatus] ?? next.bookingStatus;
   const href = runOfShowPath(next.showDateId);
-  const updated = formatDistanceToNow(new Date(next.sheet.updated_at), { addSuffix: true, locale: dfLocale() });
+  const updated = updatedAgo(next.sheet.updated_at);
 
   return (
-    <Card className="overflow-hidden" aria-labelledby="artist-next-show-title" role="region">
+    <Card role="region" aria-labelledby="artist-next-show-title" className="overflow-hidden">
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-5 p-6">
           <div className="flex flex-col gap-1.5">
@@ -90,7 +99,11 @@ export function ArtistNextShowCard() {
               {showIdentityLabel(next.show)}
             </h2>
             <p className="m-0 text-body text-muted-foreground">
-              <Metric size="body">{dayLabel}</Metric>
+              {relative ? (
+                t(`artist.nextShow.${relative}`)
+              ) : (
+                <Metric size="body">{format(parseDateOnly(next.date), 'EEE d MMM', { locale: dfLocale() })}</Metric>
+              )}
               {next.venue ? ` · ${next.venue}` : ''}
               {anchor && (
                 <>
@@ -110,17 +123,22 @@ export function ArtistNextShowCard() {
           {later.length > 0 && (
             <div className="flex flex-col gap-1.5">
               <Eyebrow>{t('artist.nextShow.later')}</Eyebrow>
-              <ol className="m-0 flex list-none flex-col p-0 text-body">
+              <ol aria-label={t('artist.nextShow.later')} className="m-0 flex list-none flex-col p-0 text-body">
                 {later.map((m) => (
                   <li
                     key={m.rowId}
-                    className="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-baseline gap-3 border-t border-border py-2.5"
+                    className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-3 border-t border-border py-2.5"
                   >
-                    <TimeOrOffset moment={m} />
-                    <span className="min-w-0 truncate">
+                    <span className="min-w-14">
+                      <RowTime startClock={m.startClock} offsetSeconds={m.offsetSeconds} strong />
+                    </span>
+                    <span className="min-w-0">
                       {m.title}
                       {m.withNames.length > 0 && (
-                        <span className="text-muted-foreground"> · {t('artist.nextShow.with', { names: m.withNames.join(', ') })}</span>
+                        <span className="block text-control text-muted-foreground sm:inline">
+                          <span className="hidden sm:inline" aria-hidden="true"> · </span>
+                          {t('artist.nextShow.with', { names: m.withNames.join(', ') })}
+                        </span>
                       )}
                     </span>
                     {lengthMinutes(m.durationSeconds) !== null && (
@@ -148,9 +166,11 @@ export function ArtistNextShowCard() {
                 {t('artist.nextShow.allDates')}
               </Link>
             )}
-            <span className="ml-auto text-control text-muted-foreground">
-              {t('artist.nextShow.updated', { when: updated })}
-            </span>
+            {updated && (
+              <span className="ml-auto text-control text-muted-foreground">
+                {t('artist.nextShow.updated', { when: updated })}
+              </span>
+            )}
           </div>
         </div>
 
@@ -159,7 +179,12 @@ export function ArtistNextShowCard() {
             <Eyebrow>{t('artist.nextShow.runningOrder')}</Eyebrow>
             <TotalVsPlan totalSeconds={view.totalSeconds} delta={view.delta} />
           </div>
-          <ol className="m-0 flex max-h-96 list-none flex-col overflow-y-auto p-0 text-control">
+          {/* Scrolls when long, so it takes focus for keyboard users (axe scrollable-region-focusable). */}
+          <ol
+            tabIndex={0}
+            aria-label={t('artist.nextShow.runningOrder')}
+            className="m-0 flex max-h-96 list-none flex-col overflow-y-auto rounded-control p-0 text-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             {view.rows.map((row) => {
               if (row.kind === 'note') return null;
               if (row.kind === 'section') {
@@ -180,14 +205,15 @@ export function ArtistNextShowCard() {
                       : 'border-t border-border',
                   )}
                 >
-                  <Metric size="body" className={isMine ? undefined : 'text-muted-foreground'}>
-                    {row.startClock ?? ''}
-                  </Metric>
+                  <span className={isMine ? undefined : 'text-muted-foreground'}>
+                    <RowTime startClock={row.startClock} offsetSeconds={row.offsetSeconds} />
+                  </span>
                   <span className="min-w-0 truncate">
                     {row.title}
                     {isMine && (
                       <>
                         <span aria-hidden="true"> · </span>
+                        <span className="sr-only">, </span>
                         <span>{t('artist.nextShow.you')}</span>
                       </>
                     )}
@@ -202,16 +228,17 @@ export function ArtistNextShowCard() {
   );
 }
 
-function TimeOrOffset({ moment }: { moment: MyMoment }) {
+/** The row's clock time, or "+N min" from the start when the date has no session time. */
+function RowTime({ startClock, offsetSeconds, strong = false }: { startClock: string | null; offsetSeconds: number; strong?: boolean }) {
   const { t } = useTranslation('dashboard');
-  if (moment.startClock) {
-    return <Metric size="body" className="font-semibold">{moment.startClock}</Metric>;
+  if (startClock) {
+    return <Metric size="body" className={strong ? 'font-semibold' : undefined}>{startClock}</Metric>;
   }
   return (
     <MetricSentence
       className="text-control text-muted-foreground"
       text={(n) => t('artist.nextShow.plusMinutes', { n })}
-      n={wholeMinutes(moment.offsetSeconds)}
+      n={wholeMinutes(offsetSeconds)}
     />
   );
 }
@@ -232,7 +259,7 @@ function MomentHero({ moment }: { moment: MyMoment }) {
         </div>
       )}
       <div className="flex min-w-0 flex-col gap-1">
-        <span className="truncate text-lead font-semibold">{moment.title}</span>
+        <span className="truncate text-lead font-semibold" title={moment.title}>{moment.title}</span>
         {(length !== null || moment.withNames.length > 0) && (
           <span className="text-control text-muted-foreground">
             {length !== null && (
