@@ -201,9 +201,12 @@ export function useRunOfShowPublicSnapshot(token: string | null | undefined) {
     enabled: !!token,
     retry: 1,
     refetchOnWindowFocus: false,
+    // Poll while loading and while the link is good or only rate limited. A first load that
+    // failed with no data shows the retry button instead of polling forever in the background.
     refetchInterval: (query) => {
       const data = query.state.data;
-      return !data || data.ok === true || data.reason === "rate_limited" ? PUBLIC_SNAPSHOT_POLL_MS : false;
+      if (!data) return query.state.status === "error" ? false : PUBLIC_SNAPSHOT_POLL_MS;
+      return data.ok === true || data.reason === "rate_limited" ? PUBLIC_SNAPSHOT_POLL_MS : false;
     },
     queryFn: async () => {
       const result = await fetchRunOfShowPublicSnapshot(supabase, { token: token! });

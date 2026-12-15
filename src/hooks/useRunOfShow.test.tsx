@@ -339,10 +339,16 @@ describe("share link hooks", () => {
       data: null,
       error: { context: { status, json: async () => ({ ok: false, reason }) } },
     });
-    const interval = (queryClient: ReturnType<typeof renderHookWithProviders>["queryClient"], data: unknown) => {
+    const interval = (
+      queryClient: ReturnType<typeof renderHookWithProviders>["queryClient"],
+      data: unknown,
+      status: "pending" | "error" | "success" = data === undefined ? "pending" : "success",
+    ) => {
       const query = queryClient.getQueryCache().getAll()[0];
-      const fn = query.observers[0].options.refetchInterval as (q: { state: { data: unknown } }) => number | false;
-      return fn({ state: { data } });
+      const fn = query.observers[0].options.refetchInterval as (q: {
+        state: { data: unknown; status: string };
+      }) => number | false;
+      return fn({ state: { data, status } });
     };
 
     it("stays disabled without a token and uses the public key", () => {
@@ -362,6 +368,16 @@ describe("share link hooks", () => {
       for (const reason of ["not_found", "revoked", "expired"]) {
         expect(interval(queryClient, { ok: false, reason })).toBe(false);
       }
+    });
+
+    it("polls while loading but stops when the first load fails with no data", async () => {
+      useFakeFns({ data: { ok: true, snapshot: snap }, error: null });
+      const { result, queryClient } = renderHookWithProviders(() => useRunOfShowPublicSnapshot("tok"));
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      expect(interval(queryClient, undefined, "pending")).toBe(30_000);
+      expect(interval(queryClient, undefined, "error")).toBe(false);
+      // A failed refresh keeps the last good snapshot, so polling carries on.
+      expect(interval(queryClient, { ok: true, snapshot: snap }, "error")).toBe(30_000);
     });
 
     it("reports a revoked link and does not poll", async () => {

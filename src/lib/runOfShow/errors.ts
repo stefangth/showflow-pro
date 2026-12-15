@@ -43,6 +43,8 @@ const MESSAGE_MAP: [string, RunOfShowErrorKey][] = [
 /** run-of-show-ops answers `{ error: code }`; the data layer rethrows Error(code), matched exactly. */
 const OPS_CODES: Record<string, RunOfShowErrorKey> = {
   Forbidden: 'errors.forbidden',
+  // A lapsed session: run-of-show-ops answers 401 before it can check the role.
+  Unauthorized: 'errors.forbidden',
   too_many_links: 'errors.tooManyLinks',
   invalid_expiry: 'errors.invalidExpiry',
   bad_request: 'errors.linkFailed',

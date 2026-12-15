@@ -37,6 +37,7 @@ describe('runOfShowErrorKey', () => {
     ['too_many_links', 'errors.tooManyLinks'],
     ['invalid_expiry', 'errors.invalidExpiry'],
     ['Forbidden', 'errors.forbidden'],
+    ['Unauthorized', 'errors.forbidden'],
     ['bad_request', 'errors.linkFailed'],
     ['not_found', 'errors.linkFailed'],
     ['write_failed', 'errors.linkFailed'],
