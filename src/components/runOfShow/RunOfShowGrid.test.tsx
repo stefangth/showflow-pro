@@ -174,7 +174,8 @@ describe("RunOfShowGrid", () => {
     );
     renderGrid({ rows: many });
     expect(screen.getByRole("button", { name: "Add row" })).toBeDisabled();
-  });
+    // 300 rendered rows take several seconds under the CI coverage instrumentation.
+  }, 30_000);
 
   it("the row menu adds a section below the row", async () => {
     renderGrid();
