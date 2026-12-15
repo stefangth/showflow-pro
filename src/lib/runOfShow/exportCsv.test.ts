@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { RunOfShowColumn } from '@/data/runOfShow';
 import type { RunOfShowViewRow } from './viewModel';
-import { buildRunOfShowCsv, csvCell, csvDelimiterFor, exportFileName, type RunOfShowExportLabels } from './exportCsv';
+import { buildRunOfShowCsv, csvCell, csvDelimiterFor, DOWNLOAD_URL_REVOKE_MS, downloadBlob, exportFileName, type RunOfShowExportLabels } from './exportCsv';
 
 const labels: RunOfShowExportLabels = {
   time: 'Time',
@@ -138,5 +138,31 @@ describe('exportFileName', () => {
     const long = exportFileName({ stem: 'Run of show', dateIso: '2026-12-15', showTitle: 'x'.repeat(300), ext: 'csv' });
     expect(long.length).toBeLessThanOrEqual(100);
     expect(long.endsWith('.csv')).toBe(true);
+  });
+});
+
+describe("downloadBlob", () => {
+  it("keeps the object URL alive long enough for Safari to start the download", () => {
+    vi.useFakeTimers();
+    const create = vi.fn(() => "blob:test");
+    const revoke = vi.fn();
+    const origCreate = URL.createObjectURL;
+    const origRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = create;
+    URL.revokeObjectURL = revoke;
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    try {
+      downloadBlob(new Blob(["x"]), "a.csv");
+      expect(click).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(500);
+      expect(revoke).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(DOWNLOAD_URL_REVOKE_MS);
+      expect(revoke).toHaveBeenCalledWith("blob:test");
+    } finally {
+      URL.createObjectURL = origCreate;
+      URL.revokeObjectURL = origRevoke;
+      click.mockRestore();
+      vi.useRealTimers();
+    }
   });
 });
