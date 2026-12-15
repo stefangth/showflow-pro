@@ -4,8 +4,8 @@
 --     has rows, newest first, cancelled and later dates included; exactly one suggestion
 --     (latest strictly earlier date, same normalized non-empty venue); nothing for a
 --     caller who cannot edit the target
---   * copy_run_of_show: columns, rows, cells and artist links copied, copied_from_sheet_id
---     recorded, the source untouched; same show only; never overwrites rows unless asked
+--   * copy_run_of_show: columns, rows, cells and artist links copied, positions kept
+--     (sparse too), copied_from_sheet_id recorded, a zero-row source refused, the source untouched; same show only; never overwrites rows unless asked
 --     to replace; every check before the delete; all or nothing; 42501 for whoever cannot
 --     edit; the sample guard refuses
 --
@@ -23,11 +23,15 @@
 --     10 no venue 2026-01-05 (rows)    11 S2 Tempodrom Berlin 2026-01-15 (rows)
 --     12 org B Tempodrom Berlin 2026-01-16 (rows)
 --     13 Tempodrom Berlin 2026-05-01 (no sheet; target of the refused calls)
+--     14 Tempodrom Berlin 2026-02-01 (rows; same day as the target, so listed, never suggested)
+--     15 Studio 6 2026-02-10 (no sheet; target of the collapse and sparse-position cases)
+--     16 "studio  6" 2026-02-05 14:00 (rows; the D15 suggestion, only after the collapse)
+--     17 Arena 2026-02-05 20:00 (rows at positions 0, 5, 9, links on 5; session_1 tie-break)
 --     51, 52 sample org
 --   artists 00000000500N, bookings 00000000600N, sheets 0000000070NN (= date), rows 0000000080NN
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(50);
+SELECT plan(58);
 
 -- ── Fixtures (triggers off) ─────────────────────────────────────────────────
 SET session_replication_role = replica;
@@ -70,7 +74,12 @@ INSERT INTO public.show_dates (id, show_id, date, venue, status, org_id) VALUES
   ('a05c0000-0000-4000-8000-000000004010','a05c0000-0000-4000-8000-000000003001','2026-01-05',null,'open','a05c0000-0000-4000-8000-000000002001'),
   ('a05c0000-0000-4000-8000-000000004011','a05c0000-0000-4000-8000-000000003002','2026-01-15','Tempodrom Berlin','open','a05c0000-0000-4000-8000-000000002001'),
   ('a05c0000-0000-4000-8000-000000004012','a05c0000-0000-4000-8000-000000003003','2026-01-16','Tempodrom Berlin','open','a05c0000-0000-4000-8000-000000002002'),
-  ('a05c0000-0000-4000-8000-000000004013','a05c0000-0000-4000-8000-000000003001','2026-05-01','Tempodrom Berlin','open','a05c0000-0000-4000-8000-000000002001');
+  ('a05c0000-0000-4000-8000-000000004013','a05c0000-0000-4000-8000-000000003001','2026-05-01','Tempodrom Berlin','open','a05c0000-0000-4000-8000-000000002001'),
+  ('a05c0000-0000-4000-8000-000000004014','a05c0000-0000-4000-8000-000000003001','2026-02-01','Tempodrom Berlin','open','a05c0000-0000-4000-8000-000000002001'),
+  ('a05c0000-0000-4000-8000-000000004015','a05c0000-0000-4000-8000-000000003001','2026-02-10','Studio 6','open','a05c0000-0000-4000-8000-000000002001');
+INSERT INTO public.show_dates (id, show_id, date, session_1, venue, status, org_id) VALUES
+  ('a05c0000-0000-4000-8000-000000004016','a05c0000-0000-4000-8000-000000003001','2026-02-05','14:00','studio  6','open','a05c0000-0000-4000-8000-000000002001'),
+  ('a05c0000-0000-4000-8000-000000004017','a05c0000-0000-4000-8000-000000003001','2026-02-05','20:00','Arena','open','a05c0000-0000-4000-8000-000000002001');
 
 INSERT INTO public.artists (id, name, org_id, user_id) VALUES
   ('a05c0000-0000-4000-8000-000000005001','Booked Artist','a05c0000-0000-4000-8000-000000002001','a05c0000-0000-4000-8000-000000000103'),
@@ -92,7 +101,10 @@ INSERT INTO public.run_of_show_sheets (id, show_date_id) VALUES
   ('a05c0000-0000-4000-8000-000000007009','a05c0000-0000-4000-8000-000000004009'),
   ('a05c0000-0000-4000-8000-000000007010','a05c0000-0000-4000-8000-000000004010'),
   ('a05c0000-0000-4000-8000-000000007011','a05c0000-0000-4000-8000-000000004011'),
-  ('a05c0000-0000-4000-8000-000000007012','a05c0000-0000-4000-8000-000000004012');
+  ('a05c0000-0000-4000-8000-000000007012','a05c0000-0000-4000-8000-000000004012'),
+  ('a05c0000-0000-4000-8000-000000007014','a05c0000-0000-4000-8000-000000004014'),
+  ('a05c0000-0000-4000-8000-000000007016','a05c0000-0000-4000-8000-000000004016'),
+  ('a05c0000-0000-4000-8000-000000007017','a05c0000-0000-4000-8000-000000004017');
 -- D2: a renamed column, a hidden column, custom widths and a custom column.
 INSERT INTO public.run_of_show_sheets (id, show_date_id, columns) VALUES
   ('a05c0000-0000-4000-8000-000000007002','a05c0000-0000-4000-8000-000000004002', '[
@@ -114,10 +126,17 @@ INSERT INTO public.run_of_show_rows (id, sheet_id, position, kind, title, durati
   ('a05c0000-0000-4000-8000-000000008052','a05c0000-0000-4000-8000-000000007005',1,'item','Forbidden title',60,'{}'),
   ('a05c0000-0000-4000-8000-000000008101','a05c0000-0000-4000-8000-000000007010',0,'item','No venue row',60,'{}'),
   ('a05c0000-0000-4000-8000-000000008111','a05c0000-0000-4000-8000-000000007011',0,'item','Other show row',60,'{}'),
-  ('a05c0000-0000-4000-8000-000000008121','a05c0000-0000-4000-8000-000000007012',0,'item','Other org row',60,'{}');
+  ('a05c0000-0000-4000-8000-000000008121','a05c0000-0000-4000-8000-000000007012',0,'item','Other org row',60,'{}'),
+  ('a05c0000-0000-4000-8000-000000008141','a05c0000-0000-4000-8000-000000007014',0,'item','Same day row',60,'{}'),
+  ('a05c0000-0000-4000-8000-000000008161','a05c0000-0000-4000-8000-000000007016',0,'item','Studio row',60,'{}'),
+  -- D17: sparse positions, ids out of position order, links on the middle row only.
+  ('a05c0000-0000-4000-8000-000000008173','a05c0000-0000-4000-8000-000000007017',0,'section','Sparse first',null,'{}'),
+  ('a05c0000-0000-4000-8000-000000008171','a05c0000-0000-4000-8000-000000007017',5,'item','Sparse middle',90,'{}'),
+  ('a05c0000-0000-4000-8000-000000008172','a05c0000-0000-4000-8000-000000007017',9,'note','Sparse last',null,'{}');
 INSERT INTO public.run_of_show_row_artists (row_id, artist_id) VALUES
   ('a05c0000-0000-4000-8000-000000008021','a05c0000-0000-4000-8000-000000005001'),
-  ('a05c0000-0000-4000-8000-000000008021','a05c0000-0000-4000-8000-000000005002');
+  ('a05c0000-0000-4000-8000-000000008021','a05c0000-0000-4000-8000-000000005002'),
+  ('a05c0000-0000-4000-8000-000000008171','a05c0000-0000-4000-8000-000000005002');
 
 -- Sample org fixtures need the write switch (the guard refuses them otherwise).
 SELECT set_config('showflow.sample_write', 'on', true);
@@ -182,7 +201,9 @@ SELECT is(
   (SELECT array_agg(t.show_date_id ORDER BY t.o)
      FROM public.run_of_show_copy_sources('a05c0000-0000-4000-8000-000000004004')
           WITH ORDINALITY AS t(sheet_id, show_date_id, date, venue, status, row_count, suggested, o)),
-  ARRAY['a05c0000-0000-4000-8000-000000004005','a05c0000-0000-4000-8000-000000004003',
+  ARRAY['a05c0000-0000-4000-8000-000000004005','a05c0000-0000-4000-8000-000000004017',
+        'a05c0000-0000-4000-8000-000000004016','a05c0000-0000-4000-8000-000000004014',
+        'a05c0000-0000-4000-8000-000000004003',
         'a05c0000-0000-4000-8000-000000004002','a05c0000-0000-4000-8000-000000004001',
         'a05c0000-0000-4000-8000-000000004010']::uuid[],
   'sources: other dates of the same show with rows, newest first (later and cancelled included; no target, no empty sheet, no other show, no other org)');
@@ -207,11 +228,28 @@ SELECT is(
   0, 'a target without a venue gets no suggestion (an earlier date without a venue never matches)');
 SELECT is(
   (SELECT count(*)::int FROM public.run_of_show_copy_sources('a05c0000-0000-4000-8000-000000004007')),
-  5, 'a target without a venue still gets the picker list');
+  8, 'a target without a venue still gets the picker list');
 SELECT is(
   (SELECT count(*)::int FROM public.run_of_show_copy_sources('a05c0000-0000-4000-8000-000000004008') t
     WHERE t.suggested),
   0, 'a target whose only earlier venue match has zero rows gets no suggestion');
+SELECT is(
+  (SELECT row(t.show_date_id, t.suggested)::text FROM public.run_of_show_copy_sources('a05c0000-0000-4000-8000-000000004004') t
+    WHERE t.show_date_id = 'a05c0000-0000-4000-8000-000000004014'),
+  row('a05c0000-0000-4000-8000-000000004014'::uuid, false)::text,
+  'a date on the target day at the target venue is listed but not suggested (strictly earlier)');
+SELECT is(
+  (SELECT array_agg(t.show_date_id) FROM public.run_of_show_copy_sources('a05c0000-0000-4000-8000-000000004015') t
+    WHERE t.suggested),
+  ARRAY['a05c0000-0000-4000-8000-000000004016']::uuid[],
+  'an earlier "studio  6" with rows is suggested for a "Studio 6" target (inner whitespace collapsed)');
+SELECT is(
+  (SELECT array_agg(t.show_date_id ORDER BY t.o)
+     FROM public.run_of_show_copy_sources('a05c0000-0000-4000-8000-000000004015')
+          WITH ORDINALITY AS t(sheet_id, show_date_id, date, venue, status, row_count, suggested, o)
+    WHERE t.date = '2026-02-05'),
+  ARRAY['a05c0000-0000-4000-8000-000000004017','a05c0000-0000-4000-8000-000000004016']::uuid[],
+  'two dates on the same day are ordered by session_1, later first');
 RESET ROLE;
 
 -- Producer without the right, booked artist, other org: nothing.
@@ -312,6 +350,20 @@ SELECT is(
   (SELECT count(*)::int FROM public.run_of_show_rows WHERE sheet_id = 'a05c0000-0000-4000-8000-000000007009'),
   3, 'the empty sheet now holds the copied rows');
 
+-- Sparse source positions survive, and the links land on the row at the same position.
+INSERT INTO ros_ids VALUES (2, public.copy_run_of_show('a05c0000-0000-4000-8000-000000004015', 'a05c0000-0000-4000-8000-000000007017'));
+SELECT is(
+  (SELECT array_agg(position::text || ':' || title ORDER BY position)
+     FROM public.run_of_show_rows WHERE sheet_id = (SELECT id FROM ros_ids WHERE n = 2)),
+  ARRAY['0:Sparse first','5:Sparse middle','9:Sparse last'],
+  'the target rows keep the sparse source positions (0, 5, 9)');
+SELECT is(
+  (SELECT array_agg(r.position::text || ':' || r.title || ':' || ra.artist_id::text ORDER BY r.position, ra.artist_id)
+     FROM public.run_of_show_row_artists ra JOIN public.run_of_show_rows r ON r.id = ra.row_id
+    WHERE r.sheet_id = (SELECT id FROM ros_ids WHERE n = 2)),
+  ARRAY['5:Sparse middle:a05c0000-0000-4000-8000-000000005002'],
+  'the link sits on the copied middle row and nowhere else');
+
 -- ── 6. Never overwrite silently; replace on request ─────────────────────────
 SELECT throws_ok(
   $$ SELECT public.copy_run_of_show('a05c0000-0000-4000-8000-000000004004', 'a05c0000-0000-4000-8000-000000007001') $$,
@@ -328,6 +380,15 @@ SELECT throws_ok(
 SELECT is(
   (SELECT array_agg(title ORDER BY position) FROM public.run_of_show_rows WHERE sheet_id = (SELECT id FROM ros_ids WHERE n = 1)),
   ARRAY['Act one','Opening','Doors close'], 'every check runs before the delete: the target rows are untouched');
+SELECT throws_ok(
+  $$ SELECT public.copy_run_of_show('a05c0000-0000-4000-8000-000000004004', 'a05c0000-0000-4000-8000-000000007006', true) $$,
+  '22023', 'run_of_show_copy_source_empty', 'replace from a sheet with zero rows is refused');
+SELECT is(
+  (SELECT array_agg(title ORDER BY position) FROM public.run_of_show_rows WHERE sheet_id = (SELECT id FROM ros_ids WHERE n = 1)),
+  ARRAY['Act one','Opening','Doors close'], 'a refused empty-source replace leaves the target rows in place');
+SELECT throws_ok(
+  $$ SELECT public.copy_run_of_show('a05c0000-0000-4000-8000-000000004013', 'a05c0000-0000-4000-8000-000000007006') $$,
+  '22023', 'run_of_show_copy_source_empty', 'copy from a sheet with zero rows into a new date is refused (no sheet is created, see section 8)');
 
 SELECT is(
   public.copy_run_of_show('a05c0000-0000-4000-8000-000000004004', 'a05c0000-0000-4000-8000-000000007001', true),

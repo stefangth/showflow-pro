@@ -86,6 +86,7 @@ as $$
 $$;
 
 revoke all on function public.run_of_show_copy_sources(uuid) from public, anon;
+-- service_role can call it but always gets nothing: can_edit_run_of_show needs auth.uid().
 grant execute on function public.run_of_show_copy_sources(uuid) to authenticated, service_role;
 
 -- ── 3. Copy ───────────────────────────────────────────────────────────────────
@@ -98,6 +99,8 @@ grant execute on function public.run_of_show_copy_sources(uuid) to authenticated
 -- run_of_show_copy_source_not_found (22023) for a sheet that is not on another date of
 -- the same show in the same org (or that the caller cannot read);
 -- run_of_show_copy_same_sheet (22023) for the target's own sheet;
+-- run_of_show_copy_source_empty (22023) for a source sheet with no rows (copying it
+-- would only empty the target, which clear_run_of_show already does on purpose);
 -- run_of_show_copy_target_not_empty (22023) when the target has rows and p_replace is
 -- not true.
 --
@@ -108,7 +111,20 @@ grant execute on function public.run_of_show_copy_sources(uuid) to authenticated
 --
 -- Lock order is the documented one (20261215132624, restated in 20261215150153): the
 -- target's rows (ascending id), then their artist links (ascending id), then the target
--- sheet, as clear_run_of_show does. The source is read, never locked.
+-- sheet, as clear_run_of_show does. The source's rows and links are read, never locked.
+-- The source sheet row is locked once, weakly: writing copied_from_sheet_id makes its
+-- FK check take FOR KEY SHARE on the source sheet (step 6). KEY SHARE conflicts only
+-- with FOR UPDATE, which only the delete paths take (the show date delete trigger), and
+-- with a delete of that sheet; never with the NO KEY UPDATE that every run of show write
+-- takes, so two copies in opposite directions cannot deadlock on it. A copy racing a
+-- delete of its source's date can deadlock (the delete can need the target sheet to
+-- null its copied_from_sheet_id); PostgreSQL detects it and aborts one, as with the
+-- delete-path exceptions listed in 20261215150153.
+-- The exception documented in 20261215150153 applies here too: a row another
+-- transaction inserts on the target between the row pre-lock and the sheet lock is not
+-- covered by the pre-lock. It is still visible to step 5 (a new statement, a new
+-- snapshot), so it is refused or deleted like any other target row, and once the sheet
+-- lock is held no further row can be inserted (the row trigger waits on that lock).
 create or replace function public.copy_run_of_show(
   p_show_date uuid, p_source_sheet uuid, p_replace boolean default false
 )
@@ -125,8 +141,6 @@ declare
   v_target uuid;
   v_columns jsonb;
   v_rows jsonb;
-  v_ids uuid[];
-  v_positions int[];
 begin
   -- 1. The target date and the write gate.
   select sd.org_id, sd.show_id into v_org, v_show
@@ -206,6 +220,10 @@ begin
     -- The source went away (its date was deleted) since step 2.
     raise exception 'run_of_show_copy_source_not_found' using errcode = '22023';
   end if;
+  -- An empty source would leave an empty target: refuse it before the delete below.
+  if jsonb_array_length(v_rows) = 0 then
+    raise exception 'run_of_show_copy_source_empty' using errcode = '22023';
+  end if;
 
   -- 5. Never overwrite silently. This is the last check; the delete is the first
   --    destructive write.
@@ -222,23 +240,26 @@ begin
          copied_from_sheet_id = p_source_sheet
    where id = v_target;
 
-  -- 7. Rows, keeping their positions, then the links joined on position. The target is
-  --    empty and its sheet locked, so positions are unique among the inserted rows.
-  with inserted as (
-    insert into public.run_of_show_rows (sheet_id, position, kind, title, duration_seconds, cells)
-    select v_target, x.position, x.kind, x.title, x.duration_seconds, x.cells
-      from jsonb_to_recordset(v_rows)
-           as x(position int, kind text, title text, duration_seconds int, cells jsonb)
-     order by x.position
-    returning id, position
-  )
-  select array_agg(i.id), array_agg(i.position) into v_ids, v_positions from inserted i;
+  -- 7. Rows, keeping their positions.
+  insert into public.run_of_show_rows (sheet_id, position, kind, title, duration_seconds, cells)
+  select v_target, x.position, x.kind, x.title, x.duration_seconds, x.cells
+    from jsonb_to_recordset(v_rows)
+         as x(position int, kind text, title text, duration_seconds int, cells jsonb)
+   order by x.position;
 
+  -- 8. The links, joined to the source rows on position. A separate statement, not a
+  --    data-modifying CTE over the insert above: the link triggers look the new row up
+  --    in run_of_show_rows, and rows inserted by the same statement are invisible to
+  --    them. Every target row this statement can see is one step 7 inserted: step 5
+  --    emptied the target, and the sheet lock held since step 4 makes any other insert
+  --    on it wait. Source positions are unique (sheet_id, position), so each row matches
+  --    exactly one source entry.
   insert into public.run_of_show_row_artists (row_id, artist_id)
-  select m.id, a.artist_id::uuid
-    from unnest(v_ids, v_positions) as m(id, position)
-    join jsonb_to_recordset(v_rows) as x(position int, artist_ids jsonb) on x.position = m.position
+  select r.id, a.artist_id::uuid
+    from public.run_of_show_rows r
+    join jsonb_to_recordset(v_rows) as x(position int, artist_ids jsonb) on x.position = r.position
     cross join lateral jsonb_array_elements_text(x.artist_ids) as a(artist_id)
+   where r.sheet_id = v_target
   on conflict (row_id, artist_id) do nothing;
 
   return v_target;
@@ -246,4 +267,5 @@ end;
 $$;
 
 revoke all on function public.copy_run_of_show(uuid, uuid, boolean) from public, anon;
+-- service_role can call it but is always refused: can_edit_run_of_show needs auth.uid().
 grant execute on function public.copy_run_of_show(uuid, uuid, boolean) to authenticated, service_role;
