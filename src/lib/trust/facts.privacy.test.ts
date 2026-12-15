@@ -286,6 +286,7 @@ describe("retention table matches the privacy policy", () => {
     "Vercel Web Analytics":
       /Vercel Web Analytics \(public website\):\*\*[\s\S]*?24 hours[\s\S]*?from 1 to 24 months/,
     // No figure: the period is the life of the show date, which the anchor pins in words.
+    "Public link rate limit": /Public link rate limit:\*\* up to two \(2\) hours/,
     "Run of show sheets": /Run of show sheets:\*\* for the life of their show date[\s\S]*?or with the organisation/,
   };
 

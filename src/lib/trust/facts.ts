@@ -316,6 +316,30 @@ export const VISIBILITY_MATRIX: MatrixRow[] = [
     },
   },
   {
+    // Share links: policies in 20261215132624_run_of_show_schema.sql on
+    // run_of_show_share_links (select for admins and producers with the
+    // capability), writes only through the run-of-show-ops function
+    // (requireOrgRole + requireFeature + requireCapability for a producer),
+    // and the public read in run-of-show-view, whose snapshot has no artist
+    // names. Links end at 24:00 Europe/Berlin on the chosen day or on revoke.
+    object: "Run of show share links",
+    admin: {
+      value: "Create and revoke",
+      tone: "gated",
+      note: "Only if your organisation turns on run of show. Anyone with the link reads it, minus artists, until it ends.",
+    },
+    producer: {
+      value: "With right",
+      tone: "gated",
+      note: 'Only if your organisation turns on run of show, with the "Edit run of show" right. Same link rules as admins.',
+    },
+    artist: {
+      value: "No access",
+      tone: "gated",
+      note: "Only if your organisation turns on run of show. You see no links, and links never show artists.",
+    },
+  },
+  {
     object: "Another organisation's data",
     // "Every table" was false and its own cited evidence said so:
     // supabase/tests/rls/org_coverage.sql:11-19 names four org_id-carrying
@@ -637,6 +661,16 @@ export const RETENTION: RetentionRow[] = [
     period: "Life of the show date",
     basis:
       "Applied by the database: a sheet is deleted with its show date, once its running order is cleared, or with the organisation. No scheduled job deletes it.",
+  },
+  {
+    // public.public_link_throttle (counter rows keyed by an HMAC of the IP, keyed with the
+    // service-role key) is written by run-of-show-view and pruned by the hourly pg_cron
+    // job prune-public-link-throttle ('47 * * * *', rows older than 1 hour). Window is
+    // one minute, so a row lives at most about two hours.
+    item: "Public link rate limit",
+    period: "Up to 2 hours",
+    basis:
+      "Applied by the database: a keyed hash of the visitor's IP address, never the address itself, deleted by an hourly job once its one-minute window is an hour old.",
   },
 ];
 

@@ -29,7 +29,7 @@ export interface SystemMapEdge {
 }
 
 export const SYSTEM_MAP_NODES: SystemMapNode[] = [
-  // ---- triggers: crons (12)
+  // ---- triggers: crons (13)
   {
     id: "c_poll",
     column: "trigger",
@@ -186,6 +186,19 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
       Cite: "20261203120300_sample_seats.sql",
     },
   },
+  {
+    id: "c_ros_throttle",
+    column: "trigger",
+    kind: "cron",
+    label: "prune-public-link-throttle clock",
+    sub: "47 * * * * — hourly at :47, no edge fn",
+    subsystems: ["platform"],
+    detail: {
+      Fires: "a direct DELETE on public_link_throttle, no net.http_post",
+      Note: "removes rows older than 1 hour (a keyed hash of a visitor IP and a one-minute counter), so a row lives at most about 2 hours; invisible to cron-health-watcher, check cron.job_run_details for liveness",
+      Cite: "20261215195141_run_of_show_share_links.sql",
+    },
+  },
   // ---- triggers: user groups (4)
   {
     id: "u_artist",
@@ -238,7 +251,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
       Cite: "src/pages/UnsubscribePage.tsx · src/pages/AcceptInvitePage.tsx · handle-email-suppression · documenso-webhook",
     },
   },
-  // ---- edge functions (27)
+  // ---- edge functions (29)
   {
     id: "f_poll",
     column: "fn",
@@ -395,6 +408,36 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
       Failure: "after the reseed it asks sample_stale_samples(); any sample not from today's Berlin date answers 500 so cron-health-watcher marks the job failing",
       Refusal: "requireOrgRole and requireCronOrRole return 403 sample_read_only for a sample org, getActiveOrgs skips sample orgs, send-transactional-email refuses them. Exception: generate-hire-orders preview is allowed for a member of the sample org (on-the-fly watermarked PDF, nothing stored or sent); draft, issue, sign and download-url still refuse",
       Cite: "sample-ops/index.ts",
+    },
+  },
+  {
+    id: "f_ros_ops",
+    column: "fn",
+    kind: "fn",
+    label: "run-of-show-ops",
+    sub: "admin or producer with the edit right",
+    subsystems: ["booking"],
+    detail: {
+      Trigger: "Share dialog in the run of show cockpit tab and editor header (link_create, link_revoke)",
+      Auth: "requireOrgRole(admin,producer) on the sheet's org + requireFeature(run_of_show) + a producer needs edit_run_of_show · verify_jwt=true",
+      Writes: "run_of_show_share_links (insert, revoked_at) with the service-role client; the org is always derived from the sheet or link row, never the request body",
+      Guard: "expiry at 24:00 Europe/Berlin on the chosen day, at most 90 days ahead; at most 10 active links per sheet; 403 sample_read_only on a sample org",
+      Cite: "run-of-show-ops/index.ts",
+    },
+  },
+  {
+    id: "f_ros_view",
+    column: "fn",
+    kind: "fn",
+    label: "run-of-show-view",
+    sub: "public link token",
+    subsystems: ["booking"],
+    detail: {
+      Trigger: "GET from the public page /run-of-show/share/:token, polled every 30 s",
+      Auth: "link token only · verify_jwt=false · refuses revoked, expired and suspended-org links (410) and an org without the run_of_show entitlement",
+      Writes: "public_link_throttle only (120 requests per IP per 60 s, 429 above, fails open; the IP is stored only as an HMAC)",
+      Output: "ETag + Cache-Control private, max-age=15; 304 on a matching If-None-Match; snapshot holds no artist names, ids or city, only visible columns",
+      Cite: "run-of-show-view/index.ts",
     },
   },
   {
@@ -1145,6 +1188,8 @@ export const SYSTEM_MAP_EDGES: SystemMapEdge[] = [
   { from: "u_public", to: "f_suppress" },
   { from: "u_public", to: "f_documenso" },
   { from: "u_public", to: "f_exchange_inv" },
+  { from: "u_prod", to: "f_ros_ops" },
+  { from: "u_public", to: "f_ros_view" },
   // user → db (direct guarded mutations)
   { from: "u_artist", to: "d_bookings", label: "accept / decline" },
   { from: "u_artist", to: "d_blocked", label: "block / unblock" },
