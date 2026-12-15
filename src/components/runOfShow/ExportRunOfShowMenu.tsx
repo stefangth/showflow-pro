@@ -84,6 +84,7 @@ export function ExportRunOfShowMenu(props: ExportRunOfShowProps) {
   }
 
   async function exportPdf() {
+    if (busy) return;
     setBusy(true);
     try {
       const { renderRunOfShowPdf } = await import('@/lib/runOfShow/pdf/renderRunOfShowPdf');
@@ -123,8 +124,12 @@ export function ExportRunOfShowMenu(props: ExportRunOfShowProps) {
 
   return (
     <DropdownMenu>
+      {/* Announces the slow PDF step; the trigger stays focusable so keyboard focus is kept. */}
+      <span role="status" className="sr-only">
+        {busy ? t('export.preparing') : ''}
+      </span>
       <DropdownMenuTrigger asChild>
-        <Button variant="secondary" disabled={busy}>
+        <Button variant="secondary" aria-busy={busy}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
           {busy ? t('export.preparing') : t('export.button')}
         </Button>

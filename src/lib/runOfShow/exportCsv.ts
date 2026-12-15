@@ -28,7 +28,8 @@ const FORMULA_START = /^[=+\-@\t\r]/;
 
 /** One CSV field: formula-defused, then quoted when it holds the delimiter, a quote or a line break. */
 export function csvCell(value: string, delimiter: CsvDelimiter): string {
-  const safe = FORMULA_START.test(value) ? `'${value}` : value;
+  // Some apps trim leading spaces and line breaks before evaluating, so look past them.
+  const safe = FORMULA_START.test(value) || FORMULA_START.test(value.trimStart()) ? `'${value}` : value;
   if (safe.includes(delimiter) || /["\r\n]/.test(safe)) {
     return `"${safe.replace(/"/g, '""')}"`;
   }

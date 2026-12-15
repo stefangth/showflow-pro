@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
+import i18n from "@/i18n";
 import type { RunOfShowViewRow } from "@/lib/runOfShow/viewModel";
 import { ExportRunOfShowMenu, type ExportRunOfShowProps } from "./ExportRunOfShowMenu";
 
@@ -58,6 +59,15 @@ function readBlob(blob: Blob): Promise<string> {
   });
 }
 
+function readBytes(blob: Blob): Promise<Uint8Array> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
 describe("ExportRunOfShowMenu", () => {
   beforeEach(() => vi.resetAllMocks());
 
@@ -112,5 +122,23 @@ describe("ExportRunOfShowMenu", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("The export could not be created. Try again."));
     expect(downloadBlob).not.toHaveBeenCalled();
     expect(await screen.findByRole("button", { name: "Export" })).not.toBeDisabled();
+  });
+
+  it("writes a German CSV with semicolons, a byte order mark and a German file name", async () => {
+    localStorage.setItem("showflow.lang.v1", "de");
+    try {
+      renderWithProviders(<ExportRunOfShowMenu {...props} />);
+      fireEvent.keyDown(await screen.findByRole("button", { name: "Exportieren" }), { key: "Enter" });
+      fireEvent.click(await screen.findByRole("menuitem", { name: "CSV für Tabellen" }));
+      const [blob, name] = vi.mocked(downloadBlob).mock.calls[0];
+      expect(name).toBe("ablaufplan-2026-12-15-gala-s2.csv");
+      const bytes = await readBytes(blob);
+      expect(Array.from(bytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+      const csv = new TextDecoder().decode(bytes);
+      expect(csv).toContain("20:00;5:00;Punkt;Opening;Ana;Mic 1");
+    } finally {
+      localStorage.removeItem("showflow.lang.v1");
+      await i18n.changeLanguage("en");
+    }
   });
 });
