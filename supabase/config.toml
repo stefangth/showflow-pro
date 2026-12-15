@@ -85,6 +85,9 @@ verify_jwt = true
 [functions.resend-invitation]
 verify_jwt = true
 
+[functions.run-of-show-ops]
+verify_jwt = true
+
 # Service-role-only: the gateway accepts the service-role JWT; the handler's
 # isServiceRole gate then rejects ordinary user JWTs. Digests/invitations call it
 # server-to-server with the service role, so they pass.
