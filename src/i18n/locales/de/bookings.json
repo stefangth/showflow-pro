@@ -199,6 +199,7 @@
     "sortChronoLabel": "Datum",
     "loadError": "Deine Buchungen konnten nicht geladen werden. Bitte aktualisiere.",
     "hireOrderLink": "{{HireOrder}}",
+    "runOfShowOnAt": "dran um",
     "emptyState": "$t(bookings:artist.emptyState_{{kind}})",
     "emptyState_production": "Noch keine Termine. Sobald du einer Besetzung hinzugefügt wirst, erscheinen Termine, für die du angefragt wirst, hier.",
     "emptyState_staffing": "Noch keine Schichten. Sobald du einem Team hinzugefügt wirst, erscheinen Schichten, für die du angefragt wirst, hier.",
