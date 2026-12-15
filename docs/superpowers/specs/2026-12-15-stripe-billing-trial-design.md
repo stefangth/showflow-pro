@@ -224,7 +224,7 @@ misconfigured schedule can't leave `past_due` running silently.
   `billing_allows(p_org)` STABLE helper that is a single indexed column read, so the per-row
   cost on large lists (bookings, show_dates) stays at the level of the existing
   `is_org_member` check; the PR notes an `EXPLAIN ANALYZE` before and after on bookings for
-  a 5k-row org. The helper is added to the RESTRICTIVE `org_isolation` policy of every
+  a 5k-row org, with an acceptance threshold of under 5% regression. The helper is added to the RESTRICTIVE `org_isolation` policy of every
   tenant table **except** `organizations`, `org_memberships`, `org_billing`,
   `profiles` and `notifications`, which a locked org still needs to render the lock screen,
   switch orgs and see billing notices. `requireOrgRole` and `requireFeature` in
