@@ -24,6 +24,7 @@ import { RunOfShowGrid } from '@/components/runOfShow/RunOfShowGrid';
 import { CopySourcePicker } from '@/components/runOfShow/CopySourcePicker';
 import { ReplaceFromDateDialog } from '@/components/runOfShow/ReplaceFromDateDialog';
 import { StartFromPanel } from '@/components/runOfShow/StartFromPanel';
+import { PageMini } from '@/components/minis/PageMini';
 import { RunOfShowReadTable } from '@/components/runOfShow/RunOfShowReadTable';
 
 const SESSIONS: RunOfShowSession[] = [1, 2, 3];
@@ -174,6 +175,7 @@ export default function RunOfShowPage() {
           ) : undefined
         }
       />
+      <PageMini page="runOfShow" />
       <ReplaceFromDateDialog
         showDateId={showDateId}
         source={replaceSource}

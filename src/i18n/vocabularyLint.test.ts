@@ -30,6 +30,32 @@ const ALLOW: Record<string, string> = {
     "\"run of show\" is the module's fixed name (a stage term for the timed running order), not the show entity",
   "settingsRolesRights.capabilityGroups.runOfShow":
     "\"run of show\" is the module's fixed name (a stage term for the timed running order), not the show entity",
+  "help-items.A3.24.q":
+    "\"run of show\" is the module's fixed name (a stage term for the timed running order), not the show entity",
+  "help-items.A3.24.a":
+    "\"run of show\" is the module's fixed name (a stage term for the timed running order), not the show entity",
+  "help-items.A3.25.q":
+    "\"run of show\" is the module's fixed name (a stage term for the timed running order), not the show entity",
+  "help-items.A3.25.a":
+    "\"run of show\" is the module's fixed name (a stage term for the timed running order), not the show entity",
+  "help-items.P4.9.a":
+    "\"run of show\" is the module's fixed name (a stage term for the timed running order), not the show entity",
+  "help-items.P4.10.q":
+    "\"run of show\" is the module's fixed name (a stage term for the timed running order), not the show entity",
+  "help-items.P4.10.a":
+    "\"run of show\" is the module's fixed name (a stage term for the timed running order), not the show entity",
+  "help-items.P4.11.q":
+    "\"run of show\" is the module's fixed name (a stage term for the timed running order), not the show entity",
+  "help-items.P4.11.a":
+    "\"run of show\" is the module's fixed name (a stage term for the timed running order), not the show entity",
+  "help-items.P4.12.q":
+    "\"run of show\" is the module's fixed name (a stage term for the timed running order), not the show entity",
+  "help-items.P4.12.a":
+    "\"run of show\" is the module's fixed name (a stage term for the timed running order), not the show entity",
+  "help-items.R3.7.a":
+    "\"run of show\" is the module's fixed name (a stage term for the timed running order), not the show entity",
+  "minis.runOfShow.eyebrow":
+    "\"run of show\" is the module's fixed name (a stage term for the timed running order), not the show entity",
 };
 
 // Key-path prefixes exempt from the scan: copy that legitimately names both vocabularies

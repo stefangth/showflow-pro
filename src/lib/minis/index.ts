@@ -7,6 +7,7 @@ import { productionsMini } from './pages/productions';
 import { artistsMini } from './pages/artists';
 import { platformMini } from './pages/platform';
 import { hireOrdersMini } from './pages/hireOrders';
+import { runOfShowMini } from './pages/runOfShow';
 
 export * from './types';
 export { resolveMiniRole } from './resolveMiniRole';
@@ -26,6 +27,7 @@ export const MINIS = {
   artists: artistsMini,
   platform: platformMini,
   hireOrders: hireOrdersMini,
+  runOfShow: runOfShowMini,
 } as const satisfies Record<PageKey, MiniDef>;
 
 export type RegisteredPageKey = keyof typeof MINIS;

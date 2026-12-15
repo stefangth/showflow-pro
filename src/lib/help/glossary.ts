@@ -106,4 +106,11 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
       de: '{{ShowDates}}, bei denen genug Anfragen raus oder beantwortet sind, um die Hauptpositionen abzudecken. Du musst nichts tun, außer sie werden gefährdet. Dann erscheinen sie auf Heute.',
     },
   },
+  {
+    term: 'runOfShow',
+    def: {
+      en: 'The running order of one {{showDate}}: items, sections and notes with start times calculated from the session start and each length. Only where your workspace has it turned on.',
+      de: 'Der Ablauf eines einzelnen {{showDate}}: Punkte, Abschnitte und Notizen mit Startzeiten, die sich aus dem Beginn der Session und den Längen ergeben. Nur dort, wo dein Arbeitsbereich ihn eingeschaltet hat.',
+    },
+  },
 ] as const;
