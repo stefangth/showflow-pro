@@ -1,0 +1,176 @@
+# Run of show module: design
+
+**Date:** 2026-12-15
+**Status:** Approved by the owner on 2026-12-15
+**Inspiration:** competitor research on Lasso Rundown (formerly ShoFlo), kept in the project files. We borrow ideas, never its name, branding or UI.
+
+## Intent
+
+Producers run each show night from a running order: what happens, in what order, when, for how long, and what each department (sound, light, video) does at that moment. Today that lives in a spreadsheet outside Showflow. Showflow already knows the date, the venue, the start times and who is confirmed. The run of show module puts the running order next to that data, so the sheet for a night is built from what Showflow already knows and can be shared with crew who have no account.
+
+Our edge over Lasso: their rundown has no link to crew booking. Ours can name the artists confirmed for that night on the rows they appear in.
+
+## Decisions made by the owner
+
+1. The module is called **Run of show**.
+2. The existing Demo Mode sales script, which is also called "Run of show" today, gets a new name (see Phase 0).
+3. Running orders differ **per venue**.
+4. Venue handling uses **approach A** (below): each date has its own sheet, started by copying the last sheet of the same show at the same venue.
+5. The public share link shows **no artist names** in the MVP. Adding them later needs a privacy policy change (EN and DE) and a Trust Center entry.
+6. The demo sales script is renamed to **"Demo script"**.
+7. The sales **demo org** gets ready-made run of show data in the MVP.
+
+## Goals
+
+- One run of show per show date, edited in a spreadsheet-like grid.
+- Start times calculated from the date's start time and each row's duration, updated live while editing.
+- Planned total compared with the date's planned duration (over or under).
+- Rows can name artists booked on that date.
+- Start a new sheet by copying from the last date of the same show at the same venue, or any earlier date, or blank.
+- Read-only share link that works without login, revocable, with an expiry.
+- PDF export that fits the page (a known Lasso complaint), plus CSV.
+- Adjustable column widths (the other known Lasso complaint).
+
+## Non-goals for the MVP
+
+- Live show calling (a "current row" pointer that crew devices follow). Phase 2.
+- Speaker timers, display view, teleprompter. Phase 3 or never.
+- Reusable segments library. Later, if asked for.
+- Master sheets per show and venue, and a proper venue list (approach B). Later, if copying proves not enough.
+- Per-row permissions or department-only views.
+- XLS export (CSV opens in Excel).
+
+## Anti-goals
+
+- A sheet that silently changes because someone edited another date. Each date's sheet is exactly what runs that night.
+- A share link that leaks emails, phone numbers, fees or anything beyond what is on the sheet.
+- Anything that looks like Lasso's product.
+- A second spreadsheet engine with formulas. Timing is the only calculation.
+
+## Approaches considered (venue handling)
+
+| | Approach | Trade-off | Verdict |
+|---|---|---|---|
+| **A** | Each date has its own sheet. An empty sheet offers "Start from" the latest earlier date of the same show at the same venue text. | No schema change to venues. A venue spelled two ways misses the suggestion, but any date can be picked by hand. | **Chosen** |
+| B | A venues table, every date linked to one, one master sheet per show and venue, per-date edits on top. | Cleanest long term. Biggest job: touches Airtable sync, needs duplicate merging. | Later, if needed |
+| C | Master per show and venue keyed on cleaned venue text, no venue records. | Cheap, but a typo splits one venue into two masters, and master edits change dates unexpectedly. | Rejected |
+
+## What exists today that this builds on
+
+- **Show dates** store `venue` as free text (often from Airtable, sometimes joined like "Tempodrom, Halle 2"), `session_1` to `session_3` as start times (HH:MM), and `duration_minutes`.
+- **Show slots** (`show_slots`) name the roles of a show, but **bookings are not assigned to a slot**. So a row cannot say "Role: Lead, played tonight by X" without new data. The MVP links rows to artists directly instead (see Rows and artists).
+- **Module gating:** per-org entitlements in `src/lib/entitlements.ts` (`hire_orders` is the closest model: ships dark), its SQL twin `public.is_feature_enabled()`, `ROUTE_FEATURES`, and `ModuleGate`.
+- **Login-free links:** `demo_sandbox_links` plus the public `sandbox-view` function are the pattern for the share link.
+- **PDF:** `@react-pdf/renderer` is already a dependency (hire orders).
+- **Realtime** is enabled on primary tables, with the invalidation map in `src/features/auth/realtimeInvalidations.ts`.
+- **Date cockpit** (`ShowDateDetailSheet` and `src/components/shows/date/`) has tabs for cast, offers, contracts, chat and setup.
+
+## Design
+
+### Gating and access
+
+- New entitlement `run_of_show`, `defaultEnabled: false`, mirrored to the edge block via `npm run sync:mirrors`, SQL twin updated by hand.
+- Who can do what (my call, as new capabilities in `src/lib/capabilities.ts`):
+  - Admin and production team: create, edit, copy, share, export.
+  - Artists booked on that date: read-only view in the app.
+- "Booked" means a booking with status `soft_booked` or `confirmed` (my call). A `suggested` offer does not count, so expiring offers don't churn the picker or the warning chip.
+- Orgs with the `booking_flow` module off still get the sheet, timing, sharing and export. The artist picker is then empty with a short hint, and no artist read access applies (my call: no dependency between the two modules).
+- Read access is enforced by RLS, not only the UI.
+
+### Data model
+
+All tables carry `org_id`, derive it in a BEFORE INSERT trigger from the parent, enable RLS with the uniform org template plus the RESTRICTIVE `org_isolation` policy, attach `zz_sample_readonly_guard`, use `update_updated_at_column()`, and join the realtime publication.
+
+**`run_of_show_sheets`**: one per show date.
+- `id`, `org_id`, `show_date_id` (unique, cascade on delete)
+- A date whose sheet has rows can no longer be hard deleted, the same way bookings block it today (`canHardDeleteShowDate` and its tests). Cancelling a date keeps its sheet, and it stays offered as a copy source (my call).
+- `columns jsonb`: ordered list of `{ key, label, width, visible }`. Defaults on creation: Audio, Light, Video, Notes. Users add, rename, hide, reorder and resize.
+- `copied_from_sheet_id` (nullable, set null on delete), for "copied from 12 Dec" provenance.
+- `created_by`, `created_at`, `updated_at`
+
+**`run_of_show_rows`**
+- `id`, `org_id`, `sheet_id` (cascade)
+- `position` (integer, renumbered on reorder by an RPC so a drag is one round trip)
+- `kind`: `item` (has a duration), `section` (a heading, no duration), `note` (a line of text, no duration)
+- `title`, `duration_seconds` (null for section and note)
+- `cells jsonb`: values keyed by column key
+- `created_at`, `updated_at`
+
+**`run_of_show_row_artists`**: which artists appear in a row.
+- `row_id`, `artist_id`, `org_id`; unique (`row_id`, `artist_id`); same-org guard.
+
+**`run_of_show_share_links`**: same shape as `demo_sandbox_links` plus `sheet_id`. Writes through an edge function with the service-role client, since RLS has no authenticated write policy.
+
+### Timing
+
+Pure functions in `src/lib/runOfShow/timing.ts`, test-first:
+- Start of row n = the anchor start time + the sum of durations of earlier `item` rows.
+- The anchor is one of the date's session times. A date with two or three sessions shows a session switch above the grid; the rows and durations are the same, only the clock times shift (my call: one sheet per date, not one per session).
+- A date with no session time shows relative times (0:00, 0:05, ...) until one is set.
+- Total = sum of item durations, shown against `duration_minutes` as over or under.
+- Clock times are display only and never stored, so editing one duration updates everything below at once.
+
+### Rows and artists
+
+- A row can name one or more artists through a picker that lists the artists booked on that date (see Gating and access).
+- If a named artist's booking is later cancelled, the row keeps the name with a warning chip ("No longer booked"), so the producer notices and fixes it. Understudy promotion is visible the same way.
+- Role-based rows ("Lead" fills in whoever plays the lead tonight) need bookings tied to slots. That is a separate piece of work and is out of scope here.
+
+### Copy from an earlier date
+
+- An empty sheet shows: "Start from [show] at [venue], [date]" for the latest earlier date of the same show whose venue matches after trimming, lowercasing and collapsing spaces, plus "Pick another date" (all dates of this show that have a sheet, newest first) and "Start blank".
+- Copying is one RPC (`copy_run_of_show(p_target_show_date, p_source_sheet)`) in one transaction: columns, rows, cells and artist links. Artist links to artists who are not booked on the target date are kept and flagged, as above.
+- Copy only fills an empty sheet. Replacing a non-empty sheet asks for confirmation first.
+
+### Screens
+
+- **Date cockpit tab "Run of show"**: a compact read view of the sheet (time, title, duration, artists), the total against the plan, and buttons to open the editor, share and export.
+- **Full-page editor** at a new route (for example `/run-of-show/:showDateId`), because the grid needs the width:
+  - Header: show, date, venue, session switch, total vs plan.
+  - Grid: drag handle, start time, duration, title, artists, then the department columns. Inline editing, keyboard movement between cells, add row below, row kind switch, delete.
+  - Column menu: rename, hide, reorder, add, and drag the column edge to resize.
+  - Live updates from other editors through realtime; last write wins per cell (my call for the MVP; see Left to the builder).
+- **Share dialog**: create a link with an expiry (default: the day after the show date), copy it, revoke it, list active links.
+- **Public view** at a new public route: read-only, phone-friendly, the same columns, a "last updated" time, no login, and the expired, revoked and not found states.
+- Follows `docs/ui-conventions.md`: existing primitives, times and durations as `<Metric>`, no raw values, all copy through `t()` in a new `runOfShow` namespace with vocabulary variables, German in Du-form, no dashes.
+
+### Export
+
+- **PDF**: landscape A4, built with `@react-pdf/renderer`. Columns scale to fit the page width; long cell text wraps. Header with show, date, venue and session; page numbers.
+- **CSV**: one row per sheet row with the calculated start time.
+- Both are generated in the browser (my call), so there is no new edge function for export.
+
+### Public share function
+
+`run-of-show-view` edge function, `verify_jwt = false`, with its own `[functions.run-of-show-view]` block in `supabase/config.toml`:
+- Resolves the token (404 `not_found`, 410 `revoked` or `expired`).
+- Checks the `run_of_show` entitlement for the org.
+- Returns a curated snapshot: show name, date, venue, session times, columns and rows. No artist names (owner decision), and no emails, phones, fees, booking statuses or ids beyond what the page needs.
+- The page polls every 30 seconds (my call), so crew see edits without realtime access.
+- `link_create` and `link_revoke` live in a small `run-of-show-ops` function guarded by `requireOrgRole(org_id, ['admin','producer'])` and `requireFeature`.
+
+## Phases
+
+**Phase 0: rename the demo sales script.** Its own small PR first, so "Run of show" is free. New name: "Demo script" (`DemoScriptRail`, `DemoScriptPage`, route `/demo/script`, with a redirect from `/demo/run-of-show` so open pop-out windows don't break). Covers components, tests, e2e, docs and the i18n strings that say "Run of show".
+
+**Phase 1: MVP**, split into PRs that each ship dark behind the entitlement:
+1. Entitlement, capabilities, tables, RLS, sample guard, pgTAP tests.
+2. Timing library and data-access layer with tests.
+3. Editor page and cockpit tab (grid, rows, columns, artists).
+4. Copy from an earlier date.
+5. Share links: ops and view functions, public page.
+6. PDF and CSV export.
+7. Demo data: `seed_demo_org` seeds a run of show for every seeded date (copied from one per venue, so "Start from" has something to offer), in both seed languages, with `e2e/demo-mode.spec.ts` updated. Sample workspaces are not seeded in the MVP (my reading of the owner's answer).
+8. Page mini, help center entries, Trust Center facts (a new public link type), changelog, version bump.
+
+**Phase 2: live show calling.** A "current row" pointer set by the show caller, broadcast over realtime, followed by crew screens and the share page, with live over or under time against the plan.
+
+**Phase 3, only if customers ask:** speaker timers and display view, teleprompter, reusable segments, venue records with master sheets (approach B), role-based rows tied to slots.
+
+## Left to the builder
+
+- Grid implementation: native drag (as `ProductionsPage` does) or a small library. No grid or dnd library is in the dependencies today.
+- Concurrent editing beyond last write wins per cell, if it proves to be a problem in testing.
+- Exact limits: maximum rows per sheet, maximum columns, cell text length.
+- Whether the share page should also offer the PDF download.
+- Whether to add a demo cue for run of show (for example "a producer shortens the opening"); not required by the owner.
