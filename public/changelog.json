@@ -29,6 +29,10 @@
         {
           "title": "Print it or open it in a spreadsheet",
           "description": "Export the running order as a PDF that fits an A4 landscape page, or as a CSV file."
+        },
+        {
+          "title": "Artists see when they are on",
+          "description": "A booked artist's dashboard shows the next running order with the time they are on and their later moments. On Availability each booked date with a running order has a link to it, and opening the date goes straight to its running order."
         }
       ]
     }

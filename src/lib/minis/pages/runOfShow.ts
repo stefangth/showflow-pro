@@ -71,8 +71,8 @@ const artist: MiniSteps = [
   {
     label: { en: 'Your running order', de: 'Dein Ablauf' },
     text: {
-      en: 'The running order of a {{showDate}} you are booked on, one row per item in the order it happens.',
-      de: 'Hier siehst du den Ablaufplan, sobald du gebucht bist: eine Zeile pro Punkt, in der Reihenfolge des Ablaufs.',
+      en: 'The running order of a {{showDate}} you are booked on, one row per item in the order it happens. Your dashboard puts the next one under Up next.',
+      de: 'Hier siehst du den Ablaufplan, sobald du gebucht bist: eine Zeile pro Punkt, in der Reihenfolge des Ablaufs. Den nächsten zeigt dir dein Dashboard unter Als Nächstes.',
     },
   },
   {

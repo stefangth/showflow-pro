@@ -806,11 +806,11 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     },
   },
   {
-    id: 'R3.7', role: 'artist', stage: 3, status: 'new', surface: 'Availability · date sheet, Run of show tab', updated: '2026-12-15',
+    id: 'R3.7', role: 'artist', stage: 3, status: 'new', surface: 'Dashboard · Up next, Availability · Run of show link, date sheet', updated: '2026-12-15',
     q: { en: 'Can I see the running order of a {{showDate}} I am booked on?', de: 'Kann ich den Ablaufplan sehen, wenn ich gebucht bin?' },
     a: {
-      en: 'This applies only if run of show is turned on for your workspace. Once you are booked on a {{showDate}}, including after you said yes but before it is confirmed, you can read its running order: each item with its start time and length, and the rows that name you. It is read only. To open it, go to Availability, tap the {{showDate}}, choose the Run of show tab, then Open full view.',
-      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist. Sobald du gebucht bist, auch nachdem du zugesagt hast und bevor die Buchung bestätigt ist, kannst du den Ablaufplan lesen: jeden Punkt mit Startzeit und Länge und die Zeilen, in denen du genannt wirst. Er ist nur lesbar. Öffne dazu Verfügbarkeit, tippe auf den Eintrag, wähle den Tab Ablaufplan und dann Vollansicht öffnen.',
+      en: 'This applies only if run of show is turned on for your workspace. Once you are booked on a {{showDate}}, including after you said yes but before it is confirmed, you can read its running order: each item with its start time and length, and the rows that name you. It is read only. Your dashboard puts the next one under Up next, with the time you are on and Open run of show. On Availability, a booked {{showDate}} with a running order has a Run of show link in its status, and tapping the {{showDate}} opens straight on the Run of show tab, which lists your moments first.',
+      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist. Sobald du gebucht bist, auch nachdem du zugesagt hast und bevor die Buchung bestätigt ist, kannst du den Ablaufplan lesen: jeden Punkt mit Startzeit und Länge und die Zeilen, in denen du genannt wirst. Er ist nur lesbar. Den nächsten zeigt dir dein Dashboard unter Als Nächstes, mit der Zeit, zu der du dran bist, und Ablaufplan öffnen. Unter Verfügbarkeit hat jeder gebuchte Eintrag mit Ablaufplan einen Link Ablaufplan im Status, und wenn du auf den Eintrag tippst, öffnet er direkt den Tab Ablaufplan mit deinen Einsätzen oben.',
     },
   },
 ] as const;
