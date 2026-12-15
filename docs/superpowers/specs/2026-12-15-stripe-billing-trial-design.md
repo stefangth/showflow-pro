@@ -144,7 +144,8 @@ survives org deletion and abandoned-signup cleanup. Trial eligibility in `billin
 checks this ledger (by user id and by lowercased email), never `org_billing` history.
 Service role only; not tenant-scoped.
 
-Plus on **`organizations`**: `billing_mode text not null default 'exempt' check in ('exempt','stripe')`.
+Plus on **`organizations`**: `billing_mode text not null default 'exempt' check in ('exempt','stripe')`,
+and a check that `billing_mode = 'exempt'` whenever `is_demo` or `sample_kind is not null`.
 Every existing org becomes `exempt` by default; only `self_serve_create_org` sets `stripe`.
 Stefan can flip an org between the two in the Platform console.
 
@@ -181,9 +182,9 @@ One pure function, `billingAccess(org, billingRow)` in `src/lib/billing.ts`, mir
 | `billing_mode = 'stripe'` but **no `org_billing` row** (Stefan just flipped an existing org) | `full` | admins: banner "Add a card to keep using Showflow Pro" with a Checkout button (no trial). Never locks an org that was working. |
 | `trialing`, `active` | `full` | admins: a small "Trial ends {{date}}" pill in the sidebar during the trial |
 | `past_due` | `full` (grace) | admins: a warning banner "Your last payment failed. Update your card." linking to the Portal; others see nothing |
-| `incomplete` | `locked` | admins: "Finish adding your card" screen with a Checkout button; others: "Waiting on your admin" |
+| `incomplete` | `locked` | admins: "Finish adding your card" screen with a Checkout button; others: "Waiting on your admin" (with the personal data export) |
 | `canceled`, `unpaid`, `incomplete_expired`, `paused` | `locked` | admins: "Your subscription has ended" with "Reactivate" (new Checkout, **no** second trial) and "Export your data" (v1: the
-existing personal `export_my_data`; a whole-workspace export for org admins is a follow-up); others: "Waiting on your admin" |
+existing personal `export_my_data`; a whole-workspace export for org admins is a follow-up); others: "Waiting on your admin" (with the personal data export) |
 
 Grace on `past_due` lasts as long as Stripe's own retry schedule (configured in Stripe,
 recommended: retry for 2 weeks, then mark the subscription **unpaid**). So the app never
@@ -197,8 +198,10 @@ misconfigured schedule can't leave `past_due` running silently.
   renders a new `BillingLockedScreen` (same shape as `SuspendedOrgScreen`, including the
   org switcher for multi-org users). Super-admins bypass, like suspension.
 - **Background work:** `getActiveOrgs()` in `_shared/settings.ts` excludes locked orgs, so
-  digests, expiry sweeps, Airtable polling and watchers stop for them. No emails go out
-  on behalf of a locked workspace.
+  digests, Airtable polling and watchers stop for them, and no emails go out on behalf
+  of a locked workspace. **Exception:** offer expiry keeps running for locked orgs (it is a
+  silent DB sweep that sends nothing), so an offer sent before the lock can't be accepted
+  long after its response window once the org is reactivated.
 - **Not in v1:** RLS-level enforcement. A locked org's member with a valid JWT could still
   call the REST API directly. Acceptable for v1 (they are paying customers or lapsed
   ones, not attackers, and the data is their own). Recorded as a follow-up. `org_billing`
@@ -230,8 +233,11 @@ All use `realDeps()`; Stripe client constructed in a new `_shared/stripe.ts` via
   a super-admin "Re-sync" button. Idempotent.
 - **`stripe-webhook`** (`verify_jwt = false`). Verifies `Stripe-Signature` with
   `constructEventAsync` + `createSubtleCryptoProvider()` against `STRIPE_WEBHOOK_SECRET`;
-  400 on failure. Inserts the event id into `stripe_events` (conflict = already handled,
-  return 200). Handles:
+  400 on failure. Upserts the event id into `stripe_events` and locks the row
+  (`select … for update skip locked`). If `processed_at` is already set, returns 200. If the
+  row is locked by a concurrent delivery, returns 409 so Stripe retries later. Otherwise
+  processes, sets `processed_at`, returns 200. A handler error returns 500 with
+  `processed_at` still null, so Stripe's retry applies the event. Handles:
   - `checkout.session.completed` → link `stripe_subscription_id` to the org from
     `client_reference_id`, then fetch the subscription and upsert.
   - `customer.subscription.created|updated|deleted|paused|resumed` → upsert from the
@@ -257,7 +263,8 @@ payment for a deleted workspace. `delete_org` requires a
 - **`billing-plan`** (`verify_jwt = false`): returns the display price of `STRIPE_PRICE_ID`
   (amount, currency, interval) for the signup page, cached in memory for an hour. The price
   is never hardcoded in copy.
-- **`billing-admin`** (`verify_jwt = true`, `requireSuperAdmin`): set billing mode, cancel at
+- **`billing-admin`** (`verify_jwt = true`, `requireSuperAdmin`): set billing mode (refuses
+  `stripe` for demo and sample orgs; a DB check constraint enforces the same), cancel at
   period end, and re-sync. Writes `platform_audit_log`.
 
 Every new function (`self-serve-signup`, `billing-plan`, `billing-checkout`, `billing-portal`,
@@ -292,7 +299,23 @@ No `VITE_` Stripe key is needed: the browser only follows URLs.
 ## Abuse and safety
 
 - Email confirmation is required before an org can be created (`self_serve_create_org`
-  checks `email_confirmed_at`). Supabase auth rate limits apply to signup.
+  checks `email_confirmed_at`).
+- `self-serve-signup` is public and sends email, and `generateLink` goes through the admin
+  API, so Supabase's auth rate limits do not cover it. It therefore requires a Cloudflare
+  Turnstile token (verified server-side; new secret `TURNSTILE_SECRET_KEY`, public site key
+  `VITE_TURNSTILE_SITE_KEY`; Cloudflare added as a subprocessor) and applies a per-IP limit
+  (5 per hour) in a small `signup_throttle` table, on top of the per-email cooldown.
+- `billing-cleanup` also deletes **unconfirmed** auth users created by `self-serve-signup`
+  (marked by the `signup_org_name` metadata) after 7 days, so abandoned or squatted
+  addresses free up for their real owner.
+- Trial ledger timing: the ledger row is written **only** by the webhook when a subscription
+  with a trial is confirmed (`trialing`), never at Checkout creation, so abandoning Checkout
+  does not burn a trial. Two concurrent Checkout sessions for one org: the second
+  `trialing` subscription to land is detected by the webhook (org already has a live
+  subscription) and cancelled immediately in Stripe, without charge.
+- The email part of the ledger check is a soft check: emails are lowercased and, for
+  Gmail and Googlemail only, dots and `+tag` are stripped. Other plus-addressing still gets
+  through; Radar's trial abuse setting is the real backstop.
 - One trial per user account; a reactivation Checkout never includes a trial. (A person
   with many email addresses can still get several trials; Stripe Radar plus card
   fingerprint checks are a later hardening step if that happens.)
@@ -335,7 +358,8 @@ No `VITE_` Stripe key is needed: the browser only follows URLs.
 - Unit: `billingAccess` truth table; trial eligibility against the ledger after org deletion; data functions with `supabaseFake`; the signup and
   locked screens' render states.
 - Edge (Deno): every webhook event type with a faked Stripe client, signature failure, a
-  duplicate event, an out-of-order older event; `billing-checkout` trial vs no-trial and the
+  duplicate event, a first attempt that throws then a retry that applies, a stale payload
+  where the fresh Stripe state wins; `billing-checkout` trial vs no-trial and the
   409 path.
 - pgTAP: `org_billing` RLS (member read, no client write, cross-org isolation),
   `self_serve_create_org` (unconfirmed email refused, one trial per account, returns existing
