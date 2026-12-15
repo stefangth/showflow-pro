@@ -87,7 +87,9 @@ Stefan picked 1.
    password, workspace name, workspace type (production or staffing, from `ORG_KINDS`),
    a checkbox accepting the terms and privacy policy. Button: "Start your 14 day trial".
    Copy under the button: "We ask for a card. You won't be charged before {{date}}. Cancel
-   any time before then."
+   any time before then." The date comes from `billing-plan` (server trial length), and the
+   line is replaced by the plain price for flows without a trial (reactivation, a user's
+   second workspace).
 2. The form posts to a new public edge function **`self-serve-signup`** (`verify_jwt = false`),
    not a client `auth.signUp`. It refuses with 403 unless the platform setting
    `self_serve_signup_enabled` is true, so Supabase's project-wide "Allow new users to sign
@@ -222,6 +224,14 @@ misconfigured schedule can't leave `past_due` running silently.
   bookings or artists, and that an exempt org is unaffected. A pgTAP guard (like
   `sample_readonly_guard.test.sql`) fails when any `org_id` table outside the exclusion list
   lacks `billing_allows` in its policies, so new tables can't silently open a hole.
+  Service-role and SECURITY DEFINER paths bypass RLS by design; the ones that must keep
+  working for a locked org are `expire_soft_bookings` (offer expiry), the billing functions,
+  `export_my_data`, `delete-my-account` and `billing-cleanup`, each with a pgTAP or Deno
+  test against a locked org. Realtime still delivers `org_billing` and `organizations`
+  changes (both excluded), so the lock screen unlocks live.
+- **Notice on lock:** when `billing_locked` flips to true, the webhook sends an in-app
+  notification to the org's admins ("Your workspace is locked"), in addition to Stripe's
+  own emails.
 
 ## Edge functions
 
