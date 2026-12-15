@@ -1,0 +1,44 @@
+/** Keys inside the `runOfShow` i18n namespace. */
+export type RunOfShowErrorKey =
+  | 'errors.rowLimit'
+  | 'errors.forbidden'
+  | 'errors.badColumns'
+  | 'errors.unknownColumn'
+  | 'errors.duration'
+  | 'errors.stale'
+  | 'errors.sampleReadOnly'
+  | 'errors.titleTooLong'
+  | 'errors.cellsTooLarge'
+  | 'errors.columnLimit'
+  | 'errors.generic';
+
+const MESSAGE_MAP: [string, RunOfShowErrorKey][] = [
+  ['run_of_show_row_limit', 'errors.rowLimit'],
+  ['run_of_show_forbidden', 'errors.forbidden'],
+  ['run_of_show_bad_columns', 'errors.badColumns'],
+  ['run_of_show_unknown_column', 'errors.unknownColumn'],
+  ['run_of_show_duration_not_item', 'errors.duration'],
+  ['run_of_show_duration_required', 'errors.duration'],
+  ['run_of_show_reorder_mismatch', 'errors.stale'],
+  ['run_of_show_row_not_on_sheet', 'errors.stale'],
+  ['sample_read_only', 'errors.sampleReadOnly'],
+  ['run_of_show_rows_title_length', 'errors.titleTooLong'],
+  ['run_of_show_rows_cells_size', 'errors.cellsTooLarge'],
+  ['run_of_show_sheets_columns_limit', 'errors.columnLimit'],
+];
+
+function field(error: unknown, name: 'message' | 'code'): string {
+  if (error === null || typeof error !== 'object') return '';
+  const value = (error as Record<string, unknown>)[name];
+  return typeof value === 'string' ? value : '';
+}
+
+/** Maps a Supabase/PostgREST error (plain object or Error) to a runOfShow i18n key. */
+export function runOfShowErrorKey(error: unknown): RunOfShowErrorKey {
+  const message = field(error, 'message');
+  for (const [needle, key] of MESSAGE_MAP) {
+    if (message.includes(needle)) return key;
+  }
+  if (field(error, 'code') === '42501') return 'errors.forbidden';
+  return 'errors.generic';
+}

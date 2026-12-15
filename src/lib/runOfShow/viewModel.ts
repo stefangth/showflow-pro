@@ -1,0 +1,91 @@
+import type {
+  BookedArtist,
+  RunOfShowColumn,
+  RunOfShowRowKind,
+  RunOfShowRowWithArtists,
+} from '@/data/runOfShow';
+import { computeTimeline, planDelta, totalSeconds } from './timing';
+
+export type { BookedArtist };
+
+export type RunOfShowViewRow = {
+  id: string;
+  kind: RunOfShowRowKind;
+  title: string;
+  durationSeconds: number | null;
+  startClock: string | null;
+  offsetSeconds: number;
+  cells: Record<string, string>;
+  artists: { artistId: string; name: string; stillBooked: boolean }[];
+};
+
+export type RunOfShowViewInput = {
+  rows: RunOfShowRowWithArtists[];
+  artistNames: { artist_id: string; name: string }[];
+  /** null means unknown (the viewer cannot read bookings): everyone counts as booked. */
+  bookedArtistIds: Set<string> | null;
+  anchor: string | null;
+  plannedMinutes: number | null;
+};
+
+const MIN_COLUMN_WIDTH = 80;
+const MAX_COLUMN_WIDTH = 480;
+
+function stringCells(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value === 'string') out[key] = value;
+  }
+  return out;
+}
+
+export function buildRunOfShowView(input: RunOfShowViewInput): {
+  rows: RunOfShowViewRow[];
+  totalSeconds: number;
+  delta: ReturnType<typeof planDelta>;
+} {
+  const names = new Map(input.artistNames.map((a) => [a.artist_id, a.name]));
+  const timed = input.rows.map((r) => ({
+    id: r.id,
+    kind: r.kind,
+    durationSeconds: r.duration_seconds,
+  }));
+  const timeline = computeTimeline(timed, input.anchor);
+  const total = totalSeconds(timed);
+
+  const rows = input.rows.map((row, i): RunOfShowViewRow => {
+    const artists = row.artistIds
+      .map((artistId) => ({
+        artistId,
+        name: names.get(artistId) ?? '',
+        stillBooked: input.bookedArtistIds === null || input.bookedArtistIds.has(artistId),
+      }))
+      .sort((a, b) => {
+        if (a.name === '' && b.name !== '') return 1;
+        if (b.name === '' && a.name !== '') return -1;
+        return a.name.localeCompare(b.name);
+      });
+    return {
+      id: row.id,
+      kind: row.kind,
+      title: row.title,
+      durationSeconds: row.duration_seconds,
+      startClock: timeline[i].startClock,
+      offsetSeconds: timeline[i].offsetSeconds,
+      cells: stringCells(row.cells),
+      artists,
+    };
+  });
+
+  return { rows, totalSeconds: total, delta: planDelta(total, input.plannedMinutes) };
+}
+
+export function visibleColumns(columns: RunOfShowColumn[]): RunOfShowColumn[] {
+  return columns.filter((c) => c.visible);
+}
+
+export function clampColumnWidth(px: number): number {
+  if (!Number.isFinite(px)) return MIN_COLUMN_WIDTH;
+  return Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, Math.round(px)));
+}
