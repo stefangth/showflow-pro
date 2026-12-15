@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import { createFakeSupabase, type TableSeed } from "@/test/supabaseFake";
@@ -47,7 +47,8 @@ vi.mock("@/features/editor/EditorContext", () => ({ useEditorConfig: () => ({ is
 vi.mock("@/hooks/useEligibleArtists", () => ({
   useEligibleArtists: () => ({ data: { artistIds: null, castIds: [] }, isError: false }),
 }));
-vi.mock("@/hooks/useMyArtist", () => ({ useMyArtist: () => ({ data: undefined }) }));
+const myArtist = vi.hoisted(() => ({ data: undefined as { id: string } | undefined }));
+vi.mock("@/hooks/useMyArtist", () => ({ useMyArtist: () => ({ data: myArtist.data }) }));
 vi.mock("@/hooks/useSkills", () => ({ useSkills: () => ({ data: [] }) }));
 vi.mock("@/hooks/useBookingFlow", () => ({
   useBookingFlow: () => ({ data: undefined }), // falls back to BOOKING_FLOW_DEFAULTS (artist_acceptance: true)
@@ -61,7 +62,9 @@ vi.mock("@/hooks/useShowDates", () => ({
 vi.mock("@/components/chat/ChatPanel", () => ({ ChatPanel: () => null }));
 vi.mock("@/components/shows/hireOrders/HireOrdersCard", () => ({ HireOrdersCard: () => null }));
 vi.mock("@/components/runOfShow/RunOfShowTab", () => ({
-  RunOfShowTab: ({ canEdit }: { canEdit: boolean }) => <div data-testid="run-of-show-tab">{String(canEdit)}</div>,
+  RunOfShowTab: ({ canEdit, myArtistId }: { canEdit: boolean; myArtistId?: string | null }) => (
+    <div data-testid="run-of-show-tab" data-my-artist={String(myArtistId ?? null)}>{String(canEdit)}</div>
+  ),
 }));
 vi.mock("@/components/shows/ShowDateFormDialog", () => ({ ShowDateFormDialog: () => null }));
 vi.mock("@/components/shows/date/DryRunDialog", () => ({ DryRunDialog: () => null }));
@@ -269,6 +272,65 @@ describe("ShowDateDetailSheet capability gates", () => {
     } finally {
       vi.mocked(useResolvedCapabilities).mockImplementation(real);
     }
+  });
+
+  describe("a booked artist", () => {
+    const CONFIRMED_ME = { ...SOFT_BOOKED, id: "bk-me", artist_id: "ar-me", status: "confirmed", artist: { id: "ar-me", name: "Lena" } };
+    function seedArtist(rowCount: number) {
+      seedClient({
+        show_dates: { data: SHOW_DATE, error: null },
+        bookings: { data: [CONFIRMED_ME], error: null },
+        casts: { data: [], error: null },
+        show_date_cast_eligibility: { data: [], error: null },
+        run_of_show_sheets: { data: { id: "sheet-1" }, error: null },
+        run_of_show_rows: { data: null, error: null, count: rowCount },
+      });
+    }
+    /** The row count has been read and the sheet has re-rendered with it. */
+    async function rowCountRead() {
+      const calls = client.calls as { table: string; method: string }[];
+      await waitFor(() => expect(calls.some((c) => c.table === "run_of_show_rows")).toBe(true));
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    beforeEach(() => {
+      vi.mocked(useAuth).mockReturnValue({
+        hasRole: (r: string) => r === "artist",
+        roles: ["artist"],
+        user: { id: "u-me" },
+        currentOrg: { id: "org-1", name: "Aurora Productions" },
+      } as never);
+      vi.mocked(useFeature).mockImplementation((f) => f === "booking_flow" || f === "run_of_show");
+      myArtist.data = { id: "ar-me" };
+    });
+    afterEach(() => {
+      myArtist.data = undefined;
+    });
+
+    it("opens on the Run of show tab when the date has a running order", async () => {
+      seedArtist(3);
+      renderSheet();
+      const tab = await screen.findByTestId("run-of-show-tab");
+      expect(tab).toHaveTextContent("false");
+      expect(tab).toHaveAttribute("data-my-artist", "ar-me");
+    });
+
+    it("stays on the default tab when the running order is empty", async () => {
+      seedArtist(0);
+      renderSheet();
+      await screen.findByText("Main Hall");
+      await waitFor(() => expect(screen.getByRole("button", { name: /^run of show$/i })).toBeInTheDocument());
+      await rowCountRead();
+      expect(screen.queryByTestId("run-of-show-tab")).not.toBeInTheDocument();
+    });
+
+    it("keeps a tab the caller asked for", async () => {
+      seedArtist(3);
+      renderWithProviders(<ShowDateDetailSheet showDateId="sd-1" open onOpenChange={vi.fn()} initialTab="chat" />);
+      await screen.findByText("Main Hall");
+      await waitFor(() => expect(screen.getByRole("button", { name: /^run of show$/i })).toBeInTheDocument());
+      await rowCountRead();
+      expect(screen.queryByTestId("run-of-show-tab")).not.toBeInTheDocument();
+    });
   });
 
   it("run_offer_engine off: TierTimeline receives canManage=false", async () => {

@@ -37,7 +37,8 @@
     "openEditor": "Editor öffnen",
     "openFullView": "Vollansicht öffnen",
     "sessionCaption": "Die Zeiten folgen Session {{session}} und beginnen um",
-    "relativeCaption": "Es ist keine Session-Zeit gesetzt, daher zählen die Zeiten ab dem Start."
+    "relativeCaption": "Es ist keine Session-Zeit gesetzt, daher zählen die Zeiten ab dem Start.",
+    "yourMoments": "Deine Einsätze"
   },
   "columns": {
     "time": "Zeit",

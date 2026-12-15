@@ -37,7 +37,8 @@
     "openEditor": "Open editor",
     "openFullView": "Open full view",
     "sessionCaption": "Times follow session {{session}}, starting at",
-    "relativeCaption": "No session time is set, so times count from the start."
+    "relativeCaption": "No session time is set, so times count from the start.",
+    "yourMoments": "Your moments"
   },
   "columns": {
     "time": "Time",
