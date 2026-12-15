@@ -70,4 +70,18 @@ describe("ColumnResizeHandle", () => {
     fireEvent.keyDown(handle, { key: "ArrowLeft" });
     expect(onCommit).toHaveBeenLastCalledWith(144);
   });
+
+  it("restores the saved width when pointer capture is lost mid-drag", () => {
+    const { handle, onCommit, onPreview } = setup();
+    fireEvent.pointerDown(handle, { clientX: 100, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientX: 140, pointerId: 1 });
+    fireEvent.lostPointerCapture(handle, { pointerId: 1 });
+    expect(onPreview).toHaveBeenLastCalledWith(160);
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("prevents default on pointer down to avoid text selection", () => {
+    const { handle } = setup();
+    expect(fireEvent.pointerDown(handle, { clientX: 100, pointerId: 1, cancelable: true })).toBe(false);
+  });
 });

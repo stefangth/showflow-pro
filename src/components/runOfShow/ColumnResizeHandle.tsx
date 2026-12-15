@@ -19,6 +19,13 @@ type Props = {
 export function ColumnResizeHandle({ label, width, onPreview, onCommit }: Props) {
   const drag = useRef<{ startX: number; startWidth: number; last: number } | null>(null);
 
+  // Abandon the drag: show the saved width again.
+  const abandon = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (d) onPreview?.(d.startWidth);
+  };
+
   return (
     <div
       role="separator"
@@ -30,6 +37,7 @@ export function ColumnResizeHandle({ label, width, onPreview, onCommit }: Props)
       aria-valuemax={MAX}
       className="absolute inset-y-0 right-0 w-2 cursor-col-resize touch-none hover:bg-hover-tint focus-visible:bg-hover-tint"
       onPointerDown={(e) => {
+        e.preventDefault();
         e.currentTarget.setPointerCapture?.(e.pointerId);
         drag.current = { startX: e.clientX, startWidth: width, last: width };
       }}
@@ -45,12 +53,9 @@ export function ColumnResizeHandle({ label, width, onPreview, onCommit }: Props)
         e.currentTarget.releasePointerCapture?.(e.pointerId);
         if (d && d.last !== d.startWidth) onCommit(d.last);
       }}
-      onPointerCancel={() => {
-        // Abandon the drag: show the saved width again.
-        const d = drag.current;
-        drag.current = null;
-        if (d) onPreview?.(d.startWidth);
-      }}
+      onPointerCancel={abandon}
+      // Capture lost without a pointerup (already committed drags have no drag state left).
+      onLostPointerCapture={abandon}
       onKeyDown={(e) => {
         if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
         e.preventDefault();

@@ -54,7 +54,7 @@
     "hidden": "Hidden columns",
     "limit": "This sheet has the maximum of {{max}} columns.",
     "removeTitle": "Remove this column?",
-    "removeBody": "The column disappears from the sheet. Text already typed into it stays saved but is no longer shown.",
+    "removeBody": "Removing a column deletes the text typed into it from every row. This cannot be undone. Hide it instead to keep the text.",
     "removeConfirm": "Remove column",
     "resize": "Resize column {{column}}"
   },

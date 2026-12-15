@@ -270,8 +270,8 @@ export function RunOfShowGrid({
                 onRename={(label) => patchColumn(c.key, { label })}
                 onHide={() => patchColumn(c.key, { visible: false })}
                 onMove={(dir) => saveColumns(moveColumn(columns, c.key, dir))}
-                // The column's text stays in each row's cells jsonb (the database keeps unknown
-                // keys); only the column definition goes, so the text is no longer shown.
+                // Destructive: set_run_of_show_columns deletes the removed column's keys from
+                // every row's cells, so its text is gone for good. Hide is the safe option.
                 onRemove={() => saveColumns(removeColumn(columns, c.key))}
               />
               <ColumnResizeHandle

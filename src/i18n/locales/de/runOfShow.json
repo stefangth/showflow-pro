@@ -54,7 +54,7 @@
     "hidden": "Ausgeblendete Spalten",
     "limit": "Dieser Plan hat die maximale Anzahl von {{max}} Spalten.",
     "removeTitle": "Diese Spalte entfernen?",
-    "removeBody": "Die Spalte verschwindet aus dem Plan. Bereits eingetragener Text bleibt gespeichert, wird aber nicht mehr angezeigt.",
+    "removeBody": "Wenn Du eine Spalte entfernst, wird der Text darin aus jeder Zeile gelöscht. Das lässt sich nicht rückgängig machen. Blende sie stattdessen aus, um den Text zu behalten.",
     "removeConfirm": "Spalte entfernen",
     "resize": "Breite von Spalte {{column}} ändern"
   },

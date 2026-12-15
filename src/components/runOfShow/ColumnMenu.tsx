@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, Columns3 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   AlertDialog,
@@ -41,6 +41,22 @@ type LabelDialogProps = {
 
 /** Small dialog asking for a column label: max 100 characters, not empty after trim. */
 function LabelDialog({ open, title, initial, onOpenChange, onSave }: LabelDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
+        {/* Mounted only while open, so every open starts from `initial`. */}
+        {open && <LabelForm initial={initial} onOpenChange={onOpenChange} onSave={onSave} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type LabelFormProps = Pick<LabelDialogProps, "initial" | "onOpenChange" | "onSave">;
+
+function LabelForm({ initial, onOpenChange, onSave }: LabelFormProps) {
   const { t } = useTranslation("runOfShow");
   const [value, setValue] = useState(initial);
   const trimmed = value.trim();
@@ -50,41 +66,28 @@ function LabelDialog({ open, title, initial, onOpenChange, onSave }: LabelDialog
     onOpenChange(false);
   };
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (next) setValue(initial);
-        onOpenChange(next);
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
       }}
     >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
-          }}
-        >
-          <Input
-            autoFocus
-            aria-label={t("columns.nameLabel")}
-            value={value}
-            maxLength={RUN_OF_SHOW_LIMITS.columnLabelChars}
-            onChange={(e) => setValue(e.target.value)}
-          />
-          <DialogFooter className="mt-4">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              {t("columns.cancel")}
-            </Button>
-            <Button type="submit" disabled={!trimmed}>
-              {t("columns.save")}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+      <Input
+        autoFocus
+        aria-label={t("columns.nameLabel")}
+        value={value}
+        maxLength={RUN_OF_SHOW_LIMITS.columnLabelChars}
+        onChange={(e) => setValue(e.target.value)}
+      />
+      <DialogFooter className="mt-4">
+        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          {t("columns.cancel")}
+        </Button>
+        <Button type="submit" disabled={!trimmed}>
+          {t("columns.save")}
+        </Button>
+      </DialogFooter>
+    </form>
   );
 }
 
@@ -157,7 +160,7 @@ export function ColumnMenu({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("columns.cancel")}</AlertDialogCancel>
-            <AlertDialogAction onClick={onRemove}>
+            <AlertDialogAction className={buttonVariants({ variant: "destructive" })} onClick={onRemove}>
               {t("columns.removeConfirm")}
             </AlertDialogAction>
           </AlertDialogFooter>

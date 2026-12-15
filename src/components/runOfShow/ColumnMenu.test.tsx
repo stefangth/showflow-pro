@@ -58,6 +58,25 @@ describe("ColumnMenu", () => {
     expect(p.onHide).toHaveBeenCalled();
   });
 
+  it("remove warns that the text is deleted and offers Hide", async () => {
+    setup();
+    open("Options for column Audio");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
+    expect(await screen.findByText(/deletes the text typed into it from every row/)).toBeInTheDocument();
+    expect(screen.getByText(/cannot be undone/)).toBeInTheDocument();
+  });
+
+  it("a cancelled rename reopens showing the current label", async () => {
+    setup();
+    open("Options for column Audio");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
+    fireEvent.change(await screen.findByLabelText("Column name"), { target: { value: "Abandoned" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    open("Options for column Audio");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
+    expect(await screen.findByLabelText("Column name")).toHaveValue("Audio");
+  });
+
   it("remove asks first", async () => {
     const p = setup();
     open("Options for column Audio");
@@ -79,6 +98,17 @@ describe("ColumnsMenu", () => {
     fireEvent.change(await screen.findByLabelText("Column name"), { target: { value: "Pyro" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onAdd).toHaveBeenCalledWith("Pyro");
+  });
+
+  it("reopens empty after adding a column", async () => {
+    renderWithProviders(<ColumnsMenu hidden={[]} atLimit={false} onAdd={vi.fn()} onShow={vi.fn()} />);
+    open("Columns");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Add column" }));
+    fireEvent.change(await screen.findByLabelText("Column name"), { target: { value: "Pyro" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    open("Columns");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Add column" }));
+    expect(await screen.findByLabelText("Column name")).toHaveValue("");
   });
 
   it("is disabled at the limit and says why", async () => {
