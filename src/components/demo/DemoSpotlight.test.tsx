@@ -181,7 +181,7 @@ describe("DemoSpotlight", () => {
   });
 
   it("does nothing in the pop-out window", () => {
-    window.history.pushState({}, "", ROUTES.DEMO_RUN_OF_SHOW);
+    window.history.pushState({}, "", ROUTES.DEMO_SCRIPT);
     const el = anchor("today.feed");
     render(<DemoSpotlight />, { authOverrides: auth });
     highlight(scene("today.feed"));

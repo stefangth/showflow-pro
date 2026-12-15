@@ -4,7 +4,7 @@ import { fireEvent, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { toast } from "sonner";
 import { render, screen } from "@/test/renderWithProviders";
-import { RunOfShowRail } from "@/components/demo/RunOfShowRail";
+import { DemoScriptRail } from "@/components/demo/DemoScriptRail";
 import { DemoOpsError, type DemoStateRow } from "@/data/demo";
 import type { AuthContextType } from "@/features/auth/AuthContext";
 
@@ -18,7 +18,7 @@ import {
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
-// RunOfShowRail (like DemoBar) reads demo_state through DemoContext, which binds the real
+// DemoScriptRail (like DemoBar) reads demo_state through DemoContext, which binds the real
 // useDemoState/useUpdateDemoState/useRunCue/useResetDemo hooks (src/hooks/useDemo.ts) to the
 // real supabase singleton. Mock those four so DemoContext's derived scene/cue/mutation logic
 // runs for real while the network calls are stubbed — same pattern as DemoBar.test.tsx and
@@ -55,13 +55,13 @@ const demoNavigate = vi.fn();
 function renderRail(currentOrg: AuthContextType["currentOrg"] = DEMO_ORG) {
   return render(
     <MemoryRouter>
-      <RunOfShowRail />
+      <DemoScriptRail />
     </MemoryRouter>,
     { authOverrides: { currentOrg }, demoNavigate },
   );
 }
 
-describe("RunOfShowRail", () => {
+describe("DemoScriptRail", () => {
   afterEach(async () => {
     try {
       localStorage.removeItem("showflow.lang.v1");
@@ -113,7 +113,7 @@ describe("RunOfShowRail", () => {
     render(
       <MemoryRouter>
         <ForceEnglish />
-        <RunOfShowRail />
+        <DemoScriptRail />
       </MemoryRouter>,
       { authOverrides: { currentOrg: DEMO_ORG } },
     );
@@ -392,7 +392,7 @@ describe("RunOfShowRail", () => {
     // (whose role switcher would flip effectiveHasRole client-side) must not see it.
     const { container } = render(
       <MemoryRouter>
-        <RunOfShowRail />
+        <DemoScriptRail />
       </MemoryRouter>,
       { authOverrides: { roles: ["producer"], currentOrg: DEMO_ORG } },
     );
@@ -420,12 +420,12 @@ describe("RunOfShowRail", () => {
       window.history.pushState({}, "", "/");
     });
 
-    it("opens the run of show in its own window and hides the docked rail", async () => {
+    it("opens the demo script in its own window and hides the docked rail", async () => {
       const open = vi.spyOn(window, "open").mockReturnValue({} as Window);
       renderRail();
       fireEvent.click(screen.getByRole("button", { name: /Pop out/i }));
-      expect(open).toHaveBeenCalledWith("/demo/run-of-show", "showflow-run-of-show", expect.stringContaining("popup"));
-      expect(screen.queryByText("Run of show")).not.toBeInTheDocument();
+      expect(open).toHaveBeenCalledWith("/demo/script", "showflow-run-of-show", expect.stringContaining("popup"));
+      expect(screen.queryByText("Demo script")).not.toBeInTheDocument();
     });
 
     it("says so when the browser blocks the window, and keeps the rail", () => {
@@ -433,15 +433,15 @@ describe("RunOfShowRail", () => {
       renderRail();
       fireEvent.click(screen.getByRole("button", { name: /Pop out/i }));
       expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/blocked/i));
-      expect(screen.getByText("Run of show")).toBeInTheDocument();
+      expect(screen.getByText("Demo script")).toBeInTheDocument();
     });
 
     it("in its own window, offers Dock back instead of Pop out", async () => {
-      window.history.pushState({}, "", "/demo/run-of-show");
+      window.history.pushState({}, "", "/demo/script");
       const close = vi.spyOn(window, "close").mockImplementation(() => {});
       render(
         <MemoryRouter>
-          <RunOfShowRail variant="window" />
+          <DemoScriptRail variant="window" />
         </MemoryRouter>,
         { authOverrides: { currentOrg: DEMO_ORG } },
       );
@@ -452,7 +452,7 @@ describe("RunOfShowRail", () => {
   });
 });
 
-describe("RunOfShowRail highlights", () => {
+describe("DemoScriptRail highlights", () => {
   const highlights: unknown[] = [];
   let clears = 0;
   const onHighlight = (e: Event) => highlights.push((e as CustomEvent).detail);

@@ -367,7 +367,7 @@
 }
 
 /* ── Demo spotlight ──
-   In a demo org the run of show points the shared app window at what a scene is
+   In a demo org the demo script points the shared app window at what a scene is
    about, and at what a cue just changed. `DemoSpotlight`
    (src/components/demo/DemoSpotlight.tsx) puts `data-demo-spot` on the element
    (an attribute, so a React className change cannot wipe it) and, for a cue,

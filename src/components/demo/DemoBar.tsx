@@ -43,7 +43,7 @@ export function DemoBar({ variant = "docked" }: { variant?: "docked" | "window" 
   const inWindow = variant === "window";
   if (!isDemoOrg || !canOperate) return null;
   if (!inWindow && isBarHidden) return null;
-  // The run of show is popped out: the shared app window keeps only what the
+  // The demo script is popped out: the shared app window keeps only what the
   // prospect is meant to see open (the outbox). Every operator control is in the pop-out.
   if (!inWindow && isPoppedOut) {
     return (

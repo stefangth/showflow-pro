@@ -69,15 +69,15 @@ vi.mock("@/features/editor/EditorToolbar", () => ({
   EditorPageBadge: () => null,
 }));
 vi.mock("@/components/layout/ThemeToggle", () => ({ ThemeToggle: () => null }));
-// DemoBadge, DemoBar, DemoModeToggle, and RunOfShowRail all call useDemo(), which
+// DemoBadge, DemoBar, DemoModeToggle, and DemoScriptRail all call useDemo(), which
 // requires a real DemoProvider (itself requiring a real AuthContext) — none is mounted
 // by this file's standalone AppLayout render (AuthContext is mocked wholesale above).
-// Their own behavior is covered by DemoBar.test.tsx / RunOfShowRail.test.tsx.
+// Their own behavior is covered by DemoBar.test.tsx / DemoScriptRail.test.tsx.
 vi.mock("@/components/demo/DemoBadge", () => ({ DemoBadge: () => null }));
 vi.mock("@/components/demo/DemoBar", () => ({ DemoBar: () => null }));
 vi.mock("@/components/demo/DemoSpotlight", () => ({ DemoSpotlight: () => null }));
 vi.mock("@/components/demo/DemoModeToggle", () => ({ DemoModeToggle: () => null }));
-vi.mock("@/components/demo/RunOfShowRail", () => ({ RunOfShowRail: () => null }));
+vi.mock("@/components/demo/DemoScriptRail", () => ({ DemoScriptRail: () => null }));
 
 // The prop under test. A trivial stub in place of the real NotificationsList (its own
 // deep-link/read/onNavigate contract is covered by NotificationsList.test.tsx) exposes

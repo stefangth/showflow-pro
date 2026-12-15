@@ -32,7 +32,7 @@ const headline = (n: number) => today.header.headline_other.replace("{{count}}",
 let seed: SeededDemoOrg;
 let page: Page;
 
-const rail = () => page.locator("aside").filter({ hasText: "Run of show" });
+const rail = () => page.locator("aside").filter({ hasText: "Demo script" });
 const toast = () => page.locator("[data-sonner-toast]");
 const feedRows = () => page.locator("[data-feed-row]");
 const h1 = () => page.getByRole("heading", { level: 1 });
@@ -238,14 +238,14 @@ test("11. pop out: the script leaves the shared window and drives it from its ow
     rail().getByRole("button", { name: demo.popout.popOut, exact: true }).click(),
   ]);
   await popout.waitForLoadState();
-  await expect(popout).toHaveURL(/\/demo\/run-of-show$/);
+  await expect(popout).toHaveURL(/\/demo\/script$/);
   // The shared window keeps only the outbox: no rail, no operator bar.
   await expect(rail()).toHaveCount(0);
   await expect(page.getByText("Demo mode", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Outbox/i })).toBeVisible();
 
   // Picking a scene in the pop-out changes the page in the shared window.
-  const popRail = popout.locator("aside").filter({ hasText: "Run of show" });
+  const popRail = popout.locator("aside").filter({ hasText: "Demo script" });
   await popRail.getByRole("button", { name: new RegExp(sceneTitle(2)) }).click();
   await expect(page).toHaveURL(/\/dates/, { timeout: 15_000 });
 

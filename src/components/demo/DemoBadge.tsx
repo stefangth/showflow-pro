@@ -2,7 +2,7 @@ import { Badge } from "@/components/ui/badge";
 import { useDemo } from "@/features/demo/DemoContext";
 
 /** A small "DEMO" pill in the sidebar user card, visible only inside a demo org.
- *  While the demo bar (and the run-of-show rail it shares a flag with) is hidden,
+ *  While the demo bar (and the demo script rail it shares a flag with) is hidden,
  *  the pill becomes a button that brings them back — otherwise "Hide demo bar" is a
  *  one-way trip that loses the teleprompter until a page reload. */
 export function DemoBadge() {

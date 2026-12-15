@@ -281,8 +281,8 @@ export const ROUTES = {
   HIRE_ORDER_TEMPLATE: '/settings/contracts/template',
   EMAIL_TEMPLATE: '/settings/email-templates/:templateKey',
   SANDBOX: '/sandbox/:token',
-  /** The run of show in its own window, so a screen share never shows the script. */
-  DEMO_RUN_OF_SHOW: '/demo/run-of-show',
+  /** The demo script in its own window, so a screen share never shows the script. */
+  DEMO_SCRIPT: '/demo/script',
 } as const;
 
 /** Number of days after a show date that its chat is hidden from the UI */

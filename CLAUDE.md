@@ -178,11 +178,11 @@ src/
                    #   dialog, stale-seed warning whenever `demo_state.seeded_on` is not
                    #   today), DemoBadge (sidebar "DEMO" pill), DemoOutbox (captured-send
                    #   viewer: new-send count, emails open in a sandboxed iframe preview;
-                   #   the bell auto-opens on the notifications cue), RunOfShowRail (picking a
+                   #   the bell auto-opens on the notifications cue), DemoScriptRail (picking a
                    #   scene here or in SceneSelect navigates to its route and sets its
                    #   persona; admin scenes clear view-as; "Pop out" moves it and the
-                   #   operator controls into their own window at ROUTES.DEMO_RUN_OF_SHOW
-                   #   (DemoRunOfShowPage) so a screen share never shows the script: the two
+                   #   operator controls into their own window at ROUTES.DEMO_SCRIPT
+                   #   (DemoScriptPage) so a screen share never shows the script: the two
                    #   windows talk over src/lib/demo/channel.ts, a per-org BroadcastChannel), SceneSelect + SandboxLinkDialog — mints/revokes
                    #   `demo_sandbox_links` rows (via useCreateSandboxLink/useRevokeSandboxLink/
                    #   useSandboxLinks in src/hooks/useDemo.ts) and copies the public
