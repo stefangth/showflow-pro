@@ -1,4 +1,4 @@
-import { describe, it, expect, expectTypeOf } from "vitest";
+import { describe, it, expect, expectTypeOf, vi } from "vitest";
 import type { Database } from "@/integrations/supabase/types";
 import type { RunOfShowSheet, RunOfShowRow, RunOfShowRowArtist, RunOfShowColumn } from "@/types";
 import { createFakeSupabase } from "@/test/supabaseFake";
@@ -26,6 +26,10 @@ import {
   fetchRunOfShowCopySources,
   copyRunOfShow,
   fetchRunOfShowSheetDate,
+  fetchRunOfShowShareLinks,
+  createRunOfShowShareLink,
+  revokeRunOfShowShareLink,
+  fetchRunOfShowPublicSnapshot,
 } from "./runOfShow";
 
 const asClient = (f: unknown) => f as never;
@@ -384,5 +388,117 @@ describe("fetchRunOfShowSheetDate", () => {
     const err = new Error("boom");
     const fake = createFakeSupabase({ run_of_show_sheets: { data: null, error: err } });
     await expect(fetchRunOfShowSheetDate(asClient(fake), { sheetId: "s1" })).rejects.toBe(err);
+  });
+});
+
+describe("share links", () => {
+  const httpError = (body: unknown, status = 400) => ({
+    context: { status, json: async () => body },
+  });
+
+  it("lists active links of a sheet, newest first, camel-cased", async () => {
+    const fake = createFakeSupabase({
+      run_of_show_share_links: {
+        data: [{ id: "l1", token: "t".repeat(64), expires_at: "2026-12-21T22:59:59Z", created_at: "2026-12-15T10:00:00Z" }],
+      },
+    });
+    const now = new Date("2026-12-16T08:00:00Z");
+    const links = await fetchRunOfShowShareLinks(asClient(fake), { sheetId: "s1", now });
+    expect(links).toEqual([
+      { id: "l1", token: "t".repeat(64), expiresAt: "2026-12-21T22:59:59Z", createdAt: "2026-12-15T10:00:00Z" },
+    ]);
+    const forTable = fake.calls.filter((c) => c.table === "run_of_show_share_links");
+    expect(forTable).toContainEqual({ table: "run_of_show_share_links", method: "eq", args: ["sheet_id", "s1"] });
+    expect(forTable).toContainEqual({ table: "run_of_show_share_links", method: "is", args: ["revoked_at", null] });
+    expect(forTable).toContainEqual({
+      table: "run_of_show_share_links",
+      method: "gt",
+      args: ["expires_at", "2026-12-16T08:00:00.000Z"],
+    });
+    expect(forTable).toContainEqual({
+      table: "run_of_show_share_links",
+      method: "order",
+      args: ["created_at", { ascending: false }],
+    });
+  });
+
+  it("throws the database error when listing fails", async () => {
+    const fake = createFakeSupabase({ run_of_show_share_links: { data: null, error: new Error("boom") } });
+    await expect(fetchRunOfShowShareLinks(asClient(fake), { sheetId: "s1" })).rejects.toThrow("boom");
+  });
+
+  it("creates a link through run-of-show-ops", async () => {
+    const fake = createFakeSupabase({
+      "fn:run-of-show-ops": { data: { ok: true, link: { id: "l1", token: "abc", expires_at: "2026-12-21T22:59:59Z" } }, error: null },
+    });
+    const link = await createRunOfShowShareLink(asClient(fake), { sheetId: "s1", expiresOn: "2026-12-21" });
+    expect(fake.calls).toContainEqual({
+      table: "fn:run-of-show-ops",
+      method: "invoke",
+      args: [{ action: "link_create", sheet_id: "s1", expires_on: "2026-12-21" }],
+    });
+    expect(link).toMatchObject({ id: "l1", token: "abc", expiresAt: "2026-12-21T22:59:59Z" });
+  });
+
+  it("sends a null expiry when none is given", async () => {
+    const fake = createFakeSupabase({
+      "fn:run-of-show-ops": { data: { ok: true, link: { id: "l1", token: "abc", expires_at: "x" } }, error: null },
+    });
+    await createRunOfShowShareLink(asClient(fake), { sheetId: "s1" });
+    expect(fake.calls[0].args).toEqual([{ action: "link_create", sheet_id: "s1", expires_on: null }]);
+  });
+
+  it("rethrows the ops error code from the response body", async () => {
+    const fake = createFakeSupabase({
+      "fn:run-of-show-ops": { data: null, error: httpError({ error: "too_many_links" }, 409) },
+    });
+    await expect(createRunOfShowShareLink(asClient(fake), { sheetId: "s1" })).rejects.toThrow("too_many_links");
+  });
+
+  it("revokes a link and surfaces errors the same way", async () => {
+    const ok = createFakeSupabase({ "fn:run-of-show-ops": { data: { ok: true }, error: null } });
+    await revokeRunOfShowShareLink(asClient(ok), { linkId: "l1" });
+    expect(ok.calls).toContainEqual({
+      table: "fn:run-of-show-ops",
+      method: "invoke",
+      args: [{ action: "link_revoke", link_id: "l1" }],
+    });
+    const bad = createFakeSupabase({ "fn:run-of-show-ops": { data: null, error: httpError({ error: "Forbidden" }, 403) } });
+    await expect(revokeRunOfShowShareLink(asClient(bad), { linkId: "l1" })).rejects.toThrow("Forbidden");
+  });
+
+  describe("fetchRunOfShowPublicSnapshot", () => {
+    type Invoke = (name: string, opts?: { method?: string }) => Promise<{ data: unknown; error: unknown }>;
+    const stub = (answer: { data: unknown; error: unknown }) => {
+      const invoke = vi.fn<Invoke>(async () => answer);
+      return { client: { functions: { invoke } }, invoke };
+    };
+
+    it("GETs the function with the encoded token and no body", async () => {
+      const { client, invoke } = stub({ data: { ok: true, snapshot: { date: "2026-12-20" } }, error: null });
+      const res = await fetchRunOfShowPublicSnapshot(asClient(client), { token: "a b/c" });
+      expect(invoke).toHaveBeenCalledWith("run-of-show-view?token=a%20b%2Fc", { method: "GET" });
+      expect(res).toEqual({ ok: true, snapshot: { date: "2026-12-20" } });
+    });
+
+    it.each([
+      [404, "not_found"],
+      [410, "revoked"],
+      [410, "expired"],
+      [429, "rate_limited"],
+    ])("unwraps a %i %s refusal", async (status, reason) => {
+      const { client } = stub({ data: null, error: httpError({ ok: false, reason }, status) });
+      expect(await fetchRunOfShowPublicSnapshot(asClient(client), { token: "t" })).toEqual({ ok: false, reason });
+    });
+
+    it("throws for any other failure", async () => {
+      const bad = new Error("down");
+      const a = stub({ data: null, error: bad });
+      await expect(fetchRunOfShowPublicSnapshot(asClient(a.client), { token: "t" })).rejects.toBe(bad);
+      const b = stub({ data: null, error: httpError({ ok: false, reason: "bad_request" }, 400) });
+      await expect(fetchRunOfShowPublicSnapshot(asClient(b.client), { token: "t" })).rejects.toBeDefined();
+      const c = stub({ data: null, error: httpError({ ok: false, reason: "error" }, 500) });
+      await expect(fetchRunOfShowPublicSnapshot(asClient(c.client), { token: "t" })).rejects.toBeDefined();
+    });
   });
 });

@@ -33,6 +33,20 @@ describe('runOfShowErrorKey', () => {
     expect(runOfShowErrorKey(new Error(message))).toBe(key);
   });
 
+  it.each([
+    ['too_many_links', 'errors.tooManyLinks'],
+    ['invalid_expiry', 'errors.invalidExpiry'],
+    ['Forbidden', 'errors.forbidden'],
+    ['bad_request', 'errors.linkFailed'],
+    ['not_found', 'errors.linkFailed'],
+    ['write_failed', 'errors.linkFailed'],
+    ['lookup_failed', 'errors.linkFailed'],
+    ['feature_disabled', 'errors.linkFailed'],
+    ['capability_disabled', 'errors.linkFailed'],
+  ])('maps ops code %s to %s', (code, key) => {
+    expect(runOfShowErrorKey(new Error(code))).toBe(key);
+  });
+
   it('maps errcode 42501 to forbidden even with an unrelated message', () => {
     expect(runOfShowErrorKey({ message: 'permission denied', code: '42501' })).toBe('errors.forbidden');
   });

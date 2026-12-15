@@ -25,6 +25,11 @@ import {
   fetchRunOfShowCopySources,
   fetchRunOfShowSheetDate,
   copyRunOfShow,
+  fetchRunOfShowShareLinks,
+  createRunOfShowShareLink,
+  revokeRunOfShowShareLink,
+  fetchRunOfShowPublicSnapshot,
+  type RunOfShowPublicResult,
 } from "@/data/runOfShow";
 
 /** The sheet and its ordered rows for a show date, or null when none exists yet. */
@@ -167,3 +172,46 @@ export const useCopyRunOfShow = () =>
     skipToastFor: ["errors.copyNotEmpty"],
     invalidateOnError: ["errors.copyNotEmpty"],
   });
+
+/** Active share links of a sheet (editors only; RLS returns nothing for anyone else). */
+export function useRunOfShowShareLinks(sheetId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["run-of-show", "share-links", sheetId],
+    enabled: !!sheetId,
+    queryFn: () => fetchRunOfShowShareLinks(supabase, { sheetId: sheetId! }),
+  });
+}
+
+export const useCreateRunOfShowShareLink = () =>
+  useRunOfShowMutation((a: Args<typeof createRunOfShowShareLink>) => createRunOfShowShareLink(supabase, a));
+export const useRevokeRunOfShowShareLink = () =>
+  useRunOfShowMutation((a: Args<typeof revokeRunOfShowShareLink>) => revokeRunOfShowShareLink(supabase, a));
+
+export const PUBLIC_SNAPSHOT_POLL_MS = 30_000;
+
+/**
+ * The public page's snapshot. Polls every 30 s while the link works; stops once it is not_found,
+ * revoked or expired. A rate_limited answer keeps showing the last good snapshot.
+ */
+export function useRunOfShowPublicSnapshot(token: string | null | undefined) {
+  const qc = useQueryClient();
+  const queryKey = ["run-of-show", "public", token];
+  return useQuery<RunOfShowPublicResult>({
+    queryKey,
+    enabled: !!token,
+    retry: 1,
+    refetchOnWindowFocus: false,
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      return !data || data.ok === true || data.reason === "rate_limited" ? PUBLIC_SNAPSHOT_POLL_MS : false;
+    },
+    queryFn: async () => {
+      const result = await fetchRunOfShowPublicSnapshot(supabase, { token: token! });
+      if (result.ok === false && result.reason === "rate_limited") {
+        const previous = qc.getQueryData<RunOfShowPublicResult>(queryKey);
+        if (previous?.ok) return previous;
+      }
+      return result;
+    },
+  });
+}

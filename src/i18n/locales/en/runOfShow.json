@@ -13,6 +13,9 @@
     "columnLimit": "You can have up to 12 columns.",
     "copyNotEmpty": "Someone added rows to this date in the meantime.",
     "copySourceGone": "That date no longer has a running order to copy.",
+    "tooManyLinks": "Only 10 links can be active at once. Revoke one first.",
+    "invalidExpiry": "Pick a day from today up to 90 days ahead.",
+    "linkFailed": "The link could not be saved. Try again.",
     "generic": "Something went wrong. Try again."
   },
   "kinds": {

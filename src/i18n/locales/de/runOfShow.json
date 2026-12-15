@@ -13,6 +13,9 @@
     "columnLimit": "Du kannst bis zu 12 Spalten anlegen.",
     "copyNotEmpty": "Inzwischen hat jemand Zeilen zu diesem Termin hinzugefügt.",
     "copySourceGone": "Dieser Termin hat keinen Ablaufplan mehr, den Du kopieren kannst.",
+    "tooManyLinks": "Es können höchstens 10 Links gleichzeitig aktiv sein. Widerrufe zuerst einen.",
+    "invalidExpiry": "Wähle einen Tag ab heute, höchstens 90 Tage im Voraus.",
+    "linkFailed": "Der Link konnte nicht gespeichert werden. Versuche es erneut.",
     "generic": "Etwas ist schiefgelaufen. Versuche es erneut."
   },
   "kinds": {

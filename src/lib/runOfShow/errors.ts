@@ -13,6 +13,9 @@ export const RUN_OF_SHOW_ERROR_KEYS = [
   'errors.columnLimit',
   'errors.copyNotEmpty',
   'errors.copySourceGone',
+  'errors.tooManyLinks',
+  'errors.invalidExpiry',
+  'errors.linkFailed',
   'errors.generic',
 ] as const;
 
@@ -37,6 +40,19 @@ const MESSAGE_MAP: [string, RunOfShowErrorKey][] = [
   ['run_of_show_copy_source_empty', 'errors.copySourceGone'],
 ];
 
+/** run-of-show-ops answers `{ error: code }`; the data layer rethrows Error(code), matched exactly. */
+const OPS_CODES: Record<string, RunOfShowErrorKey> = {
+  Forbidden: 'errors.forbidden',
+  too_many_links: 'errors.tooManyLinks',
+  invalid_expiry: 'errors.invalidExpiry',
+  bad_request: 'errors.linkFailed',
+  not_found: 'errors.linkFailed',
+  write_failed: 'errors.linkFailed',
+  lookup_failed: 'errors.linkFailed',
+  feature_disabled: 'errors.linkFailed',
+  capability_disabled: 'errors.linkFailed',
+};
+
 function field(error: unknown, name: 'message' | 'code'): string {
   if (error === null || typeof error !== 'object') return '';
   const value = (error as Record<string, unknown>)[name];
@@ -49,6 +65,8 @@ export function runOfShowErrorKey(error: unknown): RunOfShowErrorKey {
   for (const [needle, key] of MESSAGE_MAP) {
     if (message.includes(needle)) return key;
   }
+  const exact = OPS_CODES[message];
+  if (exact) return exact;
   if (field(error, 'code') === '42501') return 'errors.forbidden';
   return 'errors.generic';
 }
