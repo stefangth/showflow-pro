@@ -282,6 +282,35 @@ export const VISIBILITY_MATRIX: MatrixRow[] = [
     artist: { value: "No access", tone: "none", note: "Not exposed." },
   },
   {
+    // Gated like "Hire-order fees": `run_of_show` ships dark
+    // (src/lib/entitlements.ts), so every cell says "only if switched on".
+    // Policies, all in 20261215132624_run_of_show_schema.sql: "Admins and
+    // producers read run of show sheets|rows|row artists" (read),
+    // "Booked artists read run of show sheets|rows|row artists" (feature on and
+    // is_booked_on_show_date, which admits soft_booked and confirmed), and
+    // "Editors insert|update|delete ..." (admin, or producer with the
+    // producer_can_edit_run_of_show capability). The artist read policy on
+    // row_artists is not narrowed to the reader's own row, so other linked
+    // artists' names are readable; the note says so rather than implying
+    // otherwise.
+    object: "Run of show sheets",
+    admin: {
+      value: "Full",
+      tone: "gated",
+      note: "Only if your organisation turns on run of show. Create, edit and share every sheet.",
+    },
+    producer: {
+      value: "Full",
+      tone: "gated",
+      note: 'Only if your organisation turns on run of show. Editing needs the "Edit run of show" right.',
+    },
+    artist: {
+      value: "Dates you are booked on",
+      tone: "gated",
+      note: "Only if your organisation turns on run of show. You read the whole sheet and linked artists' names.",
+    },
+  },
+  {
     object: "Another organisation's data",
     // "Every table" was false and its own cited evidence said so:
     // supabase/tests/rls/org_coverage.sql:11-19 names four org_id-carrying

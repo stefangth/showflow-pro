@@ -203,6 +203,24 @@
       }
     },
     {
+      "object": "Run of show sheets",
+      "admin": {
+        "value": "Full",
+        "tone": "gated",
+        "note": "Only if your organisation turns on run of show. Create, edit and share every sheet."
+      },
+      "producer": {
+        "value": "Full",
+        "tone": "gated",
+        "note": "Only if your organisation turns on run of show. Editing needs the \"Edit run of show\" right."
+      },
+      "artist": {
+        "value": "Dates you are booked on",
+        "tone": "gated",
+        "note": "Only if your organisation turns on run of show. You read the whole sheet and linked artists' names."
+      }
+    },
+    {
       "object": "Another organisation's data",
       "admin": {
         "value": "No access",

@@ -61,6 +61,9 @@ Server-Zugriffs-Logs unserer Hosting- und Datenbank-Provider (Vercel, Supabase),
 ### 3.7 Besondere Kategorien (Art. 9 DSGVO)
 Wir erheben **keine** besonderen Kategorien personenbezogener Daten (z. B. Gesundheit, rassische oder ethnische Herkunft, religiöse Überzeugungen, sexuelle Orientierung, biometrische Daten). Bitte geben Sie solche Informationen nicht in Freitextfelder wie Artist-Biografie, Buchungsnotizen oder Chatnachrichten ein.
 
+### 3.8 Ablaufplan
+Aus den Tabellen `run_of_show_sheets`, `run_of_show_rows` und `run_of_show_row_artists`: Ablaufpläne pro Showtermin mit Freitext-Titeln und -Zellen, Dauern sowie der Angabe, welche Artists in einer Zeile auftreten. Sie sind für die Admins und das Produktionsteam Ihrer Organisation sowie für die an diesem Termin gebuchten Artists sichtbar. Bitte geben Sie in diese Freitextfelder keine besonderen Kategorien personenbezogener Daten ein.
+
 ---
 
 ## 4. Zwecke und Rechtsgrundlagen

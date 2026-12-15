@@ -251,6 +251,11 @@ src/
                    #   atoms.tsx (token-only miniature atoms) and illustrations/<Page>Mini.tsx
                    #   (four illustration nodes per route, barreled by illustrations/index.ts ART).
                    #   Copy lives in src/lib/minis. See the New page checklist.
+    runOfShow/     # Run of show editor (module `run_of_show`, ships dark): RunOfShowTab (read-only tab
+                   #   in the date cockpit), RunOfShowGrid + GridRow + EditableCell + RowMenu + ColumnMenu +
+                   #   ColumnResizeHandle + RowArtistsCell (the editor grid), RunOfShowReadTable +
+                   #   RunOfShowArtistChips (read-only views), TotalVsPlan, RunOfShowHeader, and pure
+                   #   dragOrder.ts / gridKeyboard.ts. Copy lives in the `runOfShow` i18n namespace.
     ui/            # shadcn primitives — DO NOT edit by hand, regenerate via shadcn
   config/
     app.config.ts  # ROUTE_FEATURES (entitlement-gated routes), route constants (ROUTES), BOOKING_ENGINE_DEFAULTS, CHAT_ARCHIVE_DAYS
@@ -274,11 +279,13 @@ src/
                    #   manage-user actions backing Platform → Users), profiles, remoteSheet, settings,
                    #   settingsAudit (settings change-audit log), shows, showDates, showAssignments
                    #   (production ownership, explicitly active-org-scoped), skills, systemMap,
-                   #   runOfShow (sheets, rows, row artists, cells/columns RPCs, booked artists for a date).
+                   #   runOfShow (sheets, rows, row artists, cells/columns RPCs, booked artists for a date,
+                   #   ensureRunOfShowSheet over the ensure_run_of_show_sheet RPC, own booking status on a date).
                    #   Test with supabaseFake.ts (never vi.mock the client).
   features/
     auth/          # AuthContext (org-aware: currentOrg/orgs/switchOrg, isSuperAdmin),
-                   #   realtimeInvalidations.ts (REALTIME_INVALIDATIONS table→query-key map),
+                   #   realtimeInvalidations.ts (REALTIME_INVALIDATIONS table→query-key map; the run of show
+                   #   tables are deliberately NOT in it: their realtime is page/tab-scoped via useRunOfShowRealtime),
                    #   ProtectedRoute (org gate → NoOrgScreen / SuspendedOrgScreen;
                    #   super-admins bypass org gate and suspended-org check),
                    #   PlatformRoute (super-admin-only gate for /platform, no org required),
@@ -317,7 +324,9 @@ src/
                    #   (hire-orders-setup-rail readiness), useOrderBlockers (issuing blockers),
                    #   useMyBlockedDatesCount, usePlatformUsers (Platform → Users query/mutations),
                    #   useSettingsAudit, useOrgKind (active org's workspace type + vocabulary),
-                   #   useRunOfShow (run-of-show sheet, row and cell queries/mutations))
+                   #   useRunOfShow (run-of-show sheet, row and cell queries/mutations),
+                   #   useRunOfShowView/useRunOfShowAccess/useMyBookingStatusOnDate/useRunOfShowRealtime
+                   #   (editor view model, edit/read access, artist booking gate, scoped realtime))
                    #   + UI hooks (use-mobile, use-toast)
   integrations/
     supabase/
@@ -339,7 +348,8 @@ src/
                    #   minis/ (page-mini content: types.ts, pages/<page>.ts bilingual MiniDefs,
                    #   index.ts MINIS registry, resolveMiniRole; illustrations live in
                    #   src/components/minis. See the New page checklist),
-                   #   runOfShow/ (timing.ts: computed clock times from durations)
+                   #   runOfShow/ (timing.ts: computed clock times from durations; durationInput.ts,
+                   #   viewModel.ts, errors.ts, columns.ts: editor helpers)
   pages/           # One file per route, default-exported
                    #   Key pages: DashboardPage, ShowsBookingsPage (ROUTES.BOOKINGS),
                    #   ProductionsPage (ROUTES.PRODUCTIONS) — admin+producer catalog CRUD + drag-reorder,
@@ -357,6 +367,8 @@ src/
                    #   EmailTemplateEditorPage (ROUTES.EMAIL_TEMPLATE) — WYSIWYG editor over
                    #     email_copy/email_theme for one transactional template + live preview;
                    #     gated by the edit_email_templates capability
+                   #   RunOfShowPage (ROUTES.RUN_OF_SHOW, /run-of-show/:showDateId) — the full-page run of
+                   #     show editor (read-only for non-editors); ROUTE_FEATURES-gated on run_of_show
                    #   AuthCallbackPage (ROUTES.AUTH_CALLBACK, /auth/callback, public) — landing
                    #     page for magic-link and invite-link sign-in; parses the auth hash, then
                    #     redirects via safeRelativeRedirect to the caller's ?redirect= path
