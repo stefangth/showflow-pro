@@ -1,14 +1,8 @@
 import { useMemo, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
-import i18n from "@/i18n";
-import { runOfShowErrorKey } from "@/lib/runOfShow/errors";
-import type { RunOfShowRowWithArtists } from "@/data/runOfShow";
 import { Reorder } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { Plus } from "lucide-react";
 import { useFeature } from "@/hooks/useEntitlements";
-import type { BookedArtist } from "@/data/runOfShow";
 import { Button } from "@/components/ui/button";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import {
@@ -17,6 +11,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import type {
+  BookedArtist,
   RunOfShowColumn,
   RunOfShowRowKind,
   RunOfShowSheet,
@@ -99,36 +94,20 @@ export function RunOfShowGrid({
   const count = rows.length;
   const atLimit = count >= RUN_OF_SHOW_LIMITS.rows;
 
-  const qc = useQueryClient();
   // Last item duration per row, so item to section and back keeps it. Session only.
   const lastItemSeconds = useRef(new Map<string, number>());
   const bookingFlowOn = useFeature("booking_flow");
   const insert = useInsertRunOfShowRow();
   const update = useUpdateRunOfShowRow();
-  const setDuration = useSetRunOfShowRowDuration();
-  const setKind = useSetRunOfShowRowKind();
-  const setCell = useSetRunOfShowCell();
+  const setDuration = useSetRunOfShowRowDuration(sheet.show_date_id);
+  const setKind = useSetRunOfShowRowKind(sheet.show_date_id);
+  const setCell = useSetRunOfShowCell(sheet.show_date_id);
   const remove = useDeleteRunOfShowRow();
   const reorder = useReorderRunOfShowRows();
   const updateColumn = useUpdateRunOfShowColumn();
   const addColumn = useAddRunOfShowColumn();
   const moveColumn = useMoveRunOfShowColumn();
   const removeColumn = useRemoveRunOfShowColumn();
-
-  // The three row RPCs answer "forbidden" for a deleted row too. Refetch the sheet and say
-  // which it was. Other errors were already toasted by the hook.
-  const explainForbidden = async (e: unknown, rowId: string) => {
-    if (runOfShowErrorKey(e) !== "errors.forbidden") return;
-    const key = ["run-of-show", "date", sheet.show_date_id];
-    try {
-      await qc.refetchQueries({ queryKey: key });
-    } catch {
-      // a failed refetch leaves the cache as it was: fall through to the plain message
-    }
-    const data = qc.getQueryData<{ rows: RunOfShowRowWithArtists[] } | null>(key);
-    const gone = !!data && !data.rows.some((r) => r.id === rowId);
-    toast.error(i18n.t(gone ? "runOfShow:errors.rowGone" : "runOfShow:errors.forbidden"));
-  };
 
   const patchColumn = (
     key: string,
@@ -184,36 +163,26 @@ export function RunOfShowGrid({
     onTitle: (rowId: string, title: string) =>
       update.mutateAsync({ rowId, patch: { title } }),
     onDuration: (rowId: string, durationSeconds: number) =>
-      setDuration.mutateAsync(
-        { rowId, durationSeconds },
-        { onError: (e) => explainForbidden(e, rowId) },
-      ),
+      setDuration.mutateAsync({ rowId, durationSeconds }),
     onCell: (rowId: string, key: string, value: string) =>
-      setCell.mutateAsync(
-        { rowId, key, value: value === "" ? null : value },
-        { onError: (e) => explainForbidden(e, rowId) },
-      ),
+      setCell.mutateAsync({ rowId, key, value: value === "" ? null : value }),
     onInsert: (rowId: string, kind: RunOfShowRowKind) =>
       insertAfter(rowId, kind),
     onChangeKind: (rowId: string, kind: RunOfShowRowKind) => {
-      const onError = (e: unknown) => explainForbidden(e, rowId);
       const current = byId.get(rowId);
       if (kind === "item") {
-        setKind.mutate(
-          {
-            rowId,
-            kind,
-            durationSeconds:
-              lastItemSeconds.current.get(rowId) ??
-              RUN_OF_SHOW_LIMITS.defaultItemSeconds,
-          },
-          { onError },
-        );
+        setKind.mutate({
+          rowId,
+          kind,
+          durationSeconds:
+            lastItemSeconds.current.get(rowId) ??
+            RUN_OF_SHOW_LIMITS.defaultItemSeconds,
+        });
       } else {
         if (current?.kind === "item" && current.durationSeconds != null) {
           lastItemSeconds.current.set(rowId, current.durationSeconds);
         }
-        setKind.mutate({ rowId, kind }, { onError });
+        setKind.mutate({ rowId, kind });
       }
     },
     onMove: (rowId: string, direction: -1 | 1) => {

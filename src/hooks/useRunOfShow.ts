@@ -63,30 +63,45 @@ export function useRunOfShowRowCount(showDateId: string | null | undefined) {
   });
 }
 
+/** Which row a forbidden answer should be checked against, and the sheet query to refetch. */
+type ForbiddenTarget = { showDateId: string; rowId: string };
+
 /** Every mutation busts the whole `['run-of-show']` prefix, never a sub-key. */
 export function useRunOfShowMutation<TArgs, TResult>(
   fn: (args: TArgs) => Promise<TResult>,
-  options: { skipToastFor?: RunOfShowErrorKey[]; invalidateOnError?: RunOfShowErrorKey[] } = {},
+  options: {
+    skipToastFor?: RunOfShowErrorKey[];
+    invalidateOnError?: RunOfShowErrorKey[];
+    /**
+     * The cell, duration and kind RPCs raise run_of_show_forbidden for a row that no longer
+     * exists as well as for a missing right. Given the target, a forbidden error refetches the
+     * sheet and toasts rowGone when the row is gone, else forbidden. It lives here, not in a
+     * per-call callback, because TanStack drops per-call callbacks once the caller unmounts.
+     */
+    explainForbidden?: (args: TArgs) => ForbiddenTarget;
+  } = {},
 ) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["run-of-show"] }),
-    onError: (e: unknown) => {
+    onError: async (e: unknown, args: TArgs) => {
       const key = runOfShowErrorKey(e);
       if (options.invalidateOnError?.includes(key)) void qc.invalidateQueries({ queryKey: ["run-of-show"] });
+      if (key === "errors.forbidden" && options.explainForbidden) {
+        const { showDateId, rowId } = options.explainForbidden(args);
+        const queryKey = ["run-of-show", "date", showDateId];
+        await qc.refetchQueries({ queryKey });
+        const data = qc.getQueryData<{ rows: { id: string }[] } | null>(queryKey);
+        const gone = !data || !data.rows.some((r) => r.id === rowId);
+        toast.error(i18n.t(gone ? "runOfShow:errors.rowGone" : "runOfShow:errors.forbidden"));
+        return;
+      }
       if (options.skipToastFor?.includes(key)) return;
       toast.error(i18n.t(`runOfShow:${key}`));
     },
   });
 }
-
-/**
- * The cell, duration and kind RPCs raise run_of_show_forbidden for a row that no longer exists
- * as well as for a missing right. The hook only knows the row id, so the grid tells the two
- * apart (it knows the date) and toasts itself.
- */
-const FORBIDDEN_HANDLED_BY_CALLER = { skipToastFor: ["errors.forbidden" as const] };
 
 type Args<T extends (c: typeof supabase, a: never) => unknown> = Parameters<T>[1];
 
@@ -96,10 +111,14 @@ export const useInsertRunOfShowRow = () =>
   useRunOfShowMutation((a: Args<typeof insertRunOfShowRow>) => insertRunOfShowRow(supabase, a));
 export const useUpdateRunOfShowRow = () =>
   useRunOfShowMutation((a: Args<typeof updateRunOfShowRow>) => updateRunOfShowRow(supabase, a));
-export const useSetRunOfShowRowKind = () =>
-  useRunOfShowMutation((a: Args<typeof setRunOfShowRowKind>) => setRunOfShowRowKind(supabase, a), FORBIDDEN_HANDLED_BY_CALLER);
-export const useSetRunOfShowCell = () =>
-  useRunOfShowMutation((a: Args<typeof setRunOfShowCell>) => setRunOfShowCell(supabase, a), FORBIDDEN_HANDLED_BY_CALLER);
+export const useSetRunOfShowRowKind = (showDateId: string) =>
+  useRunOfShowMutation((a: Args<typeof setRunOfShowRowKind>) => setRunOfShowRowKind(supabase, a), {
+    explainForbidden: (a) => ({ showDateId, rowId: a.rowId }),
+  });
+export const useSetRunOfShowCell = (showDateId: string) =>
+  useRunOfShowMutation((a: Args<typeof setRunOfShowCell>) => setRunOfShowCell(supabase, a), {
+    explainForbidden: (a) => ({ showDateId, rowId: a.rowId }),
+  });
 export const useDeleteRunOfShowRow = () =>
   useRunOfShowMutation((a: Args<typeof deleteRunOfShowRow>) => deleteRunOfShowRow(supabase, a));
 export const useReorderRunOfShowRows = () =>
@@ -114,8 +133,10 @@ export const useRemoveRunOfShowColumn = () =>
   useRunOfShowMutation((a: Args<typeof removeRunOfShowColumn>) => removeRunOfShowColumn(supabase, a));
 export const useSetRowArtists = () =>
   useRunOfShowMutation((a: Args<typeof setRowArtists>) => setRowArtists(supabase, a));
-export const useSetRunOfShowRowDuration = () =>
-  useRunOfShowMutation((a: Args<typeof setRunOfShowRowDuration>) => setRunOfShowRowDuration(supabase, a), FORBIDDEN_HANDLED_BY_CALLER);
+export const useSetRunOfShowRowDuration = (showDateId: string) =>
+  useRunOfShowMutation((a: Args<typeof setRunOfShowRowDuration>) => setRunOfShowRowDuration(supabase, a), {
+    explainForbidden: (a) => ({ showDateId, rowId: a.rowId }),
+  });
 export const useClearRunOfShow = () =>
   useRunOfShowMutation((a: Args<typeof clearRunOfShow>) => clearRunOfShow(supabase, a));
 

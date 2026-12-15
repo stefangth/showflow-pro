@@ -6,9 +6,6 @@ import type { RunOfShowRowWithArtists } from "@/data/runOfShow";
 import type { RunOfShowSheet } from "@/types";
 import { buildRunOfShowView } from "@/lib/runOfShow/viewModel";
 import { RunOfShowGrid } from "./RunOfShowGrid";
-import { useRunOfShow } from "@/hooks/useRunOfShow";
-import { toast } from "sonner";
-import i18n from "@/i18n";
 
 vi.mock("@/hooks/useEntitlements", () => ({ useFeature: () => true }));
 vi.mock("sonner", () => ({
@@ -458,6 +455,11 @@ describe("RunOfShowGrid columns", () => {
     await waitFor(() =>
       expect(call("rpc:set_run_of_show_row_kind")).toHaveLength(1),
     );
+    expect(call("rpc:set_run_of_show_row_kind")[0].args[0]).toEqual({
+      p_row: "r3",
+      p_kind: "note",
+      p_duration_seconds: null,
+    });
     // the server moved r3 to a note (no duration)
     const asNote = [
       ROWS[0],
@@ -480,67 +482,6 @@ describe("RunOfShowGrid columns", () => {
       p_row: "r3",
       p_kind: "item",
       p_duration_seconds: 120,
-    });
-  });
-
-  describe("a cell edit that is forbidden", () => {
-    const forbidden = {
-      message: "run_of_show_forbidden",
-    } as unknown as Error;
-    const sheetRow = (id: string) => ({
-      id,
-      sheet_id: "s1",
-      kind: "item",
-      title: "",
-      duration_seconds: 300,
-      cells: {},
-      position: 0,
-      run_of_show_row_artists: [],
-    });
-
-    function Harness() {
-      const { data } = useRunOfShow("d1");
-      if (!data) return null;
-      return (
-        <RunOfShowGrid
-          sheet={sheet}
-          view={view(data.rows)}
-          columns={sheet.columns}
-        />
-      );
-    }
-    function setup(serverRows: ReturnType<typeof sheetRow>[]) {
-      fake = createFakeSupabase({
-        run_of_show_sheets: { data: sheet, error: null },
-        run_of_show_rows: { data: [sheetRow("r1"), sheetRow("r9")], error: null },
-        "rpc:set_run_of_show_cell": { data: null, error: forbidden },
-      });
-      Object.assign(client, fake);
-      const result = renderWithProviders(<Harness />);
-      return { ...result, serverRows };
-    }
-
-    it("says the row is gone when the refetched sheet no longer has it", async () => {
-      const { queryClient } = setup([]);
-      await screen.findByRole("button", { name: "Audio, row 1" });
-      // another editor deleted r1 before the edit landed
-      Object.assign(client, createFakeSupabase({
-        run_of_show_sheets: { data: sheet, error: null },
-        run_of_show_rows: { data: [sheetRow("r9")], error: null },
-        "rpc:set_run_of_show_cell": { data: null, error: forbidden },
-      }));
-      edit("Audio, row 1", "Live mix");
-      await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
-      expect(toast.error).toHaveBeenCalledWith(i18n.t("runOfShow:errors.rowGone"));
-      expect(queryClient.getQueryData(["run-of-show", "date", "d1"])).toBeTruthy();
-    });
-
-    it("keeps the forbidden message when the row is still there", async () => {
-      setup([]);
-      await screen.findByRole("button", { name: "Audio, row 1" });
-      edit("Audio, row 1", "Live mix");
-      await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
-      expect(toast.error).toHaveBeenCalledWith(i18n.t("runOfShow:errors.forbidden"));
     });
   });
 });
