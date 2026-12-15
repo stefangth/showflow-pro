@@ -81,6 +81,13 @@ export function useRunOfShowMutation<TArgs, TResult>(
   });
 }
 
+/**
+ * The cell, duration and kind RPCs raise run_of_show_forbidden for a row that no longer exists
+ * as well as for a missing right. The hook only knows the row id, so the grid tells the two
+ * apart (it knows the date) and toasts itself.
+ */
+const FORBIDDEN_HANDLED_BY_CALLER = { skipToastFor: ["errors.forbidden" as const] };
+
 type Args<T extends (c: typeof supabase, a: never) => unknown> = Parameters<T>[1];
 
 export const useEnsureRunOfShowSheet = () =>
@@ -90,9 +97,9 @@ export const useInsertRunOfShowRow = () =>
 export const useUpdateRunOfShowRow = () =>
   useRunOfShowMutation((a: Args<typeof updateRunOfShowRow>) => updateRunOfShowRow(supabase, a));
 export const useSetRunOfShowRowKind = () =>
-  useRunOfShowMutation((a: Args<typeof setRunOfShowRowKind>) => setRunOfShowRowKind(supabase, a));
+  useRunOfShowMutation((a: Args<typeof setRunOfShowRowKind>) => setRunOfShowRowKind(supabase, a), FORBIDDEN_HANDLED_BY_CALLER);
 export const useSetRunOfShowCell = () =>
-  useRunOfShowMutation((a: Args<typeof setRunOfShowCell>) => setRunOfShowCell(supabase, a));
+  useRunOfShowMutation((a: Args<typeof setRunOfShowCell>) => setRunOfShowCell(supabase, a), FORBIDDEN_HANDLED_BY_CALLER);
 export const useDeleteRunOfShowRow = () =>
   useRunOfShowMutation((a: Args<typeof deleteRunOfShowRow>) => deleteRunOfShowRow(supabase, a));
 export const useReorderRunOfShowRows = () =>
@@ -108,7 +115,7 @@ export const useRemoveRunOfShowColumn = () =>
 export const useSetRowArtists = () =>
   useRunOfShowMutation((a: Args<typeof setRowArtists>) => setRowArtists(supabase, a));
 export const useSetRunOfShowRowDuration = () =>
-  useRunOfShowMutation((a: Args<typeof setRunOfShowRowDuration>) => setRunOfShowRowDuration(supabase, a));
+  useRunOfShowMutation((a: Args<typeof setRunOfShowRowDuration>) => setRunOfShowRowDuration(supabase, a), FORBIDDEN_HANDLED_BY_CALLER);
 export const useClearRunOfShow = () =>
   useRunOfShowMutation((a: Args<typeof clearRunOfShow>) => clearRunOfShow(supabase, a));
 

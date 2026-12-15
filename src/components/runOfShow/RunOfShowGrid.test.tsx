@@ -6,6 +6,9 @@ import type { RunOfShowRowWithArtists } from "@/data/runOfShow";
 import type { RunOfShowSheet } from "@/types";
 import { buildRunOfShowView } from "@/lib/runOfShow/viewModel";
 import { RunOfShowGrid } from "./RunOfShowGrid";
+import { useRunOfShow } from "@/hooks/useRunOfShow";
+import { toast } from "sonner";
+import i18n from "@/i18n";
 
 vi.mock("@/hooks/useEntitlements", () => ({ useFeature: () => true }));
 vi.mock("sonner", () => ({
@@ -18,6 +21,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: client }));
 
 const sheet = {
   id: "s1",
+  show_date_id: "d1",
   columns: [
     { key: "audio", label: "Audio", width: 160, visible: true },
     { key: "light", label: "Light", width: 160, visible: false },
@@ -441,5 +445,102 @@ describe("RunOfShowGrid columns", () => {
     rerenderColumns(sheet.columns);
     expect(header().style.width).toBe("160px");
     vi.unstubAllGlobals();
+  });
+
+  it("switching item to note and back to item keeps the duration", async () => {
+    const { rerender } = renderGrid();
+    openMenu(3);
+    fireEvent.keyDown(
+      await screen.findByRole("menuitem", { name: "Change type" }),
+      { key: "ArrowRight" },
+    );
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Note" }));
+    await waitFor(() =>
+      expect(call("rpc:set_run_of_show_row_kind")).toHaveLength(1),
+    );
+    // the server moved r3 to a note (no duration)
+    const asNote = [
+      ROWS[0],
+      ROWS[1],
+      row({ id: "r3", kind: "note", title: "", duration_seconds: null }),
+    ];
+    rerender(
+      <RunOfShowGrid sheet={sheet} view={view(asNote)} columns={sheet.columns} />,
+    );
+    openMenu(3);
+    fireEvent.keyDown(
+      await screen.findByRole("menuitem", { name: "Change type" }),
+      { key: "ArrowRight" },
+    );
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Item" }));
+    await waitFor(() =>
+      expect(call("rpc:set_run_of_show_row_kind")).toHaveLength(2),
+    );
+    expect(call("rpc:set_run_of_show_row_kind")[1].args[0]).toEqual({
+      p_row: "r3",
+      p_kind: "item",
+      p_duration_seconds: 120,
+    });
+  });
+
+  describe("a cell edit that is forbidden", () => {
+    const forbidden = {
+      message: "run_of_show_forbidden",
+    } as unknown as Error;
+    const sheetRow = (id: string) => ({
+      id,
+      sheet_id: "s1",
+      kind: "item",
+      title: "",
+      duration_seconds: 300,
+      cells: {},
+      position: 0,
+      run_of_show_row_artists: [],
+    });
+
+    function Harness() {
+      const { data } = useRunOfShow("d1");
+      if (!data) return null;
+      return (
+        <RunOfShowGrid
+          sheet={sheet}
+          view={view(data.rows)}
+          columns={sheet.columns}
+        />
+      );
+    }
+    function setup(serverRows: ReturnType<typeof sheetRow>[]) {
+      fake = createFakeSupabase({
+        run_of_show_sheets: { data: sheet, error: null },
+        run_of_show_rows: { data: [sheetRow("r1"), sheetRow("r9")], error: null },
+        "rpc:set_run_of_show_cell": { data: null, error: forbidden },
+      });
+      Object.assign(client, fake);
+      const result = renderWithProviders(<Harness />);
+      return { ...result, serverRows };
+    }
+
+    it("says the row is gone when the refetched sheet no longer has it", async () => {
+      const { queryClient } = setup([]);
+      await screen.findByRole("button", { name: "Audio, row 1" });
+      // another editor deleted r1 before the edit landed
+      Object.assign(client, createFakeSupabase({
+        run_of_show_sheets: { data: sheet, error: null },
+        run_of_show_rows: { data: [sheetRow("r9")], error: null },
+        "rpc:set_run_of_show_cell": { data: null, error: forbidden },
+      }));
+      edit("Audio, row 1", "Live mix");
+      await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+      expect(toast.error).toHaveBeenCalledWith(i18n.t("runOfShow:errors.rowGone"));
+      expect(queryClient.getQueryData(["run-of-show", "date", "d1"])).toBeTruthy();
+    });
+
+    it("keeps the forbidden message when the row is still there", async () => {
+      setup([]);
+      await screen.findByRole("button", { name: "Audio, row 1" });
+      edit("Audio, row 1", "Live mix");
+      await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+      expect(toast.error).toHaveBeenCalledWith(i18n.t("runOfShow:errors.forbidden"));
+    });
   });
 });

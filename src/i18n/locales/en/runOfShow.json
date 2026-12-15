@@ -2,6 +2,7 @@
   "errors": {
     "rowLimit": "This sheet is full. Remove a row before adding another.",
     "forbidden": "You do not have the right to change this sheet.",
+    "rowGone": "Someone else deleted this row.",
     "badColumns": "The columns are not valid. Check them and try again.",
     "unknownColumn": "That column no longer exists. Reload and try again.",
     "duration": "Only items can have a duration. Enter a time such as 90, 1:30 or 1:02:03.",

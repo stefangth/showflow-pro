@@ -2,6 +2,7 @@
 export const RUN_OF_SHOW_ERROR_KEYS = [
   'errors.rowLimit',
   'errors.forbidden',
+  'errors.rowGone',
   'errors.badColumns',
   'errors.unknownColumn',
   'errors.duration',

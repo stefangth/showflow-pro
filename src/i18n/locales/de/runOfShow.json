@@ -2,6 +2,7 @@
   "errors": {
     "rowLimit": "Dieser Plan ist voll. Entferne eine Zeile, bevor Du eine neue anlegst.",
     "forbidden": "Du darfst diesen Plan nicht ändern.",
+    "rowGone": "Jemand anderes hat diese Zeile gelöscht.",
     "badColumns": "Die Spalten sind nicht gültig. Prüfe sie und versuche es erneut.",
     "unknownColumn": "Diese Spalte gibt es nicht mehr. Lade neu und versuche es erneut.",
     "duration": "Nur Punkte haben eine Dauer. Gib eine Zeit wie 90, 1:30 oder 1:02:03 ein.",
