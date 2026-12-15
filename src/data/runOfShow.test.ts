@@ -1,4 +1,6 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, expectTypeOf } from "vitest";
+import type { Database } from "@/integrations/supabase/types";
+import type { RunOfShowSheet, RunOfShowRow, RunOfShowRowArtist, RunOfShowColumn } from "@/types";
 import { createFakeSupabase } from "@/test/supabaseFake";
 import {
   fetchRunOfShow,
@@ -12,6 +14,8 @@ import {
   updateRunOfShowColumn,
   setRunOfShowColumns,
   setRowArtists,
+  setRunOfShowRowDuration,
+  clearRunOfShow,
   fetchBookedArtistsForDate,
   fetchRunOfShowRowCount,
 } from "./runOfShow";
@@ -54,9 +58,11 @@ describe("fetchRunOfShow", () => {
 describe("createRunOfShowSheet", () => {
   it("inserts for the date and returns the sheet", async () => {
     const fake = createFakeSupabase({ run_of_show_sheets: { data: { id: "s1" } } });
-    const s = await createRunOfShowSheet(asClient(fake), { showDateId: "d1" });
+    const s = await createRunOfShowSheet(asClient(fake), { orgId: "o1", showDateId: "d1" });
     expect(s.id).toBe("s1");
-    expect(fake.calls).toContainEqual({ table: "run_of_show_sheets", method: "insert", args: [{ show_date_id: "d1" }] });
+    expect(fake.calls).toContainEqual({
+      table: "run_of_show_sheets", method: "insert", args: [{ org_id: "o1", show_date_id: "d1" }],
+    });
   });
 });
 
@@ -128,15 +134,22 @@ describe("row RPCs", () => {
 });
 
 describe("updateRunOfShowRow / deleteRunOfShowRow", () => {
-  it("sends only title and duration_seconds, never kind, cells or position", async () => {
+  it("sends only the title, never duration, kind, cells or position", async () => {
     const fake = createFakeSupabase();
     await updateRunOfShowRow(asClient(fake), {
       rowId: "r1",
       patch: { title: "Opening", duration_seconds: 30, cells: {}, position: 4, kind: "note" } as never,
     });
     const upd = fake.calls.find((c) => c.method === "update");
-    expect(upd?.args[0]).toEqual({ title: "Opening", duration_seconds: 30 });
+    expect(upd?.args[0]).toEqual({ title: "Opening" });
     expect(fake.calls).toContainEqual({ table: "run_of_show_rows", method: "eq", args: ["id", "r1"] });
+  });
+
+  it("makes no call for an empty patch", async () => {
+    const fake = createFakeSupabase();
+    await updateRunOfShowRow(asClient(fake), { rowId: "r1", patch: {} });
+    await updateRunOfShowRow(asClient(fake), { rowId: "r1", patch: { duration_seconds: 30 } as never });
+    expect(fake.calls).toEqual([]);
   });
 
   it("throws on error", async () => {
@@ -149,6 +162,52 @@ describe("updateRunOfShowRow / deleteRunOfShowRow", () => {
     const fake = createFakeSupabase();
     await deleteRunOfShowRow(asClient(fake), { rowId: "r1" });
     expect(fake.calls.map((c) => c.method)).toEqual(["from", "delete", "eq"]);
+  });
+});
+
+describe("setRunOfShowRowDuration / clearRunOfShow", () => {
+  it("sends the duration through set_run_of_show_row_duration", async () => {
+    const fake = createFakeSupabase();
+    await setRunOfShowRowDuration(asClient(fake), { rowId: "r1", durationSeconds: 45 });
+    expect(fake.calls).toContainEqual({
+      table: "rpc:set_run_of_show_row_duration", method: "rpc", args: [{ p_row: "r1", p_duration_seconds: 45 }],
+    });
+    expect(fake.calls.some((c) => c.method === "update")).toBe(false);
+  });
+
+  it("throws the duration RPC error", async () => {
+    const fake = createFakeSupabase({
+      "rpc:set_run_of_show_row_duration": { data: null, error: new Error("run_of_show_duration_not_item") },
+    });
+    await expect(setRunOfShowRowDuration(asClient(fake), { rowId: "r1", durationSeconds: 1 }))
+      .rejects.toThrow("run_of_show_duration_not_item");
+  });
+
+  it("clears a sheet through clear_run_of_show and returns the deleted count", async () => {
+    const fake = createFakeSupabase({ "rpc:clear_run_of_show": { data: 7, error: null } });
+    expect(await clearRunOfShow(asClient(fake), { sheetId: "s1" })).toBe(7);
+    expect(fake.calls).toContainEqual({ table: "rpc:clear_run_of_show", method: "rpc", args: [{ p_sheet: "s1" }] });
+  });
+
+  it("never deletes the sheet row itself", async () => {
+    const fake = createFakeSupabase({ "rpc:clear_run_of_show": { data: 0, error: null } });
+    await clearRunOfShow(asClient(fake), { sheetId: "s1" });
+    expect(fake.calls.some((c) => c.method === "delete")).toBe(false);
+  });
+});
+
+describe("run of show types follow the generated schema", () => {
+  type Tables = Database["public"]["Tables"];
+  it("derives the rows from the generated types, narrowing only columns, cells and kind", () => {
+    expectTypeOf<RunOfShowSheet["columns"]>().toEqualTypeOf<RunOfShowColumn[]>();
+    expectTypeOf<RunOfShowSheet["show_date_id"]>().toEqualTypeOf<Tables["run_of_show_sheets"]["Row"]["show_date_id"]>();
+    expectTypeOf<RunOfShowSheet["copied_from_sheet_id"]>()
+      .toEqualTypeOf<Tables["run_of_show_sheets"]["Row"]["copied_from_sheet_id"]>();
+    expectTypeOf<RunOfShowRow["cells"]>().toEqualTypeOf<Record<string, string>>();
+    expectTypeOf<RunOfShowRow["kind"]>().toEqualTypeOf<"item" | "section" | "note">();
+    expectTypeOf<RunOfShowRow["duration_seconds"]>()
+      .toEqualTypeOf<Tables["run_of_show_rows"]["Row"]["duration_seconds"]>();
+    expectTypeOf<RunOfShowRowArtist>().toEqualTypeOf<Tables["run_of_show_row_artists"]["Row"]>();
   });
 });
 

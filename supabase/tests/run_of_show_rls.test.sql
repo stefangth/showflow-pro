@@ -134,11 +134,13 @@ SELECT is(
     WHERE schemaname = 'public' AND policyname = 'org_isolation' AND permissive = 'RESTRICTIVE'
       AND tablename IN ('run_of_show_sheets','run_of_show_rows','run_of_show_row_artists','run_of_show_share_links')),
   4, 'RESTRICTIVE org_isolation on all four tables');
+-- Share links left the publication in 20261215150153_run_of_show_review_fixes.sql (live
+-- tokens, no subscriber); see run_of_show_review_fixes.test.sql.
 SELECT is(
   (SELECT count(*)::int FROM pg_publication_tables
     WHERE pubname = 'supabase_realtime' AND schemaname = 'public'
       AND tablename IN ('run_of_show_sheets','run_of_show_rows','run_of_show_row_artists','run_of_show_share_links')),
-  4, 'all four tables are in the supabase_realtime publication');
+  3, 'sheets, rows and row artists are in the supabase_realtime publication');
 SELECT ok(public.is_feature_enabled('a05e0000-0000-4000-8000-000000002003', 'run_of_show') = false,
   'run_of_show ships dark: off for an org with no entitlement row');
 SELECT ok(public.capability_default('producer_can_edit_run_of_show'),
@@ -492,6 +494,9 @@ SELECT throws_ok(
 SET CONSTRAINTS public.run_of_show_rows_sheet_position_key DEFERRED;
 
 -- ── 10. Sample org: every write to the four tables is refused ───────────────
+-- As postgres with no JWT subject (the sample-ops path), so the touch triggers' editor
+-- check (20261215150153) stays out of the way and the sample guard is what refuses.
+SELECT set_config('request.jwt.claims', '{}', true);
 SELECT throws_ok(
   $$ UPDATE public.run_of_show_sheets SET columns = '[]' WHERE id = 'a05e0000-0000-4000-8000-000000007008' $$,
   'P0001', 'sample_read_only', 'sample: sheet update refused');
