@@ -559,6 +559,13 @@ alone if it can't be trusted) in a small `signup_throttle` table (hashed IPs, se
        subscription canceled. No in-app flow for it in v1.
   3. **Cancel button (section 312k BGB).** Already covered: the Customer Portal cancel
      button, reachable from Settings > Billing and from the paused screen.
+- **Q7 yearly price (Stefan, 2026-12-16, in the pricing page thread):** the website pricing
+  shows a monthly / yearly toggle. So there are two Stripe Prices: `STRIPE_PRICE_ID` (monthly)
+  and `STRIPE_PRICE_ID_YEARLY`, each with EUR and USD `currency_options`. The signup carries
+  the chosen `interval` ('month' default, or 'year') through `/signup/workspace` to
+  `billing-checkout`, which picks the Price. The trial is the same 14 days for both.
+  `billing_plan_display` holds both intervals. Switching interval later happens in the
+  Customer Portal (enable "switch plans" there); no in-app switcher.
 - **Q5 retention (Stefan, 2026-12-16):** a canceled or unpaid workspace's data is deleted
   12 months after it lapses, with warning emails to its admins at 30 and 7 days before.
   The privacy policy (EN and DE) and `src/lib/trust/facts.ts` state this period.
