@@ -66,6 +66,8 @@ From the `run_of_show_sheets`, `run_of_show_rows`, and `run_of_show_row_artists`
 
 The Service also keeps an edit history of each sheet so that changes can be undone: who edited it and when, the sheet's earlier content (titles, cells, durations and the artists linked to rows), and any name an editor gives a saved version. Only admins, and production team members with the right to edit run of show, can see it; artists and holders of a read-only link never do. When an artist is deleted, the artist is removed from the stored history too. Names typed into titles or cells stay as written.
 
+Editors can also keep templates and segments: named copies of a running order, or of a few of its rows, that the organisation reuses on other dates. They hold titles, cells, durations and columns, never the artists linked to rows, and record who created them. Only admins, and production team members with the right to edit run of show, can see or use them.
+
 ---
 
 ## 4. Purposes and legal bases
@@ -140,6 +142,7 @@ We keep your personal data only for as long as necessary for the purposes descri
 - **Run of show sheets:** for the life of their show date. A sheet is deleted with its show date (a date whose running order still has rows cannot be deleted until it is cleared) or with the organisation; no scheduled job deletes it earlier.
 - **Run of show live log:** for the life of its show date. The times recorded while a show is live are deleted with the sheet; the log of a rehearsal that does not keep its times is deleted when it ends, or at the next Go live if it was left running. No scheduled job deletes them. Row titles are kept as typed, so a name typed into a title is not removed when that person's record is deleted.
 - **Run of show edit history:** 90 days after the last edit; checkpoints taken before larger changes, and versions an editor saved by name, are kept while the sheet exists. All of it is deleted with the sheet, its show date or the organisation, and a nightly job deletes older edits.
+- **Run of show templates and segments:** until an editor deletes them or the organisation is deleted. Deleting one leaves the dates made from it as they are; deleting an account clears the record of who created it.
 - **Public link rate limit:** up to two (2) hours. A keyed hash of the visitor's IP address, never the address itself, is deleted by an hourly job once its one-minute counting window is an hour old.
 - **Backups:** retained no longer than 30 days; data deleted from the live database is removed from backups within this period. This is a maximum retention period, not a guarantee that 30 days of restorable backups are kept.
 

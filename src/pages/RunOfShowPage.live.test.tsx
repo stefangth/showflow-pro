@@ -25,6 +25,10 @@ vi.mock("@/hooks/useRunOfShow", () => ({
   useEnsureRunOfShowSheet: () => ({ mutate: vi.fn(), isPending: false }),
   useCopyRunOfShow: () => ({ mutate: vi.fn(), isPending: false }),
   useClearRunOfShow: () => ({ mutate: vi.fn(), isPending: false }),
+  // Templates (#437) have their own tests; here none exist.
+  useRunOfShowTemplates: () => ({ data: [], isLoading: false, isError: false }),
+  useCopyRunOfShowFromTemplate: () => ({ mutate: vi.fn(), isPending: false }),
+  useSaveRunOfShowTemplate: () => ({ mutate: vi.fn(), isPending: false }),
   // History stays closed in these tests.
   useRunOfShowVersions: () => ({ data: [], isLoading: false, isError: false }),
   useRunOfShowVersionState: () => ({ data: undefined, isLoading: false, isError: false }),

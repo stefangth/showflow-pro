@@ -34,6 +34,14 @@ describe('buildRunOfShowView', () => {
     expect(view.totalSeconds).toBe(420);
   });
 
+  it('carries the library segment tag, null when the row has none', () => {
+    const view = buildRunOfShowView({
+      ...base,
+      rows: [row('a', 'item', 60, { sourceSegmentId: 'seg-1' }), row('b', 'item', 60)],
+    });
+    expect(view.rows.map((r) => r.sourceSegmentId)).toEqual(['seg-1', null]);
+  });
+
   it('gives null clocks and relative offsets without an anchor', () => {
     const view = buildRunOfShowView({ ...base, rows });
     expect(view.rows.map((r) => r.startClock)).toEqual([null, null, null]);

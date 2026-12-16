@@ -6,10 +6,10 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useEffectiveUserId } from '@/features/auth/AuthContext';
+import { useAuth, useEffectiveUserId } from '@/features/auth/AuthContext';
 import { useLanguage } from '@/features/i18n/LanguageContext';
 import { useIsMobile } from '@/hooks/use-mobile';
-import type { RunOfShowCopySource, RunOfShowVersion } from '@/data/runOfShow';
+import type { RunOfShowCopySource, RunOfShowDate, RunOfShowTemplate, RunOfShowVersion } from '@/data/runOfShow';
 import {
   useRunOfShowCopySources,
   useRunOfShowSheetDate,
@@ -48,6 +48,7 @@ import { RunOfShowHeader, type RunOfShowSession } from '@/components/runOfShow/R
 import { RunOfShowGrid } from '@/components/runOfShow/RunOfShowGrid';
 import { CopySourcePicker } from '@/components/runOfShow/CopySourcePicker';
 import { ReplaceFromDateDialog } from '@/components/runOfShow/ReplaceFromDateDialog';
+import { ReplaceFromTemplateDialog } from '@/components/runOfShow/ReplaceFromTemplateDialog';
 import { StartFromPanel } from '@/components/runOfShow/StartFromPanel';
 import { PageMini } from '@/components/minis/PageMini';
 import { RunOfShowReadTable } from '@/components/runOfShow/RunOfShowReadTable';
@@ -123,8 +124,13 @@ export default function RunOfShowPage() {
   const { showDateId = '' } = useParams<{ showDateId: string }>();
   const { t } = useTranslation('runOfShow');
   const { lang } = useLanguage();
+  const { currentOrg } = useAuth();
+  const orgId = currentOrg?.id ?? null;
   const dateQuery = useRunOfShowDate(showDateId);
   const date = dateQuery.data ?? null;
+  // The date's show, for its default template. Read defensively: fetchRunOfShowDate does
+  // not select show_id yet, so this stays null until it does.
+  const showId = (date as (RunOfShowDate & { show_id?: string | null }) | null)?.show_id ?? null;
   const myBooking = useMyBookingStatusOnDate(showDateId);
   const { canView, canEdit, pending } = useRunOfShowAccess(myBooking.status);
 
@@ -142,6 +148,7 @@ export default function RunOfShowPage() {
   useRunOfShowRealtime(sheet?.id ?? null, canView);
 
   const [replaceSource, setReplaceSource] = useState<RunOfShowCopySource | null>(null);
+  const [replaceTemplate, setReplaceTemplate] = useState<RunOfShowTemplate | null>(null);
   const hasRows = view.rows.length > 0;
   // Replace needs a non-empty sheet; the source list and provenance are editor-only.
   const replaceSources = useRunOfShowCopySources(canEdit && !!sheet && hasRows ? showDateId : null);
@@ -312,9 +319,12 @@ export default function RunOfShowPage() {
     <StartFromPanel
       showDateId={date.id}
       showTitle={showIdentityLabel(date.show)}
+      orgId={orgId}
+      showId={showId}
       hasSheet={!!sheet}
       lang={lang}
       onTargetNotEmpty={setReplaceSource}
+      onTemplateTargetNotEmpty={setReplaceTemplate}
     />
   );
 
@@ -458,6 +468,11 @@ export default function RunOfShowPage() {
                   dateIso={date.date}
                   rowCount={view.rows.length}
                   refreshing={sheetQuery.isFetching}
+                  orgId={orgId}
+                  showId={showId}
+                  showTitle={showIdentityLabel(date.show)}
+                  totalSeconds={view.totalSeconds}
+                  columnCount={sheet.columns.length}
                 />
               )}
             </>
@@ -471,6 +486,12 @@ export default function RunOfShowPage() {
         currentRowCount={view.rows.length}
         refreshing={sheetQuery.isFetching}
         onClose={() => setReplaceSource(null)}
+      />
+      <ReplaceFromTemplateDialog
+        showDateId={showDateId}
+        template={replaceTemplate}
+        refreshing={sheetQuery.isFetching}
+        onClose={() => setReplaceTemplate(null)}
       />
       <div className={cn(historyOpen && 'grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]')}>
         <div className="min-w-0 space-y-3">

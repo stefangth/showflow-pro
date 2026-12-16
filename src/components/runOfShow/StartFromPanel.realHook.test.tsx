@@ -34,7 +34,7 @@ describe("StartFromPanel with the real copy hook", () => {
       (fake as unknown as { rpc: (n: string, a: unknown) => unknown }).rpc(n, a)) as never);
     const onTargetNotEmpty = vi.fn();
     renderWithProviders(
-      <StartFromPanel showDateId="sd-4" showTitle="Gala" hasSheet={false} lang="en" onTargetNotEmpty={onTargetNotEmpty} />,
+      <StartFromPanel showDateId="sd-4" showTitle="Gala" orgId={null} showId={null} hasSheet={false} lang="en" onTargetNotEmpty={onTargetNotEmpty} />,
     );
     fireEvent.click(await screen.findByRole("button", { name: "Use this" }));
     await waitFor(() => expect(onTargetNotEmpty).toHaveBeenCalledTimes(1));

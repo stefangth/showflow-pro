@@ -49,6 +49,10 @@ import { GridRow } from "./GridRow";
 import { GRID_WIDTH } from "./gridLayout";
 import { navKeys, nextCell, type CellKey } from "./gridKeyboard";
 import { sameOrder, takeDragOrder } from "./dragOrder";
+import { LibraryPanel, type LibraryAnchor } from "./library/LibraryPanel";
+import { SaveSegmentDialog } from "./library/SaveSegmentDialog";
+import { SelectionBar } from "./library/SelectionBar";
+import { useRowSelection } from "./library/useRowSelection";
 
 const NO_BOOKED: BookedArtist[] = [];
 
@@ -197,6 +201,18 @@ export function RunOfShowGrid({
     ...serverIds.filter((id) => !order.includes(id)),
   ].map((id, i) => ({ row: byId.get(id)!, index: i }));
 
+  // Rows picked for Save as segment, page-local. A refetch prunes rows that are gone.
+  const selection = useRowSelection(serverIds);
+  const selecting = selection.count > 0;
+  const pickedRows = selection.ordered.map((id) => ({
+    row: byId.get(id)!,
+    n: serverIds.indexOf(id) + 1,
+  }));
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [libraryAnchor, setLibraryAnchor] = useState<LibraryAnchor | null>(
+    null,
+  );
+
   const insertAfter = (afterRowId: string | null, kind: RunOfShowRowKind) => {
     if (atLimit) return;
     if (kind === "item") {
@@ -233,6 +249,16 @@ export function RunOfShowGrid({
       setCell.mutateAsync({ rowId, key, value: value === "" ? null : value }),
     onInsert: (rowId: string, kind: RunOfShowRowKind) =>
       insertAfter(rowId, kind),
+    onOpenLibrary: (rowId: string) => {
+      const row = byId.get(rowId);
+      if (!row) return;
+      setLibraryAnchor({
+        rowId,
+        title: row.title,
+        n: serverIds.indexOf(rowId) + 1,
+      });
+    },
+    onPick: (rowId: string, shift: boolean) => selection.click(rowId, shift),
     onChangeKind: (rowId: string, kind: RunOfShowRowKind) => {
       const current = byId.get(rowId);
       if (kind === "item") {
@@ -269,6 +295,21 @@ export function RunOfShowGrid({
   // Arrow keys and Tab move between cells. Editing inputs keep their own arrows (caret).
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
+    // Escape clears the picked rows. Not while a cell is being edited (Escape cancels the
+    // edit) and not from a portalled menu or dialog: React bubbles those here too, but they
+    // are outside the grid in the DOM.
+    if (e.key === "Escape") {
+      if (
+        selecting &&
+        !e.defaultPrevented &&
+        e.currentTarget.contains(target) &&
+        target.tagName !== "INPUT" &&
+        target.tagName !== "TEXTAREA"
+      ) {
+        selection.clear();
+      }
+      return;
+    }
     const row = target.dataset.cellRow;
     const col = target.dataset.cellCol;
     if (row === undefined || col === undefined) return;
@@ -413,6 +454,8 @@ export function RunOfShowGrid({
     booked,
     bookingFlowOn,
     atLimit,
+    picked: selection.isPicked(row.id),
+    selecting,
     ...handlers,
   });
 
@@ -484,6 +527,26 @@ export function RunOfShowGrid({
           onShow={(c) => patchColumn(c, { visible: true })}
         />
       </div>
+      {selecting && (
+        <SelectionBar
+          rows={pickedRows.map((p) => p.row)}
+          onClear={selection.clear}
+          onSave={() => setSaveOpen(true)}
+        />
+      )}
+      <SaveSegmentDialog
+        open={saveOpen}
+        onOpenChange={setSaveOpen}
+        sheetId={sheet.id}
+        rows={pickedRows}
+        onSaved={selection.clear}
+      />
+      <LibraryPanel
+        anchor={libraryAnchor}
+        onClose={() => setLibraryAnchor(null)}
+        sheetId={sheet.id}
+        rowCount={count}
+      />
     </div>
   );
 }

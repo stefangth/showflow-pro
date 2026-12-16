@@ -395,6 +395,11 @@
       "basis": "Applied by the database: a nightly job deletes edits 90 days after the last one. Checkpoints and named versions go with the sheet, its show date or the organisation. A deleted artist is removed from it; names typed into titles or cells stay as written."
     },
     {
+      "item": "Run of show templates and segments",
+      "period": "Until deleted",
+      "basis": "Kept until an editor deletes them or the organisation is deleted. They never hold linked artists; deleting an account clears who created them."
+    },
+    {
       "item": "Public link rate limit",
       "period": "Up to 2 hours",
       "basis": "Applied by the database: a keyed hash of the visitor's IP address, never the address itself, deleted by an hourly job once its one-minute window is 30 minutes old."

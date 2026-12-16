@@ -40,6 +40,18 @@ import {
   fetchRunOfShowVersionState,
   saveRunOfShowVersion,
   restoreRunOfShowVersion,
+  fetchRunOfShowTemplates,
+  saveRunOfShowTemplate,
+  updateRunOfShowTemplate,
+  setRunOfShowTemplateDefault,
+  deleteRunOfShowTemplate,
+  fetchRunOfShowTemplateDates,
+  copyRunOfShowFromTemplate,
+  fetchRunOfShowSegments,
+  saveRunOfShowSegment,
+  renameRunOfShowSegment,
+  deleteRunOfShowSegment,
+  insertRunOfShowSegment,
 } from "./runOfShow";
 
 const asClient = (f: unknown) => f as never;
@@ -69,6 +81,31 @@ describe("fetchRunOfShow", () => {
       table: "run_of_show_rows", method: "order", args: ["position", { ascending: true }],
     });
     expect(fake.calls).toContainEqual({ table: "run_of_show_rows", method: "eq", args: ["sheet_id", "s1"] });
+  });
+
+  it("maps the template and segment provenance columns", async () => {
+    const fake = createFakeSupabase({
+      run_of_show_sheets: { data: { id: "s1", show_date_id: "d1", copied_from_template_id: "tpl-1" } },
+      run_of_show_rows: {
+        data: [
+          { id: "r1", position: 0, source_segment_id: "seg-1", run_of_show_row_artists: [] },
+          { id: "r2", position: 1, run_of_show_row_artists: [] },
+        ],
+      },
+    });
+    const res = await fetchRunOfShow(asClient(fake), { showDateId: "d1" });
+    expect(res?.sheet.copiedFromTemplateId).toBe("tpl-1");
+    expect(res?.sheet).not.toHaveProperty("copied_from_template_id");
+    expect(res?.rows.map((r) => r.sourceSegmentId)).toEqual(["seg-1", null]);
+    expect(res?.rows[0]).not.toHaveProperty("source_segment_id");
+  });
+
+  it("reads a sheet without a template as copiedFromTemplateId null", async () => {
+    const fake = createFakeSupabase({
+      run_of_show_sheets: { data: { id: "s1", show_date_id: "d1" } },
+      run_of_show_rows: { data: [] },
+    });
+    expect((await fetchRunOfShow(asClient(fake), { showDateId: "d1" }))?.sheet.copiedFromTemplateId).toBeNull();
   });
 
   it("throws on error", async () => {
@@ -860,5 +897,192 @@ describe("run of show version history", () => {
     const boom = new Error("run_of_show_live");
     const bad = createFakeSupabase({ "rpc:restore_run_of_show_version": { data: null, error: boom } });
     await expect(restoreRunOfShowVersion(asClient(bad), { versionId: "v1" })).rejects.toBe(boom);
+  });
+});
+
+describe("templates", () => {
+  it("lists the org's templates through list_run_of_show_templates", async () => {
+    const fake = createFakeSupabase({
+      "rpc:list_run_of_show_templates": {
+        data: [
+          {
+            id: "t1", name: "Gala", description: null, row_count: 12, total_seconds: 5400,
+            column_labels: ["Sound", null], default_show_id: "sh1", used_on: 3, updated_at: "2026-12-16T10:00:00Z",
+          },
+        ],
+      },
+    });
+    const out = await fetchRunOfShowTemplates(asClient(fake), { orgId: "o1" });
+    expect(fake.calls).toContainEqual({ table: "rpc:list_run_of_show_templates", method: "rpc", args: [{ p_org: "o1" }] });
+    expect(out).toEqual([
+      {
+        id: "t1", name: "Gala", description: null, rowCount: 12, totalSeconds: 5400,
+        columnLabels: ["Sound", ""], defaultShowId: "sh1", usedOn: 3, updatedAt: "2026-12-16T10:00:00Z",
+      },
+    ]);
+  });
+
+  it("returns an empty list for a null answer and rethrows errors", async () => {
+    expect(await fetchRunOfShowTemplates(asClient(createFakeSupabase({})), { orgId: "o1" })).toEqual([]);
+    const boom = new Error("run_of_show_forbidden");
+    const fake = createFakeSupabase({ "rpc:list_run_of_show_templates": { data: null, error: boom } });
+    await expect(fetchRunOfShowTemplates(asClient(fake), { orgId: "o1" })).rejects.toBe(boom);
+  });
+
+  it("saves a template and returns its id", async () => {
+    const fake = createFakeSupabase({ "rpc:save_run_of_show_template": { data: "t9" } });
+    const id = await saveRunOfShowTemplate(asClient(fake), {
+      sheetId: "s1", name: "Gala", description: "Two acts", defaultForShow: true,
+    });
+    expect(id).toBe("t9");
+    expect(fake.calls).toContainEqual({
+      table: "rpc:save_run_of_show_template", method: "rpc",
+      args: [{ p_sheet: "s1", p_name: "Gala", p_description: "Two acts", p_default_for_show: true }],
+    });
+  });
+
+  it("rethrows a save error untouched", async () => {
+    const boom = { message: "run_of_show_template_name_taken", code: "23505" };
+    const fake = createFakeSupabase({ "rpc:save_run_of_show_template": { data: null, error: boom } });
+    await expect(
+      saveRunOfShowTemplate(asClient(fake), { sheetId: "s1", name: "Gala", description: null, defaultForShow: false }),
+    ).rejects.toBe(boom);
+  });
+
+  it.each([
+    [
+      "update",
+      () => updateRunOfShowTemplate,
+      { templateId: "t1", name: "Gala", description: null },
+      "update_run_of_show_template",
+      { p_template: "t1", p_name: "Gala", p_description: null },
+    ],
+    [
+      "set default",
+      () => setRunOfShowTemplateDefault,
+      { templateId: "t1", showId: null },
+      "set_run_of_show_template_default",
+      { p_template: "t1", p_show: null },
+    ],
+    ["delete", () => deleteRunOfShowTemplate, { templateId: "t1" }, "delete_run_of_show_template", { p_template: "t1" }],
+  ] as const)("%s calls its RPC and rethrows its error", async (_label, getFn, args, rpc, rpcArgs) => {
+    const fn = getFn() as (c: never, a: typeof args) => Promise<void>;
+    const fake = createFakeSupabase({});
+    await fn(asClient(fake), args);
+    expect(fake.calls).toContainEqual({ table: `rpc:${rpc}`, method: "rpc", args: [rpcArgs] });
+    const boom = new Error("run_of_show_template_not_found");
+    const bad = createFakeSupabase({ [`rpc:${rpc}`]: { data: null, error: boom } });
+    await expect(fn(asClient(bad), args)).rejects.toBe(boom);
+  });
+
+  it("maps the dates a template is used on", async () => {
+    const fake = createFakeSupabase({
+      "rpc:run_of_show_template_dates": {
+        data: [
+          { show_date_id: "d1", date: "2026-12-20", show_title: "Gala", venue: "Hall" },
+          { show_date_id: "d2", date: "2026-12-21", show_title: null, venue: null },
+        ],
+      },
+    });
+    const out = await fetchRunOfShowTemplateDates(asClient(fake), { templateId: "t1" });
+    expect(fake.calls).toContainEqual({ table: "rpc:run_of_show_template_dates", method: "rpc", args: [{ p_template: "t1" }] });
+    expect(out).toEqual([
+      { showDateId: "d1", date: "2026-12-20", showTitle: "Gala", venue: "Hall" },
+      { showDateId: "d2", date: "2026-12-21", showTitle: "", venue: null },
+    ]);
+    expect(await fetchRunOfShowTemplateDates(asClient(createFakeSupabase({})), { templateId: "t1" })).toEqual([]);
+  });
+
+  it("applies a template and returns the target sheet id", async () => {
+    const fake = createFakeSupabase({ "rpc:copy_run_of_show_from_template": { data: "sheet-1" } });
+    const id = await copyRunOfShowFromTemplate(asClient(fake), { showDateId: "d1", templateId: "t1", replace: true });
+    expect(id).toBe("sheet-1");
+    expect(fake.calls).toContainEqual({
+      table: "rpc:copy_run_of_show_from_template", method: "rpc",
+      args: [{ p_show_date: "d1", p_template: "t1", p_replace: true }],
+    });
+    const boom = new Error("run_of_show_copy_target_not_empty");
+    const bad = createFakeSupabase({ "rpc:copy_run_of_show_from_template": { data: null, error: boom } });
+    await expect(
+      copyRunOfShowFromTemplate(asClient(bad), { showDateId: "d1", templateId: "t1", replace: false }),
+    ).rejects.toBe(boom);
+  });
+});
+
+describe("segments", () => {
+  it("reads the org's segments, sorted by name ignoring case, with their row titles", async () => {
+    const fake = createFakeSupabase({
+      run_of_show_segments: {
+        data: [
+          {
+            id: "g2", name: "encore", row_count: 2, total_seconds: 300, updated_at: "u2",
+            rows: [{ position: 0, kind: "item", title: "Bow" }, { position: 1, kind: "note" }],
+          },
+          { id: "g1", name: "Act one", row_count: 1, total_seconds: 60, updated_at: "u1", rows: [{ title: "Open" }] },
+          { id: "g3", name: "Broken", row_count: 0, total_seconds: 0, updated_at: "u3", rows: null },
+        ],
+      },
+    });
+    const out = await fetchRunOfShowSegments(asClient(fake), { orgId: "o1" });
+    expect(fake.calls).toContainEqual({
+      table: "run_of_show_segments", method: "select", args: ["id, name, row_count, total_seconds, rows, updated_at"],
+    });
+    expect(fake.calls).toContainEqual({ table: "run_of_show_segments", method: "eq", args: ["org_id", "o1"] });
+    expect(out).toEqual([
+      { id: "g1", name: "Act one", rowCount: 1, totalSeconds: 60, rowTitles: ["Open"], updatedAt: "u1" },
+      { id: "g3", name: "Broken", rowCount: 0, totalSeconds: 0, rowTitles: [], updatedAt: "u3" },
+      { id: "g2", name: "encore", rowCount: 2, totalSeconds: 300, rowTitles: ["Bow", ""], updatedAt: "u2" },
+    ]);
+  });
+
+  it("rethrows a read error", async () => {
+    const boom = new Error("boom");
+    const fake = createFakeSupabase({ run_of_show_segments: { data: null, error: boom } });
+    await expect(fetchRunOfShowSegments(asClient(fake), { orgId: "o1" })).rejects.toBe(boom);
+  });
+
+  it("saves a segment from rows and returns its id", async () => {
+    const fake = createFakeSupabase({ "rpc:save_run_of_show_segment": { data: "g9" } });
+    expect(await saveRunOfShowSegment(asClient(fake), { sheetId: "s1", rowIds: ["r1", "r2"], name: "Encore" })).toBe("g9");
+    expect(fake.calls).toContainEqual({
+      table: "rpc:save_run_of_show_segment", method: "rpc",
+      args: [{ p_sheet: "s1", p_row_ids: ["r1", "r2"], p_name: "Encore" }],
+    });
+    const boom = new Error("run_of_show_segment_too_long");
+    const bad = createFakeSupabase({ "rpc:save_run_of_show_segment": { data: null, error: boom } });
+    await expect(saveRunOfShowSegment(asClient(bad), { sheetId: "s1", rowIds: [], name: "x" })).rejects.toBe(boom);
+  });
+
+  it("renames and deletes a segment, rethrowing errors", async () => {
+    const fake = createFakeSupabase({});
+    await renameRunOfShowSegment(asClient(fake), { segmentId: "g1", name: "Finale" });
+    await deleteRunOfShowSegment(asClient(fake), { segmentId: "g1" });
+    expect(fake.calls).toContainEqual({
+      table: "rpc:rename_run_of_show_segment", method: "rpc", args: [{ p_segment: "g1", p_name: "Finale" }],
+    });
+    expect(fake.calls).toContainEqual({ table: "rpc:delete_run_of_show_segment", method: "rpc", args: [{ p_segment: "g1" }] });
+    const boom = new Error("run_of_show_segment_not_found");
+    const bad = createFakeSupabase({
+      "rpc:rename_run_of_show_segment": { data: null, error: boom },
+      "rpc:delete_run_of_show_segment": { data: null, error: boom },
+    });
+    await expect(renameRunOfShowSegment(asClient(bad), { segmentId: "g1", name: "x" })).rejects.toBe(boom);
+    await expect(deleteRunOfShowSegment(asClient(bad), { segmentId: "g1" })).rejects.toBe(boom);
+  });
+
+  it("inserts a segment and returns the rows added", async () => {
+    const fake = createFakeSupabase({ "rpc:insert_run_of_show_segment": { data: 4 } });
+    expect(
+      await insertRunOfShowSegment(asClient(fake), { sheetId: "s1", afterRowId: null, segmentId: "g1" }),
+    ).toBe(4);
+    expect(fake.calls).toContainEqual({
+      table: "rpc:insert_run_of_show_segment", method: "rpc",
+      args: [{ p_sheet: "s1", p_after_row: null, p_segment: "g1" }],
+    });
+    const boom = new Error("run_of_show_row_limit");
+    const bad = createFakeSupabase({ "rpc:insert_run_of_show_segment": { data: null, error: boom } });
+    await expect(
+      insertRunOfShowSegment(asClient(bad), { sheetId: "s1", afterRowId: "r1", segmentId: "g1" }),
+    ).rejects.toBe(boom);
   });
 });
