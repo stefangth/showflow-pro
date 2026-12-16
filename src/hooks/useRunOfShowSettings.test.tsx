@@ -39,6 +39,15 @@ describe("useRunOfShowSettings", () => {
     expect(result.current.settings.shareLinks).toBe(true);
   });
 
+  it("keeps the code defaults when the read fails, so a booked artist keeps the UI entry point", async () => {
+    // The database is the real gate (artist RLS checks the switch), so the UI falls back open.
+    seed({ app_settings: { data: null, error: { message: "boom" } } });
+    const { result } = renderHookWithProviders(() => useRunOfShowSettings());
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.settings.artistAccess).toBe(true);
+    expect(result.current.settings.shareLinks).toBe(true);
+  });
+
   it("reads nothing when disabled", () => {
     renderHookWithProviders(() => useRunOfShowSettings({ enabled: false }));
     expect(client.calls as unknown[]).toHaveLength(0);
