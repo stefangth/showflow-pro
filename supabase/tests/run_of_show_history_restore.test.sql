@@ -19,7 +19,7 @@
 --   sheets 0000000070NN (= date), rows 0000000080NN (first digit = sheet)
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(76);
+SELECT plan(77);
 
 -- ── Fixtures (triggers off) ─────────────────────────────────────────────────
 SET session_replication_role = replica;
@@ -488,6 +488,17 @@ SELECT is(
   (SELECT array_agg(l.has_after ORDER BY ord)
      FROM public.list_run_of_show_versions('c1b00000-0000-4000-8000-000000007002') WITH ORDINALITY l(id, kind, label, reason, meta, summary, created_at, last_edit_at, created_by_name, editor_names, has_after, ord)),
   ARRAY[false, true, true], 'list: after a new edit the older entries can be restored, the open session has no after');
+-- Entries beyond position 20 skip the exact comparison: has_after is "target exists".
+DO $$ BEGIN FOR i IN 1..22 LOOP
+  PERFORM public.save_run_of_show_version('c1b00000-0000-4000-8000-000000007002', 'Bulk ' || i);
+END LOOP; END $$;
+SELECT is(
+  (SELECT count(*)::int FROM (
+     SELECT l.has_after, row_number() OVER () AS rn
+       FROM public.list_run_of_show_versions('c1b00000-0000-4000-8000-000000007002') l) q
+    WHERE rn > 20 AND has_after),
+  (SELECT count(*)::int - 20 FROM public.run_of_show_versions WHERE sheet_id = 'c1b00000-0000-4000-8000-000000007002'),
+  'list: entries beyond position 20 have has_after true when their target exists');
 RESET ROLE;
 
 SELECT * FROM finish();

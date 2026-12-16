@@ -668,11 +668,13 @@ as $$
   select case when p_snap is null then null else
     jsonb_set(p_snap, '{rows}', coalesce((
       select jsonb_agg(
+               case when jsonb_array_length(coalesce(r->'artist_ids', '[]'::jsonb)) = 0 then r else
                jsonb_set(r, '{artist_ids}', coalesce((
                  select jsonb_agg(x.artist_id order by x.artist_id::uuid)
                    from jsonb_array_elements_text(coalesce(r->'artist_ids', '[]'::jsonb)) x(artist_id)
                   where exists (select 1 from public.artists a
                                  where a.id = x.artist_id::uuid and a.org_id = p_org)), '[]'::jsonb))
+               end
                order by t.ord)
         from jsonb_array_elements(coalesce(p_snap->'rows', '[]'::jsonb)) with ordinality t(r, ord)), '[]'::jsonb))
   end;
@@ -847,12 +849,20 @@ begin
              left join public.profiles ep on ep.user_id = ed.user_id
             where ed.version_id = e.id), '{}'::text[])
          else '{}'::text[] end,
-         coalesce(tg.resolved is not null and tg.resolved <> v_current, false)
+         case when e.rn <= 20
+              then coalesce(tg.resolved is not null and tg.resolved <> v_current, false)
+              else tg.raw is not null end
     from entries e
     -- has_after is true exactly when restore would succeed: the resolved target exists
     -- and differs from the sheet as it is (v_current is computed once, above).
+    -- Speed: that exact check (resolve + compare) runs only for the newest 20 entries.
+    -- For older entries has_after is just "the target exists"; if such an old entry
+    -- happens to equal the current sheet, restore still refuses it with
+    -- run_of_show_version_is_current, which the UI maps to friendly copy.
     cross join lateral (
-      select public.run_of_show_resolve_snapshot(public.run_of_show_version_target(e.id), v_org) as resolved
+      select t.raw,
+             case when e.rn <= 20 then public.run_of_show_resolve_snapshot(t.raw, v_org) end as resolved
+        from (select public.run_of_show_version_target(e.id) as raw) t
     ) tg
     left join public.profiles p on p.user_id = e.created_by
    order by e.rn;
