@@ -279,6 +279,9 @@
     "next": "Weiter",
     "end": "{{Show}} beenden",
     "takeOver": "Calling übernehmen",
+    "callerGone": "Der Bildschirm von {{name}} antwortet seit {{seconds}} s nicht.",
+    "callerGoneOn": "Aktuell läuft noch {{title}}.",
+    "callerNow": "{{name}} macht jetzt das Calling. Bitte um Rückgabe oder folge einfach mit.",
     "keys": {
       "next": "<kbd>Leertaste</kbd> oder <kbd>→</kbd> weiter",
       "back": "<kbd>←</kbd> zurück",

@@ -277,6 +277,9 @@
     "next": "Next",
     "end": "End {{show}}",
     "takeOver": "Take over calling",
+    "callerGone": "{{name}}'s screen stopped answering {{seconds}} s ago.",
+    "callerGoneOn": "The {{show}} is still on {{title}}.",
+    "callerNow": "{{name}} is calling the {{show}} now. Ask them to hand back, or follow along.",
     "keys": {
       "next": "<kbd>Space</kbd> or <kbd>→</kbd> next",
       "back": "<kbd>←</kbd> back",
