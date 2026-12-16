@@ -10,7 +10,7 @@ function dayStart(d: Date): number {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 }
 
-/** Entries grouped by the browser's local day of creation, in the order given (newest first). */
+/** Entries grouped by the browser's local day of their last edit (the time each entry shows), in the order given (newest first). */
 export function groupVersionsByDay(versions: RunOfShowVersion[], now: Date, lang: string): VersionDayGroup[] {
   const today = dayStart(now);
   const yesterday = dayStart(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
@@ -18,7 +18,7 @@ export function groupVersionsByDay(versions: RunOfShowVersion[], now: Date, lang
   const groups: VersionDayGroup[] = [];
   const index = new Map<number, VersionDayGroup>();
   for (const v of versions) {
-    const created = new Date(v.createdAt);
+    const created = new Date(v.lastEditAt);
     const day = dayStart(created);
     let group = index.get(day);
     if (!group) {

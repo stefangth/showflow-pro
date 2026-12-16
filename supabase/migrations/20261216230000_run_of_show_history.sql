@@ -241,7 +241,6 @@ create or replace function public.run_of_show_snapshot_diff(a jsonb, b jsonb)
 returns jsonb
 language plpgsql
 immutable
-security definer
 set search_path = public, pg_temp
 as $$
 declare

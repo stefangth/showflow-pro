@@ -98,8 +98,12 @@ export default function RunOfShowPage() {
   // The selection is an id: the entry is read from the current list, so hasAfter follows a
   // newer edit, and an entry that leaves the list (pruned) ends the preview.
   const versions = useRunOfShowVersions(historyOpen ? (sheet?.id ?? null) : null, sheet?.updated_at);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selected = historyOpen && selectedId ? (versions.data?.find((v) => v.id === selectedId) ?? null) : null;
+  const [selectedEntry, setSelectedEntry] = useState<RunOfShowVersion | null>(null);
+  const selectedId = selectedEntry?.id ?? null;
+  // While the list has no data (reloading), the entry as it was chosen stands in, so the
+  // preview stays. A loaded list that lacks the id ends the preview.
+  const foundSelected = selectedId ? (versions.data?.find((v) => v.id === selectedId) ?? null) : null;
+  const selected = historyOpen && selectedEntry ? (versions.data ? foundSelected : selectedEntry) : null;
   const historyHeadingRef = useRef<HTMLHeadingElement>(null);
   const [savingVersion, setSavingVersion] = useState(false);
   const [restoring, setRestoring] = useState<RunOfShowVersion | null>(null);
@@ -124,7 +128,7 @@ export default function RunOfShowPage() {
   const bannerVersion = selected
     ? { ...selected, hasAfter: selected.hasAfter && previewState !== null }
     : null;
-  const leavePreview = () => setSelectedId(null);
+  const leavePreview = () => setSelectedEntry(null);
   // A previewed state is on screen (or loading): the header's editing actions would act on
   // the live sheet behind the "Read only" banner, so they step aside and Export follows it.
   const previewing = !!bannerVersion?.hasAfter;
@@ -268,7 +272,7 @@ export default function RunOfShowPage() {
                 aria-pressed={historyOpen}
                 className={cn(historyOpen && 'border-accent-500 bg-accent-tint text-accent-text hover:bg-accent-tint')}
                 onClick={() => {
-                  if (historyOpen) setSelectedId(null);
+                  if (historyOpen) setSelectedEntry(null);
                   setHistoryOpen(!historyOpen);
                 }}
               >
@@ -312,7 +316,7 @@ export default function RunOfShowPage() {
             columns={sheet.columns}
             refreshKey={sheet.updated_at}
             selectedId={selected?.id ?? null}
-            onSelect={(v) => setSelectedId(v.id)}
+            onSelect={(v) => setSelectedEntry(v)}
             headingRef={historyHeadingRef}
             onSave={() => setSavingVersion(true)}
           />

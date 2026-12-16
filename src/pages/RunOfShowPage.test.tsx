@@ -583,6 +583,16 @@ describe("RunOfShowPage", () => {
       expect(screen.getByRole("grid")).toBeInTheDocument();
     });
 
+    it("keeps the preview while the list reloads with no data", () => {
+      const view = setup({ sheetData: historySheet, versions: [newest, older], versionState: { data: snapshotState } });
+      openHistory();
+      fireEvent.click(screen.getByTestId("history-entry-v-old"));
+      vi.mocked(useRunOfShowVersions).mockReturnValue({ data: undefined, isLoading: true, isError: false } as never);
+      rerenderPage(view);
+      expect(screen.getByTestId("history-preview-banner")).toHaveTextContent("Viewing the 18:42 version. Read only.");
+      expect(screen.queryByRole("grid")).not.toBeInTheDocument();
+    });
+
     it("an entry that leaves the list ends the preview", () => {
       const view = setup({ sheetData: historySheet, versions: [newest, older], versionState: { data: snapshotState } });
       openHistory();

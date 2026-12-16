@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import i18n from "@/i18n";
@@ -268,20 +268,21 @@ export function useRunOfShowVersions(sheetId: string | null, refreshKey: string 
   return useQuery({
     queryKey: ["run-of-show", "versions", sheetId, refreshKey],
     enabled: !!sheetId,
+    placeholderData: keepPreviousData,
     queryFn: () => fetchRunOfShowVersions(supabase, { sheetId: sheetId! }),
   });
 }
 
 /**
- * One entry's state for the read only preview. A found state never changes, so it is never
- * stale. A null answer (nothing to restore, or the entry was just pruned) is stale at once,
+ * One entry's state for the read only preview. A found state is fresh for five minutes (keyed by
+ * the entry id only, so a sheet edit does not refetch it). A null answer (nothing to restore, or the entry was just pruned) is stale at once,
  * so reopening the entry asks again instead of keeping an empty preview.
  */
 export function useRunOfShowVersionState(versionId: string | null) {
   return useQuery({
     queryKey: ["run-of-show", "version-state", versionId],
     enabled: !!versionId,
-    staleTime: (query) => (query.state.data === null ? 0 : Infinity),
+    staleTime: (query) => (query.state.data === null ? 0 : 5 * 60 * 1000),
     queryFn: () => fetchRunOfShowVersionState(supabase, { versionId: versionId! }),
   });
 }

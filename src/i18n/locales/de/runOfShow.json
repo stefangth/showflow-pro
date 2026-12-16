@@ -24,8 +24,8 @@
     "shareInvalidColumns": "Diese Spalten können nicht geteilt werden. Wähle bis zu 16 Spalten, ohne Namen von {{artists}}.",
     "shareInvalidName": "Der Name ist zu lang. Nutze höchstens 60 Zeichen.",
     "shareLinkInactive": "Dieser Link wurde widerrufen oder ist abgelaufen. Erstelle stattdessen einen neuen Link.",
-    "versionIsCurrent": "Diese Version entspricht dem Ablauf, wie er jetzt ist.",
-    "versionLive": "Solange der Ablauf live ist, kannst Du nichts wiederherstellen.",
+    "versionIsCurrent": "Diese Version entspricht dem Plan, wie er jetzt ist.",
+    "versionLive": "Solange der Plan live ist, kannst Du nichts wiederherstellen.",
     "versionLabel": "Gib der Version einen Namen mit höchstens 80 Zeichen.",
     "versionGone": "Diese Version gibt es nicht mehr."
   },
@@ -306,7 +306,7 @@
     },
     "capped": "Die neuesten <m>{{count}}</m> werden angezeigt",
     "emptyTitle": "Noch kein Verlauf",
-    "emptyBody": "Änderungen erscheinen hier kurz nachdem du sie gemacht hast.",
+    "emptyBody": "Änderungen erscheinen hier kurz nachdem Du sie gemacht hast.",
     "loadError": "Der Verlauf konnte nicht geladen werden. Versuch es noch einmal.",
     "previewError": "Diese Version konnte nicht geladen werden. Versuch es noch einmal.",
     "viewing": "Du siehst die Version von <m>{{time}}</m>. Nur lesbar.",
@@ -315,7 +315,7 @@
     "restore": "Diese Version wiederherstellen",
     "restoreDialog": {
       "title": "Version von <m>{{time}}</m> wiederherstellen?",
-      "body": "Der Plan geht auf den Stand von damals zurück, mit Zeilen, Längen, Spalten und Verknüpfungen zu {{artists}}. Der jetzige Stand wird vorher als Kontrollpunkt gespeichert, so kannst du das im Verlauf rückgängig machen.",
+      "body": "Der Plan geht auf den Stand von damals zurück, mit Zeilen, Längen, Spalten und Verknüpfungen zu {{artists}}. Der jetzige Stand wird vorher als Kontrollpunkt gespeichert, so kannst Du das im Verlauf rückgängig machen.",
       "cancel": "Abbrechen",
       "confirm": "Wiederherstellen",
       "done": "Version wiederhergestellt"

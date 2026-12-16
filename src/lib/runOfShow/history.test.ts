@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { RunOfShowVersion } from '@/data/runOfShow';
 import { groupVersionsByDay, summaryClauses, checkpointReasonKey, versionTime, nameInitials } from './history';
 
-const v = (id: string, createdAt: string): RunOfShowVersion => ({
+const v = (id: string, lastEditAt: string, createdAt: string = lastEditAt): RunOfShowVersion => ({
   id,
   kind: 'session',
   label: null,
@@ -10,7 +10,7 @@ const v = (id: string, createdAt: string): RunOfShowVersion => ({
   meta: {},
   summary: null,
   createdAt,
-  lastEditAt: createdAt,
+  lastEditAt,
   createdByName: null,
   editorNames: [],
   hasAfter: true,
@@ -35,6 +35,16 @@ describe('groupVersionsByDay', () => {
       ['date', ['d']],
     ]);
     expect(groups[2].dayLabel).toContain('10');
+  });
+
+  it('groups by the last edit time, not the creation time', () => {
+    const now = new Date(2026, 11, 16, 12, 0);
+    const groups = groupVersionsByDay(
+      [v('a', new Date(2026, 11, 16, 0, 10).toISOString(), new Date(2026, 11, 15, 23, 50).toISOString())],
+      now,
+      'en',
+    );
+    expect(groups.map((g) => g.dayLabel)).toEqual(['today']);
   });
 
   it('returns nothing for no entries', () => {
