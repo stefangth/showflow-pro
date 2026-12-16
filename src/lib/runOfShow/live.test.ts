@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   actualSeconds,
   elapsedSeconds,
+  isAbandoned,
   isCallable,
   itemRemainingSeconds,
   neighbourRowId,
+  normaliseAbandoned,
   planStrip,
   plannedEndMs,
   projectedEndMs,
@@ -53,6 +55,7 @@ function liveState(over: Partial<RunOfShowLiveState> = {}): RunOfShowLiveState {
     runId: 'run',
     session: 1,
     updatedAt: iso('20:01:00'),
+    lastActivityAt: iso('20:01:00'),
     callerName: null,
     ...over,
   };
@@ -260,5 +263,49 @@ describe('planStrip', () => {
   });
   it('wraps past midnight', () => {
     expect(planStrip({ anchor: '23:30', plannedMinutes: 90, rows: [] }).plannedEnd).toBe('01:00');
+  });
+});
+
+describe('isAbandoned', () => {
+  const twelveHoursLater = at('20:01:00') + 12 * 3600 * 1000;
+
+  it('is false for a live or paused run with activity under 12 hours old', () => {
+    expect(isAbandoned(liveState(), twelveHoursLater - 1000)).toBe(false);
+    expect(isAbandoned(liveState({ state: 'paused' }), twelveHoursLater - 1000)).toBe(false);
+  });
+
+  it('is true for a live or paused run whose last activity is 12 hours old or more', () => {
+    // Same boundary as run_of_show_live_running: running only while last activity > now - 12h.
+    expect(isAbandoned(liveState(), twelveHoursLater)).toBe(true);
+    expect(isAbandoned(liveState({ state: 'paused' }), twelveHoursLater + 1000)).toBe(true);
+  });
+
+  it('is true for a live run with no recorded activity', () => {
+    expect(isAbandoned(liveState({ lastActivityAt: null }), at('20:01:00'))).toBe(true);
+  });
+
+  it('is false for idle and ended runs, however old', () => {
+    expect(isAbandoned(liveState({ state: 'idle' }), twelveHoursLater * 2)).toBe(false);
+    expect(isAbandoned(liveState({ state: 'ended' }), twelveHoursLater * 2)).toBe(false);
+  });
+});
+
+describe('normaliseAbandoned', () => {
+  it('returns the state unchanged while it is not abandoned', () => {
+    const s = liveState();
+    expect(normaliseAbandoned(s, at('20:02:00'))).toBe(s);
+  });
+
+  it('reads an abandoned run as ended at its last activity, with no current row', () => {
+    const s = liveState({ state: 'paused', pausedAt: iso('20:01:00') });
+    const out = normaliseAbandoned(s, at('20:01:00') + 13 * 3600 * 1000);
+    expect(out).toEqual({
+      ...s,
+      state: 'ended',
+      currentRowId: null,
+      currentStartedAt: null,
+      pausedAt: null,
+      endedAt: iso('20:01:00'),
+    });
   });
 });

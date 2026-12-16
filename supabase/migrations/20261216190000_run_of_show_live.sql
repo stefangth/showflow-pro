@@ -52,9 +52,17 @@
 --      waits here, or the call waits for it to finish and set current_row_id null). The
 --      open log row belongs to the current row, so no delete touches it while we hold it;
 --   3. the live row FOR UPDATE;
---   4. the target row (start, step) FOR KEY SHARE SKIP LOCKED: a row being deleted is
---      skipped (no_next, no_back), never waited on. Reorders and edits take FOR NO KEY
---      UPDATE, which does not conflict with KEY SHARE, so they are never skipped.
+--   4. the target row (start, step): picked first WITHOUT a lock, then that exact row
+--      locked FOR KEY SHARE SKIP LOCKED (run_of_show_live_lock_target). position is a
+--      key column (unique (sheet_id, position)), so a reorder or an insert that moves
+--      rows takes FOR UPDATE on every moved row, and a delete takes FOR UPDATE on its
+--      row. Either conflicts with KEY SHARE. Skipping locked rows in the pick itself
+--      would silently pass over a moved row and land on the wrong cue (or no_next), so
+--      instead a locked target refuses the call with busy and changes nothing; the
+--      client retries once. Never waited on: a reorder can itself wait on this call's
+--      KEY SHARE of the current row (step 2), so waiting here could deadlock. On retry a
+--      deleted row is gone and the pick moves on. Edits that leave position alone take
+--      FOR NO KEY UPDATE, which does not conflict with KEY SHARE, so they never cause busy.
 -- The FK checks of the writes that follow need only KEY SHARE locks on the sheet and the
 -- current and target rows, which the call already holds. The editor RPCs take FOR NO KEY
 -- UPDATE on rows and the sheet, which never conflicts with KEY SHARE, and never touch the
@@ -356,15 +364,15 @@ as $$
    where r.id = p_row and r.sheet_id = p_sheet;
 $$;
 
--- The next or previous callable row in today's position order (see the header), locked
--- FOR KEY SHARE. SKIP LOCKED passes over a row being deleted instead of waiting on it
--- while the caller holds the live row (see Lock order). Volatile because it locks.
+-- The next or previous callable row in today's position order (see the header). Picks
+-- WITHOUT a lock; the caller then locks the exact row with run_of_show_live_lock_target
+-- (see Lock order, step 4).
 create or replace function public.run_of_show_live_neighbour(
   p_sheet uuid, p_current uuid, p_dir text, p_run uuid
 )
 returns uuid
 language plpgsql
-volatile
+stable
 security definer
 set search_path = public
 as $$
@@ -386,8 +394,7 @@ begin
          and not exists (select 1 from public.run_of_show_live_log g
                           where g.sheet_id = p_sheet and g.run_id = p_run and g.row_id = r.id)
        order by r.position
-       limit 1
-         for key share skip locked;
+       limit 1;
     else
       select r.id into v_id
         from public.run_of_show_rows r
@@ -395,25 +402,41 @@ begin
          and exists (select 1 from public.run_of_show_live_log g
                       where g.sheet_id = p_sheet and g.run_id = p_run and g.row_id = r.id)
        order by r.position desc
-       limit 1
-         for key share skip locked;
+       limit 1;
     end if;
   elsif p_dir = 'next' then
     select r.id into v_id
       from public.run_of_show_rows r
      where r.sheet_id = p_sheet and r.kind = 'item' and r.timed and r.position > v_pos
      order by r.position
-     limit 1
-       for key share skip locked;
+     limit 1;
   else
     select r.id into v_id
       from public.run_of_show_rows r
      where r.sheet_id = p_sheet and r.kind = 'item' and r.timed and r.position < v_pos
      order by r.position desc
-     limit 1
-       for key share skip locked;
+     limit 1;
   end if;
   return v_id;
+end;
+$$;
+
+-- Locks the picked target row FOR KEY SHARE, without waiting (see Lock order, step 4).
+-- False when the row is locked by a reorder, an insert or a delete, or no longer a
+-- callable row of the sheet: the caller then answers busy and changes nothing.
+create or replace function public.run_of_show_live_lock_target(p_sheet uuid, p_row uuid)
+returns boolean
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+begin
+  perform 1
+     from public.run_of_show_rows r
+    where r.id = p_row and r.sheet_id = p_sheet and r.kind = 'item' and r.timed
+      for key share skip locked;
+  return found;
 end;
 $$;
 
@@ -426,6 +449,7 @@ revoke all on function public.run_of_show_live_refusal(public.run_of_show_live, 
 revoke all on function public.run_of_show_live_close_log(public.run_of_show_live, timestamptz) from public, anon, authenticated;
 revoke all on function public.run_of_show_live_open_log(uuid, uuid, uuid) from public, anon, authenticated;
 revoke all on function public.run_of_show_live_neighbour(uuid, uuid, text, uuid) from public, anon, authenticated;
+revoke all on function public.run_of_show_live_lock_target(uuid, uuid) from public, anon, authenticated;
 
 -- ── 4. Reads ──────────────────────────────────────────────────────────────────
 -- The state (or the idle default, without inserting) plus server_now. 42501 unless the
@@ -505,15 +529,17 @@ begin
     return public.run_of_show_live_result(p_sheet, false, 'already_live');
   end if;
 
-  -- FOR KEY SHARE SKIP LOCKED, as in run_of_show_live_neighbour (see Lock order).
+  -- Picked without a lock, then locked without waiting (see Lock order, step 4).
   select r.id into v_first
     from public.run_of_show_rows r
    where r.sheet_id = p_sheet and r.kind = 'item' and r.timed
    order by r.position
-   limit 1
-     for key share skip locked;
+   limit 1;
   if v_first is null then
     return public.run_of_show_live_result(p_sheet, false, 'no_rows');
+  end if;
+  if not public.run_of_show_live_lock_target(p_sheet, v_first) then
+    return public.run_of_show_live_result(p_sheet, false, 'busy');
   end if;
 
   -- An abandoned run ends here, at its last activity.
@@ -584,6 +610,9 @@ begin
   if v_target is null then
     return public.run_of_show_live_result(p_sheet, false,
       case p_dir when 'next' then 'no_next' else 'no_back' end);
+  end if;
+  if not public.run_of_show_live_lock_target(p_sheet, v_target) then
+    return public.run_of_show_live_result(p_sheet, false, 'busy');
   end if;
 
   perform public.run_of_show_live_close_log(v_live, now());

@@ -17,7 +17,10 @@ export type RunOfShowLiveState = {
   keepTimes: boolean;
   runId: string | null;
   session: 1 | 2 | 3 | null;
-  updatedAt: string;
+  /** Null in the idle default for a sheet that never went live. */
+  updatedAt: string | null;
+  /** Written only by start, step, pause, resume and take over (Decision 11). */
+  lastActivityAt: string | null;
   /** Joined at read time, never stored. */
   callerName: string | null;
 };
@@ -82,6 +85,34 @@ export function neighbourRowId(
   }
   for (let i = index - 1; i >= 0; i--) if (isCallable(rows[i])) return rows[i].id;
   return null;
+}
+
+/** A run with no activity for this long counts as abandoned (Decision 11). */
+export const ABANDONED_AFTER_MS = 12 * 60 * 60 * 1000;
+
+/**
+ * Live or paused with no activity for 12 hours or more (or none recorded). Mirrors
+ * run_of_show_live_running in 20261216190000_run_of_show_live.sql, which counts a run as
+ * running only while last_activity_at > now() - 12 hours. run_of_show_live_state still
+ * returns such a run as stored, so the client reads it through normaliseAbandoned.
+ */
+export function isAbandoned(s: RunOfShowLiveState, serverNowMs: number): boolean {
+  if (!isRunning(s)) return false;
+  if (!s.lastActivityAt) return true;
+  return Date.parse(s.lastActivityAt) <= serverNowMs - ABANDONED_AFTER_MS;
+}
+
+/** An abandoned run reads as ended at its last activity, with no current row; any other state is returned as is. */
+export function normaliseAbandoned(s: RunOfShowLiveState, serverNowMs: number): RunOfShowLiveState {
+  if (!isAbandoned(s, serverNowMs)) return s;
+  return {
+    ...s,
+    state: 'ended',
+    currentRowId: null,
+    currentStartedAt: null,
+    pausedAt: null,
+    endedAt: s.lastActivityAt,
+  };
 }
 
 /** Seconds on the current row, frozen at `pausedAt` while paused. Never negative. */
