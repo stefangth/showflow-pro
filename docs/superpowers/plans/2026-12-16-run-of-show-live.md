@@ -38,6 +38,13 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
   to deletes).
 - One definition of "timed": a row counts for the live show only if `kind = 'item'` and
   `timed = true` (A0). Next and Back skip everything else. Rows left out of timing are never current.
+- Domain nouns are vocabulary variables (`src/i18n/vocabularyScan.ts`): live copy says "End
+  {{show}}", "End the {{show}}?", "The {{show}} is still on {{title}}", "calling the {{show}}"; the
+  live bar's accessible name is "Live". This overrides any quoted mockup sentence below that uses
+  the bare noun.
+- Merge order: A0 before B1 (hard). A1, B1 and C1 can merge in any order; each cross-lane item
+  below says what the second one to merge does, so no order breaks a migration. If C1 is not on
+  `main`, B1 defines `run_of_show_is_live` itself.
 - UI rules (`docs/ui-conventions.md`): primitives first, no raw values, every time and duration a
   `<Metric>`, status colour from `TONES` (ahead or on time `confirmed`, behind `waiting`, an item
   over its time `risk`), copy through `t()` in the `runOfShow` namespace, EN and DE key parity,
@@ -63,11 +70,6 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
    any editor take over at any time (an editor can already end or edit the sheet, so a server
    heartbeat would add writes without adding safety). `take_over` in `idle` or `ended` returns
    `not_live`.
-9. **(decision)** Next and Back while paused step and stay paused: the closing log row gets the
-   paused span added to its `paused_seconds`, the new row starts paused at zero elapsed. End while
-   paused adds the paused span to the closing log row the same way.
-10. **(decision)** Europe/Berlin for "is the show today" and the session time, as the booking
-   engine does (`berlinDateKey`); there is no org time zone in the schema.
 4. **(decision)** Next on the last timed row is disabled; the caller ends the show with End show.
    Back on the first timed row is disabled.
 5. **(decision)** Back logs a new play of the previous row; a row's actual length is the sum of its
@@ -81,6 +83,21 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
    `run_of_show_live_state` joins `profiles.display_name` at read time, so deleting or anonymizing a
    user needs no change to `anonymize_user` (spec "Personal data": `caller_user_id` references
    `auth.users` with `on delete set null`).
+
+9. **(decision)** Next and Back while paused step and stay paused: the closing log row gets the
+   paused span added to its `paused_seconds`, the new row starts paused at zero elapsed. End while
+   paused adds the paused span to the closing log row the same way.
+10. **(decision)** Europe/Berlin for "is the show today" and the session time, as the booking
+   engine does (`berlinDateKey`); there is no org time zone in the schema.
+11. **(decision)** A run with no step, pause or takeover for 12 hours counts as abandoned:
+   `run_of_show_is_live` returns false for it, `start_run_of_show_live` treats it as ended (closing
+   its open log row at its last `updated_at`, and deleting its log if it did not keep times), and the
+   page shows the plan strip. No cron job. 12 hours outlasts any show plus interval.
+12. **(decision)** Presence is advisory only. The server never reads it; it only decides when the
+   UI shows the amber "stopped answering" banner, and "Take over calling" is always offered to
+   non-callers anyway (Decision 3). A client that fakes the caller's presence can at most hide that
+   banner. The channel name holds the sheet UUID; a private channel with a `realtime.messages`
+   policy is the upgrade path if this proves too open.
 
 ## Cross-lane agreements
 
@@ -273,6 +290,10 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
     `paused_at` = now and `paused_seconds` 0; end while paused adds the paused span to the closing
     log row (Review Focus 5, Decision 9).
   - take over in `idle` or `ended` returns `not_live`.
+  - two `start` calls on an idle sheet in two sessions (use `dblink` if the harness has it, else two
+    sequential calls asserting the second sees `already_live`): exactly one `ok true`.
+  - abandoned run (Decision 11): with `updated_at` set 13 hours back, `run_of_show_is_live` is false
+    and `start` succeeds with a new `run_id`, closing the old open log row.
   - end: closes the open log row, `state = 'ended'`, `ended_at` set; with `keep_times = false` it
     deletes every log row of that `run_id`.
   - take over: sets caller to the new editor and bumps `step_seq`, so the previous caller's next
@@ -357,8 +378,8 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
 - [ ] **Step 1: Write failing tests.**
   - data (`supabaseFake.ts`): each function calls the right RPC with snake_case args and maps the
     jsonb to camelCase; an RPC error is rethrown; `ok false` is returned, not thrown.
-  - `useRunOfShowLive`: `offsetMs` = `serverNow` minus the fake `Date.now()` at receipt (a 90 second
-    skew gives 90000, Review Focus 3); a realtime INSERT or UPDATE for this sheet refetches the state
+  - `useRunOfShowLive`: `offsetMs` = `serverNow` minus the request midpoint `(t0 + t1) / 2` (a 90
+    second skew with a 200 ms round trip gives 90000, Review Focus 3); a realtime INSERT or UPDATE for this sheet refetches the state
     RPC (the payload has no caller name) and the log; the channel filter is `sheet_id=eq.<id>` for INSERT and UPDATE only, never
     DELETE; `act({kind:'step'})` sends the current `stepSeq`; a `stale` result replaces `live`
     without throwing; nothing subscribes when `enabled` is false.
@@ -370,7 +391,7 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
 - [ ] **Step 3: Implement.** RPCs not yet in generated types go through a local pending-RPC cast like
   `callPendingRpc` in `src/data/runOfShow.ts` (comment: delete at the next types regen). Realtime
   channel `rt-run-of-show-live-<sheetId>`; presence channel `run-of-show-live:<sheetId>` with
-  `config.presence.key = userId`, `track()` only while `live.callerUserId === meUserId` and state is
+  `config.presence.key = userId` (advisory, Decision 12), `track()` only while `live.callerUserId === meUserId` and state is
   `live` or `paused`. Mutations write the returned state with `setQueryData`, never invalidate the
   sheet. Hard errors map through `toRunOfShowError` and toast; `ok false` reasons do not toast here
   (Task 7 owns the visible handling).
@@ -465,7 +486,8 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
     callable row, Back on the first; Next calls `act({kind:'step',dir:'next'})`.
   - keys Space and ArrowRight step next, ArrowLeft back, `p` pauses or resumes, only when focus is
     inside the bar (a key on `document.body` does nothing; a key inside an input in the bar does
-    nothing).
+    nothing); a key whose target is a button, link or input is left to that element (Space on a
+    focused Pause button pauses once and does not also step).
   - non-caller sees no Next, Back, Pause or End and sees "Take over calling".
   - "Open timer" is not rendered in B1 (the timer page is B2).
   - with Decision 7 approved: End show opens "End the show?" and only "End show" in the dialog
@@ -558,8 +580,12 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
 - [ ] **Step 2: Run** `npx vitest run src/components/runOfShow/ColumnMenu.test.tsx`. Expected: FAIL.
 - [ ] **Step 3: Implement**, wiring the mutation in `RunOfShowGrid` (invalidate `['run-of-show']`).
   DE: "Beim Calling zeigen", "Beim Calling nicht mehr zeigen".
-- [ ] **Step 4: Run** it. Expected: PASS.
-- [ ] **Step 5: Commit** `git commit -m "pick a notes column to show while calling"`
+- [ ] **Step 4: Vocabulary lint.** "Show while calling" uses "show" as a verb, which
+  `src/i18n/vocabularyScan.ts` would flag. Add `/\bShow while calling\b/g` to `IGNORE` with a
+  comment ("a verb, not the show entity"), plus a `vocabularyLint` case that "Show while calling"
+  passes and "End show" still fails.
+- [ ] **Step 5: Run** it with `npx vitest run src/components/runOfShow/ColumnMenu.test.tsx src/i18n`. Expected: PASS.
+- [ ] **Step 6: Commit** `git commit -m "pick a notes column to show while calling"`
 
 ### Task 10: Phone caller layout
 
@@ -590,7 +616,7 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
 - Modify: `src/pages/RunOfShowPage.tsx` (+ a new `src/pages/RunOfShowPage.live.test.tsx`)
 - Modify: `src/lib/trust/facts.ts`, `docs/legal/privacy-policy.en.md`, `docs/legal/privacy-policy.de.md`
 - Modify: `src/lib/help/items.ts` (EN + DE)
-- Modify: `docs/superpowers/specs/2026-12-16-run-of-show-phase-2-design.md` (record Decisions 1 to 10
+- Modify: `docs/superpowers/specs/2026-12-16-run-of-show-phase-2-design.md` (record Decisions 1 to 12
   once Stefan answers)
 
 **Interfaces:**
@@ -630,6 +656,6 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
   producer, Go live, Next from both, close the caller's tab, take over after 30 s, phone width.
   Otherwise say in the PR it was not run.
 - [ ] **Step 4:** Open the PR against `main`: title "Run of show: live show calling (B1)"; body lists
-  Decisions 1 to 8, "No system map impact (no trigger, cron or function)", "No mini change", the
+  Decisions 1 to 12, "No system map impact (no trigger, cron or function)", "No mini change", the
   public link item ("No public link impact: share links and the view function are untouched in B1"),
   and that `RunOfShowGrid.tsx` / `ColumnMenu.tsx` may conflict with A1.
