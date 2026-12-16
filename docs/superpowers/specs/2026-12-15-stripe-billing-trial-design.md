@@ -399,7 +399,10 @@ Visual design of every screen below (signup flow, trial pill, payment-failed ban
   (`ROUTES.BILLING_RETURN`), `BillingLockedScreen`.
 - **Settings > Billing** tab (admins of `stripe` orgs only): status, trial end or next
   charge date, "Manage billing" (Portal). Exempt orgs don't see the tab.
-- Login page gets "New here? Start a free trial" linking to `/signup`.
+- Login page offers both paths (Stefan, 2026-12-16): "New here? Start a free trial or book a demo".
+  "Start a free trial" links to the app's `/signup`; "Book a demo" keeps today's link to the
+  landing page demo form (`APP_META.MARKETING_URL` + `/signup`). While signups are off, only
+  "Book a demo" shows, as today.
 - Platform console > Organizations: a billing column (Exempt, Trial until …, Active,
   Past due, Locked) and in `EditOrgDialog` a billing mode switch plus "Re-sync from Stripe".
   Flipping a `stripe` org with a live subscription to `exempt` asks for confirmation and
@@ -459,8 +462,8 @@ alone if it can't be trusted) in a small `signup_throttle` table (hashed IPs, se
 ## Rollout
 
 1. Ship dark (and do not flip the setting below until the terms at
-   `https://showflow.pro/terms` are updated for the five gaps listed under Q3): `/signup` route exists but the login page link and the landing page CTA are
-   added only when Stefan flips a platform setting `self_serve_signup_enabled` (default
+   `https://showflow.pro/terms` are updated for the five gaps listed under Q3): `/signup` route exists but the login page trial link and the landing page trial CTA
+   (shown next to the existing demo CTA, never instead of it) are added only when Stefan flips a platform setting `self_serve_signup_enabled` (default
    false; `/signup` shows "Signups open soon" while off).
 2. Stefan, in the Stripe dashboard (test mode first): create the product and price, enable
    Customer Portal (cancel, update card, invoices), enable trial reminder and failed payment
