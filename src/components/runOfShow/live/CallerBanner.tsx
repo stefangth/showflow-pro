@@ -32,10 +32,15 @@ export function CallerBanner({ live, meUserId, currentTitle, absentSeconds, wasC
   if (absentSeconds !== null && absentSeconds >= ABSENT_AFTER_SECONDS) {
     return (
       <Alert
+        role="status"
         className={cn('flex items-center justify-between gap-3 border-transparent text-control', TONES.waiting.bg, TONES.waiting.fg)}
       >
         <p>
-          <WithMetric text={t('live.callerGone', { name, seconds: MARK })} value={Math.floor(absentSeconds)} />
+          {/* The seconds tick every second, so sighted users get them and a screen reader gets a static sentence. */}
+          <span aria-hidden="true">
+            <WithMetric text={t('live.callerGone', { name, seconds: MARK })} value={Math.floor(absentSeconds)} />
+          </span>
+          <span className="sr-only">{t('live.callerGoneSr', { name })}</span>
           {currentTitle !== null && ` ${t('live.callerGoneOn', { title: currentTitle })}`}
         </p>
         <Button size="sm" variant="outline" onClick={onTakeOver}>

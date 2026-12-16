@@ -498,8 +498,10 @@ end;
 $$;
 
 -- True while live or paused and not abandoned. Same gate as run_of_show_live_state for a
--- signed-in caller; with no JWT subject (another SECURITY DEFINER function, the service
--- role) it answers without the gate, so C1's restore can ask it. That ungated path is
+-- signed-in caller; with no JWT subject (the service role, a cron or a direct database
+-- session) it answers without the gate. auth.uid() survives SECURITY DEFINER, so C1's
+-- restore, which runs for a signed-in editor, takes the gated path; that is harmless,
+-- because can_edit_run_of_show implies run_of_show_live_can_read. The ungated path is
 -- safe only because anon has no execute grant on this function (revoked below): keep it
 -- that way, or an anonymous caller could probe any sheet.
 create or replace function public.run_of_show_is_live(p_sheet uuid)

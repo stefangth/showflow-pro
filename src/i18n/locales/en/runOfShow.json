@@ -284,7 +284,9 @@
     "next": "Next",
     "end": "End {{show}}",
     "takeOver": "Take over calling",
+    "loadError": "The live state could not be loaded. Reload the page to try again.",
     "callerGone": "{{name}}'s screen stopped answering {{seconds}} s ago.",
+    "callerGoneSr": "{{name}}'s screen stopped answering.",
     "callerGoneOn": "The {{show}} is still on {{title}}.",
     "callerNow": "{{name}} is calling the {{show}} now. Ask them to hand back, or follow along.",
     "keys": {

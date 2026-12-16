@@ -37,6 +37,19 @@ const liveLogPrefix = (sheetId: string | null) => ["run-of-show", "live-log", sh
 type LiveClient = Pick<typeof supabase, "rpc" | "from" | "channel" | "removeChannel">;
 
 /**
+ * True when `a` is a later state of the same sheet's live row than `b`. step_seq only ever grows
+ * (start and every step, pause, resume, end and take over bump it, and a new run continues the
+ * count), so a higher stepSeq is newer. Only deleting the live row can restart the count at 0, so
+ * a higher stepSeq also has to be no older by updatedAt; when either timestamp is missing the
+ * stepSeq alone decides.
+ */
+function isNewerThan(a: RunOfShowLiveState, b: RunOfShowLiveState): boolean {
+  if (a.stepSeq <= b.stepSeq) return false;
+  if (a.updatedAt && b.updatedAt) return Date.parse(a.updatedAt) >= Date.parse(b.updatedAt);
+  return true;
+}
+
+/**
  * Runs the call and measures the server clock offset against the request midpoint. The state
  * is read as of the server's clock, so an abandoned run comes back as ended.
  */
@@ -84,6 +97,10 @@ export function useRunOfShowLive(
     enabled: on,
     queryFn: async (): Promise<LiveCache> => {
       const { result, offsetMs } = await measured(() => fetchRunOfShowLiveState(db, sheetId!));
+      // A refetch that started before a call's answer can land after it. Keep the cached state
+      // when it is newer than what was just read, so the next press does not go out stale.
+      const cached = qc.getQueryData<LiveCache>(liveKey(sheetId));
+      if (cached && isNewerThan(cached.state, result.state)) return cached;
       return { state: result.state, offsetMs };
     },
   });

@@ -189,6 +189,35 @@ describe("useRunOfShowLive", () => {
     await waitFor(() => expect(result.current.live).toMatchObject({ stepSeq: 4, currentRowId: "r2" }));
   });
 
+  it("a slow refetch that lands after a call's answer does not roll the cache back", async () => {
+    let releaseSlow: (v: unknown) => void = () => {};
+    const slow = new Promise((res) => {
+      releaseSlow = res;
+    });
+    const f = makeClient({
+      run_of_show_live_state: [
+        rpcResult(true, null, stateJson({ updated_at: "2026-12-16T19:00:00Z" })),
+        () => slow,
+      ],
+      step_run_of_show_live: [rpcResult(true, null, stateJson({ step_seq: 4, current_row_id: "r2", updated_at: "2026-12-16T19:00:05Z" }))],
+    });
+    const { result } = renderHookWithProviders(() => useRunOfShowLive("s1", true, f.client));
+    await waitFor(() => expect(result.current.live?.stepSeq).toBe(3));
+    // A realtime event starts a refetch that the server answers late, with the pre-step state.
+    act(() => f.subs[1].fire());
+    await waitFor(() => expect(stateCalls(f.rpcCalls)).toBe(2));
+    await act(async () => {
+      await result.current.act({ kind: "step", dir: "next" });
+    });
+    await waitFor(() => expect(result.current.live?.stepSeq).toBe(4));
+    await act(async () => {
+      releaseSlow(rpcResult(true, null, stateJson({ step_seq: 3, updated_at: "2026-12-16T19:00:00Z" })));
+      await slow;
+    });
+    await waitFor(() => expect(stateCalls(f.rpcCalls)).toBeGreaterThanOrEqual(2));
+    expect(result.current.live).toMatchObject({ stepSeq: 4, currentRowId: "r2" });
+  });
+
   it("sends the right RPC for every action", async () => {
     const ok = rpcResult(true, null, stateJson());
     const f = makeClient({

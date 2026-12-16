@@ -45,11 +45,19 @@ function setup(props: Partial<React.ComponentProps<typeof CallerBanner>> = {}) {
 describe("CallerBanner", () => {
   it("warns a non-caller after 30 seconds and offers to take over", () => {
     const { onTakeOver } = setup();
-    const alert = screen.getByRole("alert");
-    expect(alert.textContent).toMatch(/^Anna K\.'s screen stopped answering 40 s ago\. The .+ is still on Aerial duet\./);
+    const alert = screen.getByRole("status");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(alert.textContent).toMatch(/^Anna K\.'s screen stopped answering 40 s ago\.Anna K\.'s screen stopped answering\. The .+ is still on Aerial duet\./);
     expect(alert.className).toContain(TONES.waiting.bg);
     fireEvent.click(screen.getByRole("button", { name: "Take over calling" }));
     expect(onTakeOver).toHaveBeenCalledTimes(1);
+  });
+
+  it("hides the ticking seconds from screen readers and gives them a static sentence", () => {
+    setup();
+    const ticking = screen.getByText("40").closest("[aria-hidden='true']") as HTMLElement;
+    expect(ticking.textContent).toBe("Anna K.'s screen stopped answering 40 s ago.");
+    expect(screen.getByText("Anna K.'s screen stopped answering.")).toHaveClass("sr-only");
   });
 
   it("shows the seconds as a Metric", () => {
@@ -59,12 +67,12 @@ describe("CallerBanner", () => {
 
   it("drops the second sentence when no row is current", () => {
     setup({ currentTitle: null });
-    expect(screen.getByRole("alert").textContent).toBe("Anna K.'s screen stopped answering 40 s ago.Take over calling");
+    expect(screen.getByRole("status").textContent).toBe("Anna K.'s screen stopped answering 40 s ago.Anna K.'s screen stopped answering.Take over calling");
   });
 
   it("falls back to Someone when the caller has no name", () => {
     setup({ live: { ...live, callerName: null } });
-    expect(screen.getByRole("alert").textContent).toMatch(/^Someone's screen/);
+    expect(screen.getByRole("status").textContent).toMatch(/^Someone's screen/);
   });
 
   it("renders nothing under 30 seconds or without a measurement", () => {
@@ -85,8 +93,8 @@ describe("CallerBanner", () => {
 
   it("shows the amber banner when the previous caller's successor is absent", () => {
     setup({ wasCaller: true, absentSeconds: 45 });
-    expect(screen.getByRole("alert").textContent).toContain("stopped answering 45 s ago");
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain("stopped answering 45 s ago");
+    expect(screen.getAllByRole("status")).toHaveLength(1);
   });
 
   it("renders nothing for the current caller", () => {

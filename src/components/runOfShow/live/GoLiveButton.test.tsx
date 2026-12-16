@@ -31,6 +31,25 @@ describe("GoLiveButton", () => {
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
+  describe("Berlin day boundary", () => {
+    // 23:30Z on 16 December is already 00:30 on the 17th in Berlin.
+    const lateUtc = new Date("2026-12-16T23:30:00Z");
+
+    it("treats the Berlin date as today, so a show dated the 17th starts directly", () => {
+      const act = setup({ dateIso: "2026-12-17", now: () => lateUtc });
+      fireEvent.click(screen.getByRole("button", { name: "Go live" }));
+      expect(act).toHaveBeenCalledWith({ kind: "start", session: 2, keepTimes: true });
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+
+    it("asks about a rehearsal for a show dated the 16th, which is yesterday in Berlin", () => {
+      const act = setup({ dateIso: "2026-12-16", now: () => lateUtc });
+      fireEvent.click(screen.getByRole("button", { name: "Go live" }));
+      expect(act).not.toHaveBeenCalled();
+      expect(screen.getByText("Go live for a rehearsal?")).toBeInTheDocument();
+    });
+  });
+
   it("asks first on another day, with the box checked", async () => {
     const act = setup({ dateIso: "2026-12-20" });
     fireEvent.click(screen.getByRole("button", { name: "Go live" }));

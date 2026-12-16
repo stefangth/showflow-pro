@@ -67,7 +67,7 @@ export function CallerPhone({
 
   const pendingStyle = 'aria-disabled:pointer-events-none aria-disabled:opacity-50';
   const outlineButton = 'h-14 border-accent-700 bg-transparent text-accent-50 hover:bg-accent-800 hover:text-accent-50';
-  const secondaryButton = 'h-11 border-accent-700 bg-accent-800 text-body text-accent-50 shadow-none hover:bg-accent-700 hover:text-accent-50';
+  const secondaryButton = 'h-11 border-accent-700 bg-accent-800 text-control text-accent-50 shadow-none hover:bg-accent-700 hover:text-accent-50 active:bg-accent-700';
   const card = 'rounded-card bg-accent-800';
   const label = 'm-0 text-caption text-accent-200';
 

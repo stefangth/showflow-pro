@@ -196,6 +196,18 @@ describe("RunOfShowPage live show calling", () => {
     expect(useRunOfShowLive).toHaveBeenLastCalledWith("s1", true);
   });
 
+  it("tells an editor when the live state could not be loaded, instead of silently dropping Go live", () => {
+    setup({ liveOver: { isError: true } });
+    expect(screen.getByRole("alert")).toHaveTextContent("The live state could not be loaded. Reload the page to try again.");
+    expect(screen.queryByRole("button", { name: "Go live" })).not.toBeInTheDocument();
+    expect(planStrip()).toBeInTheDocument();
+  });
+
+  it("shows no live error to a reader who cannot edit", () => {
+    setup({ canEdit: false, liveOver: { isError: true } });
+    expect(screen.queryByText(/live state could not be loaded/)).not.toBeInTheDocument();
+  });
+
   it("Go live starts the picked session", async () => {
     setup();
     fireEvent.click(screen.getByRole("button", { name: "Go live" }));
@@ -263,7 +275,7 @@ describe("RunOfShowPage live show calling", () => {
   it("presence follows the run for an editor, and the amber banner offers take over after 30 seconds", () => {
     setup({ live: liveState({ callerUserId: "other" }), absentSeconds: 45 });
     expect(useLiveCallerPresence).toHaveBeenLastCalledWith("s1", expect.objectContaining({ state: "live" }), "me");
-    expect(screen.getByText(/stopped answering/)).toBeInTheDocument();
+    expect(screen.getByText(/screen stopped answering\.$/)).toBeInTheDocument();
     expect(screen.getByText(/still on Opening/)).toBeInTheDocument();
     const takeOvers = screen.getAllByRole("button", { name: "Take over calling" });
     expect(takeOvers).toHaveLength(2);

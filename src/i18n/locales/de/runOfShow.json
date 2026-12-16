@@ -286,7 +286,9 @@
     "next": "Weiter",
     "end": "{{Show}} beenden",
     "takeOver": "Calling übernehmen",
+    "loadError": "Der Live-Status konnte nicht geladen werden. Lade die Seite neu, um es noch einmal zu versuchen.",
     "callerGone": "Der Bildschirm von {{name}} antwortet seit {{seconds}} s nicht.",
+    "callerGoneSr": "Der Bildschirm von {{name}} antwortet nicht mehr.",
     "callerGoneOn": "Aktuell läuft noch {{title}}.",
     "callerNow": "{{name}} macht jetzt das Calling. Bitte um Rückgabe oder folge einfach mit.",
     "keys": {

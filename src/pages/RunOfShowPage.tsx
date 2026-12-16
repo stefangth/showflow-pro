@@ -481,6 +481,12 @@ export default function RunOfShowPage() {
               onRestore={() => setRestoring(selected)}
             />
           )}
+          {canEdit && !!sheet && liveQuery.isError && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>{t('live.loadError')}</AlertDescription>
+            </Alert>
+          )}
           <div className="overflow-x-auto">{body}</div>
         </div>
         {historyOpen && sheet && (
