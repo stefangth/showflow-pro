@@ -77,7 +77,9 @@ Every "my call" below is a proposal until Stefan approves the matching card.
   `run_of_show_rows.timed boolean not null default true`.
 - A row that is not timed shows its length dimmed with a "Not timed" marker and the clock
   time it falls at; it does not push the rows after it and is excluded from the total.
-- `timing.ts` gains the rule test-first. CSV export adds a "Timed" yes/no column; PDF shows
+- `timing.ts` gains the rule test-first, and it is the one definition of "timed": the
+  total, total vs plan, the plan strip's planned end, live over/under and the share and
+  timer views all use the timed total. CSV export adds a "Timed" yes/no column; PDF shows
   the marker. Live mode never makes it the current row.
 
 ## Date card button
@@ -223,7 +225,11 @@ are recorded only while live, on Next; later edits do not change them.
   is the snapshot of the next entry, or the current sheet for the newest. The list shows what
   each session changed (`summary`, computed when the session closes or on read, never written
   on every edit); "Restore" on an entry brings
-  back the state after it. Checkpoints before go live, Start from or replace, import, template apply and restore.
+  back the state after it. Checkpoints and named versions are points in time, not sessions:
+  each stores the sheet as it was at that moment and restores exactly that, so pruning
+  sessions never changes what a kept entry restores. A session's "after" state is only
+  offered while the next entry still exists; the prune removes the oldest sessions first
+  and never leaves a kept session without its successor. Checkpoints before go live, Start from or replace, import, template apply and restore.
   "Save version" with a name.
 - Retention: sessions 90 days (nightly prune), checkpoints and named versions while the sheet
   exists. Privacy and Trust retention rows updated in the same PR.
@@ -325,7 +331,7 @@ toolbar on selection plus the usual shortcuts.
 
 ## Open questions for Stefan
 
-1. Decided 2026-12-16: the button goes on all three cards.
+1. Resolved 2026-12-16: the button goes on all three cards.
 2. Who can call the show: edit right (proposed) or a new capability.
 3. Segments as copies in v1 (proposed) or linked.
 4. Files on share links off by default with a per-link switch (proposed).
