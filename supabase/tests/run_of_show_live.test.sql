@@ -1,4 +1,4 @@
--- Run of show live show calling (20261216190000_run_of_show_live.sql):
+-- Run of show live show calling (20261216230000_run_of_show_live.sql):
 --   * run_of_show_live and run_of_show_live_log: RLS, org_isolation, sample guard, realtime
 --     (the live table only), no DML for authenticated, SELECT for admin and producer only
 --   * who may call: the two reads answer admin and producer (with or without the edit
@@ -8,6 +8,7 @@
 --   * reorder and row delete while live (Review Focus 1 and 2), paused across a step
 --     (Review Focus 5, Decision 9), the abandoned run (Decision 11)
 --   * set_run_of_show_live_notes_column, the column removal trigger and copy_run_of_show
+--     (which also carries A1's builtin_columns and column_order)
 --
 -- Concurrency: two starts in two sessions would need dblink, and a dblink session cannot
 -- see this file's uncommitted fixtures. The second start is run sequentially instead: it
@@ -34,7 +35,7 @@
 --                      on 04: 41, 42; 51 on B, 61 on C, 71 on D, 91 on the sample
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(194);
+SELECT plan(199);
 
 -- ── Fixtures (triggers off) ─────────────────────────────────────────────────
 SET session_replication_role = replica;
@@ -720,8 +721,22 @@ SELECT ok((SELECT live_notes_column IS NULL FROM public.run_of_show_sheets WHERE
 -- Copy carries the pick.
 SELECT lives_ok($$ SELECT public.set_run_of_show_live_notes_column('a0b10000-0000-4000-8000-000000007001', 'light') $$,
   'pick the light column');
+-- A1's built-in columns and column order ride along with B1's pick (both lanes' fields).
+SELECT lives_ok($$ SELECT public.update_run_of_show_builtin_column('a0b10000-0000-4000-8000-000000007001', 'time', '{"label":"Clock"}') $$,
+  'rename the Time built-in column on the source');
+SELECT lives_ok($$ SELECT public.move_run_of_show_column('a0b10000-0000-4000-8000-000000007001', 'light', -1) $$,
+  'move the light column on the source');
+SELECT ok((SELECT builtin_columns <> '{}'::jsonb AND column_order <> '[]'::jsonb
+             FROM public.run_of_show_sheets WHERE id = 'a0b10000-0000-4000-8000-000000007001'),
+  'the source has built-in columns and a column order');
 SELECT lives_ok($$ SELECT public.copy_run_of_show('a0b10000-0000-4000-8000-000000004005', 'a0b10000-0000-4000-8000-000000007001') $$,
   'copy the sheet to another date');
+SELECT is((SELECT builtin_columns FROM public.run_of_show_sheets WHERE show_date_id = 'a0b10000-0000-4000-8000-000000004005'),
+  (SELECT builtin_columns FROM public.run_of_show_sheets WHERE id = 'a0b10000-0000-4000-8000-000000007001'),
+  'the copy carries builtin_columns');
+SELECT is((SELECT column_order FROM public.run_of_show_sheets WHERE show_date_id = 'a0b10000-0000-4000-8000-000000004005'),
+  (SELECT column_order FROM public.run_of_show_sheets WHERE id = 'a0b10000-0000-4000-8000-000000007001'),
+  'the copy carries column_order');
 SELECT is((SELECT live_notes_column FROM public.run_of_show_sheets WHERE show_date_id = 'a0b10000-0000-4000-8000-000000004005'),
   'light', 'the copy carries live_notes_column');
 SELECT is((SELECT count(*)::int FROM public.run_of_show_rows r JOIN public.run_of_show_sheets s ON s.id = r.sheet_id

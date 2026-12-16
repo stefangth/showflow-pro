@@ -1,12 +1,16 @@
 -- Run of show live show calling, B1 (plan docs/superpowers/plans/2026-12-16-run-of-show-live.md,
 -- Task 2; spec docs/superpowers/specs/2026-12-16-run-of-show-phase-2-design.md, "Live show").
--- On top of 20261216170000_run_of_show_timed.sql (A0); existing migrations are never
--- edited, everything below adds or redefines.
+-- On top of 20261216170000_run_of_show_timed.sql (A0), 20261216200000 (A1, built-in
+-- columns) and 20261216220000/20261216220100 (A2, share link columns); timestamped after
+-- them because production applied A1 and A2 first. Existing migrations are never edited,
+-- everything below adds or redefines.
 --
 --   1. run_of_show_sheets.live_notes_column: the department column shown while calling
 --      ("Show while calling"). A BEFORE trigger nulls it when its key leaves columns, so
 --      remove_run_of_show_column and set_run_of_show_columns need no change. Hiding the
---      column keeps it.
+--      column keeps it. Only department columns qualify: since A1 the built-in keys
+--      (time, duration, title, artists) live in builtin_columns and are refused in
+--      columns, so neither the trigger nor the setter ever accepts one.
 --   2. run_of_show_live: one row per sheet, the live state. Written only by the RPCs
 --      below (SECURITY DEFINER); admins and producers of the org read it. In realtime so
 --      clients follow it (filtered by sheet_id).
@@ -16,7 +20,7 @@
 --   4. The reads: run_of_show_live_state and run_of_show_is_live.
 --   5. The calls: start, step, pause, resume, end and take over, and
 --      set_run_of_show_live_notes_column.
---   6. copy_run_of_show (A0's body in 20261216170000) carries live_notes_column.
+--   6. copy_run_of_show (A1's body in 20261216200000) carries live_notes_column.
 --
 -- Rules (plan decisions):
 --   * Callable row: kind = 'item' and timed (A0). Next and Back skip everything else and
@@ -809,11 +813,13 @@ grant execute on function public.take_over_run_of_show_live(uuid, int) to authen
 grant execute on function public.set_run_of_show_live_notes_column(uuid, text) to authenticated;
 
 -- ── 6. Copy carries live_notes_column ─────────────────────────────────────────
--- Same body as 20261216170000_run_of_show_timed.sql (A0, which keeps timed); the only
--- change is live_notes_column, read with the source in the one-statement snapshot and
--- written with the columns (null when its key is not among the copied columns; the
--- sheet trigger would null it too). The full contract, errors and lock order are in
--- the header of copy_run_of_show in 20261216170000 and 20261215184315.
+-- Same body as 20261216200000_run_of_show_builtin_columns.sql (A1, which carries
+-- builtin_columns, column_order and A0's timed); the only change is live_notes_column,
+-- read with the source in the one-statement snapshot and written with the columns
+-- (null when its key is not among the copied department columns; the sheet trigger
+-- would null it too). This is the "whichever of A1 and B1 merges second" redefinition:
+-- it carries both lanes' fields. The full contract, errors and lock order are in the
+-- header of copy_run_of_show in 20261216170000 and 20261215184315.
 create or replace function public.copy_run_of_show(
   p_show_date uuid, p_source_sheet uuid, p_replace boolean default false
 )
@@ -829,6 +835,8 @@ declare
   v_source_columns jsonb;
   v_target uuid;
   v_columns jsonb;
+  v_builtin jsonb;
+  v_order jsonb;
   v_rows jsonb;
   v_live_notes text;
 begin
@@ -890,6 +898,8 @@ begin
   -- directions). Reading rows and links separately would let a concurrent reorder or
   -- insert on the source attach links to the wrong rows; one statement cannot.
   select s.columns,
+         s.builtin_columns,
+         s.column_order,
          s.live_notes_column,
          coalesce((
            select jsonb_agg(jsonb_build_object(
@@ -905,7 +915,7 @@ begin
                   order by r.position)
              from public.run_of_show_rows r
             where r.sheet_id = s.id), '[]'::jsonb)
-    into v_columns, v_live_notes, v_rows
+    into v_columns, v_builtin, v_order, v_live_notes, v_rows
     from public.run_of_show_sheets s
    where s.id = p_source_sheet;
   if v_columns is null then
@@ -926,9 +936,13 @@ begin
     delete from public.run_of_show_rows where sheet_id = v_target;
   end if;
 
-  -- 6. Columns, the live notes column and provenance.
+  -- 6. Columns (department and built-in), their order, the live notes column and
+  --    provenance. One update, so the one-visible check sees the source's own
+  --    consistent pair.
   update public.run_of_show_sheets
      set columns = v_columns,
+         builtin_columns = v_builtin,
+         column_order = v_order,
          live_notes_column = case
            when exists (select 1 from jsonb_array_elements(v_columns) c where c->>'key' = v_live_notes)
              then v_live_notes

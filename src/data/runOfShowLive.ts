@@ -4,7 +4,7 @@ import type { LiveLogEntry, LiveStateName, RunOfShowLiveState } from "@/lib/runO
 
 /**
  * Run of show live show calling (B1). The table and RPCs come from
- * 20261216190000_run_of_show_live.sql. Every call answers `{ ok, reason, state, server_now }`:
+ * 20261216230000_run_of_show_live.sql. Every call answers `{ ok, reason, state, server_now }`:
  * a refusal is `ok: false` with the current state and is returned, never thrown. Only a hard
  * error (forbidden, a bad argument) throws.
  */
