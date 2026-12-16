@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { MoreHorizontal, Timer, TimerOff } from "lucide-react";
+import { Library, MoreHorizontal, Timer, TimerOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -38,6 +38,8 @@ type Props = {
   /** A title or any cell text: deleting asks for confirmation. */
   hasContent: boolean;
   onInsert: (kind: RunOfShowRowKind) => void;
+  /** Opens the segment library to insert a saved segment below this row. */
+  onOpenLibrary: () => void;
   onChangeKind: (kind: RunOfShowRowKind) => void;
   /** Leave the item out of timing (false) or count it again (true). */
   onSetTimed: (timed: boolean) => void;
@@ -54,6 +56,7 @@ export function RowMenu({
   atLimit,
   hasContent,
   onInsert,
+  onOpenLibrary,
   onChangeKind,
   onSetTimed,
   onMove,
@@ -92,6 +95,12 @@ export function RowMenu({
             onSelect={() => onInsert("note")}
           >
             {t("grid.addNoteBelow")}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          {/* Not disabled at the row limit: the panel says why nothing fits. */}
+          <DropdownMenuItem onSelect={onOpenLibrary}>
+            <Library className="h-4 w-4" />
+            {t("library.open")}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuSub>

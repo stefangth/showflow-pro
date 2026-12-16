@@ -5,6 +5,7 @@ import { useRunOfShowSettings } from "@/hooks/useRunOfShowSettings";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArtistsCard } from "./ArtistsCard";
+import { LibraryCard } from "./LibraryCard";
 import { NewRowsCard } from "./NewRowsCard";
 import { RunOfShowOffState } from "./RunOfShowOffState";
 import { RunOfShowSettingsRail } from "./RunOfShowSettingsRail";
@@ -69,6 +70,8 @@ export function RunOfShowSettingsTab({ readOnly = false }: Props) {
         />
         <ArtistsCard enabled={settings.artistAccess} isAdmin={isAdmin} />
         <WhoCanEditCard artistAccess={settings.artistAccess} isAdmin={isAdmin} />
+        {/* Templates and segments are managed by editors only; a read-only viewer gets no card. */}
+        {!readOnly && <LibraryCard orgId={orgId} />}
       </div>
     );
   }

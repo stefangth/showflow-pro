@@ -713,6 +713,17 @@ export const RETENTION: RetentionRow[] = [
       "Applied by the database: a nightly job deletes edits 90 days after the last one. Checkpoints and named versions go with the sheet, its show date or the organisation. A deleted artist is removed from it; names typed into titles or cells stay as written.",
   },
   {
+    // Section 7's templates and segments bullet. Migration
+    // 20261217000000_run_of_show_templates_segments.sql: run_of_show_templates and
+    // run_of_show_segments have no prune; editors delete them through
+    // delete_run_of_show_template / delete_run_of_show_segment, and both cascade with the
+    // organisation. created_by is ON DELETE SET NULL. Neither holds artist ids.
+    item: "Run of show templates and segments",
+    period: "Until deleted",
+    basis:
+      "Kept until an editor deletes them or the organisation is deleted. They never hold linked artists; deleting an account clears who created them.",
+  },
+  {
     // public.public_link_throttle (counter rows keyed by an HMAC of the IP, keyed with the
     // service-role key) is written by run-of-show-view and pruned by the hourly pg_cron
     // job prune-public-link-throttle ('47 * * * *', rows whose window started over 30

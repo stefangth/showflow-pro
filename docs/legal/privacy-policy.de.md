@@ -66,6 +66,8 @@ Aus den Tabellen `run_of_show_sheets`, `run_of_show_rows` und `run_of_show_row_a
 
 Der Dienst speichert außerdem einen Bearbeitungsverlauf jedes Ablaufplans, damit sich Änderungen rückgängig machen lassen: wer ihn wann bearbeitet hat, den früheren Inhalt des Ablaufplans (Titel, Zellen, Dauern und die mit Zeilen verknüpften Artists) sowie einen Namen, den eine Bearbeiterin oder ein Bearbeiter einer gespeicherten Version gibt. Nur Admins und Mitglieder des Produktionsteams mit dem Recht, Ablaufpläne zu bearbeiten, können ihn sehen; Artists und Inhaber eines schreibgeschützten Links nie. Wird ein Artist gelöscht, wird er auch aus dem gespeicherten Verlauf entfernt. In Titel oder Zellen eingegebene Namen bleiben so stehen, wie sie geschrieben wurden.
 
+Bearbeitende können außerdem Vorlagen und Bausteine anlegen: benannte Kopien eines Ablaufplans oder einiger seiner Zeilen, die die Organisation an anderen Terminen wiederverwendet. Sie enthalten Titel, Zellen, Dauern und Spalten, nie die mit Zeilen verknüpften Artists, und halten fest, wer sie angelegt hat. Nur Admins und Mitglieder des Produktionsteams mit dem Recht, Ablaufpläne zu bearbeiten, können sie sehen oder verwenden.
+
 ---
 
 ## 4. Zwecke und Rechtsgrundlagen
@@ -137,6 +139,7 @@ Wir speichern Ihre personenbezogenen Daten nur so lange, wie es für die in dies
 - **Vercel Web Analytics (öffentliche Website):** Vercel verwirft die aus der jeweiligen Anfrage abgeleitete Besucherkennung nach 24 Stunden. Die aggregierten Seitenaufruf-Statistiken werden für das von Vercel veröffentlichte Auswertungsfenster („reporting window") vorgehalten, das je nach genutztem Tarif zwischen 1 und 24 Monaten liegt; Vercel gibt an, dass dieses Fenster den Zeitraum bezeichnet, für den die Daten garantiert verfügbar bleiben, und dass die Daten auch länger gespeichert werden können.
 - **Ablaufpläne:** für die Dauer ihres Showtermins. Ein Ablaufplan wird mit seinem Showtermin gelöscht (ein Termin, dessen Ablaufplan noch Zeilen enthält, lässt sich erst löschen, nachdem dieser geleert wurde) oder mit der Organisation; kein geplanter Vorgang löscht ihn früher.
 - **Bearbeitungsverlauf von Ablaufplänen:** 90 Tage nach der letzten Bearbeitung; Sicherungspunkte vor größeren Änderungen und Versionen, die eine Bearbeiterin oder ein Bearbeiter unter einem Namen gespeichert hat, so lange der Ablaufplan besteht. Alles wird mit dem Ablaufplan, seinem Showtermin oder der Organisation gelöscht, und ein nächtlicher Vorgang löscht ältere Bearbeitungen.
+- **Vorlagen und Bausteine für Ablaufpläne:** bis eine Bearbeiterin oder ein Bearbeiter sie löscht oder die Organisation gelöscht wird. Das Löschen ändert nichts an den Terminen, die daraus entstanden sind; wird ein Konto gelöscht, entfällt die Angabe, wer sie angelegt hat.
 - **Ratenbegrenzung öffentlicher Links:** bis zu zwei (2) Stunden. Ein mit einem geheimen Schlüssel gebildeter Hash der IP-Adresse des Besuchers, nie die Adresse selbst, wird von einem stündlichen Vorgang gelöscht, sobald sein einminütiges Zählfenster eine Stunde alt ist.
 - **Sicherungen (Backups):** Aufbewahrung höchstens 30 Tage; in der Live-Datenbank gelöschte Daten werden innerhalb dieses Zeitraums auch aus Backups entfernt. Dies ist eine Höchstspeicherdauer und keine Zusage, dass 30 Tage wiederherstellbarer Sicherungen vorgehalten werden.
 

@@ -19,6 +19,18 @@ import {
   useRevokeRunOfShowShareLink,
   useRunOfShowPublicSnapshot,
   useRunOfShowVersionState,
+  useRunOfShowTemplates,
+  useRunOfShowTemplateDates,
+  useRunOfShowSegments,
+  useSaveRunOfShowTemplate,
+  useUpdateRunOfShowTemplate,
+  useSetRunOfShowTemplateDefault,
+  useDeleteRunOfShowTemplate,
+  useCopyRunOfShowFromTemplate,
+  useSaveRunOfShowSegment,
+  useRenameRunOfShowSegment,
+  useDeleteRunOfShowSegment,
+  useInsertRunOfShowSegment,
   PUBLIC_SNAPSHOT_POLL_MS,
 } from "./useRunOfShow";
 
@@ -430,5 +442,146 @@ describe("useRunOfShowVersionState", () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toBeNull();
     expect(queryClient.getQueryCache().getAll()[0].isStale()).toBe(true);
+  });
+});
+
+describe("template and segment hooks", () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage("en");
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const fakeRpc = (seed: Parameters<typeof createFakeSupabase>[0]) => {
+    const fake = createFakeSupabase(seed);
+    return vi.spyOn(supabase, "rpc").mockImplementation(((n: string, a: unknown) =>
+      (fake as unknown as { rpc: (n: string, a: unknown) => unknown }).rpc(n, a)) as never);
+  };
+
+  it("stays disabled without an id", () => {
+    const rpc = vi.spyOn(supabase, "rpc");
+    const from = vi.spyOn(supabase, "from");
+    const statuses = [
+      renderHookWithProviders(() => useRunOfShowTemplates(null)).result.current.fetchStatus,
+      renderHookWithProviders(() => useRunOfShowTemplateDates(undefined)).result.current.fetchStatus,
+      renderHookWithProviders(() => useRunOfShowSegments(null)).result.current.fetchStatus,
+    ];
+    expect(statuses).toEqual(["idle", "idle", "idle"]);
+    expect(rpc).not.toHaveBeenCalled();
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it("loads templates and template dates under their run-of-show keys", async () => {
+    const rpc = fakeRpc({
+      "rpc:list_run_of_show_templates": { data: [], error: null },
+      "rpc:run_of_show_template_dates": { data: [], error: null },
+    });
+    const t = renderHookWithProviders(() => useRunOfShowTemplates("org-1"));
+    await waitFor(() => expect(t.result.current.isSuccess).toBe(true));
+    expect(rpc).toHaveBeenCalledWith("list_run_of_show_templates", { p_org: "org-1" });
+    expect(t.queryClient.getQueryCache().getAll()[0].queryKey).toEqual(["run-of-show", "templates", "org-1"]);
+
+    const d = renderHookWithProviders(() => useRunOfShowTemplateDates("tpl-1"));
+    await waitFor(() => expect(d.result.current.isSuccess).toBe(true));
+    expect(rpc).toHaveBeenCalledWith("run_of_show_template_dates", { p_template: "tpl-1" });
+    expect(d.queryClient.getQueryCache().getAll()[0].queryKey).toEqual(["run-of-show", "template-dates", "tpl-1"]);
+  });
+
+  it("loads segments for the org under the segments key", async () => {
+    const fake = createFakeSupabase({ run_of_show_segments: { data: [], error: null } });
+    vi.spyOn(supabase, "from").mockImplementation(((t: string) => fake.from(t)) as never);
+    const { result, queryClient } = renderHookWithProviders(() => useRunOfShowSegments("org-1"));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(fake.calls).toContainEqual({ table: "run_of_show_segments", method: "eq", args: ["org_id", "org-1"] });
+    expect(queryClient.getQueryCache().getAll()[0].queryKey).toEqual(["run-of-show", "segments", "org-1"]);
+  });
+
+  it("every mutation busts the run-of-show prefix on success", async () => {
+    const rpc = fakeRpc({
+      "rpc:save_run_of_show_template": { data: "tpl-1", error: null },
+      "rpc:copy_run_of_show_from_template": { data: "sheet-1", error: null },
+      "rpc:save_run_of_show_segment": { data: "seg-1", error: null },
+      "rpc:insert_run_of_show_segment": { data: 3, error: null },
+    });
+    const { result, queryClient } = renderHookWithProviders(() => ({
+      saveTemplate: useSaveRunOfShowTemplate(),
+      updateTemplate: useUpdateRunOfShowTemplate(),
+      setDefault: useSetRunOfShowTemplateDefault(),
+      deleteTemplate: useDeleteRunOfShowTemplate(),
+      apply: useCopyRunOfShowFromTemplate(),
+      saveSegment: useSaveRunOfShowSegment(),
+      renameSegment: useRenameRunOfShowSegment(),
+      deleteSegment: useDeleteRunOfShowSegment(),
+      insertSegment: useInsertRunOfShowSegment(),
+    }));
+    const inv = vi.spyOn(queryClient, "invalidateQueries");
+    await act(async () => {
+      const r = result.current;
+      expect(
+        await r.saveTemplate.mutateAsync({ sheetId: "s1", name: "Gala", description: null, defaultForShow: false }),
+      ).toBe("tpl-1");
+      await r.updateTemplate.mutateAsync({ templateId: "tpl-1", name: "Gala 2", description: "x" });
+      await r.setDefault.mutateAsync({ templateId: "tpl-1", showId: null });
+      await r.deleteTemplate.mutateAsync({ templateId: "tpl-1" });
+      expect(await r.apply.mutateAsync({ showDateId: "d1", templateId: "tpl-1", replace: false })).toBe("sheet-1");
+      await r.saveSegment.mutateAsync({ sheetId: "s1", rowIds: ["r1"], name: "Encore" });
+      await r.renameSegment.mutateAsync({ segmentId: "seg-1", name: "Finale" });
+      await r.deleteSegment.mutateAsync({ segmentId: "seg-1" });
+      expect(await r.insertSegment.mutateAsync({ sheetId: "s1", afterRowId: null, segmentId: "seg-1" })).toBe(3);
+    });
+    expect(inv).toHaveBeenCalledTimes(9);
+    for (const call of inv.mock.calls) expect(call[0]).toEqual({ queryKey: ["run-of-show"] });
+    expect(rpc).toHaveBeenCalledWith("insert_run_of_show_segment", {
+      p_sheet: "s1", p_after_row: null, p_segment: "seg-1",
+    });
+  });
+
+  it("toasts the translated name_taken message", async () => {
+    const spy = vi.spyOn(toast, "error").mockImplementation(() => "");
+    fakeRpc({
+      "rpc:save_run_of_show_template": {
+        data: null,
+        error: { message: "run_of_show_template_name_taken", code: "23505" } as unknown as Error,
+      },
+    });
+    const { result } = renderHookWithProviders(() => useSaveRunOfShowTemplate());
+    await act(async () => {
+      result.current.mutate({ sheetId: "s1", name: "Gala", description: null, defaultForShow: false });
+    });
+    await waitFor(() => expect(spy).toHaveBeenCalledWith(i18n.t("runOfShow:errors.templateNameTaken")));
+  });
+
+  it("applying a template does not toast copyNotEmpty and refreshes the prefix", async () => {
+    const spy = vi.spyOn(toast, "error").mockImplementation(() => "");
+    fakeRpc({
+      "rpc:copy_run_of_show_from_template": {
+        data: null,
+        error: { message: "run_of_show_copy_target_not_empty" } as unknown as Error,
+      },
+    });
+    const { result, queryClient } = renderHookWithProviders(() => useCopyRunOfShowFromTemplate());
+    const inv = vi.spyOn(queryClient, "invalidateQueries");
+    await act(async () => {
+      result.current.mutate({ showDateId: "d1", templateId: "tpl-1", replace: false });
+    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(spy).not.toHaveBeenCalled();
+    expect(inv).toHaveBeenCalledWith({ queryKey: ["run-of-show"] });
+  });
+
+  it("a deleted segment toasts segmentNotFound and refreshes the library", async () => {
+    const spy = vi.spyOn(toast, "error").mockImplementation(() => "");
+    fakeRpc({
+      "rpc:insert_run_of_show_segment": {
+        data: null,
+        error: { message: "run_of_show_segment_not_found", code: "P0002" } as unknown as Error,
+      },
+    });
+    const { result, queryClient } = renderHookWithProviders(() => useInsertRunOfShowSegment());
+    const inv = vi.spyOn(queryClient, "invalidateQueries");
+    await act(async () => {
+      result.current.mutate({ sheetId: "s1", afterRowId: "r1", segmentId: "seg-1" });
+    });
+    await waitFor(() => expect(spy).toHaveBeenCalledWith(i18n.t("runOfShow:errors.segmentNotFound")));
+    expect(inv).toHaveBeenCalledWith({ queryKey: ["run-of-show"] });
   });
 });

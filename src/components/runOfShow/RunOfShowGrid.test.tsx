@@ -6,6 +6,8 @@ import type { RunOfShowRowWithArtists } from "@/data/runOfShow";
 import type { RunOfShowSheet } from "@/types";
 import { buildRunOfShowView } from "@/lib/runOfShow/viewModel";
 import { RunOfShowGrid } from "./RunOfShowGrid";
+import { partialMock } from "@/test/castHelpers";
+import type { Organization } from "@/data/orgs";
 
 vi.mock("@/hooks/useEntitlements", () => ({ useFeature: () => true }));
 vi.mock("sonner", () => ({
@@ -61,11 +63,15 @@ function renderGrid(
     columns?: RunOfShowSheet["columns"];
     builtin?: unknown;
     order?: unknown;
+    /** Mounts the auth context (the library panel reads the active org). */
+    orgId?: string;
   } = {},
 ) {
   fake = createFakeSupabase({
     "rpc:insert_run_of_show_row": { data: "new", error: null },
     "rpc:add_run_of_show_column": { data: "col_abcd1234", error: null },
+    "rpc:save_run_of_show_segment": { data: "seg-1", error: null },
+    run_of_show_segments: { data: [], error: null },
   });
   Object.assign(client, fake);
   const s = {
@@ -76,7 +82,16 @@ function renderGrid(
   const grid = (columns: RunOfShowSheet["columns"]) => (
     <RunOfShowGrid sheet={s} view={view(opts.rows)} columns={columns} />
   );
-  const result = renderWithProviders(grid(opts.columns ?? sheet.columns));
+  const result = renderWithProviders(
+    grid(opts.columns ?? sheet.columns),
+    opts.orgId
+      ? {
+          authOverrides: {
+            currentOrg: partialMock<Organization>({ id: opts.orgId }),
+          },
+        }
+      : undefined,
+  );
   return {
     ...result,
     rerenderColumns: (columns: RunOfShowSheet["columns"]) =>
@@ -739,5 +754,119 @@ describe("RunOfShowGrid built-in columns", () => {
       rows: [row({ id: "r1", title: "Walk in", timed: false })],
     });
     expect(screen.getByText("Not timed")).toBeInTheDocument();
+  });
+});
+
+describe("RunOfShowGrid picking rows for a segment", () => {
+  beforeEach(() => vi.clearAllMocks());
+  const pick = (name: string, shift = false) =>
+    fireEvent.click(screen.getByRole("checkbox", { name }), { shiftKey: shift });
+  const bar = () => screen.queryByRole("region", { name: "Save as segment" });
+
+  it("labels each checkbox by title, or by row number when untitled", () => {
+    renderGrid();
+    expect(screen.getByRole("checkbox", { name: "Pick Opening" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Pick row 3" })).toBeInTheDocument();
+    expect(bar()).not.toBeInTheDocument();
+  });
+
+  it("picking rows shows the bar with the count and the timed length", () => {
+    renderGrid();
+    pick("Pick Opening");
+    expect(bar()).toHaveTextContent("1 row picked · 5:00");
+    pick("Pick row 3");
+    expect(bar()).toHaveTextContent("2 rows picked · 7:00");
+    expect(screen.getByRole("checkbox", { name: "Pick Opening" })).toBeChecked();
+  });
+
+  it("Shift picks the range, Escape clears it", () => {
+    renderGrid();
+    pick("Pick Opening");
+    pick("Pick row 3", true);
+    expect(bar()).toHaveTextContent("3 rows picked");
+    fireEvent.keyDown(screen.getByRole("checkbox", { name: "Pick Act two" }), {
+      key: "Escape",
+    });
+    expect(bar()).not.toBeInTheDocument();
+  });
+
+  it("Clear unpicks every row", () => {
+    renderGrid();
+    pick("Pick Opening");
+    fireEvent.click(within(bar()!).getByRole("button", { name: "Clear" }));
+    expect(bar()).not.toBeInTheDocument();
+  });
+
+  it("dragging is paused while rows are picked", () => {
+    renderGrid();
+    const handle = screen.getByRole("button", { name: "Drag to reorder row 2" });
+    expect(handle).toBeEnabled();
+    pick("Pick Opening");
+    expect(handle).toBeDisabled();
+  });
+
+  it("past 30 picked rows the save is disabled and the bar says why", () => {
+    const many = Array.from({ length: 31 }, (_, i) =>
+      row({ id: `x${i}`, title: `Cue ${i}`, position: i }),
+    );
+    renderGrid({ rows: many });
+    pick("Pick Cue 0");
+    pick("Pick Cue 30", true);
+    expect(bar()).toHaveTextContent("31 rows picked");
+    expect(
+      within(bar()!).getByRole("button", { name: "Save as segment" }),
+    ).toBeDisabled();
+    expect(bar()).toHaveTextContent("A segment holds up to 30 rows.");
+  }, 30_000);
+
+  it("Save as segment sends the picked ids in sheet order and clears on success", async () => {
+    const { toast } = await import("sonner");
+    renderGrid();
+    pick("Pick row 3");
+    pick("Pick Opening");
+    fireEvent.click(within(bar()!).getByRole("button", { name: "Save as segment" }));
+    const dialog = await screen.findByRole("dialog");
+    const preview = within(dialog).getByRole("list", { name: "Rows in this segment" });
+    expect(
+      within(preview).getAllByRole("listitem").map((li) => li.textContent),
+    ).toEqual(["5:00Opening", "2:00Row 3"]);
+    const save = within(dialog).getByRole("button", { name: "Save segment" });
+    expect(save).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText("Name"), {
+      target: { value: "  Encore block " },
+    });
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(call("rpc:save_run_of_show_segment")).toHaveLength(1),
+    );
+    expect(call("rpc:save_run_of_show_segment")[0].args[0]).toEqual({
+      p_sheet: "s1",
+      p_row_ids: ["r1", "r3"],
+      p_name: "Encore block",
+    });
+    await waitFor(() => expect(bar()).not.toBeInTheDocument());
+    expect(toast.success).toHaveBeenCalledWith("Segment saved.");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("a row inserted from the library shows the From library tag", () => {
+    renderGrid({
+      rows: [
+        row({ id: "r1", title: "Opening", sourceSegmentId: "seg-1" }),
+        row({ id: "r2", title: "Plain" }),
+      ],
+    });
+    expect(screen.getAllByText("From library")).toHaveLength(1);
+  });
+
+  it("the row menu opens the library below that row", async () => {
+    renderGrid({ orgId: "org-1" });
+    openMenu(1);
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "From the library" }),
+    );
+    const panel = await screen.findByRole("dialog");
+    expect(within(panel).getByText("Library")).toBeInTheDocument();
+    expect(await within(panel).findByText("No segments yet")).toBeInTheDocument();
   });
 });
