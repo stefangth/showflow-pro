@@ -88,9 +88,11 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
    paused adds the paused span to the closing log row the same way.
 10. **(decision)** Europe/Berlin for "is the show today" and the session time, as the booking
    engine does (`berlinDateKey`); there is no org time zone in the schema.
-11. **(decision)** A run with no step, pause or takeover for 12 hours counts as abandoned:
+11. **(decision)** A run whose `last_activity_at` (written only by start, step, pause, resume and
+   take over, never by triggers, so a nulled caller or other row update does not reset it) is over
+   12 hours old counts as abandoned:
    `run_of_show_is_live` returns false for it, `start_run_of_show_live` treats it as ended (closing
-   its open log row at its last `updated_at`, and deleting its log if it did not keep times), and the
+   its open log row at its `last_activity_at`, and deleting its log if it did not keep times), and the
    page shows the plan strip. No cron job. 12 hours outlasts any show plus interval.
 12. **(decision)** Presence is advisory only. The server never reads it; it only decides when the
    UI shows the amber "stopped answering" banner, and "Take over calling" is always offered to
@@ -225,7 +227,8 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
     null, current_started_at timestamptz, paused_at timestamptz, paused_seconds int not null default 0,
     show_started_at timestamptz, planned_start_at timestamptz, ended_at timestamptz, caller_user_id
     uuid references auth.users on delete set null, step_seq int not null default 0, keep_times boolean not null default true,
-    run_id uuid, session smallint check (session between 1 and 3), updated_at timestamptz not null
+    run_id uuid, session smallint check (session between 1 and 3), last_activity_at timestamptz (set
+    only by the start, step, pause, resume and take over RPCs; nothing else touches it), updated_at timestamptz not null
     default now())`.
   - `run_of_show_live_log(id uuid pk default gen_random_uuid(), run_id uuid not null, sheet_id uuid not
     null references run_of_show_sheets on delete cascade, org_id uuid not null references
@@ -235,8 +238,8 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
     index on `(sheet_id, run_id, started_at)`.
   - `run_of_show_sheets.live_notes_column text null`.
   - RPCs, all `returns jsonb`, SECURITY DEFINER, `set search_path = public`, granted to
-    `authenticated` only, raising `42501 run_of_show_forbidden` unless
-    `can_edit_run_of_show(sheet.org_id)`:
+    `authenticated` only. The mutating ones raise `42501 run_of_show_forbidden` unless
+    `can_edit_run_of_show(sheet.org_id)`; the two reads follow the Access rule below:
     `run_of_show_live_state(p_sheet uuid)` (readers: admin or producer of the org; returns the
     state or the idle default without inserting, plus `caller_name` joined from
     `profiles.display_name`),
@@ -291,7 +294,8 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
   - take over in `idle` or `ended` returns `not_live`.
   - two `start` calls on an idle sheet in two sessions (use `dblink` if the harness has it, else two
     sequential calls asserting the second sees `already_live`): exactly one `ok true`.
-  - abandoned run (Decision 11): with `updated_at` set 13 hours back, `run_of_show_is_live` is false
+  - abandoned run (Decision 11): with `last_activity_at` set 13 hours back in the fixture (a plain
+    UPDATE works because no trigger writes that column), `run_of_show_is_live` is false
     and `start` succeeds with a new `run_id`, closing the old open log row.
   - end: closes the open log row, `state = 'ended'`, `ended_at` set; with `keep_times = false` it
     deletes every log row of that `run_id`.
