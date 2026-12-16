@@ -23,6 +23,10 @@ export const RUN_OF_SHOW_ERROR_KEYS = [
   'errors.shareInvalidColumns',
   'errors.shareInvalidName',
   'errors.shareLinkInactive',
+  'errors.versionIsCurrent',
+  'errors.versionLive',
+  'errors.versionLabel',
+  'errors.versionGone',
   'errors.generic',
 ] as const;
 
@@ -54,6 +58,11 @@ const MESSAGE_MAP: [string, RunOfShowErrorKey][] = [
   ['run_of_show_copy_source_not_found', 'errors.copySourceGone'],
   ['run_of_show_copy_same_sheet', 'errors.copySourceGone'],
   ['run_of_show_copy_source_empty', 'errors.copySourceGone'],
+  // C1 (run_of_show_history migration).
+  ['run_of_show_version_is_current', 'errors.versionIsCurrent'],
+  ['run_of_show_live', 'errors.versionLive'],
+  ['run_of_show_version_label', 'errors.versionLabel'],
+  ['run_of_show_version_not_found', 'errors.versionGone'],
 ];
 
 /** run-of-show-ops answers `{ error: code }`; the data layer rethrows Error(code), matched exactly. */

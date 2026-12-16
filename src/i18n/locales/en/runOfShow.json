@@ -23,7 +23,11 @@
     "shareInvalidKind": "This kind of link is not available yet.",
     "shareInvalidColumns": "Those columns cannot be shared. Pick up to 16 columns, without {{artist}} names.",
     "shareInvalidName": "The name is too long. Use 60 characters or fewer.",
-    "shareLinkInactive": "This link was revoked or has expired. Make a new link instead."
+    "shareLinkInactive": "This link was revoked or has expired. Make a new link instead.",
+    "versionIsCurrent": "This version matches the sheet as it is now.",
+    "versionLive": "You can't restore while the sheet is live.",
+    "versionLabel": "Give the version a name of up to 80 characters.",
+    "versionGone": "This version no longer exists."
   },
   "kinds": {
     "item": "Item",
@@ -248,5 +252,42 @@
     "confirm_other": "Clear {{count}} rows",
     "done_one": "Cleared 1 row.",
     "done_other": "Cleared {{count}} rows."
+  },
+  "history": {
+    "summary": {
+      "rowsAdded_one": "added 1 row",
+      "rowsAdded_other": "added {{count}} rows",
+      "rowsRemoved_one": "removed 1 row",
+      "rowsRemoved_other": "removed {{count}} rows",
+      "rowsMovedTitle": "moved {{title}}",
+      "rowsMoved_one": "moved 1 row",
+      "rowsMoved_other": "moved {{count}} rows",
+      "lengths_one": "changed 1 length",
+      "lengths_other": "changed {{count}} lengths",
+      "titles_one": "renamed 1 row",
+      "titles_other": "renamed {{count}} rows",
+      "kinds_one": "changed 1 row type",
+      "kinds_other": "changed {{count}} row types",
+      "timed_one": "changed timing on 1 row",
+      "timed_other": "changed timing on {{count}} rows",
+      "artists_one": "changed {{artist}} links on 1 row",
+      "artists_other": "changed {{artist}} links on {{count}} rows",
+      "cells_one": "edited 1 cell in {{column}}",
+      "cells_other": "edited {{count}} cells in {{column}}",
+      "columnsAdded_one": "added 1 column",
+      "columnsAdded_other": "added {{count}} columns",
+      "columnsRemoved_one": "removed 1 column",
+      "columnsRemoved_other": "removed {{count}} columns",
+      "renamed": "renamed {{label}}"
+    },
+    "reason": {
+      "beforeCopy": "Before Start from {{date}}",
+      "beforeClear": "Before clearing",
+      "beforeRestore": "Before restoring the {{time}} version",
+      "beforeLive": "Before going live",
+      "beforeTemplate": "Before using a template",
+      "beforeImport": "Before an import",
+      "other": "Checkpoint"
+    }
   }
 }

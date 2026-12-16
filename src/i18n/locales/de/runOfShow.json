@@ -23,7 +23,11 @@
     "shareInvalidKind": "Diese Art von Link gibt es noch nicht.",
     "shareInvalidColumns": "Diese Spalten können nicht geteilt werden. Wähle bis zu 16 Spalten, ohne Namen von {{artists}}.",
     "shareInvalidName": "Der Name ist zu lang. Nutze höchstens 60 Zeichen.",
-    "shareLinkInactive": "Dieser Link wurde widerrufen oder ist abgelaufen. Erstelle stattdessen einen neuen Link."
+    "shareLinkInactive": "Dieser Link wurde widerrufen oder ist abgelaufen. Erstelle stattdessen einen neuen Link.",
+    "versionIsCurrent": "Diese Version entspricht dem Ablauf, wie er jetzt ist.",
+    "versionLive": "Solange der Ablauf live ist, kannst Du nichts wiederherstellen.",
+    "versionLabel": "Gib der Version einen Namen mit höchstens 80 Zeichen.",
+    "versionGone": "Diese Version gibt es nicht mehr."
   },
   "kinds": {
     "item": "Punkt",
@@ -248,5 +252,42 @@
     "confirm_other": "{{count}} Zeilen löschen",
     "done_one": "1 Zeile gelöscht.",
     "done_other": "{{count}} Zeilen gelöscht."
+  },
+  "history": {
+    "summary": {
+      "rowsAdded_one": "1 Zeile hinzugefügt",
+      "rowsAdded_other": "{{count}} Zeilen hinzugefügt",
+      "rowsRemoved_one": "1 Zeile entfernt",
+      "rowsRemoved_other": "{{count}} Zeilen entfernt",
+      "rowsMovedTitle": "{{title}} verschoben",
+      "rowsMoved_one": "1 Zeile verschoben",
+      "rowsMoved_other": "{{count}} Zeilen verschoben",
+      "lengths_one": "1 Länge geändert",
+      "lengths_other": "{{count}} Längen geändert",
+      "titles_one": "1 Zeile umbenannt",
+      "titles_other": "{{count}} Zeilen umbenannt",
+      "kinds_one": "1 Zeilentyp geändert",
+      "kinds_other": "{{count}} Zeilentypen geändert",
+      "timed_one": "Zeitplanung bei 1 Zeile geändert",
+      "timed_other": "Zeitplanung bei {{count}} Zeilen geändert",
+      "artists_one": "{{artist}}-Verknüpfungen bei 1 Zeile geändert",
+      "artists_other": "{{artist}}-Verknüpfungen bei {{count}} Zeilen geändert",
+      "cells_one": "1 Zelle in {{column}} bearbeitet",
+      "cells_other": "{{count}} Zellen in {{column}} bearbeitet",
+      "columnsAdded_one": "1 Spalte hinzugefügt",
+      "columnsAdded_other": "{{count}} Spalten hinzugefügt",
+      "columnsRemoved_one": "1 Spalte entfernt",
+      "columnsRemoved_other": "{{count}} Spalten entfernt",
+      "renamed": "{{label}} umbenannt"
+    },
+    "reason": {
+      "beforeCopy": "Vor Start von {{date}}",
+      "beforeClear": "Vor dem Leeren",
+      "beforeRestore": "Vor dem Wiederherstellen der Version von {{time}}",
+      "beforeLive": "Vor dem Livegang",
+      "beforeTemplate": "Vor dem Anwenden einer Vorlage",
+      "beforeImport": "Vor einem Import",
+      "other": "Kontrollpunkt"
+    }
   }
 }

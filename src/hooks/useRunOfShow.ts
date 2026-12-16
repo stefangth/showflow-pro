@@ -28,6 +28,10 @@ import {
   fetchRunOfShowCopySources,
   fetchRunOfShowSheetDate,
   copyRunOfShow,
+  fetchRunOfShowVersions,
+  fetchRunOfShowVersionState,
+  saveRunOfShowVersion,
+  restoreRunOfShowVersion,
   fetchRunOfShowShareLinks,
   createRunOfShowShareLink,
   updateRunOfShowShareLink,
@@ -255,3 +259,30 @@ export function useRunOfShowSummaries(showDateIds: string[], options: { enabled:
     staleTime: 30_000,
   });
 }
+
+/**
+ * History entries of a sheet, newest first. refreshKey (the sheet's updated_at) refetches the
+ * list while someone keeps editing; a preview is keyed by version id and never moves.
+ */
+export function useRunOfShowVersions(sheetId: string | null, refreshKey: string | undefined) {
+  return useQuery({
+    queryKey: ["run-of-show", "versions", sheetId, refreshKey],
+    enabled: !!sheetId,
+    queryFn: () => fetchRunOfShowVersions(supabase, { sheetId: sheetId! }),
+  });
+}
+
+/** One entry's state for the read only preview. An entry never changes, so it is never stale. */
+export function useRunOfShowVersionState(versionId: string | null) {
+  return useQuery({
+    queryKey: ["run-of-show", "version-state", versionId],
+    enabled: !!versionId,
+    staleTime: Infinity,
+    queryFn: () => fetchRunOfShowVersionState(supabase, { versionId: versionId! }),
+  });
+}
+
+export const useSaveRunOfShowVersion = () =>
+  useRunOfShowMutation((a: Args<typeof saveRunOfShowVersion>) => saveRunOfShowVersion(supabase, a));
+export const useRestoreRunOfShowVersion = () =>
+  useRunOfShowMutation((a: Args<typeof restoreRunOfShowVersion>) => restoreRunOfShowVersion(supabase, a));

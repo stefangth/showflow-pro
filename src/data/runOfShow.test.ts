@@ -36,6 +36,10 @@ import {
   setRunOfShowRowTimed,
   fetchRunOfShowSheetSummaries,
   RUN_OF_SHOW_SUMMARY_BATCH,
+  fetchRunOfShowVersions,
+  fetchRunOfShowVersionState,
+  saveRunOfShowVersion,
+  restoreRunOfShowVersion,
 } from "./runOfShow";
 
 const asClient = (f: unknown) => f as never;
@@ -782,5 +786,79 @@ describe("fetchRunOfShowSheetSummaries", () => {
       "rpc:run_of_show_sheet_summaries": { data: null, error: new Error("boom") },
     });
     await expect(fetchRunOfShowSheetSummaries(asClient(fake), ["d1"])).rejects.toThrow("boom");
+  });
+});
+
+describe("run of show version history", () => {
+  it("lists versions with camelCase fields and the sheet argument", async () => {
+    const fake = createFakeSupabase({
+      "rpc:list_run_of_show_versions": {
+        data: [
+          {
+            id: "v1", kind: "session", label: null, reason: null, meta: null, summary: { rows_added: 2 },
+            created_at: "2026-12-16T10:00:00Z", last_edit_at: "2026-12-16T10:05:00Z",
+            created_by_name: "Ana", editor_names: ["Ana", null], has_after: true,
+          },
+        ],
+      },
+    });
+    const out = await fetchRunOfShowVersions(asClient(fake), { sheetId: "s1" });
+    expect(fake.calls).toContainEqual({ table: "rpc:list_run_of_show_versions", method: "rpc", args: [{ p_sheet: "s1" }] });
+    expect(out).toEqual([
+      {
+        id: "v1", kind: "session", label: null, reason: null, meta: {}, summary: { rows_added: 2 },
+        createdAt: "2026-12-16T10:00:00Z", lastEditAt: "2026-12-16T10:05:00Z",
+        createdByName: "Ana", editorNames: ["Ana", null], hasAfter: true,
+      },
+    ]);
+  });
+
+  it("returns an empty list for a null answer and rethrows errors", async () => {
+    expect(await fetchRunOfShowVersions(asClient(createFakeSupabase({})), { sheetId: "s1" })).toEqual([]);
+    const boom = new Error("run_of_show_forbidden");
+    const fake = createFakeSupabase({ "rpc:list_run_of_show_versions": { data: null, error: boom } });
+    await expect(fetchRunOfShowVersions(asClient(fake), { sheetId: "s1" })).rejects.toBe(boom);
+  });
+
+  it("maps a version state, normalising columns and artist ids", async () => {
+    const fake = createFakeSupabase({
+      "rpc:get_run_of_show_version_state": {
+        data: {
+          snapshot: {
+            columns: [{ key: "sound", label: "Sound", width: 120, visible: true }],
+            builtin_columns: { title: { label: " Act ", width: 200 }, bogus: { label: "x" } },
+            column_order: ["title", 7, "sound"],
+            rows: [{ id: "r1", position: 0, kind: "item", title: "Open", duration_seconds: 60, timed: true, cells: {}, artist_ids: ["a1"] }],
+          },
+          artist_names: [{ id: "a1", name: "Lena" }],
+        },
+      },
+    });
+    const out = await fetchRunOfShowVersionState(asClient(fake), { versionId: "v1" });
+    expect(fake.calls).toContainEqual({ table: "rpc:get_run_of_show_version_state", method: "rpc", args: [{ p_version: "v1" }] });
+    expect(out?.snapshot.builtin_columns).toEqual({ title: { label: "Act", width: 200 } });
+    expect(out?.snapshot.column_order).toEqual(["title", "sound"]);
+    expect(out?.snapshot.rows[0]).toMatchObject({ id: "r1", title: "Open", artistIds: ["a1"] });
+    expect(out?.snapshot.rows[0]).not.toHaveProperty("artist_ids");
+    expect(out?.artistNames).toEqual([{ id: "a1", name: "Lena" }]);
+  });
+
+  it("returns null when there is nothing to preview", async () => {
+    expect(await fetchRunOfShowVersionState(asClient(createFakeSupabase({})), { versionId: "v1" })).toBeNull();
+  });
+
+  it("saves a named version and returns its id", async () => {
+    const fake = createFakeSupabase({ "rpc:save_run_of_show_version": { data: "v9" } });
+    expect(await saveRunOfShowVersion(asClient(fake), { sheetId: "s1", label: "Final" })).toBe("v9");
+    expect(fake.calls).toContainEqual({ table: "rpc:save_run_of_show_version", method: "rpc", args: [{ p_sheet: "s1", p_label: "Final" }] });
+  });
+
+  it("restores a version and rethrows the database error", async () => {
+    const fake = createFakeSupabase({});
+    await restoreRunOfShowVersion(asClient(fake), { versionId: "v1" });
+    expect(fake.calls).toContainEqual({ table: "rpc:restore_run_of_show_version", method: "rpc", args: [{ p_version: "v1" }] });
+    const boom = new Error("run_of_show_live");
+    const bad = createFakeSupabase({ "rpc:restore_run_of_show_version": { data: null, error: boom } });
+    await expect(restoreRunOfShowVersion(asClient(bad), { versionId: "v1" })).rejects.toBe(boom);
   });
 });
