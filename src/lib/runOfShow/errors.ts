@@ -81,6 +81,9 @@ const MESSAGE_MAP: [string, RunOfShowErrorKey][] = [
   // codes carry errcode 23505: matched here by message, before any code-based fallback.
   ['run_of_show_template_name_taken', 'errors.templateNameTaken'],
   ['run_of_show_segment_name_taken', 'errors.segmentNameTaken'],
+  // The same clash when two saves race past the check: the unique index answers.
+  ['run_of_show_templates_org_name_key', 'errors.templateNameTaken'],
+  ['run_of_show_segments_org_name_key', 'errors.segmentNameTaken'],
   ['run_of_show_template_limit', 'errors.templateLimit'],
   ['run_of_show_segment_limit', 'errors.segmentLimit'],
   ['run_of_show_segment_too_long', 'errors.segmentTooLong'],

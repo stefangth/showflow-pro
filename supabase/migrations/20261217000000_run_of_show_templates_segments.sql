@@ -271,6 +271,9 @@ begin
     raise exception 'run_of_show_template_name_taken' using errcode = '23505';
   end if;
 
+  -- Hold the sheet still while it is read: every row write locks the sheet row (touch
+  -- trigger), so FOR SHARE makes rows and columns below one consistent state.
+  perform 1 from public.run_of_show_sheets s where s.id = p_sheet for share;
   v_rows := public.run_of_show_library_rows(p_sheet);
   if jsonb_array_length(v_rows) = 0 then
     raise exception 'run_of_show_template_empty' using errcode = '22023';
@@ -621,6 +624,7 @@ begin
     raise exception 'run_of_show_segment_name_taken' using errcode = '23505';
   end if;
 
+  perform 1 from public.run_of_show_sheets s where s.id = p_sheet for share;
   v_rows := public.run_of_show_library_rows(p_sheet, v_ids);
   insert into public.run_of_show_segments (org_id, name, rows, row_count, total_seconds)
   values (v_org, v_name, v_rows, jsonb_array_length(v_rows), public.run_of_show_library_seconds(v_rows))

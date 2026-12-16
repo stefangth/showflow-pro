@@ -79,6 +79,8 @@ describe('runOfShowErrorKey', () => {
 
   it.each([
     ['run_of_show_template_name_taken', 'errors.templateNameTaken'],
+    ['duplicate key value violates unique constraint "run_of_show_templates_org_name_key"', 'errors.templateNameTaken'],
+    ['duplicate key value violates unique constraint "run_of_show_segments_org_name_key"', 'errors.segmentNameTaken'],
     ['run_of_show_segment_name_taken', 'errors.segmentNameTaken'],
     ['run_of_show_template_limit', 'errors.templateLimit'],
     ['run_of_show_segment_limit', 'errors.segmentLimit'],
