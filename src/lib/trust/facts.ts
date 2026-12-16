@@ -926,13 +926,13 @@ export const DOCUMENTS: TrustDocument[] = [
   {
     title: "Terms of service",
     // The terms live in the landing repo (src/pages/Tos.tsx, "Last updated
-    // May 15, 2026"), which nothing in this repo can read — so this date was
+    // December 16, 2026"), which nothing in this repo can read — so this date was
     // the one printed figure on the page with no gate at all, and it was
     // rounded to the month on top of that. It now names the document's own
     // day, and the landing repo's scripts/check-doc-dates.mjs (chained onto
     // its blocking `npm run lint`) parses Tos.tsx and fails if the published
     // contract stops matching it.
-    meta: "Web · updated 15 May 2026",
+    meta: "Web · updated 16 December 2026",
     href: `${MARKETING_HOST}/terms`,
     cta: "Read",
   },
@@ -968,4 +968,4 @@ export const DOCUMENTS_NOTE = "Everything below is public. The DPA is a reply by
  *  byte — see the `generatedAt` finding). A hand-bumped value lives in the
  *  tree, survives rebase/amend/squash, and stays stable under repeated
  *  `--check` runs, which is what the drift gate needs. */
-export const FACTS_LAST_REVIEWED = "2026-09-14";
+export const FACTS_LAST_REVIEWED = "2026-12-16";

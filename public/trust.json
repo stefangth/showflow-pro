@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-09-14",
+  "generatedAt": "2026-12-16",
   "roles": [
     {
       "value": "admin",
@@ -358,7 +358,7 @@
     },
     {
       "title": "Terms of service",
-      "meta": "Web · updated 15 May 2026",
+      "meta": "Web · updated 16 December 2026",
       "href": "https://showflow.pro/terms",
       "cta": "Read"
     },
