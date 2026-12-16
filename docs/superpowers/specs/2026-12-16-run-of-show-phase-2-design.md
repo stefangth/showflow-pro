@@ -150,7 +150,9 @@ When live it turns into the live bar.
 - RPCs, each checking the edit right and locking the live row: `start_run_of_show_live(p_sheet,
   p_keep_times)`, `step_run_of_show_live(p_sheet, p_expected_seq, p_dir)` (refuses a stale
   `step_seq`, which is how a double Next is ignored), `pause_...`, `resume_...`, `end_...`
-  (all of them take `p_expected_seq` too, so a stale caller cannot pause or end the show),
+  (all of them take `p_expected_seq` and bump `step_seq`, so a stale caller cannot pause or
+  end the show and a stale Next retried after a Pause is refused; a refused call returns
+  `stale` with the current state, and the client resyncs quietly),
   `take_over_run_of_show_live` (bumps `step_seq`, so the previous caller's in-flight Next is
   refused). Each returns the state plus the server's `now()` so clients
   correct their clock offset; countdowns are computed on the client from that.
@@ -185,8 +187,9 @@ When live it turns into the live bar.
   IP and the limit 1,200 per minute (100 followers at 5 s on one network, with headroom); otherwise today's 120
   per IP. Polls are cheap 304s. On a 429 or a network error the page keeps the last state,
   shows "Reconnecting", honours `Retry-After`, and keeps counting down from the last known
-  state. Unknown or invalid tokens fall into the default 120 per IP bucket before any
-  sheet lookup, so the lookup cannot be abused; the 1,200 ceiling is per token hash plus IP (the raw token never reaches a bucket key, table
+  state. Order: every request first passes the default 120 per IP bucket; only then is the
+  token hashed and looked up; only a token that resolves to a sheet that is live moves to
+  the larger bucket. A test covers that a valid but not-live token never reaches it; the 1,200 ceiling is per token hash plus IP (the raw token never reaches a bucket key, table
   or log), with an extra
   per-token ceiling of 3,000 per minute across all IPs (intentional: about 250 followers of
   one link at 5 s), so a leaked token cannot be hammered
@@ -219,7 +222,8 @@ are recorded only while live, on Next; later edits do not change them.
   `checkpoint`, `named`), `label`, `summary jsonb` (counts per change kind), `snapshot jsonb`
   (columns, builtin columns, rows with position, kind, title, duration, timed, cells, artist
   ids), `created_by`, `created_at`, `last_edit_at`.
-- Sessions: one per user while that user's edits are less than 10 minutes apart. The
+- Sessions: one per sheet (not per user) while edits by anyone are less than 10 minutes
+  apart, so sessions never overlap; the entry lists everyone who edited in it. The
   snapshot is the sheet **before** the session's first edit, taken inside the edit RPCs by a
   shared step (`run_of_show_open_session`) that runs before the change is applied, so it never
   includes the edit itself and no session is ever left without one. The common path (an
