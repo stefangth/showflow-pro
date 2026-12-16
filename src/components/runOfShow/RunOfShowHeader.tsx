@@ -7,7 +7,9 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { useRunOfShowBackLink } from '@/hooks/useRunOfShowBackLink';
 import { formatDateWithWeekday } from '@/lib/dates';
 import { termLabel } from '@/i18n/terms';
-import { TotalVsPlan } from './TotalVsPlan';
+import { PlanStrip } from './live/PlanStrip';
+import type { LiveRow } from '@/lib/runOfShow/live';
+import type { planDelta } from '@/lib/runOfShow/timing';
 
 export type RunOfShowSession = 1 | 2 | 3;
 
@@ -20,7 +22,11 @@ type Props = {
   session: RunOfShowSession;
   onSessionChange: (session: RunOfShowSession) => void;
   totalSeconds: number;
-  delta: React.ComponentProps<typeof TotalVsPlan>['delta'];
+  delta: ReturnType<typeof planDelta>;
+  /** The session's start clock and the date's planned length, for the plan strip. */
+  anchor: string | null;
+  plannedMinutes: number | null;
+  rows: LiveRow[];
   /** Item rows left out of timing. */
   untimedCount?: number;
   /** "Copied from ...", already formatted. Editors only: the page passes nothing for readers. */
@@ -31,7 +37,7 @@ type Props = {
   extraActions?: ReactNode;
 };
 
-/** Back link, title block, session switch and the total against the planned length. */
+/** Back link, title block, session switch and the plan strip. */
 export function RunOfShowHeader({
   showTitle,
   dateIso,
@@ -41,6 +47,9 @@ export function RunOfShowHeader({
   onSessionChange,
   totalSeconds,
   delta,
+  anchor,
+  plannedMinutes,
+  rows,
   untimedCount = 0,
   copiedFromLabel,
   note,
@@ -85,7 +94,14 @@ export function RunOfShowHeader({
           {note && <span>{note}</span>}
         </p>
       )}
-      <TotalVsPlan totalSeconds={totalSeconds} delta={delta} untimedCount={untimedCount} />
+      <PlanStrip
+        anchor={anchor}
+        plannedMinutes={plannedMinutes}
+        rows={rows}
+        totalSeconds={totalSeconds}
+        delta={delta}
+        untimedCount={untimedCount}
+      />
     </div>
   );
 }

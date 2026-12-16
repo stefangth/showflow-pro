@@ -15,6 +15,9 @@ const base = {
   onSessionChange: vi.fn(),
   totalSeconds: 0,
   delta: null as never,
+  anchor: null,
+  plannedMinutes: null,
+  rows: [],
 };
 
 const render = (extra: Partial<React.ComponentProps<typeof RunOfShowHeader>> = {}) =>

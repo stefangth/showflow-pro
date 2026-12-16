@@ -151,6 +151,9 @@ export default function RunOfShowPage() {
         onSessionChange={setPicked}
         totalSeconds={view.totalSeconds}
         delta={view.delta}
+        anchor={anchor}
+        plannedMinutes={date.duration_minutes ?? null}
+        rows={view.rows}
         untimedCount={view.untimedCount}
         copiedFromLabel={
           canEdit && copiedFrom.data

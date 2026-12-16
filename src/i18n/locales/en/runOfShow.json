@@ -24,6 +24,19 @@
     "section": "Section",
     "note": "Note"
   },
+  "plan": {
+    "start": "Planned start",
+    "length": "Planned length",
+    "end": "Planned end",
+    "rows": "Rows",
+    "timedRows": "{{count}} timed",
+    "notSet": "Not set",
+    "addsUp": "Rows add up to {{duration}}",
+    "under": "{{duration}} under plan",
+    "over": "{{duration}} over plan",
+    "on": "On plan",
+    "noPlan": "No planned length"
+  },
   "total": {
     "over": "{{duration}} over plan",
     "under": "{{duration}} under plan",
