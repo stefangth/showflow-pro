@@ -443,7 +443,7 @@ alone if it can't be trusted) in a small `signup_throttle` table (hashed IPs, se
 ## Rollout
 
 1. Ship dark (and do not flip the setting below until the terms at
-   `https://showflow.pro/terms` are checked to cover subscriptions and the trial): `/signup` route exists but the login page link and the landing page CTA are
+   `https://showflow.pro/terms` are updated for the five gaps listed under Q3): `/signup` route exists but the login page link and the landing page CTA are
    added only when Stefan flips a platform setting `self_serve_signup_enabled` (default
    false; `/signup` shows "Signups open soon" while off).
 2. Stefan, in the Stripe dashboard (test mode first): create the product and price, enable
@@ -496,8 +496,20 @@ alone if it can't be trusted) in a small `signup_throttle` table (hashed IPs, se
   advisor.
 - **Q3 terms:** the existing terms of service live on the landing page at
   `https://showflow.pro/terms` (the same link `public/trust.json` already publishes). The
-  signup checkbox links there. Not yet read from this environment, so whether they cover
-  a paid subscription, the trial and cancellation is still to be checked.
+  signup checkbox links there. Read on 2026-12-16 (version "Last updated May 15, 2026").
+  They cover auto-renewing subscriptions, but five points do not match this design and
+  must be updated on the landing page before the signup flag is flipped (wording to be
+  checked with a lawyer):
+  1. No free trial clause: nothing says the trial lasts 14 days, needs a card, converts
+     to a paid subscription unless canceled before it ends, or that one trial is allowed
+     per person and workspace.
+  2. Cancellation is "by contacting us"; this design cancels self-serve in the Stripe
+     Customer Portal. For contracts with consumers in Germany, an online cancel button
+     (section 312k BGB) is likely required; the portal can serve as that.
+  3. "All payments shall be in Euros" conflicts with USD and EUR prices.
+  4. Listed payment methods (PayPal, invoice) do not match card-only Checkout.
+  5. No statement of what happens to data after cancellation (12 months, then deletion,
+     with warnings at 30 and 7 days).
 - **Q5 retention (Stefan, 2026-12-16):** a canceled or unpaid workspace's data is deleted
   12 months after it lapses, with warning emails to its admins at 30 and 7 days before.
   The privacy policy (EN and DE) and `src/lib/trust/facts.ts` state this period.
