@@ -59,6 +59,10 @@ describe('runOfShowErrorKey', () => {
     ['lookup_failed', 'errors.linkFailed'],
     ['feature_disabled', 'errors.linkFailed'],
     ['capability_disabled', 'errors.linkFailed'],
+    ['invalid_kind', 'errors.shareInvalidKind'],
+    ['invalid_columns', 'errors.shareInvalidColumns'],
+    ['invalid_name', 'errors.shareInvalidName'],
+    ['link_inactive', 'errors.shareLinkInactive'],
   ])('maps ops code %s to %s', (code, key) => {
     expect(runOfShowErrorKey(new Error(code))).toBe(key);
   });

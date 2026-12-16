@@ -183,7 +183,7 @@ export default function RunOfShowPage() {
                 />
               )}
               <ShareRunOfShowButton
-                sheetId={sheet.id}
+                sheet={sheet}
                 dateIso={date.date}
                 expiryOption={settings.defaults.shareExpiry}
                 sharingOn={settings.shareLinks}

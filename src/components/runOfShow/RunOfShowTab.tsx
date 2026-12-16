@@ -143,7 +143,7 @@ export function RunOfShowTab({
         </Button>
         {canEdit && (
           <ShareRunOfShowButton
-            sheetId={sheet.id}
+            sheet={sheet}
             dateIso={showDate.date ?? null}
             expiryOption={settings.defaults.shareExpiry}
             sharingOn={settings.shareLinks}
