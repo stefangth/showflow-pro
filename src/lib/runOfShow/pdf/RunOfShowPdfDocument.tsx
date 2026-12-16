@@ -1,9 +1,9 @@
 import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
-import type { RunOfShowColumn } from '@/data/runOfShow';
 import { HIRE_ORDER_THEME_DEFAULTS } from '@/lib/hireOrders/pdf/pdfTheme';
 import { formatDuration } from '../timing';
 import { rowArtistNames, rowStartLabel } from '../exportCsv';
-import type { RunOfShowViewRow } from '../viewModel';
+import type { DisplayColumn } from '../columns';
+import { notTimedHostKey, type RunOfShowViewRow } from '../viewModel';
 import { durationCell, layoutPdfColumns, pdfFontSize, PDF_PAGE, softBreakLongWords, type PdfColumn } from './pdfLayout';
 
 // The PDF reuses the hire-order PDF palette, the one place raw colours for react-pdf live.
@@ -12,8 +12,8 @@ const COLORS = HIRE_ORDER_THEME_DEFAULTS.base.colors;
 /** Everything the document prints, already translated and formatted by the caller. */
 export type RunOfShowPdfInput = {
   rows: RunOfShowViewRow[];
-  columns: RunOfShowColumn[];
-  showArtists: boolean;
+  /** The resolved, visible columns in display order, with their labels (resolveColumns). */
+  columns: DisplayColumn[];
   /** "Run of show" / "Ablaufplan". */
   eyebrow: string;
   showTitle: string;
@@ -23,7 +23,6 @@ export type RunOfShowPdfInput = {
   totalLine: string;
   /** "Exported 15/12/2026 22:10". */
   exportedLine: string;
-  labels: { time: string; duration: string; title: string; artists: string };
   /** Builds "Page 1 of 3". */
   pageLabel: (page: number, total: number) => string;
   /** Shown instead of the table when the sheet has no rows. */
@@ -126,6 +125,8 @@ function ItemRow({
   const texts = columns.map((c) => cellText(row, c));
   const length = texts.reduce((n, s) => n + s.length, 0);
   const untimed = !row.timed;
+  // Under the length, as in A0; another column takes the marker when Length is hidden.
+  const markerKey = untimed ? notTimedHostKey(columns) : null;
   return (
     <View style={styles.row} wrap={length > KEEP_TOGETHER_CHARS}>
       {columns.map((c, i) => {
@@ -138,16 +139,20 @@ function ItemRow({
             </View>
           );
         }
+        const textStyle = [
+          c.kind === 'title' ? { fontWeight: 500 } : {},
+          c.kind === 'time' && untimed ? styles.untimedClock : {},
+        ];
+        if (c.key === markerKey) {
+          return (
+            <View key={c.key} style={[styles.cell, { width: c.width }]}>
+              <Text style={textStyle}>{softBreakLongWords(texts[i])}</Text>
+              <Text style={styles.marker}>{notTimedLabel}</Text>
+            </View>
+          );
+        }
         return (
-          <Text
-            key={c.key}
-            style={[
-              styles.cell,
-              { width: c.width },
-              c.kind === 'title' ? { fontWeight: 500 } : {},
-              c.kind === 'time' && untimed ? styles.untimedClock : {},
-            ]}
-          >
+          <Text key={c.key} style={[styles.cell, { width: c.width }, ...textStyle]}>
             {softBreakLongWords(texts[i])}
           </Text>
         );
@@ -156,13 +161,12 @@ function ItemRow({
   );
 }
 
-/** The run of show as an A4 landscape PDF: title block, a table whose header repeats on every page, page numbers. */
+/**
+ * The run of show as an A4 landscape PDF: title block, a table whose header repeats on every
+ * page, page numbers. Sections and notes print as full-width bands whatever columns are shown.
+ */
 export function RunOfShowPdfDocument(input: RunOfShowPdfInput) {
-  const columns = layoutPdfColumns({
-    columns: input.columns,
-    showArtists: input.showArtists,
-    labels: input.labels,
-  });
+  const columns = layoutPdfColumns({ columns: input.columns });
   const styles = buildStyles(pdfFontSize(columns.length));
 
   return (

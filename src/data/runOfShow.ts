@@ -6,6 +6,7 @@ import type {
   SetRunOfShowRowKindArgs,
 } from "../../supabase/functions/_shared/rows.ts";
 import type { OrgKind } from "@/lib/orgKind";
+import type { BuiltinColumnKey } from "@/lib/runOfShow/columns";
 import type {
   RunOfShowColumn,
   RunOfShowRow,
@@ -43,7 +44,9 @@ type PendingRpc =
   | "copy_run_of_show"
   // 20261216170000_run_of_show_timed.sql
   | "set_run_of_show_row_timed"
-  | "run_of_show_sheet_summaries";
+  | "run_of_show_sheet_summaries"
+  // 20261216200000_run_of_show_builtin_columns.sql (A1)
+  | "update_run_of_show_builtin_column";
 interface PendingRpcClient {
   rpc(fn: PendingRpc, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: Error | null }>;
 }
@@ -289,7 +292,30 @@ export async function addRunOfShowColumn(
   return data;
 }
 
-/** Swap one column with its nearest visible neighbour. A no-op at either end. */
+/**
+ * Rename, resize, hide or show a built-in column (time, duration, title, artists). A field
+ * sent as null is cleared back to its default: `{ label: null }` is "Reset to default name".
+ */
+export async function updateRunOfShowBuiltinColumn(
+  client: SupabaseClient<Database>,
+  args: {
+    sheetId: string;
+    key: BuiltinColumnKey;
+    patch: { label?: string | null; width?: number; visible?: boolean };
+  },
+): Promise<void> {
+  await callPendingRpc(client, "update_run_of_show_builtin_column", {
+    p_sheet: args.sheetId,
+    p_key: args.key,
+    p_patch: args.patch,
+  });
+}
+
+/**
+ * Swap one column (built-in or department key) with its nearest visible neighbour in the
+ * effective display order. A no-op at either end. Mirrored by moveKey in
+ * src/lib/runOfShow/columns.ts.
+ */
 export async function moveRunOfShowColumn(
   client: SupabaseClient<Database>,
   args: { sheetId: string; key: string; dir: -1 | 1 },
@@ -512,15 +538,23 @@ export async function fetchRunOfShowSheetDate(
  * (importing that file would pull the edge runtime types into the app project).
  * No ids of any kind, no artist names, no planned duration, no city, no token.
  */
+/** Mirrors PublicColumnKind in supabase/functions/run-of-show-view/snapshot.ts. */
+export type RunOfShowPublicColumnKind = "time" | "duration" | "title" | "cell";
+
 export interface RunOfShowPublicSnapshot {
   show: { program: string | null; subProgram: string | null };
   /** YYYY-MM-DD */
   date: string;
   venue: string | null;
-  /** Only set sessions, in order. `start` is the Postgres time, e.g. "19:30:00". */
+  /** Only set sessions, in order; empty when Time is hidden. `start` is the Postgres time, e.g. "19:30:00". Row durations are null when Time and Length are both hidden. */
   sessions: { number: 1 | 2 | 3; start: string }[];
-  /** Visible columns only, in sheet order. */
-  columns: { key: string; label: string; width: number }[];
+  /**
+   * Snapshot v3: visible display columns only, in the sheet's display order, built-ins
+   * included. `label` is null for a built-in with no typed name (the page shows its own
+   * localized default) and always a string for `cell`. Artists never appears. A cached v2
+   * answer has no `kind` and only department columns: read it with `publicDisplayColumns`.
+   */
+  columns: { key: string; kind: RunOfShowPublicColumnKind; label: string | null; width: number }[];
   rows: {
     position: number;
     kind: RunOfShowRowKind;
@@ -535,18 +569,52 @@ export interface RunOfShowPublicSnapshot {
   allowGerman: boolean;
 }
 
+/** Mirrors LINK_KINDS in supabase/functions/_shared/shareLinks.ts (the table check). */
+export type RunOfShowShareLinkKind = "sheet" | "timer";
+
+/**
+ * A share link as editors list it (A2). No token: only its SHA-256 is stored, and editors
+ * cannot even read that (column grants). The raw token exists once, in the create answer.
+ */
 export interface RunOfShowShareLink {
   id: string;
-  token: string;
+  /** Optional label, 1 to 60 characters, or null. */
+  name: string | null;
+  /** Keys the link shows; always holds "title", never "artists". May hold keys the sheet hides. */
+  columns: string[];
+  kind: RunOfShowShareLinkKind;
   expiresAt: string;
   createdAt: string;
 }
 
+/** The create answer: the only time the raw token reaches the client. */
+export interface CreatedRunOfShowShareLink extends RunOfShowShareLink {
+  token: string;
+}
+
 interface ShareLinkRow {
   id: string;
-  token: string;
+  name?: string | null;
+  columns?: unknown;
+  kind?: string | null;
   expires_at: string;
-  created_at: string;
+  created_at?: string;
+}
+
+function linkColumnsOf(raw: unknown): string[] {
+  const keys = Array.isArray(raw) ? raw.filter((k): k is string => typeof k === "string") : [];
+  return keys.length > 0 ? keys : ["title"];
+}
+
+function toShareLink(r: ShareLinkRow, createdAt: string): RunOfShowShareLink {
+  return {
+    id: r.id,
+    name: typeof r.name === "string" ? r.name : null,
+    columns: linkColumnsOf(r.columns),
+    kind: r.kind === "timer" ? "timer" : "sheet",
+    expiresAt: r.expires_at,
+    createdAt: r.created_at ?? createdAt,
+  };
 }
 
 /** Active (not revoked, not expired) links of a sheet, newest first. Readable by editors only (RLS). */
@@ -557,18 +625,13 @@ export async function fetchRunOfShowShareLinks(
   const nowIso = (args.now ?? new Date()).toISOString();
   const { data, error } = await client
     .from("run_of_show_share_links")
-    .select("id, token, expires_at, created_at")
+    .select("id, name, columns, kind, expires_at, created_at")
     .eq("sheet_id", args.sheetId)
     .is("revoked_at", null)
     .gt("expires_at", nowIso)
     .order("created_at", { ascending: false });
   if (error) throw error;
-  return ((data ?? []) as unknown as ShareLinkRow[]).map((r) => ({
-    id: r.id,
-    token: r.token,
-    expiresAt: r.expires_at,
-    createdAt: r.created_at,
-  }));
+  return ((data ?? []) as unknown as ShareLinkRow[]).map((r) => toShareLink(r, r.created_at ?? ""));
 }
 
 /**
@@ -594,18 +657,43 @@ async function throwOpsError(error: unknown): Promise<never> {
   throw error instanceof Error ? error : new Error("run_of_show_ops_failed");
 }
 
-/** `expiresOn` is a YYYY-MM-DD day (Europe/Berlin, end of day) or null for the server default. */
+/**
+ * `expiresOn` is a YYYY-MM-DD day (Europe/Berlin, end of day) or null for the server default.
+ * `name` is trimmed by the server (blank stores null). `columns` omitted: the server uses the
+ * sheet's visible columns. The answer carries the raw token, the only time it is ever sent.
+ */
 export async function createRunOfShowShareLink(
   client: SupabaseClient<Database>,
-  args: { sheetId: string; expiresOn?: string | null },
-): Promise<RunOfShowShareLink> {
-  const { data, error } = await client.functions.invoke("run-of-show-ops", {
-    body: { action: "link_create", sheet_id: args.sheetId, expires_on: args.expiresOn ?? null },
-  });
+  args: { sheetId: string; expiresOn?: string | null; name?: string | null; columns?: string[] },
+): Promise<CreatedRunOfShowShareLink> {
+  const body: Record<string, unknown> = {
+    action: "link_create",
+    sheet_id: args.sheetId,
+    expires_on: args.expiresOn ?? null,
+    name: args.name ?? null,
+    kind: "sheet",
+  };
+  if (args.columns !== undefined) body.columns = args.columns;
+  const { data, error } = await client.functions.invoke("run-of-show-ops", { body });
   if (error) return throwOpsError(error);
-  const link = (data as { link?: { id: string; token: string; expires_at: string } } | null)?.link;
+  const link = (data as { link?: ShareLinkRow & { token?: unknown } } | null)?.link;
+  if (!link || typeof link.token !== "string") throw new Error("run_of_show_ops_failed");
+  return { ...toShareLink(link, new Date().toISOString()), token: link.token };
+}
+
+/** Renames a live link or changes its columns. Expiry and kind never change. 409 link_inactive otherwise. */
+export async function updateRunOfShowShareLink(
+  client: SupabaseClient<Database>,
+  args: { linkId: string; name?: string | null; columns?: string[] },
+): Promise<RunOfShowShareLink> {
+  const body: Record<string, unknown> = { action: "link_update", link_id: args.linkId };
+  if (args.name !== undefined) body.name = args.name;
+  if (args.columns !== undefined) body.columns = args.columns;
+  const { data, error } = await client.functions.invoke("run-of-show-ops", { body });
+  if (error) return throwOpsError(error);
+  const link = (data as { link?: ShareLinkRow } | null)?.link;
   if (!link) throw new Error("run_of_show_ops_failed");
-  return { id: link.id, token: link.token, expiresAt: link.expires_at, createdAt: new Date().toISOString() };
+  return toShareLink(link, new Date().toISOString());
 }
 
 export async function revokeRunOfShowShareLink(

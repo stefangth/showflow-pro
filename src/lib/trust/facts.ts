@@ -330,11 +330,16 @@ export const VISIBILITY_MATRIX: MatrixRow[] = [
     // share links off in Settings > Run of show (run_of_show_share_links)
     // revokes every live link of the organisation and blocks new ones
     // (20261216014500_run_of_show_settings.sql, run-of-show-ops, run-of-show-view).
+    // Each link carries its own column list (20261216220000_run_of_show_share_link_columns.sql):
+    // run-of-show-view sends a column only if it is visible on the sheet and chosen for the
+    // link (Title always, the artist column never). Only a SHA-256 of each token is stored
+    // (20261216220100_run_of_show_share_token_hash.sql drops the plaintext token column), so
+    // a link can be copied only when it is created.
     object: "Run of show share links",
     admin: {
       value: "Create and revoke",
       tone: "gated",
-      note: "Only if your organisation turns on run of show. Link holders read it, never linked artists, until it ends.",
+      note: "Only if your organisation turns on run of show. Holders read the link's chosen columns, never linked artists.",
     },
     producer: {
       value: "With right",

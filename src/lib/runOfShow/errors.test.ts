@@ -14,6 +14,7 @@ describe('runOfShowErrorKey', () => {
     ['run_of_show_row_not_on_sheet', 'errors.stale'],
     ['sample_read_only', 'errors.sampleReadOnly'],
     ['run_of_show_copy_target_not_empty', 'errors.copyNotEmpty'],
+    ['run_of_show_not_empty', 'errors.dateHasRows'],
     ['run_of_show_copy_source_not_found', 'errors.copySourceGone'],
     ['run_of_show_copy_same_sheet', 'errors.copySourceGone'],
     ['run_of_show_copy_source_empty', 'errors.copySourceGone'],
@@ -28,6 +29,18 @@ describe('runOfShowErrorKey', () => {
     [
       'new row for relation "run_of_show_sheets" violates check constraint "run_of_show_sheets_columns_limit"',
       'errors.columnLimit',
+    ],
+    [
+      'new row for relation "run_of_show_sheets" violates check constraint "run_of_show_sheets_one_visible"',
+      'errors.lastVisible',
+    ],
+    [
+      'new row for relation "run_of_show_sheets" violates check constraint "run_of_show_sheets_builtin_shape"',
+      'errors.badColumns',
+    ],
+    [
+      'new row for relation "run_of_show_sheets" violates check constraint "run_of_show_sheets_column_order_shape"',
+      'errors.badColumns',
     ],
   ])('maps message %j to %s', (message, key) => {
     expect(runOfShowErrorKey({ message, code: 'P0001' })).toBe(key);
@@ -46,8 +59,21 @@ describe('runOfShowErrorKey', () => {
     ['lookup_failed', 'errors.linkFailed'],
     ['feature_disabled', 'errors.linkFailed'],
     ['capability_disabled', 'errors.linkFailed'],
+    ['invalid_kind', 'errors.shareInvalidKind'],
+    ['invalid_columns', 'errors.shareInvalidColumns'],
+    ['invalid_name', 'errors.shareInvalidName'],
+    ['link_inactive', 'errors.shareLinkInactive'],
   ])('maps ops code %s to %s', (code, key) => {
     expect(runOfShowErrorKey(new Error(code))).toBe(key);
+  });
+
+  it('one-visible constraint maps to errors.lastVisible', () => {
+    expect(
+      runOfShowErrorKey({
+        message: 'new row for relation "run_of_show_sheets" violates check constraint "run_of_show_sheets_one_visible"',
+        code: '23514',
+      }),
+    ).toBe('errors.lastVisible');
   });
 
   it('maps errcode 42501 to forbidden even with an unrelated message', () => {

@@ -1,5 +1,6 @@
 import type { RunOfShowPublicSnapshot } from '@/data/runOfShow';
-import type { RunOfShowViewRow } from './viewModel';
+import { clampColumnWidth, type RunOfShowViewRow } from './viewModel';
+import { BUILTIN_DEFAULT_WIDTH, type BuiltinLabels, type DisplayColumn } from './columns';
 import { berlinDateKey } from '@/lib/dates';
 import { computeTimeline, isUntimed } from './timing';
 
@@ -84,6 +85,55 @@ export function publicViewRows(
     cells: row.cells,
     artists: [],
   }));
+}
+
+const PUBLIC_BUILTIN_KINDS = ['time', 'duration', 'title'] as const;
+type PublicBuiltinKind = (typeof PUBLIC_BUILTIN_KINDS)[number];
+
+function isPublicBuiltin(kind: unknown): kind is PublicBuiltinKind {
+  return (PUBLIC_BUILTIN_KINDS as readonly unknown[]).includes(kind);
+}
+
+/**
+ * The snapshot's columns as the read table renders them, in the order sent. A built-in
+ * without a typed name (`label` null) gets the viewer's localized default. A cached v2
+ * answer carries no `kind` and only department columns: every column reads as `cell`, behind
+ * the default Time, Length and Title. Artists is never rendered, even if a payload had it.
+ */
+export function publicDisplayColumns(
+  snapshot: Pick<RunOfShowPublicSnapshot, 'columns'>,
+  labels: BuiltinLabels,
+): DisplayColumn[] {
+  // Read loosely: a v2 answer has no kind, and nothing from the network is trusted as typed.
+  const raw = snapshot.columns as readonly { key: string; kind?: unknown; label?: unknown; width?: unknown }[];
+  const legacy = raw.length > 0 && raw.every((c) => c.kind === undefined);
+  const builtin = (kind: PublicBuiltinKind, label: unknown, width: unknown): DisplayColumn => ({
+    key: kind,
+    kind,
+    label: typeof label === 'string' && label.trim() !== '' ? label : labels[kind],
+    defaultLabel: labels[kind],
+    customLabel: typeof label === 'string' && label.trim() !== '',
+    width: clampColumnWidth(typeof width === 'number' ? width : BUILTIN_DEFAULT_WIDTH[kind]),
+    visible: true,
+  });
+
+  const out: DisplayColumn[] = legacy ? PUBLIC_BUILTIN_KINDS.map((k) => builtin(k, null, null)) : [];
+  for (const c of raw) {
+    if (isPublicBuiltin(c.kind)) {
+      out.push(builtin(c.kind, c.label, c.width));
+    } else if (c.kind === undefined || c.kind === 'cell') {
+      out.push({
+        key: c.key,
+        kind: 'cell',
+        label: typeof c.label === 'string' ? c.label : '',
+        defaultLabel: null,
+        customLabel: false,
+        width: clampColumnWidth(typeof c.width === 'number' ? c.width : Number.NaN),
+        visible: true,
+      });
+    }
+  }
+  return out;
 }
 
 /** The start time of the given session, or null when that session is not set. */

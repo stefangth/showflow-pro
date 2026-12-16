@@ -1,12 +1,13 @@
 import { describe, it, expect, vi } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
+import type { DisplayColumn } from "@/lib/runOfShow/columns";
 import { ColumnMenu, ColumnsMenu } from "./ColumnMenu";
 
-const open = (name: string) =>
+const open = (name: string | RegExp) =>
   fireEvent.keyDown(screen.getByRole("button", { name }), { key: "Enter" });
 
-function setup(over: Partial<React.ComponentProps<typeof ColumnMenu>> = {}) {
+function setup(over: { isFirst?: boolean } = {}) {
   const props = {
     label: "Audio",
     isFirst: false,
@@ -87,8 +88,68 @@ describe("ColumnMenu", () => {
   });
 });
 
+describe("ColumnMenu built-in mode", () => {
+  function setupBuiltin(renamed: boolean, over: { canHide?: boolean } = {}) {
+    const props = {
+      label: renamed ? "Duration" : "Length",
+      isFirst: false,
+      isLast: false,
+      onRename: vi.fn(),
+      onHide: vi.fn(),
+      onMove: vi.fn(),
+      builtin: { defaultLabel: "Length", renamed, onReset: vi.fn() },
+      ...over,
+    } as React.ComponentProps<typeof ColumnMenu>;
+    renderWithProviders(<ColumnMenu {...props} />);
+    return props as typeof props & { builtin: { onReset: ReturnType<typeof vi.fn> } };
+  }
+
+  it("built-in menu shows reset with default and lock footer, no Remove", async () => {
+    const p = setupBuiltin(true);
+    open("Options for column Duration");
+    const reset = await screen.findByRole("menuitem", { name: /Reset to default name/ });
+    expect(reset).toHaveTextContent("Length");
+    expect(screen.getByRole("menuitem", { name: "Rename" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Hide" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Move left" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Move right" })).toBeInTheDocument();
+    expect(screen.getByText("Built in. It can be hidden or moved but not removed.")).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Remove" })).not.toBeInTheDocument();
+    fireEvent.click(reset);
+    expect(p.builtin.onReset).toHaveBeenCalled();
+  });
+
+  it("reset is only offered once the built-in was renamed", async () => {
+    setupBuiltin(false);
+    open("Options for column Length");
+    await screen.findByRole("menuitem", { name: "Rename" });
+    expect(screen.queryByRole("menuitem", { name: /Reset to default name/ })).not.toBeInTheDocument();
+  });
+
+  it("Hide disabled with tooltip on the last visible column", async () => {
+    const p = setupBuiltin(false, { canHide: false });
+    open("Options for column Length");
+    const hide = await screen.findByRole("menuitem", { name: "Hide" });
+    expect(hide).toHaveAttribute("aria-disabled", "true");
+    expect(hide).toHaveAccessibleDescription("At least one column has to stay visible.");
+    fireEvent.click(hide);
+    expect(p.onHide).not.toHaveBeenCalled();
+  });
+});
+
+const hiddenCol = (over: Partial<DisplayColumn>): DisplayColumn => ({
+  key: "light",
+  kind: "cell",
+  label: "Light",
+  defaultLabel: null,
+  customLabel: false,
+  width: 160,
+  visible: false,
+  ...over,
+});
+
 describe("ColumnsMenu", () => {
-  const hidden = [{ key: "light", label: "Light", width: 160, visible: false }];
+  const hidden = [hiddenCol({})];
 
   it("adds a column with the typed label", async () => {
     const onAdd = vi.fn();
@@ -121,9 +182,27 @@ describe("ColumnsMenu", () => {
   it("lists hidden columns and shows one again", async () => {
     const onShow = vi.fn();
     renderWithProviders(<ColumnsMenu hidden={hidden} atLimit={false} onAdd={vi.fn()} onShow={onShow} />);
-    open("Columns");
+    open(/^Columns/);
     expect(await screen.findByText("Hidden columns")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("menuitem", { name: "Light" }));
-    expect(onShow).toHaveBeenCalledWith("light");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Unhide Light" }));
+    expect(onShow).toHaveBeenCalledWith(hidden[0]);
+  });
+
+  it("hidden built-in listed under Hidden columns with built in hint; button says 2 hidden", async () => {
+    const time = hiddenCol({ key: "time", kind: "time", label: "Time", defaultLabel: "Time", width: 80 });
+    renderWithProviders(
+      <ColumnsMenu hidden={[time, hidden[0]]} atLimit={false} onAdd={vi.fn()} onShow={vi.fn()} />,
+    );
+    const trigger = screen.getByRole("button", { name: /Columns/ });
+    expect(trigger).toHaveTextContent("2 hidden");
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    const item = await screen.findByRole("menuitem", { name: /Unhide Time/ });
+    expect(item).toHaveTextContent("built in");
+    expect(screen.getByRole("menuitem", { name: "Unhide Light" })).not.toHaveTextContent("built in");
+  });
+
+  it("the button has no count with nothing hidden", () => {
+    renderWithProviders(<ColumnsMenu hidden={[]} atLimit={false} onAdd={vi.fn()} onShow={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Columns" })).toBeInTheDocument();
   });
 });

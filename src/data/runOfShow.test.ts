@@ -12,6 +12,7 @@ import {
   deleteRunOfShowRow,
   reorderRunOfShowRows,
   updateRunOfShowColumn,
+  updateRunOfShowBuiltinColumn,
   addRunOfShowColumn,
   moveRunOfShowColumn,
   removeRunOfShowColumn,
@@ -28,6 +29,7 @@ import {
   fetchRunOfShowSheetDate,
   fetchRunOfShowShareLinks,
   createRunOfShowShareLink,
+  updateRunOfShowShareLink,
   revokeRunOfShowShareLink,
   fetchRunOfShowPublicSnapshot,
   fetchMyRunOfShowDates,
@@ -150,6 +152,37 @@ describe("row RPCs", () => {
       ["rpc:add_run_of_show_column", { p_sheet: "s1", p_label: "Pyro" }],
       ["rpc:move_run_of_show_column", { p_sheet: "s1", p_key: "k", p_dir: -1 }],
       ["rpc:remove_run_of_show_column", { p_sheet: "s1", p_key: "k" }],
+    ]);
+  });
+
+  it("updateRunOfShowBuiltinColumn sends p_sheet, p_key, p_patch", async () => {
+    const fake = createFakeSupabase();
+    await updateRunOfShowBuiltinColumn(asClient(fake), { sheetId: "s1", key: "title", patch: { label: "Cue" } });
+    await updateRunOfShowBuiltinColumn(asClient(fake), { sheetId: "s1", key: "time", patch: { label: null } });
+    await updateRunOfShowBuiltinColumn(asClient(fake), { sheetId: "s1", key: "artists", patch: { visible: false, width: 200 } });
+    expect(fake.calls.map((c) => [c.table, c.args[0]])).toEqual([
+      ["rpc:update_run_of_show_builtin_column", { p_sheet: "s1", p_key: "title", p_patch: { label: "Cue" } }],
+      ["rpc:update_run_of_show_builtin_column", { p_sheet: "s1", p_key: "time", p_patch: { label: null } }],
+      [
+        "rpc:update_run_of_show_builtin_column",
+        { p_sheet: "s1", p_key: "artists", p_patch: { visible: false, width: 200 } },
+      ],
+    ]);
+  });
+
+  it("updateRunOfShowBuiltinColumn throws the RPC error", async () => {
+    const err = new Error("run_of_show_sheets_one_visible");
+    const fake = createFakeSupabase({ "rpc:update_run_of_show_builtin_column": { data: null, error: err } });
+    await expect(
+      updateRunOfShowBuiltinColumn(asClient(fake), { sheetId: "s1", key: "title", patch: { visible: false } }),
+    ).rejects.toBe(err);
+  });
+
+  it("moveRunOfShowColumn accepts a built-in key", async () => {
+    const fake = createFakeSupabase();
+    await moveRunOfShowColumn(asClient(fake), { sheetId: "s1", key: "title", dir: 1 });
+    expect(fake.calls.map((c) => [c.table, c.args[0]])).toEqual([
+      ["rpc:move_run_of_show_column", { p_sheet: "s1", p_key: "title", p_dir: 1 }],
     ]);
   });
 
@@ -403,13 +436,29 @@ describe("share links", () => {
   it("lists active links of a sheet, newest first, camel-cased", async () => {
     const fake = createFakeSupabase({
       run_of_show_share_links: {
-        data: [{ id: "l1", token: "t".repeat(64), expires_at: "2026-12-21T22:59:59Z", created_at: "2026-12-15T10:00:00Z" }],
+        data: [
+          {
+            id: "l1",
+            name: "Lighting desk",
+            columns: ["title", "light"],
+            kind: "sheet",
+            expires_at: "2026-12-21T22:59:59Z",
+            created_at: "2026-12-15T10:00:00Z",
+          },
+        ],
       },
     });
     const now = new Date("2026-12-16T08:00:00Z");
     const links = await fetchRunOfShowShareLinks(asClient(fake), { sheetId: "s1", now });
     expect(links).toEqual([
-      { id: "l1", token: "t".repeat(64), expiresAt: "2026-12-21T22:59:59Z", createdAt: "2026-12-15T10:00:00Z" },
+      {
+        id: "l1",
+        name: "Lighting desk",
+        columns: ["title", "light"],
+        kind: "sheet",
+        expiresAt: "2026-12-21T22:59:59Z",
+        createdAt: "2026-12-15T10:00:00Z",
+      },
     ]);
     const forTable = fake.calls.filter((c) => c.table === "run_of_show_share_links");
     expect(forTable).toContainEqual({ table: "run_of_show_share_links", method: "eq", args: ["sheet_id", "s1"] });
@@ -426,31 +475,148 @@ describe("share links", () => {
     });
   });
 
+  it("selects id, name, columns, kind, expires_at, created_at and never token or token_hash", async () => {
+    const fake = createFakeSupabase({ run_of_show_share_links: { data: [] } });
+    await fetchRunOfShowShareLinks(asClient(fake), { sheetId: "s1" });
+    const select = fake.calls.find((c) => c.table === "run_of_show_share_links" && c.method === "select");
+    expect(select?.args[0]).toBe("id, name, columns, kind, expires_at, created_at");
+    expect(String(select?.args[0])).not.toMatch(/token/);
+  });
+
+  it("reads a missing name as null and bad columns as just title", async () => {
+    const fake = createFakeSupabase({
+      run_of_show_share_links: {
+        data: [{ id: "l1", columns: null, kind: "sheet", expires_at: "x", created_at: "y" }],
+      },
+    });
+    const [link] = await fetchRunOfShowShareLinks(asClient(fake), { sheetId: "s1" });
+    expect(link).toEqual({ id: "l1", name: null, columns: ["title"], kind: "sheet", expiresAt: "x", createdAt: "y" });
+    expect(link).not.toHaveProperty("token");
+  });
+
   it("throws the database error when listing fails", async () => {
     const fake = createFakeSupabase({ run_of_show_share_links: { data: null, error: new Error("boom") } });
     await expect(fetchRunOfShowShareLinks(asClient(fake), { sheetId: "s1" })).rejects.toThrow("boom");
   });
 
-  it("creates a link through run-of-show-ops", async () => {
+  it("sends name, columns and kind sheet and returns the token", async () => {
     const fake = createFakeSupabase({
-      "fn:run-of-show-ops": { data: { ok: true, link: { id: "l1", token: "abc", expires_at: "2026-12-21T22:59:59Z" } }, error: null },
+      "fn:run-of-show-ops": {
+        data: {
+          ok: true,
+          link: {
+            id: "l1",
+            token: "abc",
+            name: "Lighting desk",
+            columns: ["title", "light"],
+            kind: "sheet",
+            expires_at: "2026-12-21T22:59:59Z",
+          },
+        },
+        error: null,
+      },
     });
-    const link = await createRunOfShowShareLink(asClient(fake), { sheetId: "s1", expiresOn: "2026-12-21" });
+    const link = await createRunOfShowShareLink(asClient(fake), {
+      sheetId: "s1",
+      expiresOn: "2026-12-21",
+      name: "Lighting desk",
+      columns: ["title", "light"],
+    });
     expect(fake.calls).toContainEqual({
       table: "fn:run-of-show-ops",
       method: "invoke",
-      args: [{ action: "link_create", sheet_id: "s1", expires_on: "2026-12-21" }],
+      args: [
+        {
+          action: "link_create",
+          sheet_id: "s1",
+          expires_on: "2026-12-21",
+          name: "Lighting desk",
+          columns: ["title", "light"],
+          kind: "sheet",
+        },
+      ],
     });
-    expect(link).toMatchObject({ id: "l1", token: "abc", expiresAt: "2026-12-21T22:59:59Z" });
+    expect(link).toMatchObject({
+      id: "l1",
+      token: "abc",
+      name: "Lighting desk",
+      columns: ["title", "light"],
+      kind: "sheet",
+      expiresAt: "2026-12-21T22:59:59Z",
+    });
+    expect(typeof link.createdAt).toBe("string");
   });
 
-  it("sends a null expiry when none is given", async () => {
+  it("sends a null expiry and null name and leaves columns to the server when none are given", async () => {
     const fake = createFakeSupabase({
       "fn:run-of-show-ops": { data: { ok: true, link: { id: "l1", token: "abc", expires_at: "x" } }, error: null },
     });
-    await createRunOfShowShareLink(asClient(fake), { sheetId: "s1" });
-    expect(fake.calls[0].args).toEqual([{ action: "link_create", sheet_id: "s1", expires_on: null }]);
+    const link = await createRunOfShowShareLink(asClient(fake), { sheetId: "s1" });
+    expect(fake.calls[0].args).toEqual([
+      { action: "link_create", sheet_id: "s1", expires_on: null, name: null, kind: "sheet" },
+    ]);
+    // An answer without name, columns or kind reads as an unnamed title-only sheet link.
+    expect(link).toMatchObject({ name: null, columns: ["title"], kind: "sheet" });
   });
+
+  it("throws when the create answer carries no link or no token", async () => {
+    const fake = createFakeSupabase({
+      "fn:run-of-show-ops": { data: { ok: true, link: { id: "l1", expires_at: "x" } }, error: null },
+    });
+    await expect(createRunOfShowShareLink(asClient(fake), { sheetId: "s1" })).rejects.toThrow("run_of_show_ops_failed");
+  });
+
+  it("updateRunOfShowShareLink sends link_update with link_id, name, columns", async () => {
+    const fake = createFakeSupabase({
+      "fn:run-of-show-ops": {
+        data: {
+          ok: true,
+          link: { id: "l1", name: "Sound", columns: ["title", "sound"], kind: "sheet", expires_at: "2026-12-21T22:59:59Z" },
+        },
+        error: null,
+      },
+    });
+    const link = await updateRunOfShowShareLink(asClient(fake), {
+      linkId: "l1",
+      name: "Sound",
+      columns: ["title", "sound"],
+    });
+    expect(fake.calls).toContainEqual({
+      table: "fn:run-of-show-ops",
+      method: "invoke",
+      args: [{ action: "link_update", link_id: "l1", name: "Sound", columns: ["title", "sound"] }],
+    });
+    expect(link).toEqual({
+      id: "l1",
+      name: "Sound",
+      columns: ["title", "sound"],
+      kind: "sheet",
+      expiresAt: "2026-12-21T22:59:59Z",
+      createdAt: expect.any(String),
+    });
+    expect(link).not.toHaveProperty("token");
+  });
+
+  it("updateRunOfShowShareLink sends only the fields given", async () => {
+    const fake = createFakeSupabase({
+      "fn:run-of-show-ops": {
+        data: { ok: true, link: { id: "l1", name: null, columns: ["title"], kind: "sheet", expires_at: "x" } },
+        error: null,
+      },
+    });
+    await updateRunOfShowShareLink(asClient(fake), { linkId: "l1", columns: ["title"] });
+    expect(fake.calls[0].args).toEqual([{ action: "link_update", link_id: "l1", columns: ["title"] }]);
+  });
+
+  it.each(["link_inactive", "invalid_columns", "invalid_name", "invalid_kind"])(
+    "updateRunOfShowShareLink rethrows the ops code %s",
+    async (code) => {
+      const fake = createFakeSupabase({
+        "fn:run-of-show-ops": { data: null, error: httpError({ error: code }, code === "link_inactive" ? 409 : 400) },
+      });
+      await expect(updateRunOfShowShareLink(asClient(fake), { linkId: "l1", columns: ["title"] })).rejects.toThrow(code);
+    },
+  );
 
   it("rethrows the ops error code from the response body", async () => {
     const fake = createFakeSupabase({

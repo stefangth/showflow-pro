@@ -17,7 +17,13 @@
     "invalidExpiry": "Pick a day from today up to 90 days ahead.",
     "linkFailed": "The link could not be saved. Try again.",
     "shareLinksDisabled": "Share links are off for your workspace. An admin can turn them on in Settings.",
-    "generic": "Something went wrong. Try again."
+    "dateHasRows": "This date has a run of show. Cancel the date instead, or clear its rows in the run of show first.",
+    "generic": "Something went wrong. Try again.",
+    "lastVisible": "At least one column has to stay visible. Make another column visible first.",
+    "shareInvalidKind": "This kind of link is not available yet.",
+    "shareInvalidColumns": "Those columns cannot be shared. Pick up to 16 columns, without {{artist}} names.",
+    "shareInvalidName": "The name is too long. Use 60 characters or fewer.",
+    "shareLinkInactive": "This link was revoked or has expired. Make a new link instead."
   },
   "kinds": {
     "item": "Item",
@@ -80,7 +86,14 @@
     "removeTitle": "Remove this column?",
     "removeBody": "Removing a column deletes the text typed into it from every row. This cannot be undone. Hide it instead to keep the text.",
     "removeConfirm": "Remove column",
-    "resize": "Resize column {{column}}"
+    "resize": "Resize column {{column}}",
+    "resetName": "Reset to default name",
+    "builtinLocked": "Built in. It can be hidden or moved but not removed.",
+    "lastVisible": "At least one column has to stay visible.",
+    "builtinHint": "built in",
+    "hiddenCount_one": "{{count}} hidden",
+    "hiddenCount_other": "{{count}} hidden",
+    "show": "Unhide {{column}}"
   },
   "artists": {
     "noLongerBooked": "Not booked on this date",
@@ -163,7 +176,7 @@
     "expiresHint": "Ends at midnight, Berlin time.",
     "create": "Create link",
     "created": "Link created and copied.",
-    "createdNotCopied": "Link created. It could not be copied automatically, so copy it from the list.",
+    "createdNotCopied": "Link created. It could not be copied automatically, so copy it below.",
     "copied": "Link copied.",
     "copyFailed": "The link could not be copied.",
     "activeLinks": "Active links",
@@ -174,7 +187,33 @@
     "revokeLabel": "Revoke the link that expires {{dateLabel}}",
     "revoked": "Link revoked.",
     "none": "No active links.",
-    "offHint": "Share links are off in Settings."
+    "offHint": "Share links are off in Settings.",
+    "name": "Name",
+    "namePlaceholder": "Optional, for example Lighting desk",
+    "whatViewersSee": "What viewers see",
+    "columnCount_one": "<m>{{shown}}</m> of <m>{{count}}</m> column",
+    "columnCount_other": "<m>{{shown}}</m> of <m>{{count}}</m> columns",
+    "alwaysShown": "always shown",
+    "hiddenInSheet": "hidden in the sheet",
+    "artistsNever": "{{Artist}} names never appear on links",
+    "cancel": "Cancel",
+    "done": "Done",
+    "copyNow": "Copy it now. The full link is shown only this once.",
+    "copyLabelNamed": "Copy the link {{name}}",
+    "revokeLabelNamed": "Revoke the link {{name}}",
+    "makeNew": "Make a new link",
+    "makeNewLabel": "Make a new link like the one that expires {{dateLabel}}",
+    "makeNewLabelNamed": "Make a new link like {{name}}",
+    "notCopyable": "This link can no longer be copied.",
+    "linkSummary_one": "Expires <m>{{dateLabel}}</m> · <m>{{shown}}</m> of <m>{{count}}</m> column",
+    "linkSummary_other": "Expires <m>{{dateLabel}}</m> · <m>{{shown}}</m> of <m>{{count}}</m> columns",
+    "columns": "Columns",
+    "columnsLabel": "Columns of the link that expires {{dateLabel}}",
+    "columnsLabelNamed": "Columns of the link {{name}}",
+    "columnsTitleUnnamed": "Link that expires {{dateLabel}}",
+    "columnsLag": "Changes reach open pages within {{seconds}} seconds.",
+    "save": "Save",
+    "columnsSaved": "Columns saved."
   },
   "public": {
     "notFound": "This link does not exist.",
@@ -248,5 +287,21 @@
       "title": "End the {{show}}?",
       "body": "The countdown stops for everyone following the sheet."
     }
+  },
+  "more": {
+    "label": "More actions"
+  },
+  "clear": {
+    "action": "Clear all rows",
+    "menuNote": "Columns, share links and settings stay.",
+    "title_one": "Clear the only row?",
+    "title_other": "Clear all {{count}} rows?",
+    "body": "Every row on {{dateLabel}} goes, with its cell text and linked {{artists}}. Columns, share links and settings stay, so anyone with a link then sees an empty running order.",
+    "irreversible": "This cannot be undone.",
+    "cancel": "Cancel",
+    "confirm_one": "Clear 1 row",
+    "confirm_other": "Clear {{count}} rows",
+    "done_one": "Cleared 1 row.",
+    "done_other": "Cleared {{count}} rows."
   }
 }

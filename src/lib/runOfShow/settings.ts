@@ -1,4 +1,11 @@
 import type { RunOfShowColumn } from '@/types';
+import {
+  BUILTIN_COLUMN_KEYS,
+  normalizeBuiltinColumns,
+  type BuiltinColumnKey,
+  type BuiltinColumnSetting,
+  type RunOfShowBuiltinColumns,
+} from './columns';
 import { RUN_OF_SHOW_LIMITS } from './limits';
 import type { ShareExpiryOption } from './publicView';
 
@@ -8,7 +15,12 @@ import type { ShareExpiryOption } from './publicView';
  * every reader here still falls back to the defaults on a value it cannot use.
  */
 
-/** Starting columns for sheets created after the change. jsonb array, 0 to 12 entries. */
+/**
+ * Starting columns for sheets created after the change. Legacy value: a jsonb array of 0 to 12
+ * department columns. Settings now writes `{ columns?, builtin }` (see normalizeStartingColumns);
+ * both shapes are accepted by validate_run_of_show_setting and ensure_run_of_show_sheet
+ * (20261216200000_run_of_show_builtin_columns.sql).
+ */
 export const RUN_OF_SHOW_COLUMNS_KEY = 'run_of_show_columns';
 /** `{ item_seconds, share_expiry }`: defaults an editor can still override. */
 export const RUN_OF_SHOW_DEFAULTS_KEY = 'run_of_show_defaults';
@@ -42,8 +54,10 @@ export interface RunOfShowDefaultsValue {
 }
 
 export interface RunOfShowSettings {
-  /** The org's starting columns, or null when none are set (new sheets get the built-in ones). */
+  /** The org's starting department columns, or null when none are set (new sheets get the defaults). */
   columns: RunOfShowColumn[] | null;
+  /** Names and shown or hidden of the built-in columns on new sheets. Never a width. */
+  builtin: RunOfShowBuiltinColumns;
   defaults: RunOfShowDefaults;
   shareLinks: boolean;
   artistAccess: boolean;
@@ -56,6 +70,7 @@ export const RUN_OF_SHOW_DEFAULTS_FALLBACK: RunOfShowDefaults = {
 
 export const RUN_OF_SHOW_SETTINGS_FALLBACK: RunOfShowSettings = {
   columns: null,
+  builtin: {},
   defaults: RUN_OF_SHOW_DEFAULTS_FALLBACK,
   shareLinks: true,
   artistAccess: true,
@@ -64,7 +79,7 @@ export const RUN_OF_SHOW_SETTINGS_FALLBACK: RunOfShowSettings = {
 const COLUMN_WIDTH = 160;
 
 /** Mirrors the defaults in ensure_run_of_show_sheet (20261215154053_run_of_show_editor.sql). */
-export const BUILT_IN_COLUMNS: Readonly<Record<'en' | 'de', readonly RunOfShowColumn[]>> = {
+export const DEFAULT_DEPARTMENT_COLUMNS: Readonly<Record<'en' | 'de', readonly RunOfShowColumn[]>> = {
   en: [
     { key: 'audio', label: 'Audio', width: COLUMN_WIDTH, visible: true },
     { key: 'light', label: 'Light', width: COLUMN_WIDTH, visible: true },
@@ -79,9 +94,9 @@ export const BUILT_IN_COLUMNS: Readonly<Record<'en' | 'de', readonly RunOfShowCo
   ],
 };
 
-/** The columns a new sheet gets when the org has set none, as a fresh copy. */
-export function builtInColumns(lang: 'en' | 'de'): RunOfShowColumn[] {
-  return BUILT_IN_COLUMNS[lang].map((c) => ({ ...c }));
+/** The department columns a new sheet gets when the org has set none, as a fresh copy. */
+export function defaultDepartmentColumns(lang: 'en' | 'de'): RunOfShowColumn[] {
+  return DEFAULT_DEPARTMENT_COLUMNS[lang].map((c) => ({ ...c }));
 }
 
 function isColumn(value: unknown): value is RunOfShowColumn {
@@ -106,6 +121,95 @@ export function normalizeColumns(value: unknown): RunOfShowColumn[] | null {
   const keys = new Set(value.map((c) => c.key));
   if (keys.size !== value.length) return null;
   return value.map((c) => ({ key: c.key, label: c.label, width: c.width, visible: c.visible }));
+}
+
+/** The object shape Settings writes to `run_of_show_columns`. A missing `columns` means the defaults. */
+export interface StartingColumnsValue {
+  columns?: RunOfShowColumn[];
+  builtin: RunOfShowBuiltinColumns;
+}
+
+export interface StartingColumns {
+  columns: RunOfShowColumn[] | null;
+  builtin: RunOfShowBuiltinColumns;
+}
+
+/** Settings never carry a width (the guard refuses one), so it is dropped on read. */
+function withoutWidths(builtin: RunOfShowBuiltinColumns): RunOfShowBuiltinColumns {
+  const out: RunOfShowBuiltinColumns = {};
+  for (const key of BUILTIN_COLUMN_KEYS) {
+    const entry = builtin[key];
+    if (!entry) continue;
+    const next: BuiltinColumnSetting = {};
+    if (entry.label !== undefined) next.label = entry.label;
+    if (entry.visible !== undefined) next.visible = entry.visible;
+    if (Object.keys(next).length > 0) out[key] = next;
+  }
+  return out;
+}
+
+/**
+ * A stored `run_of_show_columns` value in either shape: the legacy array (department columns,
+ * no built-in settings) or `{ columns?, builtin? }`. Like ensure_run_of_show_sheet, a missing or
+ * unusable `columns` means the default columns, and bad built-in entries are dropped.
+ */
+export function normalizeStartingColumns(value: unknown): StartingColumns {
+  if (Array.isArray(value)) return { columns: normalizeColumns(value), builtin: {} };
+  if (value === null || typeof value !== 'object') return { columns: null, builtin: {} };
+  const v = value as Record<string, unknown>;
+  return {
+    columns: normalizeColumns(v.columns),
+    builtin: withoutWidths(normalizeBuiltinColumns(v.builtin)),
+  };
+}
+
+/** The value Settings saves: always the object shape; `columns` left out while the defaults apply. */
+export function startingColumnsValue(
+  columns: RunOfShowColumn[] | null,
+  builtin: RunOfShowBuiltinColumns,
+): StartingColumnsValue {
+  return columns === null ? { builtin } : { columns, builtin };
+}
+
+/** One built-in row of the settings card: an empty name means the localized default. */
+export interface BuiltinDraft {
+  label: string;
+  visible: boolean;
+}
+export type BuiltinDraftMap = Record<BuiltinColumnKey, BuiltinDraft>;
+
+/** Every built-in as a card row, from the stored settings. */
+export function builtinDraft(builtin: RunOfShowBuiltinColumns): BuiltinDraftMap {
+  const entry = (key: BuiltinColumnKey): BuiltinDraft => ({
+    label: builtin[key]?.label ?? '',
+    visible: builtin[key]?.visible ?? true,
+  });
+  return { time: entry('time'), duration: entry('duration'), title: entry('title'), artists: entry('artists') };
+}
+
+/** The stored map for a draft: a trimmed name only when one is typed, `visible` only when hidden. */
+export function builtinValue(draft: BuiltinDraftMap): RunOfShowBuiltinColumns {
+  const out: RunOfShowBuiltinColumns = {};
+  for (const key of BUILTIN_COLUMN_KEYS) {
+    const next: BuiltinColumnSetting = {};
+    const label = draft[key].label.trim();
+    if (label.length > 0) next.label = label;
+    if (!draft[key].visible) next.visible = false;
+    if (Object.keys(next).length > 0) out[key] = next;
+  }
+  return out;
+}
+
+/**
+ * Mirrors run_of_show_has_visible_column: a shown department column, or a shown Time, Length or
+ * Title. Artists never counts. Null columns are the defaults, which are all shown.
+ */
+export function hasVisibleStartingColumn(
+  columns: readonly RunOfShowColumn[] | null,
+  builtin: RunOfShowBuiltinColumns,
+): boolean {
+  if (columns === null || columns.some((c) => c.visible)) return true;
+  return (['time', 'duration', 'title'] as const).some((key) => builtin[key]?.visible !== false);
 }
 
 function isShareExpiry(value: unknown): value is ShareExpiryOption {
@@ -155,12 +259,27 @@ export function newColumnKey(existing: readonly string[], random: () => number =
 }
 
 export type ColumnsDraftError = 'blank' | 'tooLong' | 'tooMany';
+export type StartingColumnsDraftError = ColumnsDraftError | 'lastVisible';
 
 /** The first reason a draft column list cannot be saved, or null when it can. */
 export function columnsDraftError(columns: readonly RunOfShowColumn[]): ColumnsDraftError | null {
   if (columns.length > RUN_OF_SHOW_LIMITS.columns) return 'tooMany';
   if (columns.some((c) => c.label.trim().length === 0)) return 'blank';
   if (columns.some((c) => c.label.length > RUN_OF_SHOW_LIMITS.columnLabelChars)) return 'tooLong';
+  return null;
+}
+
+/** The first reason the starting columns card cannot save, or null when it can. */
+export function startingColumnsDraftError(
+  columns: readonly RunOfShowColumn[] | null,
+  builtin: BuiltinDraftMap,
+): StartingColumnsDraftError | null {
+  const departments = columns === null ? null : columnsDraftError(columns);
+  if (departments) return departments;
+  if (BUILTIN_COLUMN_KEYS.some((key) => builtin[key].label.trim().length > RUN_OF_SHOW_LIMITS.columnLabelChars)) {
+    return 'tooLong';
+  }
+  if (!hasVisibleStartingColumn(columns, builtinValue(builtin))) return 'lastVisible';
   return null;
 }
 
@@ -204,7 +323,7 @@ export function withSettingValue(
 ): RunOfShowSettings {
   switch (key) {
     case RUN_OF_SHOW_COLUMNS_KEY:
-      return { ...settings, columns: normalizeColumns(value) };
+      return { ...settings, ...normalizeStartingColumns(value) };
     case RUN_OF_SHOW_DEFAULTS_KEY:
       return { ...settings, defaults: normalizeDefaults(value) };
     case RUN_OF_SHOW_SHARE_LINKS_KEY:

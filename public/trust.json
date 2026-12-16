@@ -225,7 +225,7 @@
       "admin": {
         "value": "Create and revoke",
         "tone": "gated",
-        "note": "Only if your organisation turns on run of show. Link holders read it, never linked artists, until it ends."
+        "note": "Only if your organisation turns on run of show. Holders read the link's chosen columns, never linked artists."
       },
       "producer": {
         "value": "With right",

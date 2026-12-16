@@ -1,18 +1,18 @@
-import type { RunOfShowColumn, RunOfShowRowKind } from '@/data/runOfShow';
+import type { RunOfShowRowKind } from '@/data/runOfShow';
+import type { DisplayColumn } from './columns';
 import { formatDuration } from './timing';
-import { visibleColumns, type RunOfShowViewRow } from './viewModel';
+import type { RunOfShowViewRow } from './viewModel';
 
-/** Translated header labels, passed in so this module stays free of i18n. */
+/**
+ * Translated labels the columns do not carry themselves, passed in so this module stays free
+ * of i18n. Column headers come from each DisplayColumn's label (typed name or default).
+ */
 export type RunOfShowExportLabels = {
-  time: string;
-  duration: string;
   /** Header of the yes or no column that says whether an item counts in the timing. */
   timed: string;
   yes: string;
   no: string;
   kind: string;
-  title: string;
-  artists: string;
   kinds: Record<RunOfShowRowKind, string>;
 };
 
@@ -53,44 +53,56 @@ export function rowArtistNames(row: RunOfShowViewRow): string {
     .join(', ');
 }
 
+/** One column's value in a row; Length is followed by the Timed field. */
+function csvFields(row: RunOfShowViewRow, col: DisplayColumn, labels: RunOfShowExportLabels): string[] {
+  switch (col.kind) {
+    case 'time':
+      return [rowStartLabel(row)];
+    case 'duration':
+      return [
+        row.kind === 'item' && row.durationSeconds !== null ? formatDuration(row.durationSeconds) : '',
+        row.kind === 'item' ? (row.timed ? labels.yes : labels.no) : '',
+      ];
+    case 'title':
+      return [row.title];
+    case 'artists':
+      return [rowArtistNames(row)];
+    case 'cell':
+      return [row.cells[col.key] ?? ''];
+  }
+}
+
 /**
- * The sheet as CSV: one line per row with the calculated start time, length, whether the item
- * counts in the timing (blank for sections and notes), kind, title,
- * artists (when shown) and the visible department columns. Hidden columns never leave the app.
+ * The sheet as CSV: one line per row with the kind first, then the resolved columns in the
+ * sheet's order under their labels (pass resolveColumns: hidden columns never leave the app).
+ * Length is followed by a yes or no column saying whether the item counts in the timing
+ * (blank for sections and notes); with Length hidden that column is left out too.
  * Starts with a byte order mark so spreadsheet apps read umlauts as UTF-8.
  */
 export function buildRunOfShowCsv(args: {
   rows: RunOfShowViewRow[];
-  columns: RunOfShowColumn[];
-  showArtists: boolean;
+  columns: DisplayColumn[];
   labels: RunOfShowExportLabels;
   delimiter: CsvDelimiter;
 }): string {
-  const { rows, showArtists, labels, delimiter } = args;
-  const cols = visibleColumns(args.columns);
+  const { rows, columns, labels, delimiter } = args;
 
   const header = [
-    labels.time,
-    labels.duration,
-    labels.timed,
     labels.kind,
-    labels.title,
-    ...(showArtists ? [labels.artists] : []),
-    ...cols.map((c) => c.label),
+    ...columns.flatMap((c) => (c.kind === 'duration' ? [c.label, labels.timed] : [c.label])),
   ];
 
-  const lines = rows.map((row) => [
-    rowStartLabel(row),
-    row.kind === 'item' && row.durationSeconds !== null ? formatDuration(row.durationSeconds) : '',
-    row.kind === 'item' ? (row.timed ? labels.yes : labels.no) : '',
-    labels.kinds[row.kind],
-    row.title,
-    ...(showArtists ? [rowArtistNames(row)] : []),
-    ...cols.map((c) => row.cells[c.key] ?? ''),
-  ]);
+  // Sections and notes are bands: with Title hidden their text goes in the first column,
+  // as the read views and the PDF still print it.
+  const titleShown = columns.some((c) => c.kind === 'title');
+  const lines = rows.map((row) => {
+    const fields = columns.flatMap((c) => csvFields(row, c, labels));
+    if (!titleShown && row.kind !== 'item' && fields.length > 0) fields[0] = row.title;
+    return [labels.kinds[row.kind], ...fields];
+  });
 
   return (
-    '﻿' +
+    '\uFEFF' +
     [header, ...lines].map((fields) => fields.map((f) => csvCell(f, delimiter)).join(delimiter) + '\r\n').join('')
   );
 }

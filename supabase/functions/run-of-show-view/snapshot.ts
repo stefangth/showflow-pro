@@ -5,12 +5,20 @@
 // explicit allow-list: never spread a row. The payload guard test in
 // snapshot.test.ts pins every key; read its comment before adding one.
 import type { OrgKind } from "../_shared/orgKind.ts";
+import { type BuiltinColumnKey, effectiveOrder, isBuiltinKey } from "./columnOrder.ts";
 
 /** Bump whenever the snapshot shape changes, so cached ETags stop matching. */
-export const SNAPSHOT_VERSION = "2";
+export const SNAPSHOT_VERSION = "3";
 
-/** At most this many visible columns leave the server. */
+/** At most this many visible department (`cell`) columns leave the server. */
 export const MAX_PUBLIC_COLUMNS = 12;
+
+/** Mirrors BUILTIN_DEFAULT_WIDTH in src/lib/runOfShow/columns.ts. */
+const BUILTIN_DEFAULT_WIDTH: Record<BuiltinColumnKey, number> = { time: 80, duration: 96, title: 288, artists: 192 };
+const BUILTIN_MIN_WIDTH = 80;
+const BUILTIN_MAX_WIDTH = 480;
+
+export type PublicColumnKind = "time" | "duration" | "title" | "cell";
 
 /** At most this many rows are read and sent. */
 export const MAX_PUBLIC_ROWS = 300;
@@ -26,10 +34,14 @@ export interface RunOfShowPublicSnapshot {
   /** YYYY-MM-DD */
   date: string;
   venue: string | null;
-  /** Only set sessions, in order. `start` is the Postgres time, e.g. "19:30:00". */
+  /** Only set sessions, in order; empty when Time is hidden. `start` is the Postgres time, e.g. "19:30:00". Row durations are null when Time and Length are both hidden. */
   sessions: { number: 1 | 2 | 3; start: string }[];
-  /** Visible columns only, in sheet order. */
-  columns: { key: string; label: string; width: number }[];
+  /**
+   * Visible display columns only, in the sheet's display order, built-ins included.
+   * `label` is null for a built-in with no typed name (the page shows its own
+   * localized default) and always a string for `cell`. Artists never appears.
+   */
+  columns: { key: string; kind: PublicColumnKind; label: string | null; width: number }[];
   rows: {
     position: number;
     kind: PublicRowKind;
@@ -52,7 +64,7 @@ export interface RunOfShowPublicSnapshot {
 }
 
 export interface SnapshotInput {
-  sheet: { updated_at: string; columns: unknown };
+  sheet: { updated_at: string; columns: unknown; builtin_columns?: unknown; column_order?: unknown };
   showDate: {
     date: string;
     venue: string | null;
@@ -72,6 +84,12 @@ export interface SnapshotInput {
   }>;
   orgKind: OrgKind;
   allowGerman: boolean;
+  /**
+   * The share link's chosen column keys (run_of_show_share_links.columns). A column
+   * goes out only if it is visible on the sheet and is "title" or in this list. Keys
+   * of columns that no longer exist are ignored; "artists" is ignored.
+   */
+  linkColumns: string[];
 }
 
 const ROW_KINDS: readonly PublicRowKind[] = ["item", "section", "note"];
@@ -79,22 +97,76 @@ const isRowKind = (v: unknown): v is PublicRowKind => ROW_KINDS.includes(v as Pu
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** Visible, well-formed columns in sheet order, capped at MAX_PUBLIC_COLUMNS. */
-function publicColumns(raw: unknown): RunOfShowPublicSnapshot["columns"] {
+interface DepartmentColumn { key: string; label: string; width: number; visible: boolean }
+
+/** Well-formed department columns in array order, hidden ones included (they still take part in ordering). */
+function departmentColumns(raw: unknown): DepartmentColumn[] {
   if (!Array.isArray(raw)) return [];
-  const out: RunOfShowPublicSnapshot["columns"] = [];
+  const out: DepartmentColumn[] = [];
   for (const c of raw) {
-    if (out.length >= MAX_PUBLIC_COLUMNS) break;
-    if (!isRecord(c) || c.visible !== true) continue;
+    if (!isRecord(c)) continue;
     if (typeof c.key !== "string" || typeof c.label !== "string" || typeof c.width !== "number") continue;
-    out.push({ key: c.key, label: c.label, width: c.width });
+    // A department key may never be a built-in name (run_of_show_columns_valid); drop one defensively.
+    if (isBuiltinKey(c.key) || out.some((d) => d.key === c.key)) continue;
+    out.push({ key: c.key, label: c.label, width: c.width, visible: c.visible === true });
+  }
+  return out;
+}
+
+interface BuiltinColumn { label: string | null; width: number; visible: boolean }
+
+/** One built-in's settings with bad fields dropped: label 1 to 100 characters after trim, width clamped. */
+function builtinColumn(raw: unknown, key: BuiltinColumnKey): BuiltinColumn {
+  const entry = isRecord(raw) && isRecord(raw[key]) ? raw[key] as Record<string, unknown> : {};
+  const label = typeof entry.label === "string" && entry.label.trim().length >= 1 && entry.label.trim().length <= 100
+    ? entry.label.trim()
+    : null;
+  const width = typeof entry.width === "number" && Number.isFinite(entry.width)
+    ? Math.min(BUILTIN_MAX_WIDTH, Math.max(BUILTIN_MIN_WIDTH, entry.width))
+    : BUILTIN_DEFAULT_WIDTH[key];
+  return { label, width, visible: entry.visible !== false };
+}
+
+/**
+ * Visible display columns in effective order, narrowed to the link's choice. Artists
+ * is never public; hidden built-ins and hidden department columns are absent; a
+ * column the link did not choose is absent, except Title (always on a link when the
+ * sheet shows it); at most MAX_PUBLIC_COLUMNS `cell` entries, the first ones in
+ * display order after the link filter.
+ */
+function publicColumns(sheet: SnapshotInput["sheet"], linkColumns: string[]): RunOfShowPublicSnapshot["columns"] {
+  const chosen = new Set(linkColumns);
+  chosen.add("title");
+  chosen.delete("artists");
+  const departments = departmentColumns(sheet.columns);
+  const byKey = new Map(departments.map((d) => [d.key, d]));
+  const out: RunOfShowPublicSnapshot["columns"] = [];
+  let cells = 0;
+  for (const key of effectiveOrder(sheet.column_order, departments.map((d) => d.key))) {
+    if (isBuiltinKey(key)) {
+      if (key === "artists" || !chosen.has(key)) continue;
+      const b = builtinColumn(sheet.builtin_columns, key);
+      if (b.visible) out.push({ key, kind: key, label: b.label, width: b.width });
+      continue;
+    }
+    const d = byKey.get(key);
+    if (!d || !d.visible || !chosen.has(d.key) || cells >= MAX_PUBLIC_COLUMNS) continue;
+    cells += 1;
+    out.push({ key: d.key, kind: "cell", label: d.label, width: d.width });
   }
   return out;
 }
 
 export function buildPublicSnapshot(input: SnapshotInput): RunOfShowPublicSnapshot {
-  const columns = publicColumns(input.sheet.columns);
-  const visibleKeys = columns.map((c) => c.key);
+  const columns = publicColumns(input.sheet, input.linkColumns);
+  const visibleKeys = columns.filter((c) => c.kind === "cell").map((c) => c.key);
+  // Hidden Title: item titles stay off the link. Sections and notes are bands and keep theirs.
+  const titleShown = columns.some((c) => c.kind === "title");
+  // Hidden Time: no session starts. Time and Length both hidden: no durations either.
+  // Length hidden while Time shows keeps durations, since the start times are built from
+  // them (and any two neighbouring start times give a duration away anyway).
+  const timeShown = columns.some((c) => c.kind === "time");
+  const durationsShown = timeShown || columns.some((c) => c.kind === "duration");
 
   const rows: RunOfShowPublicSnapshot["rows"] = [];
   for (const r of input.rows) {
@@ -109,8 +181,8 @@ export function buildPublicSnapshot(input: SnapshotInput): RunOfShowPublicSnapsh
     rows.push({
       position: r.position,
       kind: r.kind,
-      title: typeof r.title === "string" ? r.title : "",
-      durationSeconds: typeof r.duration_seconds === "number" ? r.duration_seconds : null,
+      title: typeof r.title === "string" && (titleShown || r.kind !== "item") ? r.title : "",
+      durationSeconds: durationsShown && typeof r.duration_seconds === "number" ? r.duration_seconds : null,
       timed: r.kind !== "item" || r.timed !== false,
       cells,
     });
@@ -119,7 +191,7 @@ export function buildPublicSnapshot(input: SnapshotInput): RunOfShowPublicSnapsh
   const sessions: RunOfShowPublicSnapshot["sessions"] = [];
   const sd = input.showDate;
   ([[1, sd.session_1], [2, sd.session_2], [3, sd.session_3]] as const).forEach(([number, start]) => {
-    if (typeof start === "string" && start !== "") sessions.push({ number, start });
+    if (timeShown && typeof start === "string" && start !== "") sessions.push({ number, start });
   });
 
   return {
@@ -141,6 +213,8 @@ export interface EtagParts {
   showUpdatedAt: string;
   orgKind: OrgKind;
   allowGerman: boolean;
+  /** The link's chosen column keys; order and duplicates do not change the ETag. */
+  linkColumns: string[];
 }
 
 const hex = (buf: ArrayBuffer) =>
@@ -149,11 +223,15 @@ const hex = (buf: ArrayBuffer) =>
 /**
  * Weak ETag over everything the snapshot is derived from. Row, column and session
  * edits bump the sheet's or the show date's updated_at (Task 1 triggers), a show
- * rename bumps the show's, so rows never have to be read to answer a 304.
+ * rename bumps the show's, so rows never have to be read to answer a 304. The
+ * link's columns are part of it, so a column change made through link_update reaches
+ * open pages at their next poll (within PUBLIC_REVOKE_LAG_SECONDS).
+ * `version` exists for the test only; callers leave it at SNAPSHOT_VERSION.
  */
-export async function etagFor(p: EtagParts): Promise<string> {
+export async function etagFor(p: EtagParts, version: string = SNAPSHOT_VERSION): Promise<string> {
   const material = [
-    SNAPSHOT_VERSION, p.sheetUpdatedAt, p.showDateUpdatedAt, p.showUpdatedAt, p.orgKind, String(p.allowGerman),
+    version, p.sheetUpdatedAt, p.showDateUpdatedAt, p.showUpdatedAt, p.orgKind, String(p.allowGerman),
+    [...new Set(p.linkColumns)].sort().join(","),
   ].join("|");
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(material));
   return `W/"${hex(digest).slice(0, 32)}"`;

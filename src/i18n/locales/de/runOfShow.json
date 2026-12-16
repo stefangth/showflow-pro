@@ -17,7 +17,13 @@
     "invalidExpiry": "Wähle einen Tag ab heute, höchstens 90 Tage im Voraus.",
     "linkFailed": "Der Link konnte nicht gespeichert werden. Versuche es erneut.",
     "shareLinksDisabled": "Freigabelinks sind für deinen Arbeitsbereich ausgeschaltet. Ein Admin kann sie in den Einstellungen einschalten.",
-    "generic": "Etwas ist schiefgelaufen. Versuche es erneut."
+    "dateHasRows": "Dieser Termin hat einen Ablaufplan. Sage ihn stattdessen ab oder lösche zuerst seine Zeilen im Ablaufplan.",
+    "generic": "Etwas ist schiefgelaufen. Versuche es erneut.",
+    "lastVisible": "Mindestens eine Spalte muss sichtbar bleiben. Blende zuerst eine andere Spalte ein.",
+    "shareInvalidKind": "Diese Art von Link gibt es noch nicht.",
+    "shareInvalidColumns": "Diese Spalten können nicht geteilt werden. Wähle bis zu 16 Spalten, ohne Namen von {{artists}}.",
+    "shareInvalidName": "Der Name ist zu lang. Nutze höchstens 60 Zeichen.",
+    "shareLinkInactive": "Dieser Link wurde widerrufen oder ist abgelaufen. Erstelle stattdessen einen neuen Link."
   },
   "kinds": {
     "item": "Punkt",
@@ -80,7 +86,14 @@
     "removeTitle": "Diese Spalte entfernen?",
     "removeBody": "Wenn Du eine Spalte entfernst, wird der Text darin aus jeder Zeile gelöscht. Das lässt sich nicht rückgängig machen. Blende sie stattdessen aus, um den Text zu behalten.",
     "removeConfirm": "Spalte entfernen",
-    "resize": "Breite von Spalte {{column}} ändern"
+    "resize": "Breite von Spalte {{column}} ändern",
+    "resetName": "Auf Standardnamen zurücksetzen",
+    "builtinLocked": "Fest eingebaut. Du kannst sie ausblenden oder verschieben, aber nicht entfernen.",
+    "lastVisible": "Mindestens eine Spalte muss sichtbar bleiben.",
+    "builtinHint": "fest eingebaut",
+    "hiddenCount_one": "{{count}} ausgeblendet",
+    "hiddenCount_other": "{{count}} ausgeblendet",
+    "show": "{{column}} einblenden"
   },
   "artists": {
     "noLongerBooked": "An diesem Termin nicht gebucht",
@@ -163,7 +176,7 @@
     "expiresHint": "Endet um Mitternacht, Berliner Zeit.",
     "create": "Link erstellen",
     "created": "Link erstellt und kopiert.",
-    "createdNotCopied": "Link erstellt. Er konnte nicht automatisch kopiert werden, kopiere ihn aus der Liste.",
+    "createdNotCopied": "Link erstellt. Er konnte nicht automatisch kopiert werden, kopiere ihn unten.",
     "copied": "Link kopiert.",
     "copyFailed": "Der Link konnte nicht kopiert werden.",
     "activeLinks": "Aktive Links",
@@ -174,7 +187,33 @@
     "revokeLabel": "Link widerrufen, der am {{dateLabel}} abläuft",
     "revoked": "Link widerrufen.",
     "none": "Keine aktiven Links.",
-    "offHint": "Freigabelinks sind in den Einstellungen ausgeschaltet."
+    "offHint": "Freigabelinks sind in den Einstellungen ausgeschaltet.",
+    "name": "Bezeichnung",
+    "namePlaceholder": "Optional, zum Beispiel Lichtpult",
+    "whatViewersSee": "Was Besucher sehen",
+    "columnCount_one": "<m>{{shown}}</m> von <m>{{count}}</m> Spalte",
+    "columnCount_other": "<m>{{shown}}</m> von <m>{{count}}</m> Spalten",
+    "alwaysShown": "immer sichtbar",
+    "hiddenInSheet": "im Ablauf ausgeblendet",
+    "artistsNever": "{{Artist}}-Namen erscheinen nie auf Links",
+    "cancel": "Abbrechen",
+    "done": "Fertig",
+    "copyNow": "Kopiere ihn jetzt. Der vollständige Link wird nur dieses eine Mal angezeigt.",
+    "copyLabelNamed": "Link {{name}} kopieren",
+    "revokeLabelNamed": "Link {{name}} widerrufen",
+    "makeNew": "Neuen Link erstellen",
+    "makeNewLabel": "Neuen Link wie den erstellen, der am {{dateLabel}} abläuft",
+    "makeNewLabelNamed": "Neuen Link wie {{name}} erstellen",
+    "notCopyable": "Dieser Link kann nicht mehr kopiert werden.",
+    "linkSummary_one": "Läuft ab am <m>{{dateLabel}}</m> · <m>{{shown}}</m> von <m>{{count}}</m> Spalte",
+    "linkSummary_other": "Läuft ab am <m>{{dateLabel}}</m> · <m>{{shown}}</m> von <m>{{count}}</m> Spalten",
+    "columns": "Spalten",
+    "columnsLabel": "Spalten des Links, der am {{dateLabel}} abläuft",
+    "columnsLabelNamed": "Spalten des Links {{name}}",
+    "columnsTitleUnnamed": "Link, der am {{dateLabel}} abläuft",
+    "columnsLag": "Änderungen erreichen geöffnete Seiten innerhalb von {{seconds}} Sekunden.",
+    "save": "Speichern",
+    "columnsSaved": "Spalten gespeichert."
   },
   "public": {
     "notFound": "Diesen Link gibt es nicht.",
@@ -250,5 +289,21 @@
       "title": "{{Show}} beenden?",
       "body": "Der Countdown stoppt für alle, die dem Ablauf folgen."
     }
+  },
+  "more": {
+    "label": "Weitere Aktionen"
+  },
+  "clear": {
+    "action": "Alle Zeilen löschen",
+    "menuNote": "Spalten, Freigabelinks und Einstellungen bleiben.",
+    "title_one": "Die einzige Zeile löschen?",
+    "title_other": "Alle {{count}} Zeilen löschen?",
+    "body": "Jede Zeile am {{dateLabel}} wird gelöscht, mit Zelltext und verknüpften Personen. Spalten, Freigabelinks und Einstellungen bleiben, wer einen Link hat, sieht danach einen leeren Ablaufplan.",
+    "irreversible": "Das lässt sich nicht rückgängig machen.",
+    "cancel": "Abbrechen",
+    "confirm_one": "1 Zeile löschen",
+    "confirm_other": "{{count}} Zeilen löschen",
+    "done_one": "1 Zeile gelöscht.",
+    "done_other": "{{count}} Zeilen gelöscht."
   }
 }

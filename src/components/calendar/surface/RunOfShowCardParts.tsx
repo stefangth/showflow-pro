@@ -94,16 +94,20 @@ export function RunOfShowStatusLine({ ctx, showDateId, plannedMinutes, withButto
   return (
     <div
       data-testid={`day-rail-ros-${showDateId}`}
-      className={cn('flex items-center gap-2.5 rounded-control bg-well-tint px-3 py-2', className)}
+      className={cn('flex flex-wrap items-center gap-2.5 rounded-control bg-well-tint px-3 py-2', className)}
     >
       <ListOrdered aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />
-      <div className="min-w-0 flex-1">
+      {/* A 7rem floor keeps the text readable: when the button does not fit beside it, the
+          button wraps to its own line instead of squeezing the text to one word per line. */}
+      <div data-testid={`day-rail-ros-text-${showDateId}`} className="min-w-0 flex-1 basis-28">
         <p className="text-control font-medium text-foreground">{t('calendar.runOfShow.title')}</p>
         <p data-testid={`day-rail-ros-status-${showDateId}`} className="text-eyebrow text-muted-foreground">
           <StatusText ctx={ctx} showDateId={showDateId} plannedMinutes={plannedMinutes} />
         </p>
       </div>
-      {withButton && <RunOfShowButton ctx={ctx} showDateId={showDateId} testId={`day-rail-ros-button-${showDateId}`} />}
+      {withButton && (
+        <RunOfShowButton ctx={ctx} showDateId={showDateId} testId={`day-rail-ros-button-${showDateId}`} className="shrink-0" />
+      )}
     </div>
   );
 }

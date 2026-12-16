@@ -1,14 +1,21 @@
 import { describe, it, expect } from 'vitest';
 import {
-  BUILT_IN_COLUMNS,
+  DEFAULT_DEPARTMENT_COLUMNS,
+  RUN_OF_SHOW_COLUMNS_KEY,
   RUN_OF_SHOW_ARTIST_ACCESS_KEY,
   RUN_OF_SHOW_DEFAULTS_FALLBACK,
   RUN_OF_SHOW_DEFAULTS_KEY,
   RUN_OF_SHOW_SETTINGS_FALLBACK,
   RUN_OF_SHOW_SETTING_KEYS,
   RUN_OF_SHOW_SHARE_LINKS_KEY,
-  builtInColumns,
+  builtinDraft,
+  builtinValue,
   columnsDraftError,
+  defaultDepartmentColumns,
+  hasVisibleStartingColumn,
+  normalizeStartingColumns,
+  startingColumnsDraftError,
+  startingColumnsValue,
   newColumnKey,
   normalizeColumns,
   normalizeDefaults,
@@ -28,18 +35,18 @@ describe('RUN_OF_SHOW_SETTING_KEYS', () => {
   });
 });
 
-describe('builtInColumns', () => {
+describe('defaultDepartmentColumns', () => {
   it('matches the localized defaults of ensure_run_of_show_sheet', () => {
-    expect(builtInColumns('en').map((c) => c.label)).toEqual(['Audio', 'Light', 'Video', 'Notes']);
-    expect(builtInColumns('de').map((c) => c.label)).toEqual(['Ton', 'Licht', 'Video', 'Notizen']);
-    expect(builtInColumns('de').map((c) => c.key)).toEqual(['audio', 'light', 'video', 'notes']);
-    expect(BUILT_IN_COLUMNS.en.every((c) => c.width === 160 && c.visible)).toBe(true);
+    expect(defaultDepartmentColumns('en').map((c) => c.label)).toEqual(['Audio', 'Light', 'Video', 'Notes']);
+    expect(defaultDepartmentColumns('de').map((c) => c.label)).toEqual(['Ton', 'Licht', 'Video', 'Notizen']);
+    expect(defaultDepartmentColumns('de').map((c) => c.key)).toEqual(['audio', 'light', 'video', 'notes']);
+    expect(DEFAULT_DEPARTMENT_COLUMNS.en.every((c) => c.width === 160 && c.visible)).toBe(true);
   });
 
   it('returns a fresh copy each call', () => {
-    const a = builtInColumns('en');
+    const a = defaultDepartmentColumns('en');
     a[0].label = 'Changed';
-    expect(builtInColumns('en')[0].label).toBe('Audio');
+    expect(defaultDepartmentColumns('en')[0].label).toBe('Audio');
   });
 });
 
@@ -162,5 +169,112 @@ describe('withSettingValue', () => {
   it('normalizes the switches like a read', () => {
     expect(withSettingValue(RUN_OF_SHOW_SETTINGS_FALLBACK, RUN_OF_SHOW_SHARE_LINKS_KEY, false).shareLinks).toBe(false);
     expect(withSettingValue(RUN_OF_SHOW_SETTINGS_FALLBACK, RUN_OF_SHOW_ARTIST_ACCESS_KEY, false).artistAccess).toBe(false);
+  });
+});
+
+describe('normalizeStartingColumns', () => {
+  const cols = [{ key: 'audio', label: 'Sound', width: 160, visible: true }];
+
+  it('legacy array setting loads with empty builtin', () => {
+    expect(normalizeStartingColumns(cols)).toEqual({ columns: cols, builtin: {} });
+    expect(normalizeStartingColumns([])).toEqual({ columns: [], builtin: {} });
+  });
+
+  it('object setting round trips', () => {
+    const builtin = { title: { label: 'Act' }, artists: { visible: false } };
+    const value = startingColumnsValue(cols, builtin);
+    expect(value).toEqual({ columns: cols, builtin });
+    expect(normalizeStartingColumns(value)).toEqual({ columns: cols, builtin });
+  });
+
+  it('reads a missing columns key as the default columns', () => {
+    expect(normalizeStartingColumns({ builtin: { time: { visible: false } } })).toEqual({
+      columns: null,
+      builtin: { time: { visible: false } },
+    });
+    expect(startingColumnsValue(null, { time: { visible: false } })).toEqual({ builtin: { time: { visible: false } } });
+  });
+
+  it('answers the defaults for nothing stored or a bad shape, and drops widths and bad entries', () => {
+    expect(normalizeStartingColumns(undefined)).toEqual({ columns: null, builtin: {} });
+    expect(normalizeStartingColumns('nope')).toEqual({ columns: null, builtin: {} });
+    expect(
+      normalizeStartingColumns({ columns: 'x', builtin: { title: { label: ' Act ', width: 200 }, bogus: { label: 'B' } } }),
+    ).toEqual({ columns: null, builtin: { title: { label: 'Act' } } });
+  });
+});
+
+describe('builtinDraft and builtinValue', () => {
+  it('fills every built-in, empty name and shown by default', () => {
+    expect(builtinDraft({ title: { label: 'Act' }, artists: { visible: false } })).toEqual({
+      time: { label: '', visible: true },
+      duration: { label: '', visible: true },
+      title: { label: 'Act', visible: true },
+      artists: { label: '', visible: false },
+    });
+  });
+
+  it('empty name saves no label', () => {
+    const draft = builtinDraft({ title: { label: 'Act' } });
+    draft.title.label = '   ';
+    expect(builtinValue(draft)).toEqual({});
+  });
+
+  it('hidden built-in saved as visible false, names trimmed', () => {
+    const draft = builtinDraft({});
+    draft.time.visible = false;
+    draft.duration.label = '  Dauer ';
+    expect(builtinValue(draft)).toEqual({ time: { visible: false }, duration: { label: 'Dauer' } });
+  });
+});
+
+describe('hasVisibleStartingColumn', () => {
+  const hidden = { key: 'a', label: 'A', width: 160, visible: false };
+  const shown = { ...hidden, visible: true };
+  const allHidden = { time: { visible: false }, duration: { visible: false }, title: { visible: false } };
+
+  it('mirrors run_of_show_has_visible_column: Artists never counts', () => {
+    expect(hasVisibleStartingColumn([hidden], allHidden)).toBe(false);
+    expect(hasVisibleStartingColumn([], allHidden)).toBe(false);
+    expect(hasVisibleStartingColumn([shown], allHidden)).toBe(true);
+    expect(hasVisibleStartingColumn([hidden], { ...allHidden, title: {} })).toBe(true);
+    expect(hasVisibleStartingColumn([], {})).toBe(true);
+  });
+
+  it('counts the default columns as visible when none are set', () => {
+    expect(hasVisibleStartingColumn(null, allHidden)).toBe(true);
+  });
+});
+
+describe('startingColumnsDraftError', () => {
+  const col = { key: 'a', label: 'A', width: 160, visible: false };
+
+  it('refuses a draft where nothing but Artists is shown', () => {
+    const draft = builtinDraft({});
+    draft.time.visible = false;
+    draft.duration.visible = false;
+    expect(startingColumnsDraftError([col], draft)).toBeNull();
+    draft.title.visible = false;
+    expect(startingColumnsDraftError([col], draft)).toBe('lastVisible');
+  });
+
+  it('checks department columns first and a built-in name length', () => {
+    const draft = builtinDraft({});
+    expect(startingColumnsDraftError([{ ...col, label: ' ' }], draft)).toBe('blank');
+    draft.title.label = 'x'.repeat(101);
+    expect(startingColumnsDraftError([col], draft)).toBe('tooLong');
+  });
+});
+
+describe('withSettingValue for starting columns', () => {
+  it('reads both shapes into columns and builtin', () => {
+    const cols = [{ key: 'a', label: 'A', width: 160, visible: true }];
+    expect(withSettingValue(RUN_OF_SHOW_SETTINGS_FALLBACK, RUN_OF_SHOW_COLUMNS_KEY, cols)).toMatchObject({
+      columns: cols,
+      builtin: {},
+    });
+    expect(
+      withSettingValue(RUN_OF_SHOW_SETTINGS_FALLBACK, RUN_OF_SHOW_COLUMNS_KEY, { builtin: { title: { label: 'Act' } } }),
+    ).toMatchObject({ columns: null, builtin: { title: { label: 'Act' } } });
   });
 });

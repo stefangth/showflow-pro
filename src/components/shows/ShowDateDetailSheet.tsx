@@ -74,6 +74,7 @@ import { useMyArtist } from '@/hooks/useMyArtist';
 import { RunOfShowTab } from '@/components/runOfShow/RunOfShowTab';
 import { termLabel } from '@/i18n/terms';
 import { useAllCities } from '@/hooks/useAllCities';
+import { runOfShowErrorKey } from '@/lib/runOfShow/errors';
 import { isSyncedDate, canHardDeleteDate } from '@/lib/catalog';
 import { ModuleGate } from '@/components/layout/ModuleGate';
 import type { Booking, Artist } from '@/types';
@@ -1346,7 +1347,7 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
 
                         {canHardDelete && (
                           <AlertDialog>
-                            <IconTooltip label={deletable ? '' : synced ? t('showDateSheet.setup.deleteSyncedTooltip') : t('showDateSheet.setup.deleteHasBookingsTooltip')}>
+                            <IconTooltip label={deletable ? '' : synced ? t('showDateSheet.setup.deleteSyncedTooltip') : bookingCount === 0 && (runOfShowRowCount ?? 0) > 0 ? t('showDateSheet.setup.deleteHasRunOfShowTooltip') : t('showDateSheet.setup.deleteHasBookingsTooltip')}>
                               <AlertDialogTrigger asChild>
                                 <Button variant="destructive" size="sm" disabled={!deletable}>
                                   {t('showDateSheet.setup.delete')}
@@ -1362,7 +1363,10 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
                                 <AlertDialogCancel>{t('showDateSheet.setup.cancel')}</AlertDialogCancel>
                                 <AlertDialogAction onClick={() => deleteDate.mutate(showDate.id,
                                   { onSuccess: () => { toast.success(t('showDateSheet.toast.dateDeleted')); onOpenChange(false); },
-                                    onError: (e) => toast.error((e as Error).message) })}>
+                                    // Rows added while the dialog was open: say where to clear them, not the raw code.
+                                    onError: (e) => toast.error(runOfShowErrorKey(e) === 'errors.dateHasRows'
+                                      ? t('runOfShow:errors.dateHasRows')
+                                      : (e as Error).message) })}>
                                   {t('showDateSheet.setup.delete')}
                                 </AlertDialogAction>
                               </AlertDialogFooter>

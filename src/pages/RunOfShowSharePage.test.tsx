@@ -19,8 +19,11 @@ const snapshot = (over: Partial<RunOfShowPublicSnapshot> = {}): RunOfShowPublicS
   venue: "Hall One",
   sessions: [{ number: 1, start: "19:00:00" }],
   columns: [
-    { key: "lights", label: "Lights", width: 180 },
-    { key: "sound", label: "Sound", width: 200 },
+    { key: "time", kind: "time", label: null, width: 80 },
+    { key: "duration", kind: "duration", label: null, width: 96 },
+    { key: "title", kind: "title", label: null, width: 288 },
+    { key: "lights", kind: "cell", label: "Lights", width: 180 },
+    { key: "sound", kind: "cell", label: "Sound", width: 200 },
   ],
   rows: [
     { position: 0, kind: "item", title: "Opening", durationSeconds: 600, cells: { lights: "Warm wash", sound: "Playback" }, timed: true },
@@ -89,6 +92,143 @@ describe("RunOfShowSharePage", () => {
     expect(screen.getByText(/starting at/)).toBeInTheDocument();
   });
 
+  it("share page renders v3 columns with localized default labels", async () => {
+    answer({
+      data: {
+        ok: true,
+        snapshot: snapshot({
+          allowGerman: true,
+          columns: [
+            { key: "lights", kind: "cell", label: "Licht", width: 180 },
+            { key: "title", kind: "title", label: "Nummer", width: 288 },
+            { key: "time", kind: "time", label: null, width: 80 },
+          ],
+          rows: [
+            { position: 0, kind: "section", title: "Erster Akt", durationSeconds: null, cells: {}, timed: true },
+            { position: 1, kind: "item", title: "Opening", durationSeconds: 600, cells: { lights: "Warm wash" }, timed: true },
+          ],
+        }),
+      },
+      error: null,
+    });
+    localStorage.setItem(STORAGE_KEY, "de");
+    await i18n.changeLanguage("de");
+    renderPage();
+    await screen.findByText("Opening");
+    await waitFor(() =>
+      expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Licht", "Nummer", "Zeit"]),
+    );
+    const [, section, item] = screen.getAllByRole("row");
+    expect(within(section).getByRole("cell")).toHaveAttribute("colspan", "3");
+    expect(within(item).getAllByRole("cell").map((c) => c.textContent)).toEqual(["Warm wash", "Opening", "19:00"]);
+  });
+
+  it("share page renders a v2 snapshot", async () => {
+    const v2 = snapshot({
+      columns: [
+        { key: "lights", label: "Lights", width: 180 },
+        { key: "sound", label: "Sound", width: 200 },
+      ] as unknown as RunOfShowPublicSnapshot["columns"],
+    });
+    answer({ data: { ok: true, snapshot: v2 }, error: null });
+    renderPage();
+    await screen.findByText("Opening");
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
+      "Time",
+      "Length",
+      "Title",
+      "Lights",
+      "Sound",
+    ]);
+    expect(screen.getByText("Warm wash")).toBeInTheDocument();
+  });
+
+  it("stacks label and value pairs on a phone", async () => {
+    const width = window.innerWidth;
+    window.innerWidth = 375;
+    try {
+      answer({
+        data: {
+          ok: true,
+          snapshot: snapshot({
+            columns: [
+              { key: "time", kind: "time", label: null, width: 80 },
+              { key: "title", kind: "title", label: null, width: 288 },
+              { key: "lights", kind: "cell", label: "Light", width: 180 },
+              { key: "sound", kind: "cell", label: "Notes", width: 200 },
+            ],
+            rows: [
+              { position: 0, kind: "section", title: "Act one", durationSeconds: null, cells: {}, timed: true },
+              { position: 1, kind: "item", title: "Walk in", durationSeconds: 1800, cells: { lights: "House at 60" }, timed: false },
+              { position: 2, kind: "item", title: "Opening", durationSeconds: 600, cells: { lights: "Cue 12", sound: "Haze" }, timed: true },
+            ],
+          }),
+        },
+        error: null,
+      });
+      renderPage();
+      const opening = (await screen.findByText("Opening")).closest("li")!;
+      expect(screen.queryByRole("table")).not.toBeInTheDocument();
+      expect(screen.getByText("Act one")).toBeInTheDocument();
+      expect(within(opening).getByText("19:00")).toBeInTheDocument();
+      expect(within(opening).getAllByRole("term").map((t) => t.textContent)).toEqual(["Light", "Notes"]);
+      expect(within(opening).getAllByRole("definition").map((d) => d.textContent)).toEqual(["Cue 12", "Haze"]);
+      const walk = screen.getByText("Walk in").closest("li")!;
+      expect(within(walk).getByText("Not timed")).toBeInTheDocument();
+    } finally {
+      window.innerWidth = width;
+    }
+  });
+
+  it("phone layout shows only the snapshot's columns as label and value pairs", async () => {
+    const width = window.innerWidth;
+    window.innerWidth = 375;
+    try {
+      // A link that narrowed the sheet to Title and Lights: the snapshot carries nothing else.
+      answer({
+        data: {
+          ok: true,
+          snapshot: snapshot({
+            columns: [
+              { key: "title", kind: "title", label: null, width: 288 },
+              { key: "lights", kind: "cell", label: "Lights", width: 180 },
+            ],
+            rows: [
+              { position: 0, kind: "item", title: "Opening", durationSeconds: 600, cells: { lights: "Cue 12" }, timed: true },
+            ],
+          }),
+        },
+        error: null,
+      });
+      renderPage();
+      const opening = (await screen.findByText("Opening")).closest("li")!;
+      expect(screen.queryByRole("table")).not.toBeInTheDocument();
+      expect(within(opening).getAllByRole("term").map((t) => t.textContent)).toEqual(["Lights"]);
+      expect(within(opening).getAllByRole("definition").map((d) => d.textContent)).toEqual(["Cue 12"]);
+      expect(screen.queryByText("Sound")).not.toBeInTheDocument();
+      expect(screen.queryByText("Playback")).not.toBeInTheDocument();
+    } finally {
+      window.innerWidth = width;
+    }
+  });
+
+  it.each([
+    ["desktop", 1280],
+    ["phone", 375],
+  ])("no column count anywhere on the page (%s)", async (_layout, px) => {
+    const width = window.innerWidth;
+    window.innerWidth = px;
+    try {
+      answer({ data: { ok: true, snapshot: snapshot() }, error: null });
+      const { container } = renderPage();
+      await screen.findByText("Opening");
+      expect(container.textContent).not.toMatch(/\d+\s+of\s+\d+/i);
+      expect(container.textContent).not.toMatch(/columns?\b/i);
+    } finally {
+      window.innerWidth = width;
+    }
+  });
+
   it("switches the session start time with two sessions and nothing else", async () => {
     answer({
       data: {
@@ -147,6 +287,24 @@ describe("RunOfShowSharePage", () => {
     expect(within(open).getByText("19:00")).toBeInTheDocument();
     expect(screen.getByText("12:00", { selector: "span:not(td span)" })).toBeInTheDocument();
     expect(screen.getByText(/row not timed/).textContent).toBe("1 row not timed");
+  });
+
+  it("a link with Time and Length hidden shows no total and no timing caption", async () => {
+    answer({
+      data: {
+        ok: true,
+        snapshot: snapshot({
+          sessions: [],
+          columns: [{ key: "title", kind: "title", label: null, width: 288 }],
+          rows: [{ position: 0, kind: "item", title: "Opening", durationSeconds: null, cells: {}, timed: true }],
+        }),
+      },
+      error: null,
+    });
+    renderPage();
+    await screen.findByRole("table");
+    expect(screen.queryByText(/^Total/)).not.toBeInTheDocument();
+    expect(screen.queryByText("No session time is set, so times count from the start.")).not.toBeInTheDocument();
   });
 
   it("renders the show date as a tabular figure on its own line", async () => {
