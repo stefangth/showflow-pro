@@ -59,7 +59,15 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
 3. **(decision)** Only the current caller has Next, Back, Pause and End. Other editors see the live
    bar without those buttons and with a secondary "Take over calling" button; the amber
    "stopped answering" banner appears after 30 seconds without the caller. The server refuses
-   steps from a non-caller (`not_caller`).
+   steps from a non-caller (`not_caller`). The 30 second rule is a UI rule only: the server lets
+   any editor take over at any time (an editor can already end or edit the sheet, so a server
+   heartbeat would add writes without adding safety). `take_over` in `idle` or `ended` returns
+   `not_live`.
+9. **(decision)** Next and Back while paused step and stay paused: the closing log row gets the
+   paused span added to its `paused_seconds`, the new row starts paused at zero elapsed. End while
+   paused adds the paused span to the closing log row the same way.
+10. **(decision)** Europe/Berlin for "is the show today" and the session time, as the booking
+   engine does (`berlinDateKey`); there is no org time zone in the schema.
 4. **(decision)** Next on the last timed row is disabled; the caller ends the show with End show.
    Back on the first timed row is disabled.
 5. **(decision)** Back logs a new play of the previous row; a row's actual length is the sum of its
@@ -204,7 +212,8 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
     run_id uuid, session smallint check (session between 1 and 3), updated_at timestamptz not null
     default now())`.
   - `run_of_show_live_log(id uuid pk default gen_random_uuid(), run_id uuid not null, sheet_id uuid not
-    null references run_of_show_sheets on delete cascade, org_id uuid not null, row_id uuid references
+    null references run_of_show_sheets on delete cascade, org_id uuid not null references
+    organizations on delete cascade, row_id uuid references
     run_of_show_rows on delete set null, title text not null, planned_seconds int not null,
     started_at timestamptz not null, ended_at timestamptz, paused_seconds int not null default 0)`,
     index on `(sheet_id, run_id, started_at)`.
@@ -228,6 +237,10 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
     "no_rows" | "no_next" | "no_back", "state": <row as snake_case json>, "server_now": timestamptz }`.
     `state` is built by one private helper `run_of_show_live_json(p_sheet)` that adds `caller_name`.
 
+- Access rule: `run_of_show_live_state` and `run_of_show_is_live` are reads: admin or producer of
+  the org (same as the SELECT policy), with or without the edit right. Every other RPC needs
+  `can_edit_run_of_show`.
+
 - [ ] **Step 1: Write the failing pgTAP file** following `supabase/tests/run_of_show_settings.test.sql`
   for fixtures (two orgs, admin, producer with and without `producer_can_edit_run_of_show`, a booked
   artist, anon, a sample org). Tests:
@@ -235,7 +248,8 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
     `run_of_show_live` is in `supabase_realtime` while `run_of_show_live_log` is not.
   - `authenticated` has no INSERT, UPDATE or DELETE privilege on either table; admin and producer of
     the org can SELECT; the booked artist, a member of another org and anon select zero rows.
-  - every RPC raises `42501` for a producer without the right, another org's admin, the artist and
+  - the two read RPCs answer a producer without the edit right and raise `42501` for another org's
+    admin, the artist and anon; every mutating RPC raises `42501` for a producer without the right, another org's admin, the artist and
     anon; and raises `42501` when the entitlement is off.
   - start: from idle sets `live`, `run_id` new, `step_seq` 1, current = first callable row, one open
     log row with the title snapshot and planned seconds, `caller_user_id` = caller, and
@@ -254,7 +268,11 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
   - deleted current row: delete it, `current_row_id` is null, next goes to the first callable row not
     yet logged in this run, back to the last logged row still on the sheet (Review Focus 1).
   - pause sets `paused_at`; resume adds the paused span to `paused_seconds` on both the live row and
-    the open log row; pause when paused returns `not_live`; each bumps `step_seq` (Review Focus 5).
+    the open log row; pause when paused returns `not_live`; each bumps `step_seq`; next while paused
+    adds the paused span to the closing log row and leaves the state `paused` with the new row's
+    `paused_at` = now and `paused_seconds` 0; end while paused adds the paused span to the closing
+    log row (Review Focus 5, Decision 9).
+  - take over in `idle` or `ended` returns `not_live`.
   - end: closes the open log row, `state = 'ended'`, `ended_at` set; with `keep_times = false` it
     deletes every log row of that `run_id`.
   - take over: sets caller to the new editor and bumps `step_seq`, so the previous caller's next
@@ -572,7 +590,7 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
 - Modify: `src/pages/RunOfShowPage.tsx` (+ a new `src/pages/RunOfShowPage.live.test.tsx`)
 - Modify: `src/lib/trust/facts.ts`, `docs/legal/privacy-policy.en.md`, `docs/legal/privacy-policy.de.md`
 - Modify: `src/lib/help/items.ts` (EN + DE)
-- Modify: `docs/superpowers/specs/2026-12-16-run-of-show-phase-2-design.md` (record Decisions 1 to 8
+- Modify: `docs/superpowers/specs/2026-12-16-run-of-show-phase-2-design.md` (record Decisions 1 to 10
   once Stefan answers)
 
 **Interfaces:**
