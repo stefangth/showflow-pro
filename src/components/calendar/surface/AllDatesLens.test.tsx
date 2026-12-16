@@ -132,4 +132,26 @@ describe('AllDatesLens', () => {
     expect(title.parentElement?.className).toMatch(/\bw-full\b/);
     expect(title.parentElement?.className).toMatch(/\bmd:flex-1\b/);
   });
+
+  it('a booked entry with a run of show links to it and says when the artist is on', () => {
+    const e = entry({ id: 'ad-5', myStatus: 'confirmed', hireOrderId: 'ho-1', runOfShow: { onAt: '19:42' } });
+    render(<AllDatesLens entries={[e]} onBlock={vi.fn()} hireOrderHref={(id) => `/hire-orders/${id}`} today={TODAY} />);
+
+    const link = screen.getByTestId('all-dates-run-of-show-ad-5');
+    expect(link).toHaveAttribute('href', '/run-of-show/ad-5');
+    expect(link).toHaveTextContent('Run of show · on at 19:42');
+    expect(screen.getByTestId('all-dates-link-ad-5')).toBeInTheDocument();
+  });
+
+  it('a run of show link without a time names only the run of show', () => {
+    const e = entry({ id: 'ad-6', myStatus: 'soft_booked', runOfShow: { onAt: null } });
+    render(<AllDatesLens entries={[e]} onBlock={vi.fn()} hireOrderHref={(id) => `/hire-orders/${id}`} today={TODAY} />);
+
+    expect(screen.getByTestId('all-dates-run-of-show-ad-6')).toHaveTextContent(/^Run of show$/);
+  });
+
+  it('an entry without a run of show has no run of show link', () => {
+    render(<AllDatesLens entries={[entry({ id: 'ad-7' })]} onBlock={vi.fn()} hireOrderHref={(id) => `/hire-orders/${id}`} today={TODAY} />);
+    expect(screen.queryByTestId('all-dates-run-of-show-ad-7')).not.toBeInTheDocument();
+  });
 });

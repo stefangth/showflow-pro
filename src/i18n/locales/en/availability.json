@@ -76,7 +76,8 @@
       "headerShow": "{{Production}}",
       "headerSession": "Session",
       "headerMyStatus": "My status",
-      "hireOrder": "{{HireOrder}}"
+      "hireOrder": "{{HireOrder}}",
+      "runOfShowOnAt": "on at"
     },
     "shared": {
       "blockDate": "Block date"

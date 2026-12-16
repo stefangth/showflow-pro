@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { toArtistEntries, monthCellsArtist } from './artistData';
+import { toArtistEntries, monthCellsArtist, withRunOfShow } from './artistData';
+import type { ArtistDateEntry } from './types';
 import type { EligibleDate } from '@/hooks/useArtistEligibleDates';
 import { toDateKey } from '@/lib/dates';
 
@@ -228,6 +229,31 @@ describe('artistData', () => {
       expect(cell19.isSelected).toBe(true);
       expect(cell19.inRange).toBe(false);
       expect(cell18.inRange).toBe(false);
+    });
+  });
+
+  describe('withRunOfShow', () => {
+    const base: ArtistDateEntry = {
+      id: 'd1', date: new Date(2026, 7, 12), bookingId: 'b1', program: 'P', subProgram: null,
+      venue: null, city: null, session1: '19:00', myStatus: 'confirmed', hireOrderId: null,
+    };
+
+    it('marks a booked date that has a run of show, with the first time the artist is on', () => {
+      const [e] = withRunOfShow([base], new Map([['d1', '19:42']]));
+      expect(e.runOfShow).toEqual({ onAt: '19:42' });
+    });
+
+    it('keeps a null time when the artist is on no timed row', () => {
+      const [e] = withRunOfShow([{ ...base, myStatus: 'soft_booked' }], new Map([['d1', null]]));
+      expect(e.runOfShow).toEqual({ onAt: null });
+    });
+
+    it('leaves dates without a sheet, and dates the artist is not booked on, unmarked', () => {
+      const out = withRunOfShow(
+        [{ ...base, id: 'd2' }, { ...base, myStatus: 'suggested' }],
+        new Map([['d1', '19:42']]),
+      );
+      expect(out.map((e) => e.runOfShow)).toEqual([undefined, undefined]);
     });
   });
 });
