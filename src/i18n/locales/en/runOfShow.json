@@ -17,7 +17,9 @@
     "invalidExpiry": "Pick a day from today up to 90 days ahead.",
     "linkFailed": "The link could not be saved. Try again.",
     "shareLinksDisabled": "Share links are off for your workspace. An admin can turn them on in Settings.",
-    "generic": "Something went wrong. Try again."
+    "dateHasRows": "This date has a run of show. Cancel the date instead, or clear its rows in the run of show first.",
+    "generic": "Something went wrong. Try again.",
+    "lastVisible": "At least one column has to stay visible. Make another column visible first."
   },
   "kinds": {
     "item": "Item",
@@ -67,7 +69,14 @@
     "removeTitle": "Remove this column?",
     "removeBody": "Removing a column deletes the text typed into it from every row. This cannot be undone. Hide it instead to keep the text.",
     "removeConfirm": "Remove column",
-    "resize": "Resize column {{column}}"
+    "resize": "Resize column {{column}}",
+    "resetName": "Reset to default name",
+    "builtinLocked": "Built in. It can be hidden or moved but not removed.",
+    "lastVisible": "At least one column has to stay visible.",
+    "builtinHint": "built in",
+    "hiddenCount_one": "{{count}} hidden",
+    "hiddenCount_other": "{{count}} hidden",
+    "show": "Unhide {{column}}"
   },
   "artists": {
     "noLongerBooked": "Not booked on this date",
@@ -193,5 +202,21 @@
     "timed": "Timed",
     "yes": "yes",
     "no": "no"
+  },
+  "more": {
+    "label": "More actions"
+  },
+  "clear": {
+    "action": "Clear all rows",
+    "menuNote": "Columns, share links and settings stay.",
+    "title_one": "Clear the only row?",
+    "title_other": "Clear all {{count}} rows?",
+    "body": "Every row on {{dateLabel}} goes, with its cell text and linked {{artists}}. Columns, share links and settings stay, so anyone with a link then sees an empty running order.",
+    "irreversible": "This cannot be undone.",
+    "cancel": "Cancel",
+    "confirm_one": "Clear 1 row",
+    "confirm_other": "Clear {{count}} rows",
+    "done_one": "Cleared 1 row.",
+    "done_other": "Cleared {{count}} rows."
   }
 }

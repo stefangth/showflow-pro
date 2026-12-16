@@ -1,19 +1,5 @@
 [
   {
-    "version": "2.0.1",
-    "date": "2026-12-16",
-    "dateLabel": "December 16, 2026",
-    "title": "Artists find their running order",
-    "changes": {
-      "fixed": [
-        {
-          "title": "Run of show link on Availability",
-          "description": "Booked artists now see a Run of show link, with the time they are on, next to each booked date that has a running order: in the All dates list and on the card of the day they pick in the calendar."
-        }
-      ]
-    }
-  },
-  {
     "version": "2.0.0",
     "date": "2026-12-15",
     "dateLabel": "December 15, 2026",
@@ -46,7 +32,7 @@
         },
         {
           "title": "Artists see when they are on",
-          "description": "A booked artist's dashboard shows the next running order with the time they are on and their later moments. On Availability each booked date with a running order has a link to it."
+          "description": "A booked artist's dashboard shows the next running order with the time they are on and their later moments. On Availability each booked date with a running order has a link to it that says when they are on, in the All dates list and on the day they pick in the calendar."
         },
         {
           "title": "Run of show settings",

@@ -7,8 +7,10 @@ import { createFakeSupabase, type RecordedCall, type TableSeed } from "@/test/su
 const { client } = vi.hoisted(() => ({ client: {} as Record<string, unknown> }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: client }));
 vi.mock("@/features/auth/AuthContext", () => ({ useAuth: vi.fn() }));
-const feature = vi.hoisted(() => ({ on: true }));
-vi.mock("@/hooks/useEntitlements", () => ({ useFeature: () => feature.on }));
+const feature = vi.hoisted(() => ({ on: true, bookingFlow: true }));
+vi.mock("@/hooks/useEntitlements", () => ({
+  useFeature: (key: string) => (key === "booking_flow" ? feature.bookingFlow : feature.on),
+}));
 const capability = vi.hoisted(() => ({ on: true }));
 vi.mock("@/hooks/useCapabilities", () => ({ useCapability: () => capability.on }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -54,6 +56,7 @@ describe("RunOfShowSettingsTab", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     feature.on = true;
+    feature.bookingFlow = true;
     capability.on = true;
     seedClient();
   });
@@ -77,24 +80,132 @@ describe("RunOfShowSettingsTab", () => {
     expect(await screen.findByText("Not set yet. New sheets get these standard columns.")).toBeInTheDocument();
     expect(screen.getAllByTestId("starting-column")).toHaveLength(4);
     expect(screen.getByLabelText("Name of column 1")).toHaveValue("Audio");
-    expect(screen.getByTestId("starting-columns-count")).toHaveTextContent("4 of 12 columns");
+    expect(screen.getByTestId("starting-columns-count")).toHaveTextContent("4 of 12 department columns.");
+    expect(
+      screen.getByText("Every new run of show starts with these columns. Sheets that already exist keep their own."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/always there/)).not.toBeInTheDocument();
+  });
+
+  it("lists the built-in columns with the default name as placeholder and no remove button", async () => {
+    renderTab();
+    const time = await screen.findByLabelText("Name of the Time column");
+    expect(time).toHaveValue("");
+    expect(time).toHaveAttribute("placeholder", "Time");
+    expect(screen.getByLabelText("Name of the Length column")).toHaveAttribute("placeholder", "Length");
+    expect(screen.getByLabelText("Name of the Title column")).toHaveAttribute("placeholder", "Title");
+    expect(screen.getByLabelText("Name of the Artists column")).toHaveAttribute("placeholder", "Artists");
+    expect(screen.getAllByTestId("starting-builtin-column")).toHaveLength(4);
+    expect(screen.getAllByRole("button", { name: /^Remove column/ })).toHaveLength(4);
+    expect(screen.getByText("Leave a built-in name empty to use the default.")).toBeInTheDocument();
+  });
+
+  it("leaves the Artists row out when the booking flow is off", async () => {
+    feature.bookingFlow = false;
+    renderTab();
+    await screen.findByLabelText("Name of the Time column");
+    expect(screen.queryByLabelText("Name of the Artists column")).not.toBeInTheDocument();
+    expect(screen.getAllByTestId("starting-builtin-column")).toHaveLength(3);
+  });
+
+  it("legacy array setting loads, and saves as the object shape with the built-ins", async () => {
+    const legacy = [
+      { key: "audio", label: "Sound", width: 160, visible: true },
+      { key: "col_abcdefgh", label: "Cues", width: 200, visible: false },
+    ];
+    seedClient({ app_settings: { data: [{ org_id: ORG, key: "run_of_show_columns", value: legacy }], error: null } });
+    renderTab();
+    expect(await screen.findByLabelText("Name of column 2")).toHaveValue("Cues");
+    expect(screen.getByLabelText("Name of the Title column")).toHaveValue("");
+    expect(screen.queryByText("Not set yet. New sheets get these standard columns.")).not.toBeInTheDocument();
+    expect(upserts()).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText("Name of the Title column"), { target: { value: " Act " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save starting columns" }));
+    await waitFor(() => expect(upserts()).toHaveLength(1));
+    expect(upserts()[0].args[0]).toEqual({
+      org_id: ORG,
+      key: "run_of_show_columns",
+      value: { columns: legacy, builtin: { title: { label: "Act" } } },
+    });
+  });
+
+  it("object setting round trips through the card", async () => {
+    const value = {
+      columns: [{ key: "audio", label: "Sound", width: 160, visible: true }],
+      builtin: { title: { label: "Act" }, artists: { visible: false } },
+    };
+    seedClient({ app_settings: { data: [{ org_id: ORG, key: "run_of_show_columns", value }], error: null } });
+    renderTab();
+    expect(await screen.findByLabelText("Name of the Title column")).toHaveValue("Act");
+    const artists = screen.getByRole("tablist", { name: "Artists in new sheets" });
+    expect(within(artists).getByRole("tab", { name: "Hidden" })).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Save starting columns" }));
+    await waitFor(() => expect(upserts()).toHaveLength(1));
+    expect((upserts()[0].args[0] as { value: unknown }).value).toEqual(value);
+  });
+
+  it("empty name saves no label and a hidden built-in saves visible false", async () => {
+    seedClient({
+      app_settings: {
+        data: [{ org_id: ORG, key: "run_of_show_columns", value: { builtin: { title: { label: "Act" } } } }],
+        error: null,
+      },
+    });
+    renderTab();
+    const title = await screen.findByLabelText("Name of the Title column");
+    fireEvent.change(title, { target: { value: "" } });
+    const time = screen.getByRole("tablist", { name: "Time in new sheets" });
+    fireEvent.click(within(time).getByRole("tab", { name: "Hidden" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save starting columns" }));
+    await waitFor(() => expect(upserts()).toHaveLength(1));
+    // Department columns were never set and not touched: the key stays out, so new sheets keep
+    // getting the defaults in their own language.
+    expect((upserts()[0].args[0] as { value: unknown }).value).toEqual({ builtin: { time: { visible: false } } });
+  });
+
+  it("counter ignores built-ins", async () => {
+    renderTab();
+    await screen.findByLabelText("Name of column 1");
+    fireEvent.click(screen.getByRole("button", { name: "Remove column 1" }));
+    expect(screen.getByTestId("starting-columns-count")).toHaveTextContent("3 of 12 department columns.");
+  });
+
+  it("save disabled when everything but Artists is hidden", async () => {
+    renderTab();
+    await screen.findByLabelText("Name of column 1");
+    for (const name of ["Time", "Length", "Title"]) {
+      fireEvent.click(within(screen.getByRole("tablist", { name: `${name} in new sheets` })).getByRole("tab", { name: "Hidden" }));
+    }
+    // Remove three department columns (each time the first), then hide the last one.
+    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByRole("button", { name: "Remove column 1" }));
+    fireEvent.click(within(screen.getByRole("tablist", { name: "Column 1 in new sheets" })).getByRole("tab", { name: "Hidden" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("At least one column has to stay visible.");
+    expect(screen.getByRole("button", { name: "Save starting columns" })).toBeDisabled();
+    fireEvent.click(within(screen.getByRole("tablist", { name: "Title in new sheets" })).getByRole("tab", { name: "Shown" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save starting columns" })).toBeEnabled();
   });
 
   it("saves renamed, hidden, removed and added columns as one list", async () => {
     renderTab();
     await screen.findByLabelText("Name of column 1");
     fireEvent.change(screen.getByLabelText("Name of column 1"), { target: { value: "Sound" } });
-    fireEvent.click(screen.getByRole("button", { name: "Column 2 is Shown in new sheets. Switch it." }));
+    fireEvent.click(within(screen.getByRole("tablist", { name: "Column 2 in new sheets" })).getByRole("tab", { name: "Hidden" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove column 3" }));
     fireEvent.click(screen.getByRole("button", { name: "Add column" }));
     fireEvent.click(screen.getByRole("button", { name: "Save starting columns" }));
     await waitFor(() => expect(upserts()).toHaveLength(1));
-    const row = upserts()[0].args[0] as { org_id: string; key: string; value: { key: string; label: string; visible: boolean }[] };
+    const row = upserts()[0].args[0] as {
+      org_id: string;
+      key: string;
+      value: { columns: { key: string; label: string; visible: boolean }[]; builtin: unknown };
+    };
     expect(row.org_id).toBe(ORG);
     expect(row.key).toBe("run_of_show_columns");
-    expect(row.value.map((c) => c.label)).toEqual(["Sound", "Light", "Notes", "New column"]);
-    expect(row.value[1].visible).toBe(false);
-    expect(row.value[3].key).toMatch(/^col_[a-z0-9]{8}$/);
+    expect(row.value.builtin).toEqual({});
+    expect(row.value.columns.map((c) => c.label)).toEqual(["Sound", "Light", "Notes", "New column"]);
+    expect(row.value.columns[1].visible).toBe(false);
+    expect(row.value.columns[3].key).toMatch(/^col_[a-z0-9]{8}$/);
     expect(toast.success).toHaveBeenCalledWith("Starting columns saved.");
   });
 
@@ -206,6 +317,7 @@ describe("RunOfShowSettingsTab", () => {
       screen.getByText("You can see these settings. Changing them needs the Edit run of show right."),
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Name of column 1")).toBeDisabled();
+    expect(screen.getByLabelText("Name of the Title column")).toBeDisabled();
     expect(screen.getByLabelText("Item length")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Save starting columns" })).toBeDisabled();
     expect(screen.getByText("An admin can change this in Roles and rights.")).toBeInTheDocument();

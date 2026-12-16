@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { nextCell } from "./gridKeyboard";
+import { bandCol, navKeys, nextCell } from "./gridKeyboard";
 
 const size = { rows: 3, cols: 4 };
 
@@ -61,5 +61,49 @@ describe("nextCell", () => {
       row: 0,
       col: 0,
     });
+  });
+});
+
+const col = (key: string, kind = key) => ({ key, kind });
+const DEFAULT = [col("time"), col("duration"), col("title"), col("artists")];
+
+describe("navKeys and bandCol", () => {
+  it("Tab across a department column placed first", () => {
+    const nav = navKeys([col("notes", "cell"), ...DEFAULT, col("audio", "cell")]);
+    // Time and Artists have no focusable cell.
+    expect(nav).toEqual(["notes", "duration", "title", "audio"]);
+    const size = { rows: 2, cols: nav.length };
+    const tab = nextCell({ row: 0, col: 0 }, "Tab", size);
+    expect(nav[tab.col]).toBe("duration");
+    const wrap = nextCell({ row: 0, col: nav.length - 1 }, "Tab", size);
+    expect(wrap).toEqual({ row: 1, col: 0 });
+    expect(nav[wrap.col]).toBe("notes");
+  });
+
+  it("Tab skips hidden Length", () => {
+    const nav = navKeys([col("time"), col("title"), col("audio", "cell")]);
+    expect(nav).toEqual(["title", "audio"]);
+    const next = nextCell({ row: 0, col: nav.indexOf("title") }, "Tab", {
+      rows: 1,
+      cols: nav.length,
+    });
+    expect(nav[next.col]).toBe("audio");
+  });
+
+  it("bands sit under Title", () => {
+    const nav = navKeys([col("audio", "cell"), ...DEFAULT]);
+    expect(bandCol(nav)).toBe(nav.indexOf("title"));
+  });
+
+  it("ArrowDown into a band with Title hidden", () => {
+    const nav = navKeys([col("time"), col("duration"), col("audio", "cell")]);
+    expect(bandCol(nav)).toBe(0);
+    // From Length on an item row straight down onto the band's title.
+    expect(
+      nextCell({ row: 0, col: nav.indexOf("duration") }, "ArrowDown", {
+        rows: 2,
+        cols: nav.length,
+      }),
+    ).toEqual({ row: 1, col: bandCol(nav) });
   });
 });

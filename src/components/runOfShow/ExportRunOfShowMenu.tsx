@@ -9,7 +9,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import type { RunOfShowColumn } from '@/data/runOfShow';
 import { termLabel } from '@/i18n/terms';
 import { formatDateWithWeekday, formatTimestampLocal } from '@/lib/dates';
 import {
@@ -18,6 +17,7 @@ import {
   downloadBlob,
   exportFileName,
 } from '@/lib/runOfShow/exportCsv';
+import type { DisplayColumn } from '@/lib/runOfShow/columns';
 import { formatDuration, type planDelta } from '@/lib/runOfShow/timing';
 import type { RunOfShowViewRow } from '@/lib/runOfShow/viewModel';
 
@@ -38,14 +38,15 @@ export type ExportRunOfShowProps = {
     untimedCount?: number;
     delta: ReturnType<typeof planDelta>;
   };
-  columns: RunOfShowColumn[];
-  showArtists: boolean;
+  /** The visible columns in the sheet's order and names (resolveColumns). */
+  columns: DisplayColumn[];
 };
 
 /**
  * Export menu for editors: a PDF for printing (A4 landscape, rendered in the browser)
  * and a CSV for spreadsheets. Both follow what is on screen: the chosen session's clock
- * times and the visible columns only. The PDF renderer is loaded on first use.
+ * times and the visible columns only, in the sheet's order and names. The PDF renderer is
+ * loaded on first use.
  */
 export function ExportRunOfShowMenu(props: ExportRunOfShowProps) {
   const { t, i18n } = useTranslation('runOfShow');
@@ -62,22 +63,13 @@ export function ExportRunOfShowMenu(props: ExportRunOfShowProps) {
       ext,
     });
 
-  const labels = {
-    time: t('columns.time'),
-    duration: t('columns.duration'),
-    title: t('columns.title'),
-    artists: t('columns.artists'),
-  };
-
   function exportCsv() {
     try {
       const csv = buildRunOfShowCsv({
         rows: props.view.rows,
         columns: props.columns,
-        showArtists: props.showArtists,
         delimiter: csvDelimiterFor(lang),
         labels: {
-          ...labels,
           timed: t('export.timed'),
           yes: t('export.yes'),
           no: t('export.no'),
@@ -114,13 +106,11 @@ export function ExportRunOfShowMenu(props: ExportRunOfShowProps) {
       const blob = await renderRunOfShowPdf({
         rows: props.view.rows,
         columns: props.columns,
-        showArtists: props.showArtists,
         eyebrow: moduleName,
         showTitle: props.showTitle,
         subtitle: [formatDateWithWeekday(props.dateIso), props.venue, timing].filter(Boolean).join(' · '),
         totalLine,
         exportedLine: t('export.exportedAt', { when: formatTimestampLocal(new Date().toISOString()) }),
-        labels,
         pageLabel: (page, total) => t('export.page', { page, total }),
         emptyLine: t('tab.empty'),
         notTimedLabel: t('grid.notTimed'),

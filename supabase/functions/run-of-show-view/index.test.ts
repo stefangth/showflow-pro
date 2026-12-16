@@ -55,6 +55,8 @@ function setup(o: Setup = {}) {
             { key: "crew", label: "Crew only", width: 200, visible: false },
             { key: "light", label: "Light", width: 140, visible: true },
           ],
+          builtin_columns: { title: { label: "Cue name" }, time: { visible: false }, artists: { visible: true } },
+          column_order: ["light", "title"],
         },
       }],
       show_dates: [{
@@ -228,10 +230,13 @@ Deno.test("live link answers 200 with the curated snapshot and cache headers", a
       show: { program: "Gala", subProgram: null },
       date: "2026-06-20",
       venue: "Main hall",
-      sessions: [{ number: 1, start: "19:30:00" }],
+      // Time is hidden on this sheet, so its session starts stay on the server.
+      sessions: [],
       columns: [
-        { key: "cue", label: "Cue", width: 120 },
-        { key: "light", label: "Light", width: 140 },
+        { key: "light", kind: "cell", label: "Light", width: 140 },
+        { key: "duration", kind: "duration", label: null, width: 96 },
+        { key: "title", kind: "title", label: "Cue name", width: 288 },
+        { key: "cue", kind: "cell", label: "Cue", width: 120 },
       ],
       rows: [
         { position: 0, kind: "section", title: "Act one", durationSeconds: null, timed: true, cells: {} },
@@ -265,6 +270,8 @@ Deno.test("live link reads only allowed tables, scoped to the link's org, rows c
   assertEquals(limit?.args[0], 300);
   const rowSelect = calls.find((c) => c.table === "run_of_show_rows" && c.method === "select");
   assertEquals(rowSelect?.args[0], "position, kind, title, duration_seconds, timed, cells");
+  const sheetSelect = calls.find((c) => c.table === "run_of_show_sheets" && c.method === "select");
+  assertEquals(sheetSelect?.args[0], "updated_at, columns, builtin_columns, column_order, show_date_id");
 });
 
 Deno.test("If-None-Match with the current ETag gives 304, no body, rows never read", async () => {

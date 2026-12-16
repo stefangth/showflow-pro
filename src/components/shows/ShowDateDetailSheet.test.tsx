@@ -240,6 +240,24 @@ describe("ShowDateDetailSheet capability gates", () => {
     expect(await screen.findByRole("button", { name: /^delete$/i })).toBeDisabled();
   });
 
+  it("a date whose run of show has rows (and no bookings) explains why Delete is off", async () => {
+    seedClient({
+      show_dates: { data: SHOW_DATE, error: null },
+      bookings: { data: [], error: null },
+      casts: { data: [], error: null },
+      show_date_cast_eligibility: { data: [], error: null },
+      run_of_show_sheets: { data: { id: "sheet-1" }, error: null },
+      run_of_show_rows: { data: null, error: null, count: 3 },
+    });
+    renderSheet();
+    await clickTab(/^setup$/i);
+    const del = await screen.findByRole("button", { name: /^delete$/i });
+    await waitFor(() => expect(del).toBeDisabled());
+    fireEvent.focus(del.parentElement as HTMLElement);
+    expect((await screen.findAllByText("Has a run of show. Cancel instead, or clear its rows in the run of show first.")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Has bookings, cancel instead")).not.toBeInTheDocument();
+  });
+
   it("run_of_show off: the Run of show tab is hidden", async () => {
     renderSheet();
     await screen.findByText("Main Hall");

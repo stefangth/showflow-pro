@@ -12,6 +12,7 @@ import {
   deleteRunOfShowRow,
   reorderRunOfShowRows,
   updateRunOfShowColumn,
+  updateRunOfShowBuiltinColumn,
   addRunOfShowColumn,
   moveRunOfShowColumn,
   removeRunOfShowColumn,
@@ -150,6 +151,37 @@ describe("row RPCs", () => {
       ["rpc:add_run_of_show_column", { p_sheet: "s1", p_label: "Pyro" }],
       ["rpc:move_run_of_show_column", { p_sheet: "s1", p_key: "k", p_dir: -1 }],
       ["rpc:remove_run_of_show_column", { p_sheet: "s1", p_key: "k" }],
+    ]);
+  });
+
+  it("updateRunOfShowBuiltinColumn sends p_sheet, p_key, p_patch", async () => {
+    const fake = createFakeSupabase();
+    await updateRunOfShowBuiltinColumn(asClient(fake), { sheetId: "s1", key: "title", patch: { label: "Cue" } });
+    await updateRunOfShowBuiltinColumn(asClient(fake), { sheetId: "s1", key: "time", patch: { label: null } });
+    await updateRunOfShowBuiltinColumn(asClient(fake), { sheetId: "s1", key: "artists", patch: { visible: false, width: 200 } });
+    expect(fake.calls.map((c) => [c.table, c.args[0]])).toEqual([
+      ["rpc:update_run_of_show_builtin_column", { p_sheet: "s1", p_key: "title", p_patch: { label: "Cue" } }],
+      ["rpc:update_run_of_show_builtin_column", { p_sheet: "s1", p_key: "time", p_patch: { label: null } }],
+      [
+        "rpc:update_run_of_show_builtin_column",
+        { p_sheet: "s1", p_key: "artists", p_patch: { visible: false, width: 200 } },
+      ],
+    ]);
+  });
+
+  it("updateRunOfShowBuiltinColumn throws the RPC error", async () => {
+    const err = new Error("run_of_show_sheets_one_visible");
+    const fake = createFakeSupabase({ "rpc:update_run_of_show_builtin_column": { data: null, error: err } });
+    await expect(
+      updateRunOfShowBuiltinColumn(asClient(fake), { sheetId: "s1", key: "title", patch: { visible: false } }),
+    ).rejects.toBe(err);
+  });
+
+  it("moveRunOfShowColumn accepts a built-in key", async () => {
+    const fake = createFakeSupabase();
+    await moveRunOfShowColumn(asClient(fake), { sheetId: "s1", key: "title", dir: 1 });
+    expect(fake.calls.map((c) => [c.table, c.args[0]])).toEqual([
+      ["rpc:move_run_of_show_column", { p_sheet: "s1", p_key: "title", p_dir: 1 }],
     ]);
   });
 

@@ -29,3 +29,23 @@ export function nextCell(
     }
   }
 }
+
+/** Kinds whose cells take keyboard focus. Time is computed, Artists has its own picker. */
+const NAV_KINDS: ReadonlySet<string> = new Set(["duration", "title", "cell"]);
+
+/**
+ * Keys of the visible columns keyboard focus can land on, in display order. A cell's
+ * column position is its index here, so hidden columns are skipped and a department
+ * column placed first is reached first.
+ */
+export function navKeys(columns: { key: string; kind: string }[]): string[] {
+  return columns.filter((c) => NAV_KINDS.has(c.kind)).map((c) => c.key);
+}
+
+/**
+ * Column position of a band's (section or note) title: under Title, or the first position
+ * when Title is hidden, since bands always show their title.
+ */
+export function bandCol(nav: string[]): number {
+  return Math.max(0, nav.indexOf("title"));
+}

@@ -7,8 +7,8 @@ import {
   RUN_OF_SHOW_DEFAULTS_KEY,
   RUN_OF_SHOW_SETTING_KEYS,
   RUN_OF_SHOW_SHARE_LINKS_KEY,
-  normalizeColumns,
   normalizeDefaults,
+  normalizeStartingColumns,
   normalizeSwitch,
   type RunOfShowSettingKey,
   type RunOfShowSettings,
@@ -47,7 +47,7 @@ export async function fetchRunOfShowSettings(
     return (forKey.find((r) => r.org_id === args.orgId) ?? forKey.find((r) => r.org_id === null))?.value;
   };
   return {
-    columns: normalizeColumns(pick(RUN_OF_SHOW_COLUMNS_KEY)),
+    ...normalizeStartingColumns(pick(RUN_OF_SHOW_COLUMNS_KEY)),
     defaults: normalizeDefaults(pick(RUN_OF_SHOW_DEFAULTS_KEY)),
     shareLinks: normalizeSwitch(pick(RUN_OF_SHOW_SHARE_LINKS_KEY)),
     artistAccess: normalizeSwitch(pick(RUN_OF_SHOW_ARTIST_ACCESS_KEY)),

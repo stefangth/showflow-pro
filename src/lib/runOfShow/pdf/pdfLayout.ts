@@ -1,6 +1,6 @@
-import type { RunOfShowColumn } from '@/data/runOfShow';
+import { BUILTIN_DEFAULT_WIDTH, type DisplayColumn, type DisplayColumnKind } from '../columns';
 import { formatDuration } from '../timing';
-import { clampColumnWidth, visibleColumns, type RunOfShowViewRow } from '../viewModel';
+import { clampColumnWidth, type RunOfShowViewRow } from '../viewModel';
 
 /** A4 landscape in PDF points, with the margins the run of show PDF uses. */
 export const PDF_PAGE = {
@@ -13,7 +13,7 @@ export const PDF_PAGE = {
 
 export const PDF_CONTENT_WIDTH = PDF_PAGE.width - 2 * PDF_PAGE.marginX;
 
-export type PdfColumnKind = 'time' | 'duration' | 'title' | 'artists' | 'cell';
+export type PdfColumnKind = DisplayColumnKind;
 
 export type PdfColumn = {
   /** The department column key for kind "cell"; the kind itself otherwise. */
@@ -24,49 +24,38 @@ export type PdfColumn = {
   width: number;
 };
 
-const TIME_WIDTH = 42;
-const DURATION_WIDTH = 48;
-// Share weights next to the department columns' saved pixel widths (80 to 480).
+const FIXED_WIDTH: Partial<Record<PdfColumnKind, number>> = { time: 42, duration: 48 };
+// Share weights at the default on-screen widths, next to the department columns' saved
+// pixel widths (80 to 480). A resized title or artists column scales its weight with it.
 const TITLE_WEIGHT = 220;
 const ARTISTS_WEIGHT = 150;
 
-/**
- * Columns for the PDF table, in the editor's order: time, length, title, artists, then the
- * visible department columns. Time and length keep a fixed width; the rest share what is
- * left in proportion to their on-screen widths, so any number of columns fits the page.
- */
-export function layoutPdfColumns(args: {
-  columns: RunOfShowColumn[];
-  showArtists: boolean;
-  labels: { time: string; duration: string; title: string; artists: string };
-  contentWidth?: number;
-}): PdfColumn[] {
-  const contentWidth = args.contentWidth ?? PDF_CONTENT_WIDTH;
-  const flexible: { key: string; kind: PdfColumnKind; label: string; weight: number }[] = [
-    { key: 'title', kind: 'title', label: args.labels.title, weight: TITLE_WEIGHT },
-    ...(args.showArtists
-      ? [{ key: 'artists', kind: 'artists' as const, label: args.labels.artists, weight: ARTISTS_WEIGHT }]
-      : []),
-    ...visibleColumns(args.columns).map((c) => ({
-      key: c.key,
-      kind: 'cell' as const,
-      label: c.label,
-      weight: clampColumnWidth(c.width),
-    })),
-  ];
-  const remaining = contentWidth - TIME_WIDTH - DURATION_WIDTH;
-  const totalWeight = flexible.reduce((sum, c) => sum + c.weight, 0);
+function weightOf(c: DisplayColumn): number {
+  const width = clampColumnWidth(c.width);
+  if (c.kind === 'title') return (TITLE_WEIGHT * width) / BUILTIN_DEFAULT_WIDTH.title;
+  if (c.kind === 'artists') return (ARTISTS_WEIGHT * width) / BUILTIN_DEFAULT_WIDTH.artists;
+  return width;
+}
 
-  return [
-    { key: 'time', kind: 'time', label: args.labels.time, width: TIME_WIDTH },
-    { key: 'duration', kind: 'duration', label: args.labels.duration, width: DURATION_WIDTH },
-    ...flexible.map((c) => ({
-      key: c.key,
-      kind: c.kind,
-      label: c.label,
-      width: (c.weight / totalWeight) * remaining,
-    })),
-  ];
+/**
+ * Columns for the PDF table, in the sheet's display order with its labels (pass the resolved,
+ * visible columns). Time and length keep a fixed width; the rest share what is left in
+ * proportion to their on-screen widths, so any number of columns fits the page. With only
+ * time and length shown, those two stretch to the page.
+ */
+export function layoutPdfColumns(args: { columns: DisplayColumn[]; contentWidth?: number }): PdfColumn[] {
+  const contentWidth = args.contentWidth ?? PDF_CONTENT_WIDTH;
+  const fixedTotal = args.columns.reduce((sum, c) => sum + (FIXED_WIDTH[c.kind] ?? 0), 0);
+  const totalWeight = args.columns.reduce((sum, c) => sum + (FIXED_WIDTH[c.kind] === undefined ? weightOf(c) : 0), 0);
+  const remaining = contentWidth - fixedTotal;
+
+  return args.columns.map((c) => {
+    const fixed = FIXED_WIDTH[c.kind];
+    let width: number;
+    if (fixed !== undefined) width = totalWeight > 0 ? fixed : (fixed / fixedTotal) * contentWidth;
+    else width = (weightOf(c) / totalWeight) * remaining;
+    return { key: c.key, kind: c.kind, label: c.label, width };
+  });
 }
 
 /** Smaller type once many department columns share the page. */

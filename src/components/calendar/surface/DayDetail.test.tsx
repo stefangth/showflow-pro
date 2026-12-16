@@ -308,6 +308,22 @@ describe('DayDetail', () => {
       expect(onOpen).toHaveBeenCalledWith('pd-2');
     });
 
+    it('an inline button wraps below the text instead of squeezing it to one word per line', () => {
+      // jsdom has no layout, so this pins the classes that carry the fix (checked in Chromium:
+      // without them the text column collapses to about 28px beside a long German label).
+      render(
+        <DayDetail
+          role="producer"
+          day={day}
+          producerEntries={[producerEntry({ acceptedMain: 2 }), producerEntry({ id: 'pd-2', acceptedMain: 2 })]}
+          runOfShow={rosCtx({}, true)}
+        />
+      );
+      expect(screen.getByTestId('day-rail-ros-pd-1')).toHaveClass('flex-wrap');
+      expect(screen.getByTestId('day-rail-ros-text-pd-1')).toHaveClass('flex-1', 'basis-28');
+      expect(screen.getByTestId('day-rail-ros-button-pd-1')).toHaveClass('shrink-0');
+    });
+
     it('artist role ignores the context', () => {
       render(<DayDetail role="artist" day={day} artistEntries={[artistEntry()]} runOfShow={rosCtx({})} />);
       expect(screen.queryByTestId('day-rail-ros-ad-1')).not.toBeInTheDocument();

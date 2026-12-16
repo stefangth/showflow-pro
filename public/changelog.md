@@ -2,13 +2,6 @@
 
 What's new in ShowFlow, newest first.
 
-## 2.0.1 — December 16, 2026
-
-*Artists find their running order*
-
-### Fixed
-- **Run of show link on Availability** — Booked artists now see a Run of show link, with the time they are on, next to each booked date that has a running order: in the All dates list and on the card of the day they pick in the calendar.
-
 ## 2.0.0 — December 15, 2026
 
 *The running order for every night*
@@ -20,7 +13,7 @@ What's new in ShowFlow, newest first.
 - **Start from an earlier date** — A new running order can start as a copy of another date of the same show. When the same show played the same venue before, that date is suggested first.
 - **Share with crew who have no login** — Create a read-only link that ends on a day you pick, and switch it off any time. The page refreshes by itself and works on a phone. It never shows artist names, but everything typed into the sheet is visible to anyone with the link.
 - **Print it or open it in a spreadsheet** — Export the running order as a PDF that fits an A4 landscape page, or as a CSV file.
-- **Artists see when they are on** — A booked artist's dashboard shows the next running order with the time they are on and their later moments. On Availability each booked date with a running order has a link to it.
+- **Artists see when they are on** — A booked artist's dashboard shows the next running order with the time they are on and their later moments. On Availability each booked date with a running order has a link to it that says when they are on, in the All dates list and on the day they pick in the calendar.
 - **Run of show settings** — Settings has a Run of show tab under Modules. Set the columns every new running order starts with, the length of a new item and the day share links end by default. Admins can switch share links off for the whole workspace, which ends every live link at once, and decide whether booked artists can read the running order.
 
 ## 1.21.0 — December 4, 2026

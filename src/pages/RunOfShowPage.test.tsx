@@ -19,6 +19,7 @@ vi.mock("@/hooks/useRunOfShow", () => ({
   useRunOfShowCopySources: vi.fn(),
   useRunOfShowSheetDate: vi.fn(),
   useCopyRunOfShow: vi.fn(),
+  useClearRunOfShow: () => ({ mutate: vi.fn(), isPending: false }),
   // The grid's own mutations are covered in RunOfShowGrid.test.tsx.
   useInsertRunOfShowRow: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useUpdateRunOfShowRow: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
@@ -29,6 +30,7 @@ vi.mock("@/hooks/useRunOfShow", () => ({
   useDeleteRunOfShowRow: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useReorderRunOfShowRows: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useUpdateRunOfShowColumn: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
+  useUpdateRunOfShowBuiltinColumn: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useAddRunOfShowColumn: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useMoveRunOfShowColumn: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useRemoveRunOfShowColumn: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
@@ -184,6 +186,17 @@ describe("RunOfShowPage", () => {
     expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
   });
 
+  it("shows the More menu (Clear all rows) to an editor with rows only", () => {
+    const { unmount } = setup({ sheetData: withRows });
+    expect(screen.getByRole("button", { name: "More actions" })).toBeInTheDocument();
+    unmount();
+    const { unmount: u2 } = setup({ sheetData: withRows, access: { canView: true, canEdit: false } });
+    expect(screen.queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
+    u2();
+    setup({ sheetData: { sheet, rows: [] } });
+    expect(screen.queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
+  });
+
   it("never ensures a sheet on open", () => {
     setup({ sheetData: null });
     expect(ensureMutate).not.toHaveBeenCalled();
@@ -261,6 +274,25 @@ describe("RunOfShowPage", () => {
     expect(screen.queryByRole("button", { name: "Add row" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Columns" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Drag to reorder/)).not.toBeInTheDocument();
+  });
+
+  it("the artist full view follows the sheet's order, names and hidden built-ins", () => {
+    setup({
+      sheetData: {
+        sheet: {
+          id: "s1",
+          columns: [{ key: "notes", label: "Notes", width: 160, visible: true }],
+          builtin_columns: { title: { label: "Act" }, duration: { visible: false } },
+          column_order: ["notes", "title", "time", "duration", "artists"],
+        },
+        rows: [row({ id: "r1", title: "Opening", cells: { notes: "Haze on" } })],
+      },
+      access: { canView: true, canEdit: false },
+      role: "artist",
+      myStatus: "confirmed",
+    });
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Notes", "Act", "Time"]);
+    expect(screen.getByText("Haze on")).toBeInTheDocument();
   });
 
   it("the read table and the editor grid show the columns in the same order", () => {
