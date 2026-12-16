@@ -13,7 +13,7 @@ function; where two lanes touch the same file (`RunOfShowGrid.tsx`, `run-of-show
 `ShareRunOfShowDialog.tsx`), the later PR rebases on the earlier one.
 
 ```
-Lane A (grid + sharing)   A1 ──> A2
+Lane A (grid + sharing)   A0 ──> A1 ──> A2
 Lane B (live)             B1 ──> B2 ──> B3
 Lane C (library/content)  C1 ──> C2 ──> C3 ──> C4 ──> C5
                                        (C5 needs A2 and C1 merged: hashed tokens, snapshot shape)
@@ -22,9 +22,10 @@ Release                   R (after all)
 
 | PR | Lane | Scope | Migration | Edge | Depends on |
 |---|---|---|---|---|---|
-| A1 | A | Built-in columns rename/hide/reset/resize (`builtin_columns`, RPC, settings `builtin`), keyboard fix, labels into read view, date tab, PDF, CSV, share; "Leave out of timing" (`rows.timed`, timing.ts, export); date card button + `run_of_show_sheet_summaries` | yes | view fn reads builtin labels | Stefan's card choice for the button |
+| A0 | A | "Leave out of timing" (`rows.timed`, timing.ts, export); date card button on all three cards + `run_of_show_sheet_summaries` | yes | view fn skips untimed in totals | none |
+| A1 | A | Built-in columns rename/hide/reset/resize (`builtin_columns`, RPC, settings `builtin`), keyboard fix, labels into read view, date tab, PDF, CSV, share | yes | view fn reads builtin labels | A0 |
 | A2 | A | Share link name + per-link columns + `link_update`; token hashing; `kind` and `share_files` columns added now (ops rejects other kinds until B2; `share_files` unused until C5) | yes | ops + view | A1 |
-| B1 | B | Plan strip; `run_of_show_live` + log tables, RPCs, realtime + presence; live bar, row states, keyboard, take over, rehearsal dialog; phone caller layout | yes | none | A1 (timed rows) |
+| B1 | B | Plan strip; `run_of_show_live` + log tables, RPCs, realtime + presence; live bar, row states, keyboard, take over, rehearsal dialog; phone caller layout | yes | none | A0 (timed rows) |
 | B2 | B | Follow view in date tab, artist full view and share page (5 s polling while live, ETag incl. live row); speaker timer page + timer link kind | small | view fn | B1, A2 |
 | B3 | B | Actual vs planned view + export with actual times | no | none | B1 |
 | C1 | C | Version history: versions table, session trigger, checkpoints, save, preview, restore, prune job, privacy/trust rows | yes | cron | A1 (snapshot shape includes builtin + timed) |
@@ -36,9 +37,9 @@ Release                   R (after all)
 
 ## Parallel start (once approved)
 
-1. Thread "Run of show columns and date button" builds A1.
+1. Thread "Run of show columns and date button" builds A0, then A1.
 2. Thread "Run of show live show calling" writes the B1 plan right away (no file overlap
-   beyond the editor header), builds once A1's migration is merged.
+   beyond the editor header), builds once A0 is merged.
 3. Thread "Run of show version history" writes the C1 plan right away, builds once A1 is
    merged (the snapshot needs the final row shape).
 

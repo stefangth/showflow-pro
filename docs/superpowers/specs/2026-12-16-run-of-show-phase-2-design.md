@@ -87,8 +87,9 @@ Every "my call" below is a proposal until Stefan approves the matching card.
   secondary button: "Create run of show" when the date has no sheet or zero rows, "Edit run
   of show" when it has rows and the viewer may edit, "View run of show" for readers. The
   booking primary ("Start filling" etc.) stays primary.
-- Which card: pending Stefan's answer. Recommended: the Day detail rail card (with a status
-  line: "Not started", or rows, total and plan) and the Agenda lens row.
+- Which card (Stefan, 2026-12-16: "All three places"): the Day detail rail card (with a
+  status line: "Not started", or rows, total and plan), the Agenda lens row, and the Waiting
+  on you lens card.
 - "Create" with an earlier date of the same show available opens the editor on the Start from
   panel; otherwise it opens a blank sheet.
 - Data: a batched `run_of_show_sheet_summaries(p_show_date_ids uuid[])` read returning row
@@ -115,8 +116,9 @@ Every "my call" below is a proposal until Stefan approves the matching card.
 - `run-of-show-ops` gains `link_update` (name, columns, share_files), same guards as create.
   The table check allows `kind in ('sheet','timer')`; until B2 ships, `link_create` and
   `link_update` reject anything but `sheet` with `400 invalid_kind`.
-- Token hashing moves here (A2), before any new link type or download exists: new links
-  store a SHA-256 of the token and show the full link only once, at creation, with a clear
+- Token hashing moves here (A2), before any new link type or download exists: no plaintext
+  column is kept, lookup is an indexed equality on the hash, and new links store a SHA-256 of
+  the token and show the full link only once, at creation, with a clear
   "Copy it now" step. A one-time migration hashes the stored tokens of existing links; they
   keep working (nothing is revoked) but can no longer be copied again. The dialog says so on
   those links and offers "Make a new link" in one click. The help entry and changelog
@@ -144,7 +146,8 @@ When live it turns into the live bar.
 - RPCs, each checking the edit right and locking the live row: `start_run_of_show_live(p_sheet,
   p_keep_times)`, `step_run_of_show_live(p_sheet, p_expected_seq, p_dir)` (refuses a stale
   `step_seq`, which is how a double Next is ignored), `pause_...`, `resume_...`, `end_...`,
-  `take_over_run_of_show_live`. Each returns the state plus the server's `now()` so clients
+  `take_over_run_of_show_live` (bumps `step_seq`, so the previous caller's in-flight Next is
+  refused). Each returns the state plus the server's `now()` so clients
   correct their clock offset; countdowns are computed on the client from that.
 - Realtime: UPDATE on `run_of_show_live` filtered by `sheet_id`, no DELETE listener (realtime
   does not apply RLS to deletes). Caller presence through a Realtime Presence channel
@@ -177,7 +180,8 @@ When live it turns into the live bar.
   IP and the limit 600 per minute (50 followers at 5 s on one network); otherwise today's 120
   per IP. Polls are cheap 304s. On a 429 or a network error the page keeps the last state,
   shows "Reconnecting", honours `Retry-After`, and keeps counting down from the last known
-  state. Pushing live state to anonymous viewers over Realtime broadcast is the upgrade path
+  state. Unknown or invalid tokens fall into the default 120 per IP bucket before any
+  sheet lookup, so the lookup cannot be abused; the 600 ceiling is per token plus IP. Pushing live state to anonymous viewers over Realtime broadcast is the upgrade path
   if this proves too slow or too heavy.
 
 ### Speaker timer
@@ -210,7 +214,8 @@ are recorded only while live, on Next; later edits do not change them.
   shared step (`run_of_show_open_session`) that runs before the change is applied, so it never
   includes the edit itself and no session is ever left without one. The state after session N
   is the snapshot of the next entry, or the current sheet for the newest. The list shows what
-  each session changed (`summary`, updated as the session goes); "Restore" on an entry brings
+  each session changed (`summary`, computed when the session closes or on read, never written
+  on every edit); "Restore" on an entry brings
   back the state after it. Checkpoints before go live, Start from or replace, import, template apply and restore.
   "Save version" with a name.
 - Retention: sessions 90 days (nightly prune), checkpoints and named versions while the sheet
@@ -218,8 +223,9 @@ are recorded only while live, on Next; later edits do not change them.
 - Personal data: `created_by` (versions, templates, segments, files) and `caller_user_id`
   (live) reference users with `on delete set null`; `anonymize_user` nulls them, and
   `export_my_data` lists versions, templates and segments the user created. Snapshots and
-  the live log hold artist ids and copied row titles: an AFTER DELETE trigger on `artists`
-  removes that artist's id from every snapshot in the org, and `delete_org` and date or sheet
+  the live log hold artist ids and copied row titles: a side table
+  `run_of_show_version_artists (version_id, artist_id)` with an index records which versions
+  mention an artist, so an AFTER DELETE trigger on `artists` rewrites only those snapshots, and `delete_org` and date or sheet
   deletion cascade. Restore drops ids that no longer resolve. pgTAP covers the scrub.
 - `run_of_show_live_log` lives as long as its sheet (it is the show's record, like
   checkpoints), holds no user ids, and is covered by the artist scrub only through row
@@ -264,7 +270,8 @@ on the way back out is already handled by export.
 
 ### Rich text
 
-A safe Markdown subset (bold, italic, bulleted list, http(s) links) in cells; titles get bold
+A safe Markdown subset (bold, italic, bulleted list, links whose scheme is http or https,
+checked at render and in the SQL check function, rendered with `rel="noopener noreferrer"`) in cells; titles get bold
 and italic only. Rendered as React text nodes, never as HTML. Shared renderer for editor,
 read views, share page and PDF; a plain-text stripper for CSV. The 2,000 and 200 character
 limits count visible text through an immutable `run_of_show_plain_text()` SQL function. Floating
@@ -281,7 +288,9 @@ toolbar on selection plus the usual shortcuts.
 - Share links: a "Share files" switch per link, off by default, plus a per-file switch; cell
   images show only when their column is shared. `run-of-show-view` returns short-lived
   signed URLs only for allowed files. Tokens are already hashed since A2, which satisfies
-  the MVP rule "hash tokens before a link gains a download".
+  the MVP rule "hash tokens before a link gains a download". Signed URLs live 5 minutes,
+  longer than the 15 second share cache, and the ETag includes a time bucket so a 304 never
+  hands back an expired URL.
 - Restore and images: a cell image's file id is stored in the cell value, and
   `run_of_show_files.row_id` is `on delete set null`, not cascade, so replacing rows never
   deletes an image. Snapshots carry the cell values and therefore the file ids; restore
@@ -303,7 +312,7 @@ toolbar on selection plus the usual shortcuts.
 
 ## Open questions for Stefan
 
-1. Which date card gets the button (decision card posted).
+1. Decided 2026-12-16: the button goes on all three cards.
 2. Who can call the show: edit right (proposed) or a new capability.
 3. Segments as copies in v1 (proposed) or linked.
 4. Files on share links off by default with a per-link switch (proposed).
