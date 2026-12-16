@@ -113,6 +113,14 @@ Every "my call" below is a proposal until Stefan approves the matching card.
 - `run-of-show-view` filters cells and built-ins by the link's choice server-side. Changes
   reach open pages within the existing ~45 second lag (state it in the dialog).
 - `run-of-show-ops` gains `link_update` (name, columns, share_files), same guards as create.
+  The table check allows `kind in ('sheet','timer')`; until B2 ships, `link_create` and
+  `link_update` reject anything but `sheet` with `400 invalid_kind`.
+- Token hashing moves here (A2), before any new link type or download exists: new links
+  store a SHA-256 of the token and show the full link only once, at creation, with a clear
+  "Copy it now" step. A one-time migration hashes the stored tokens of existing links; they
+  keep working (nothing is revoked) but can no longer be copied again. The dialog says so on
+  those links and offers "Make a new link" in one click. The help entry and changelog
+  mention it.
 - The phone share page shows each column as a label and value; no "x of y" count.
 
 ## Live show
@@ -179,7 +187,9 @@ When live it turns into the live bar.
   (`/run-of-show/share/:token` renders the timer when the link is a timer link).
 - Shows the current item title, a very large countdown, the next item, ahead or behind. Last
   minute amber, over time red and counting up; paused and before-the-show states. Timer links
-  show only titles of timed rows and the countdown: no cells, no artists.
+  show only titles of timed rows and the countdown: no cells, no artists. Choosing the
+  Timer type in the share dialog is the owner's opt-in; the dialog lists exactly what a timer
+  link shows before it is made.
 
 ### Actual vs planned
 
@@ -211,6 +221,10 @@ are recorded only while live, on Next; later edits do not change them.
   the live log hold artist ids and copied row titles: an AFTER DELETE trigger on `artists`
   removes that artist's id from every snapshot in the org, and `delete_org` and date or sheet
   deletion cascade. Restore drops ids that no longer resolve. pgTAP covers the scrub.
+- `run_of_show_live_log` lives as long as its sheet (it is the show's record, like
+  checkpoints), holds no user ids, and is covered by the artist scrub only through row
+  titles the owner typed; the Trust retention table gets a row for it.
+- `uploaded_by` on `run_of_show_files` follows the same set-null rule.
 - `restore_run_of_show_version` writes a checkpoint first, then replaces columns, rows and
   links in the existing lock order (rows first, then sheet). Refused while live. Links to
   artists no longer booked keep the "No longer booked" chip. Only editors see history. No
@@ -270,6 +284,12 @@ toolbar on selection plus the usual shortcuts.
   download" applies: this PR hashes share tokens (store a SHA-256, show the full link only at
   creation; existing links get a one-time migration that keeps them working by hashing the
   stored token).
+- Restore and images: a cell image's file id is stored in the cell value, and
+  `run_of_show_files.row_id` is `on delete set null`, not cascade, so replacing rows never
+  deletes an image. Snapshots carry the cell values and therefore the file ids; restore
+  brings an image back as long as its file still exists. A nightly job deletes cell images
+  no longer referenced by the sheet or any of its versions (object and row). C5 extends the
+  snapshot shape for this, so C5 depends on C1.
 - Copying a sheet or template copies images, not files. Deleting a file is final. Sheet or
   date deletion removes objects through an ops action. Trust Center subprocessor and
   retention lines updated.

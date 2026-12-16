@@ -16,14 +16,14 @@ function; where two lanes touch the same file (`RunOfShowGrid.tsx`, `run-of-show
 Lane A (grid + sharing)   A1 ──> A2
 Lane B (live)             B1 ──> B2 ──> B3
 Lane C (library/content)  C1 ──> C2 ──> C3 ──> C4 ──> C5
-                                       (C5 needs A2 merged: share flags + token hashing)
+                                       (C5 needs A2 and C1 merged: hashed tokens, snapshot shape)
 Release                   R (after all)
 ```
 
 | PR | Lane | Scope | Migration | Edge | Depends on |
 |---|---|---|---|---|---|
 | A1 | A | Built-in columns rename/hide/reset/resize (`builtin_columns`, RPC, settings `builtin`), keyboard fix, labels into read view, date tab, PDF, CSV, share; "Leave out of timing" (`rows.timed`, timing.ts, export); date card button + `run_of_show_sheet_summaries` | yes | view fn reads builtin labels | Stefan's card choice for the button |
-| A2 | A | Share link name + per-link columns + `link_update`; `kind` and `share_files` columns added now (unused until B2 / C5) | yes | ops + view | A1 |
+| A2 | A | Share link name + per-link columns + `link_update`; token hashing; `kind` and `share_files` columns added now (ops rejects other kinds until B2; `share_files` unused until C5) | yes | ops + view | A1 |
 | B1 | B | Plan strip; `run_of_show_live` + log tables, RPCs, realtime + presence; live bar, row states, keyboard, take over, rehearsal dialog; phone caller layout | yes | none | A1 (timed rows) |
 | B2 | B | Follow view in date tab, artist full view and share page (5 s polling while live, ETag incl. live row); speaker timer page + timer link kind | small | view fn | B1, A2 |
 | B3 | B | Actual vs planned view + export with actual times | no | none | B1 |
@@ -31,7 +31,7 @@ Release                   R (after all)
 | C2 | C | Templates (+ Settings > Templates, default per show) and segments | yes | none | C1 (checkpoint on apply) |
 | C3 | C | CSV import wizard + `import_run_of_show_rows` | yes | none | C1 |
 | C4 | C | Rich text subset, shared renderer, plain-text limits | yes (check change) | view fn passes text through unchanged | A1 |
-| C5 | C | Cell images + Files panel, bucket, share files switch, token hashing | yes | ops + view | A2, C4 |
+| C5 | C | Cell images + Files panel, bucket, share files switch, snapshot shape gains file ids, orphan image prune | yes | ops + view + cron | A2, C1, C4 |
 | R | | Help center, page mini check, system map, Trust facts, changelog, version bump | no | no | all |
 
 ## Parallel start (once approved)
@@ -49,7 +49,7 @@ Before starting a PR, list threads to make sure no other thread owns it (lesson 
 - Failing tests first: Vitest for libs, data and components; pgTAP for every table, policy
   and RPC (artist and anon see nothing they should not; sample guard attached); Deno tests for
   edge changes.
-- `npm run verify:fast`; pgTAP via the no-Docker setup noted in project memory.
+- `npm run verify:fast`; pgTAP with `supabase test db` (see `docs/runbooks/local-development-stack.md`).
 - `docs/ui-conventions.md`: primitives first, no raw values, `<Metric>` for times and
   durations, `<Token>` only for machine tokens, TONES for status, copy through `t()`.
 - Help center entry or "No help center impact."; page mini or "No mini." with a reason.
