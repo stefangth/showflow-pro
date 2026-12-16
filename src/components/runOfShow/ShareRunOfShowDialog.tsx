@@ -182,8 +182,9 @@ function ShareRunOfShowDialog({
   const active = links.data ?? [];
   const freshToken = freshId ? tokens[freshId] : undefined;
 
+  // While a link is being made the dialog stays open: its token arrives only once.
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && !create.isPending && onClose()}>
       <DialogContent className="max-h-screen max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t('share.title', { moduleName })}</DialogTitle>
@@ -290,7 +291,7 @@ function ShareRunOfShowDialog({
             </div>
 
             <DialogFooter className="gap-2">
-              <Button type="button" variant="secondary" onClick={onClose}>
+              <Button type="button" variant="secondary" disabled={create.isPending} onClick={onClose}>
                 {t('share.cancel')}
               </Button>
               <Button type="button" disabled={create.isPending} onClick={onCreate}>

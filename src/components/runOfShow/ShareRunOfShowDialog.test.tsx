@@ -80,6 +80,15 @@ const url = (token: string) => `${window.location.origin}${runOfShowSharePath(to
 const created = (token: string, over: Partial<RunOfShowShareLink> = {}) => ({ ...link({ id: "new", ...over }), token });
 
 describe("ShareRunOfShowDialog", () => {
+  it("stays open while a link is being made, so its one-time token is not lost", () => {
+    mockHooks([], true);
+    open();
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
   beforeEach(async () => {
     vi.resetAllMocks();
     await i18n.changeLanguage("en");
