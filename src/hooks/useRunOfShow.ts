@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import i18n from "@/i18n";
 import { runOfShowErrorKey, type RunOfShowErrorKey } from "@/lib/runOfShow/errors";
+import { setRunOfShowLiveNotesColumn } from "@/data/runOfShowLive";
 import {
   fetchRunOfShow,
   fetchBookedArtistsForDate,
@@ -255,3 +256,7 @@ export function useRunOfShowSummaries(showDateIds: string[], options: { enabled:
     staleTime: 30_000,
   });
 }
+
+/** "Show while calling": pick one visible department column (or null to stop) for the live caller. */
+export const useSetRunOfShowLiveNotesColumn = () =>
+  useRunOfShowMutation((a: Args<typeof setRunOfShowLiveNotesColumn>) => setRunOfShowLiveNotesColumn(supabase, a));

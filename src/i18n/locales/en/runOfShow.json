@@ -93,7 +93,9 @@
     "builtinHint": "built in",
     "hiddenCount_one": "{{count}} hidden",
     "hiddenCount_other": "{{count}} hidden",
-    "show": "Unhide {{column}}"
+    "show": "Unhide {{column}}",
+    "liveNotes": "Show while calling",
+    "liveNotesStop": "Stop showing while calling"
   },
   "artists": {
     "noLongerBooked": "Not booked on this date",

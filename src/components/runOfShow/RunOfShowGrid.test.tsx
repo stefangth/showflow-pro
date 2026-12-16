@@ -70,17 +70,20 @@ function renderGrid(
     builtin?: unknown;
     order?: unknown;
     live?: GridLive;
+    liveNotes?: string | null;
   } = {},
 ) {
   fake = createFakeSupabase({
     "rpc:insert_run_of_show_row": { data: "new", error: null },
     "rpc:add_run_of_show_column": { data: "col_abcd1234", error: null },
+    "rpc:set_run_of_show_live_notes_column": { data: null, error: null },
   });
   Object.assign(client, fake);
   const s = {
     ...sheet,
     builtin_columns: opts.builtin ?? {},
     column_order: opts.order ?? [],
+    live_notes_column: opts.liveNotes ?? null,
   };
   const grid = (columns: RunOfShowSheet["columns"]) => (
     <RunOfShowGrid
@@ -379,6 +382,22 @@ describe("RunOfShowGrid columns", () => {
       p_key: "audio",
       p_patch: { label: "Sound" },
     });
+  });
+
+  it("Show while calling picks the column through the setter RPC", async () => {
+    renderGrid();
+    openCol("Audio");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Show while calling" }));
+    await waitFor(() => expect(call("rpc:set_run_of_show_live_notes_column")).toHaveLength(1));
+    expect(call("rpc:set_run_of_show_live_notes_column")[0].args[0]).toEqual({ p_sheet: "s1", p_key: "audio" });
+  });
+
+  it("the picked column stops showing with a null key", async () => {
+    renderGrid({ liveNotes: "audio" });
+    openCol("Audio");
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Stop showing while calling/ }));
+    await waitFor(() => expect(call("rpc:set_run_of_show_live_notes_column")).toHaveLength(1));
+    expect(call("rpc:set_run_of_show_live_notes_column")[0].args[0]).toEqual({ p_sheet: "s1", p_key: null });
   });
 
   it("hide sets visible false", async () => {

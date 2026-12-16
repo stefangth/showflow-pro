@@ -93,7 +93,9 @@
     "builtinHint": "fest eingebaut",
     "hiddenCount_one": "{{count}} ausgeblendet",
     "hiddenCount_other": "{{count}} ausgeblendet",
-    "show": "{{column}} einblenden"
+    "show": "{{column}} einblenden",
+    "liveNotes": "Beim Calling zeigen",
+    "liveNotesStop": "Beim Calling nicht mehr zeigen"
   },
   "artists": {
     "noLongerBooked": "An diesem Termin nicht gebucht",

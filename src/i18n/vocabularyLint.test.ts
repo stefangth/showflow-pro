@@ -40,6 +40,14 @@ const SKIP_PATHS = [
   "getRunningV3.body.map.sheet.fields.subProgram",
 ];
 
+describe("vocabulary scan: verb exceptions", () => {
+  it("passes the verb 'Show while calling' but still flags 'End show' and other bare nouns", () => {
+    expect(scanBareNouns([["a", "Show while calling"]], [])).toEqual([]);
+    expect(scanBareNouns([["a", "End show"]], []).map((h) => h.path)).toEqual(["a"]);
+    expect(scanBareNouns([["a", "Show while calling a show"]], []).map((h) => h.path)).toEqual(["a"]);
+  });
+});
+
 describe("vocabulary ratchet", () => {
   const sources = englishSources();
 

@@ -22,6 +22,7 @@ import {
   useDeleteRunOfShowRow,
   useMoveRunOfShowColumn,
   useRemoveRunOfShowColumn,
+  useSetRunOfShowLiveNotesColumn,
   useUpdateRunOfShowBuiltinColumn,
   useUpdateRunOfShowColumn,
   useInsertRunOfShowRow,
@@ -55,7 +56,7 @@ type Props = {
   /** `builtin_columns` and `column_order` set the built-ins and the order of every column. */
   sheet: Pick<
     RunOfShowSheet,
-    "id" | "show_date_id" | "builtin_columns" | "column_order"
+    "id" | "show_date_id" | "builtin_columns" | "column_order" | "live_notes_column"
   >;
   view: { rows: RunOfShowViewRow[] };
   /** Department columns. Hidden ones are skipped. */
@@ -150,6 +151,7 @@ export function RunOfShowGrid({
   const addColumn = useAddRunOfShowColumn();
   const moveColumn = useMoveRunOfShowColumn();
   const removeColumn = useRemoveRunOfShowColumn();
+  const setLiveNotes = useSetRunOfShowLiveNotesColumn();
 
   // One dispatcher: built-ins and department columns are stored apart. A null label resets
   // a built-in to its default name.
@@ -329,6 +331,15 @@ export function RunOfShowGrid({
               // row's cells, so its text is gone for good. Hide is the safe option.
               onRemove={() =>
                 removeColumn.mutate({ sheetId: sheet.id, key: c.key })
+              }
+              // Only visible department columns are rendered here. One column at a time:
+              // picking another replaces the pick, picking the picked one stops showing.
+              isLiveNotes={sheet.live_notes_column === c.key}
+              onToggleLiveNotes={() =>
+                setLiveNotes.mutate({
+                  sheetId: sheet.id,
+                  key: sheet.live_notes_column === c.key ? null : c.key,
+                })
               }
             />
           ) : (
