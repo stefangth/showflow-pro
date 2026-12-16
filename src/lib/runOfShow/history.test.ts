@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { RunOfShowVersion } from '@/data/runOfShow';
-import { groupVersionsByDay, summaryClauses, checkpointReasonKey } from './history';
+import { groupVersionsByDay, summaryClauses, checkpointReasonKey, versionTime, nameInitials } from './history';
 
 const v = (id: string, createdAt: string): RunOfShowVersion => ({
   id,
@@ -90,5 +90,23 @@ describe('checkpointReasonKey', () => {
     [null, 'history.reason.other'],
   ])('%s', (reason, key) => {
     expect(checkpointReasonKey(reason)).toBe(key);
+  });
+});
+
+describe('versionTime', () => {
+  it('is the last edit for a session and the creation time otherwise', () => {
+    const base = { createdAt: '2026-12-16T10:00:00Z', lastEditAt: '2026-12-16T10:05:00Z' };
+    expect(versionTime({ ...base, kind: 'session' })).toBe('2026-12-16T10:05:00Z');
+    expect(versionTime({ ...base, kind: 'checkpoint' })).toBe('2026-12-16T10:00:00Z');
+    expect(versionTime({ ...base, kind: 'named' })).toBe('2026-12-16T10:00:00Z');
+  });
+});
+
+describe('nameInitials', () => {
+  it('takes the first and last initial, or nothing', () => {
+    expect(nameInitials('Lena Maria Hoffmann')).toBe('LH');
+    expect(nameInitials('stefan')).toBe('S');
+    expect(nameInitials('  ')).toBe('');
+    expect(nameInitials(null)).toBe('');
   });
 });

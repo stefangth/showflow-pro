@@ -272,12 +272,16 @@ export function useRunOfShowVersions(sheetId: string | null, refreshKey: string 
   });
 }
 
-/** One entry's state for the read only preview. An entry never changes, so it is never stale. */
+/**
+ * One entry's state for the read only preview. A found state never changes, so it is never
+ * stale. A null answer (nothing to restore, or the entry was just pruned) is stale at once,
+ * so reopening the entry asks again instead of keeping an empty preview.
+ */
 export function useRunOfShowVersionState(versionId: string | null) {
   return useQuery({
     queryKey: ["run-of-show", "version-state", versionId],
     enabled: !!versionId,
-    staleTime: Infinity,
+    staleTime: (query) => (query.state.data === null ? 0 : Infinity),
     queryFn: () => fetchRunOfShowVersionState(supabase, { versionId: versionId! }),
   });
 }

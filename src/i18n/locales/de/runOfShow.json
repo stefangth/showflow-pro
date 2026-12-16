@@ -281,13 +281,52 @@
       "renamed": "{{label}} umbenannt"
     },
     "reason": {
-      "beforeCopy": "Vor Start von {{date}}",
+      "beforeCopy": "Vor Start von <m>{{date}}</m>",
       "beforeClear": "Vor dem Leeren",
-      "beforeRestore": "Vor dem Wiederherstellen der Version von {{time}}",
+      "beforeRestore": "Vor dem Wiederherstellen der Version von <m>{{time}}</m>",
       "beforeLive": "Vor dem Livegang",
       "beforeTemplate": "Vor dem Anwenden einer Vorlage",
       "beforeImport": "Vor einem Import",
       "other": "Kontrollpunkt"
+    },
+    "button": "Verlauf",
+    "title": "Verlauf",
+    "save": "Version speichern",
+    "today": "Heute",
+    "yesterday": "Gestern",
+    "someone": "Jemand",
+    "entry": {
+      "edits": "{{name}} · <m>{{time}}</m>",
+      "editsTwo": "{{name}} und {{other}} · <m>{{time}}</m>",
+      "editsMore_one": "{{name}} und <m>{{count}}</m> weitere Person · <m>{{time}}</m>",
+      "editsMore_other": "{{name}} und <m>{{count}}</m> weitere · <m>{{time}}</m>",
+      "savedBy": "Gespeichert von {{name}} · <m>{{time}}</m>",
+      "checkpoint": "Kontrollpunkt · <m>{{time}}</m>",
+      "noChanges": "Keine Änderungen"
+    },
+    "capped": "Die neuesten <m>{{count}}</m> werden angezeigt",
+    "emptyTitle": "Noch kein Verlauf",
+    "emptyBody": "Änderungen erscheinen hier kurz nachdem du sie gemacht hast.",
+    "loadError": "Der Verlauf konnte nicht geladen werden. Versuch es noch einmal.",
+    "previewError": "Diese Version konnte nicht geladen werden. Versuch es noch einmal.",
+    "viewing": "Du siehst die Version von <m>{{time}}</m>. Nur lesbar.",
+    "current": "So sieht der Plan gerade aus.",
+    "backToNow": "Zurück zu jetzt",
+    "restore": "Diese Version wiederherstellen",
+    "restoreDialog": {
+      "title": "Version von <m>{{time}}</m> wiederherstellen?",
+      "body": "Der Plan geht auf den Stand von damals zurück, mit Zeilen, Längen, Spalten und Verknüpfungen zu {{artists}}. Der jetzige Stand wird vorher als Kontrollpunkt gespeichert, so kannst du das im Verlauf rückgängig machen.",
+      "cancel": "Abbrechen",
+      "confirm": "Wiederherstellen",
+      "done": "Version wiederhergestellt"
+    },
+    "saveDialog": {
+      "title": "Version speichern",
+      "label": "Name",
+      "placeholder": "Zum Beispiel Final für die Generalprobe",
+      "cancel": "Abbrechen",
+      "confirm": "Speichern",
+      "done": "Version gespeichert"
     }
   }
 }

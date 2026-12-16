@@ -822,6 +822,14 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     },
   },
   {
+    id: 'P4.14', role: 'producer', stage: 4, status: 'new', surface: 'Run of show · History', updated: '2026-12-16',
+    q: { en: 'Can I see or undo earlier changes to a run of show?', de: 'Kann ich frühere Änderungen am Ablaufplan sehen oder rückgängig machen?' },
+    a: {
+      en: 'This applies only if run of show is turned on for your workspace, and only people who can edit it see History. Choose History in the header to open the list beside the sheet. Edits made close together are grouped into one entry with who made them and what changed. Choose an entry to preview the sheet as it was then, read only, and Back to now to return. Restore this version brings that state back, rows, lengths, columns and {{artist}} links included. The sheet as it was just before is saved as a checkpoint first, so a restore can be undone from History too. Save version keeps the sheet as it is now under a name you choose. Edits are kept for 90 days. Checkpoints and saved versions stay as long as the sheet exists.',
+      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist, und nur Personen, die ihn bearbeiten können, sehen Verlauf. Wähle oben Verlauf, dann öffnet sich die Liste neben dem Plan. Änderungen kurz nacheinander werden zu einem Eintrag zusammengefasst, mit den Personen, die sie gemacht haben, und dem, was sich geändert hat. Wähle einen Eintrag, um den Plan so zu sehen, wie er damals war, nur lesbar, und Zurück zu jetzt, um zurückzukehren. Diese Version wiederherstellen holt diesen Stand zurück, mit Zeilen, Längen, Spalten und Verknüpfungen zu {{artists}}. Der Stand direkt davor wird vorher als Kontrollpunkt gespeichert, so kannst du auch eine Wiederherstellung im Verlauf rückgängig machen. Version speichern behält den Plan, wie er gerade ist, unter einem Namen, den du wählst. Änderungen werden 90 Tage aufbewahrt. Kontrollpunkte und gespeicherte Versionen bleiben, solange es den Plan gibt.',
+    },
+  },
+  {
     id: 'R3.7', role: 'artist', stage: 3, status: 'new', surface: 'Dashboard · Up next, Availability · Run of show link, date sheet', updated: '2026-12-16',
     q: { en: 'Can I see the running order of a {{showDate}} I am booked on?', de: 'Kann ich den Ablaufplan sehen, wenn ich gebucht bin?' },
     a: {

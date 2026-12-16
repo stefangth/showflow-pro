@@ -281,13 +281,52 @@
       "renamed": "renamed {{label}}"
     },
     "reason": {
-      "beforeCopy": "Before Start from {{date}}",
+      "beforeCopy": "Before Start from <m>{{date}}</m>",
       "beforeClear": "Before clearing",
-      "beforeRestore": "Before restoring the {{time}} version",
+      "beforeRestore": "Before restoring the <m>{{time}}</m> version",
       "beforeLive": "Before going live",
       "beforeTemplate": "Before using a template",
       "beforeImport": "Before an import",
       "other": "Checkpoint"
+    },
+    "button": "History",
+    "title": "History",
+    "save": "Save version",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "someone": "Someone",
+    "entry": {
+      "edits": "{{name}} · <m>{{time}}</m>",
+      "editsTwo": "{{name}} and {{other}} · <m>{{time}}</m>",
+      "editsMore_one": "{{name}} and <m>{{count}}</m> other · <m>{{time}}</m>",
+      "editsMore_other": "{{name}} and <m>{{count}}</m> others · <m>{{time}}</m>",
+      "savedBy": "Saved by {{name}} · <m>{{time}}</m>",
+      "checkpoint": "Checkpoint · <m>{{time}}</m>",
+      "noChanges": "No changes"
+    },
+    "capped": "Showing the latest <m>{{count}}</m>",
+    "emptyTitle": "No history yet",
+    "emptyBody": "Edits appear here a moment after you make them.",
+    "loadError": "The history could not be loaded. Try again.",
+    "previewError": "This version could not be loaded. Try again.",
+    "viewing": "Viewing the <m>{{time}}</m> version. Read only.",
+    "current": "This is the sheet as it is now.",
+    "backToNow": "Back to now",
+    "restore": "Restore this version",
+    "restoreDialog": {
+      "title": "Restore the <m>{{time}}</m> version?",
+      "body": "The sheet goes back to how it looked then, rows, lengths, columns and {{artist}} links included. What it looks like now is saved as a checkpoint first, so you can undo this from History.",
+      "cancel": "Cancel",
+      "confirm": "Restore",
+      "done": "Version restored"
+    },
+    "saveDialog": {
+      "title": "Save version",
+      "label": "Name",
+      "placeholder": "For example Final for dress rehearsal",
+      "cancel": "Cancel",
+      "confirm": "Save",
+      "done": "Version saved"
     }
   }
 }

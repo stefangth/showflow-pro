@@ -85,3 +85,21 @@ export function checkpointReasonKey(reason: string | null | undefined): string {
     ? `history.reason.${(reason as string).replace(/_(\w)/g, (_, c: string) => c.toUpperCase())}`
     : 'history.reason.other';
 }
+
+/**
+ * When the state an entry restores was current: a session's last edit (its "after" state),
+ * otherwise the moment the checkpoint or named version was taken. Mirrors meta.at in
+ * restore_run_of_show_version.
+ */
+export function versionTime(v: Pick<RunOfShowVersion, 'kind' | 'createdAt' | 'lastEditAt'>): string {
+  return v.kind === 'session' ? v.lastEditAt : v.createdAt;
+}
+
+/** Up to two initials from a display name, or an empty string. */
+export function nameInitials(name: string | null | undefined): string {
+  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '';
+  const first = parts[0][0] ?? '';
+  const last = parts.length > 1 ? (parts[parts.length - 1][0] ?? '') : '';
+  return (first + last).toUpperCase();
+}
