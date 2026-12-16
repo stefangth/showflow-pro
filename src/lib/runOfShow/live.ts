@@ -92,7 +92,7 @@ export const ABANDONED_AFTER_MS = 12 * 60 * 60 * 1000;
 
 /**
  * Live or paused with no activity for 12 hours or more (or none recorded). Mirrors
- * run_of_show_live_running in 20261216230000_run_of_show_live.sql, which counts a run as
+ * run_of_show_live_running in 20261216233000_run_of_show_live.sql, which counts a run as
  * running only while last_activity_at > now() - 12 hours. run_of_show_live_state still
  * returns such a run as stored, so the client reads it through normaliseAbandoned.
  */

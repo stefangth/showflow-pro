@@ -677,7 +677,7 @@ export const RETENTION: RetentionRow[] = [
   },
   {
     // Section 7's run of show live log bullet. public.run_of_show_live_log
-    // (20261216230000_run_of_show_live.sql) cascades from its sheet and organisation
+    // (20261216233000_run_of_show_live.sql) cascades from its sheet and organisation
     // (ON DELETE CASCADE); end_run_of_show_live deletes the run's log rows when the run
     // did not keep its times (a rehearsal, Decision 6), and start_run_of_show_live does the
     // same for a run abandoned for 12 hours (Decision 11). It holds no user ids; title is a

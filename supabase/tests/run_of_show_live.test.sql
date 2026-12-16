@@ -1,4 +1,4 @@
--- Run of show live show calling (20261216230000_run_of_show_live.sql):
+-- Run of show live show calling (20261216233000_run_of_show_live.sql):
 --   * run_of_show_live and run_of_show_live_log: RLS, org_isolation, sample guard, realtime
 --     (the live table only), no DML for authenticated, SELECT for admin and producer only
 --   * who may call: the two reads answer admin and producer (with or without the edit
