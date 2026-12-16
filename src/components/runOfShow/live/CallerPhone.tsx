@@ -15,7 +15,7 @@ import type { LiveBarProps } from './LiveBar';
 import { berlinClock, RUNNING_TONE, useLiveClock } from './useLiveClock';
 import { MARK, WithMetric } from './WithMetric';
 
-export type CallerPhoneProps = Omit<LiveBarProps, 'onTakeOver'> & {
+export type CallerPhoneProps = Omit<LiveBarProps, 'onTakeOver' | 'isCaller'> & {
   onViewSheet: () => void;
   /** Display names of the artists on each row. Absent or empty: no artists line. */
   artistsByRow?: Map<string, string[]>;
@@ -67,7 +67,7 @@ export function CallerPhone({
 
   const pendingStyle = 'aria-disabled:pointer-events-none aria-disabled:opacity-50';
   const outlineButton = 'h-14 border-accent-700 bg-transparent text-accent-50 hover:bg-accent-800 hover:text-accent-50';
-  const textButton = 'h-11 border-transparent bg-transparent px-0 text-body text-accent-200 hover:bg-transparent hover:text-accent-50';
+  const secondaryButton = 'h-11 border-accent-700 bg-accent-800 text-body text-accent-50 shadow-none hover:bg-accent-700 hover:text-accent-50';
   const card = 'rounded-card bg-accent-800';
   const label = 'm-0 text-caption text-accent-200';
 
@@ -207,12 +207,12 @@ export function CallerPhone({
         </div>
 
         <div className="flex justify-between">
-          <Button variant="outline" className={textButton} onClick={onViewSheet}>
+          <Button variant="secondary" className={secondaryButton} onClick={onViewSheet}>
             {t('live.phone.viewSheet')}
           </Button>
           <Button
-            variant="outline"
-            className={cn(textButton, pendingStyle)}
+            variant="secondary"
+            className={cn(secondaryButton, pendingStyle)}
             aria-disabled={pending || undefined}
             onClick={() => !pending && setConfirmEnd(true)}
           >

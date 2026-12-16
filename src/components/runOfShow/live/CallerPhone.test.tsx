@@ -61,7 +61,6 @@ function setup(extra: Partial<React.ComponentProps<typeof CallerPhone>> = {}) {
       notesKey="dept_notes"
       plannedMinutes={120}
       offsetMs={0}
-      isCaller
       act={act}
       pending={false}
       onViewSheet={onViewSheet}
