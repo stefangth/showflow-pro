@@ -15,6 +15,8 @@ import { useRunOfShowDate } from '@/hooks/useRunOfShowDate';
 import { useRunOfShowRealtime } from '@/hooks/useRunOfShowRealtime';
 import { useRunOfShowSettings } from '@/hooks/useRunOfShowSettings';
 import { useRunOfShowView } from '@/hooks/useRunOfShowView';
+import { useBuiltinColumnLabels } from '@/hooks/useBuiltinColumnLabels';
+import { resolveColumns } from '@/lib/runOfShow/columns';
 import { anchorForSession } from '@/lib/runOfShow/timing';
 import { formatDateWithWeekday } from '@/lib/dates';
 import { showIdentityLabel } from '@/types';
@@ -72,6 +74,9 @@ export default function RunOfShowPage() {
   const copiedFrom = useRunOfShowSheetDate(canEdit ? (sheet?.copied_from_sheet_id ?? null) : null);
   // Item length, share defaults and the two switches only matter to an editor.
   const { settings } = useRunOfShowSettings({ enabled: canEdit });
+  const builtinLabels = useBuiltinColumnLabels();
+  // The visible columns in the sheet's order and names, for the read view and the export.
+  const columns = sheet ? resolveColumns(sheet, builtinLabels, showArtists) : [];
 
   if (dateQuery.isLoading || pending || myBooking.isLoading) {
     return (
@@ -128,7 +133,7 @@ export default function RunOfShowPage() {
         defaultItemSeconds={settings.defaults.itemSeconds}
       />
     ) : (
-      <RunOfShowReadTable view={view} columns={sheet.columns} showArtists={showArtists} />
+      <RunOfShowReadTable view={view} columns={columns} />
     );
     body = canEdit && view.rows.length === 0 ? (
       <div className="space-y-4">
@@ -191,8 +196,7 @@ export default function RunOfShowPage() {
                   anchor={anchor}
                   multipleSessions={sessions.length > 1}
                   view={view}
-                  columns={sheet.columns}
-                  showArtists={showArtists}
+                  columns={columns}
                 />
               )}
             </>

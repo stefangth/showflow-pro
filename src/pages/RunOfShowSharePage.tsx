@@ -11,11 +11,13 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StageMark } from "@/components/brand/StageMark";
 import { BrandWordmark } from "@/components/brand/BrandWordmark";
-import { RunOfShowReadTable } from "@/components/runOfShow/RunOfShowReadTable";
+import { RunOfShowReadList, RunOfShowReadTable } from "@/components/runOfShow/RunOfShowReadTable";
 import { usePublicVocabulary } from "@/features/i18n/usePublicVocabulary";
 import { useRunOfShowPublicSnapshot } from "@/hooks/useRunOfShow";
+import { useBuiltinColumnLabels } from "@/hooks/useBuiltinColumnLabels";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { formatClockTime, formatDateWithWeekday, formatTimestampLocal } from "@/lib/dates";
-import { publicAnchor, publicViewRows } from "@/lib/runOfShow/publicView";
+import { publicAnchor, publicDisplayColumns, publicViewRows } from "@/lib/runOfShow/publicView";
 import { formatDuration, totalSeconds, untimedCount } from "@/lib/runOfShow/timing";
 import { UntimedText } from "@/components/runOfShow/TotalVsPlan";
 
@@ -40,6 +42,9 @@ export default function RunOfShowSharePage() {
   const snapshot = data?.ok ? data.snapshot : null;
   const refusal = data && data.ok === false ? data.reason : null;
   usePublicVocabulary(snapshot?.orgKind ?? null, snapshot ? snapshot.allowGerman : null);
+  // Default names of built-ins the sheet did not rename, in the viewer's language and vocabulary.
+  const builtinLabels = useBuiltinColumnLabels();
+  const phone = useIsMobile();
 
   // Belt and braces next to the vercel.json headers: never indexed, never leaks the token in a
   // Referer. Removed again on unmount so the rest of the app is unaffected. A layout effect,
@@ -66,6 +71,7 @@ export default function RunOfShowSharePage() {
     const session = sessions.find((s) => s.number === picked)?.number ?? sessions[0]?.number ?? 1;
     const anchor = publicAnchor(snapshot, session);
     const rows = publicViewRows(snapshot, anchor);
+    const columns = publicDisplayColumns(snapshot, builtinLabels);
     const timedRows = rows.map((r) => ({ id: r.id, kind: r.kind, durationSeconds: r.durationSeconds, timed: r.timed }));
     const total = totalSeconds(timedRows);
     const untimed = untimedCount(timedRows);
@@ -113,14 +119,11 @@ export default function RunOfShowSharePage() {
         {sessions.length === 0 && <p className="m-0 text-control text-muted-foreground">{t("tab.relativeCaption")}</p>}
         {rows.length === 0 ? (
           <EmptyState title={t("public.empty")} body={t("public.emptyReason")} reason={t("public.emptyReason")} />
+        ) : phone ? (
+          <RunOfShowReadList view={{ rows }} columns={columns} />
         ) : (
           <div className="overflow-x-auto">
-            <RunOfShowReadTable
-              view={{ rows }}
-              columns={snapshot.columns.map((c) => ({ ...c, visible: true }))}
-              showArtists={false}
-              useColumnWidths
-            />
+            <RunOfShowReadTable view={{ rows }} columns={columns} useColumnWidths />
           </div>
         )}
       </div>

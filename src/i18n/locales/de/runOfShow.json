@@ -17,7 +17,8 @@
     "invalidExpiry": "Wähle einen Tag ab heute, höchstens 90 Tage im Voraus.",
     "linkFailed": "Der Link konnte nicht gespeichert werden. Versuche es erneut.",
     "shareLinksDisabled": "Freigabelinks sind für deinen Arbeitsbereich ausgeschaltet. Ein Admin kann sie in den Einstellungen einschalten.",
-    "generic": "Etwas ist schiefgelaufen. Versuche es erneut."
+    "generic": "Etwas ist schiefgelaufen. Versuche es erneut.",
+    "lastVisible": "Mindestens eine Spalte muss sichtbar bleiben. Blende zuerst eine andere Spalte ein."
   },
   "kinds": {
     "item": "Punkt",
@@ -67,7 +68,14 @@
     "removeTitle": "Diese Spalte entfernen?",
     "removeBody": "Wenn Du eine Spalte entfernst, wird der Text darin aus jeder Zeile gelöscht. Das lässt sich nicht rückgängig machen. Blende sie stattdessen aus, um den Text zu behalten.",
     "removeConfirm": "Spalte entfernen",
-    "resize": "Breite von Spalte {{column}} ändern"
+    "resize": "Breite von Spalte {{column}} ändern",
+    "resetName": "Auf Standardnamen zurücksetzen",
+    "builtinLocked": "Fest eingebaut. Du kannst sie ausblenden oder verschieben, aber nicht entfernen.",
+    "lastVisible": "Mindestens eine Spalte muss sichtbar bleiben.",
+    "builtinHint": "fest eingebaut",
+    "hiddenCount_one": "{{count}} ausgeblendet",
+    "hiddenCount_other": "{{count}} ausgeblendet",
+    "show": "{{column}} einblenden"
   },
   "artists": {
     "noLongerBooked": "An diesem Termin nicht gebucht",

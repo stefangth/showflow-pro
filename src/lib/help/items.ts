@@ -814,6 +814,14 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     },
   },
   {
+    id: 'P4.13', role: 'producer', stage: 4, status: 'new', surface: 'Run of show · Columns', updated: '2026-12-16',
+    q: { en: 'Can I rename, hide or move the columns of a run of show?', de: 'Kann ich die Spalten im Ablaufplan umbenennen, ausblenden oder verschieben?' },
+    a: {
+      en: 'This applies only if run of show is turned on for your workspace. Every column has a menu in its header with Rename, Hide, Move left and Move right, Time, Length, Title and the {{artist}} column included. Those four are built in: they cannot be removed, and Reset to default name brings back their usual name. At least one column stays visible. Hidden columns are listed under Columns, where you can unhide them. Names, hidden columns and the order apply to the read view, the PDF, the CSV and share links too. Hiding Time or Length only hides it: times and the total still count.',
+      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist. Jede Spalte hat im Kopf ein Menü mit Umbenennen, Ausblenden, Nach links und Nach rechts, auch Zeit, Länge, Titel und die Spalte für {{artists}}. Diese vier sind fest eingebaut: Du kannst sie nicht entfernen, und Auf Standardnamen zurücksetzen holt ihren üblichen Namen zurück. Mindestens eine Spalte bleibt sichtbar. Ausgeblendete Spalten findest du unter Spalten, dort blendest du sie wieder ein. Namen, ausgeblendete Spalten und die Reihenfolge gelten auch für die Leseansicht, das PDF, die CSV und Freigabelinks. Blendest du Zeit oder Länge aus, ist sie nur verborgen: Zeiten und Summe rechnen weiter.',
+    },
+  },
+  {
     id: 'R3.7', role: 'artist', stage: 3, status: 'new', surface: 'Dashboard · Up next, Availability · Run of show link, date sheet', updated: '2026-12-16',
     q: { en: 'Can I see the running order of a {{showDate}} I am booked on?', de: 'Kann ich den Ablaufplan sehen, wenn ich gebucht bin?' },
     a: {

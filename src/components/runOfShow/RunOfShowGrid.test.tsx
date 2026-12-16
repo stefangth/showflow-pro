@@ -59,6 +59,8 @@ function renderGrid(
   opts: {
     rows?: RunOfShowRowWithArtists[];
     columns?: RunOfShowSheet["columns"];
+    builtin?: unknown;
+    order?: unknown;
   } = {},
 ) {
   fake = createFakeSupabase({
@@ -66,8 +68,13 @@ function renderGrid(
     "rpc:add_run_of_show_column": { data: "col_abcd1234", error: null },
   });
   Object.assign(client, fake);
+  const s = {
+    ...sheet,
+    builtin_columns: opts.builtin ?? {},
+    column_order: opts.order ?? [],
+  };
   const grid = (columns: RunOfShowSheet["columns"]) => (
-    <RunOfShowGrid sheet={sheet} view={view(opts.rows)} columns={columns} />
+    <RunOfShowGrid sheet={s} view={view(opts.rows)} columns={columns} />
   );
   const result = renderWithProviders(grid(opts.columns ?? sheet.columns));
   return {
@@ -375,10 +382,10 @@ describe("RunOfShowGrid columns", () => {
 
   it("a hidden column can be shown again from the Columns menu", async () => {
     renderGrid();
-    fireEvent.keyDown(screen.getByRole("button", { name: "Columns" }), {
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Columns/ }), {
       key: "Enter",
     });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Light" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Unhide Light" }));
     await waitFor(() =>
       expect(call("rpc:update_run_of_show_column")).toHaveLength(1),
     );
@@ -390,7 +397,7 @@ describe("RunOfShowGrid columns", () => {
 
   it("add column sends only the label; the server picks the key", async () => {
     renderGrid();
-    fireEvent.keyDown(screen.getByRole("button", { name: "Columns" }), {
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Columns/ }), {
       key: "Enter",
     });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Add column" }));
@@ -547,5 +554,190 @@ describe("RunOfShowGrid columns", () => {
       p_kind: "item",
       p_duration_seconds: 120,
     });
+  });
+});
+
+describe("RunOfShowGrid built-in columns", () => {
+  const openCol = (name: string) =>
+    fireEvent.keyDown(
+      screen.getByRole("button", { name: `Options for column ${name}` }),
+      { key: "Enter" },
+    );
+  const headerLabels = () =>
+    screen
+      .getAllByRole("columnheader")
+      .map((h) => h.textContent ?? "")
+      .filter((text) => text !== "");
+  const AUDIO_FIRST = ["audio", "time", "duration", "title", "artists"];
+
+  it("header follows column_order with a department column first", () => {
+    renderGrid({ order: AUDIO_FIRST });
+    expect(headerLabels()).toEqual(["Audio", "Time", "Length", "Title", "Artists"]);
+  });
+
+  it("drag handle still first with a department column first", () => {
+    renderGrid({ order: AUDIO_FIRST });
+    const first = screen.getAllByRole("row")[1];
+    const cells = within(first).getAllByRole("gridcell");
+    expect(
+      within(cells[0]).getByRole("button", { name: "Drag to reorder row 1" }),
+    ).toBeInTheDocument();
+    expect(within(cells[1]).getByRole("button", { name: "Audio, row 1" })).toBeInTheDocument();
+  });
+
+  it("renamed built-in label in header and aria labels", () => {
+    renderGrid({ builtin: { title: { label: "Act" }, duration: { label: "Duration" } } });
+    expect(headerLabels()).toEqual(["Time", "Duration", "Act", "Artists", "Audio"]);
+    expect(screen.getByRole("button", { name: "Act, row 1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Duration, row 1" })).toBeInTheDocument();
+    // Section bands use the Title column's name too.
+    expect(screen.getByRole("button", { name: "Act, row 2" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Options for column Act" }),
+    ).toBeInTheDocument();
+  });
+
+  it("rename and reset a built-in send builtin patches", async () => {
+    renderGrid({ builtin: { title: { label: "Act" } } });
+    openCol("Act");
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: /Reset to default name/ }),
+    );
+    await waitFor(() =>
+      expect(call("rpc:update_run_of_show_builtin_column")).toHaveLength(1),
+    );
+    expect(call("rpc:update_run_of_show_builtin_column")[0].args[0]).toEqual({
+      p_sheet: "s1",
+      p_key: "title",
+      p_patch: { label: null },
+    });
+    openCol("Act");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
+    fireEvent.change(await screen.findByLabelText("Column name"), {
+      target: { value: "Cue" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(call("rpc:update_run_of_show_builtin_column")).toHaveLength(2),
+    );
+    expect(call("rpc:update_run_of_show_builtin_column")[1].args[0]).toEqual({
+      p_sheet: "s1",
+      p_key: "title",
+      p_patch: { label: "Cue" },
+    });
+    expect(call("rpc:update_run_of_show_column")).toHaveLength(0);
+  });
+
+  it("moving a built-in sends its key; Move left is disabled at the display start", async () => {
+    renderGrid();
+    openCol("Time");
+    expect(
+      await screen.findByRole("menuitem", { name: "Move left" }),
+    ).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Move right" }));
+    await waitFor(() =>
+      expect(call("rpc:move_run_of_show_column")).toHaveLength(1),
+    );
+    expect(call("rpc:move_run_of_show_column")[0].args[0]).toEqual({
+      p_sheet: "s1",
+      p_key: "time",
+      p_dir: 1,
+    });
+  });
+
+  it("Hide disabled with tooltip on the last visible column", async () => {
+    renderGrid({
+      builtin: {
+        time: { visible: false },
+        duration: { visible: false },
+      },
+      columns: [{ key: "audio", label: "Audio", width: 160, visible: false }],
+    });
+    openCol("Title");
+    const hide = await screen.findByRole("menuitem", { name: "Hide" });
+    expect(hide).toHaveAttribute("aria-disabled", "true");
+    expect(hide).toHaveAccessibleDescription(
+      "At least one column has to stay visible.",
+    );
+  });
+
+  it("hidden built-in listed under Hidden columns with built in hint; button says 2 hidden", async () => {
+    renderGrid({ builtin: { time: { visible: false } } });
+    expect(headerLabels()).not.toContain("Time");
+    const trigger = screen.getByRole("button", { name: /Columns/ });
+    expect(trigger).toHaveTextContent("2 hidden");
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    const item = await screen.findByRole("menuitem", { name: /Unhide Time/ });
+    expect(item).toHaveTextContent("built in");
+    fireEvent.click(item);
+    await waitFor(() =>
+      expect(call("rpc:update_run_of_show_builtin_column")).toHaveLength(1),
+    );
+    expect(call("rpc:update_run_of_show_builtin_column")[0].args[0]).toEqual({
+      p_sheet: "s1",
+      p_key: "time",
+      p_patch: { visible: true },
+    });
+  });
+
+  it("resize title commits a builtin patch", async () => {
+    renderGrid();
+    const handle = screen.getByRole("separator", {
+      name: "Resize column Title",
+    });
+    const header = handle.closest('[role="columnheader"]') as HTMLElement;
+    expect(header.style.width).toBe("288px");
+    fireEvent.keyDown(handle, { key: "ArrowRight" });
+    await waitFor(() =>
+      expect(call("rpc:update_run_of_show_builtin_column")).toHaveLength(1),
+    );
+    expect(call("rpc:update_run_of_show_builtin_column")[0].args[0]).toEqual({
+      p_sheet: "s1",
+      p_key: "title",
+      p_patch: { width: 304 },
+    });
+    expect(header.style.width).toBe("304px");
+  });
+
+  it("Tab across a department column placed first", () => {
+    renderGrid({ order: AUDIO_FIRST });
+    const audio = screen.getByRole("button", { name: "Audio, row 1" });
+    audio.focus();
+    fireEvent.keyDown(audio, { key: "Tab" });
+    expect(screen.getByRole("button", { name: "Length, row 1" })).toHaveFocus();
+  });
+
+  it("Tab skips hidden Length", () => {
+    renderGrid({ builtin: { duration: { visible: false } } });
+    expect(
+      screen.queryByRole("button", { name: "Length, row 1" }),
+    ).not.toBeInTheDocument();
+    const audio = screen.getByRole("button", { name: "Audio, row 1" });
+    audio.focus();
+    fireEvent.keyDown(audio, { key: "Tab", shiftKey: true });
+    expect(screen.getByRole("button", { name: "Title, row 1" })).toHaveFocus();
+  });
+
+  it("ArrowDown into a band with Title hidden", () => {
+    renderGrid({ builtin: { title: { visible: false } } });
+    expect(headerLabels()).not.toContain("Title");
+    expect(
+      screen.queryByRole("button", { name: "Title, row 1" }),
+    ).not.toBeInTheDocument();
+    const length = screen.getByRole("button", { name: "Length, row 1" });
+    length.focus();
+    fireEvent.keyDown(length, { key: "ArrowDown" });
+    // The section band still shows its title, as a full-width band.
+    const band = screen.getByRole("button", { name: "Title, row 2" });
+    expect(band).toHaveFocus();
+    expect(band).toHaveTextContent("Act two");
+  });
+
+  it("an untimed row keeps the Not timed pill with a department column first", () => {
+    renderGrid({
+      order: AUDIO_FIRST,
+      rows: [row({ id: "r1", title: "Walk in", timed: false })],
+    });
+    expect(screen.getByText("Not timed")).toBeInTheDocument();
   });
 });

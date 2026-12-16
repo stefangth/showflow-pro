@@ -57,6 +57,21 @@ describe("RunOfShowTab", () => {
     expect(screen.getByText(/Total/)).toBeInTheDocument();
   });
 
+  it("date tab compact keeps built-in order and labels", () => {
+    setData({
+      sheet: {
+        id: "s1",
+        columns: [{ key: "notes", label: "Notes", width: 160, visible: true }],
+        builtin_columns: { title: { label: "Act" }, duration: { visible: false } },
+        column_order: ["notes", "title", "time", "duration", "artists"],
+      },
+      rows: [row({ id: "r1", title: "Opening", cells: { notes: "Haze on" } })],
+    });
+    renderTab(true);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Act", "Time", "Artists"]);
+    expect(screen.queryByText("Haze on")).not.toBeInTheDocument();
+  });
+
   it("enables realtime for the sheet", () => {
     setData({ sheet, rows: [row({})] });
     renderTab(true);

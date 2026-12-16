@@ -5,7 +5,7 @@
 // read is an inline service-role read over an explicit column list, with no
 // SECURITY DEFINER RPC for content (so no service-role-grant footgun), and the answer
 // is the curated snapshot from snapshot.ts: no artist names, no ids, no token, no
-// hidden column. run_of_show_row_artists, artists and bookings are never read.
+// hidden column, never the Artists column. run_of_show_row_artists, artists and bookings are never read.
 //
 // Check order, and why every check precedes the 304 shortcut:
 //   1. OPTIONS preflight; anything but GET is 405.
@@ -121,7 +121,9 @@ async function claimSlot(deps: Deps, req: Request): Promise<boolean> {
 }
 
 interface LinkRow { org_id: string; sheet_id: string; expires_at: string; revoked_at: string | null }
-interface SheetRow { updated_at: string; columns: unknown; show_date_id: string }
+interface SheetRow {
+  updated_at: string; columns: unknown; builtin_columns: unknown; column_order: unknown; show_date_id: string;
+}
 interface ShowDateRow {
   date: string; venue: string | null;
   session_1: string | null; session_2: string | null; session_3: string | null;
@@ -182,12 +184,13 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
   const { data: sheetData, error: sheetErr } = await admin
     .from("run_of_show_sheets")
-    .select("updated_at, columns, show_date_id")
+    .select("updated_at, columns, builtin_columns, column_order, show_date_id")
     .eq("id", link.sheet_id)
     .eq("org_id", org)
     .maybeSingle();
   if (sheetErr) return readFailed("sheet", sheetErr.message);
-  const sheet = sheetData as SheetRow | null;
+  // `as unknown`: builtin_columns and column_order (run of show A1) are not in the generated types yet.
+  const sheet = sheetData as unknown as SheetRow | null;
   if (!sheet) return refuse("not_found", 404);
 
   const { data: sdData, error: sdErr } = await admin

@@ -29,6 +29,7 @@ vi.mock("@/hooks/useRunOfShow", () => ({
   useDeleteRunOfShowRow: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useReorderRunOfShowRows: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useUpdateRunOfShowColumn: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
+  useUpdateRunOfShowBuiltinColumn: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useAddRunOfShowColumn: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useMoveRunOfShowColumn: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useRemoveRunOfShowColumn: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
@@ -261,6 +262,25 @@ describe("RunOfShowPage", () => {
     expect(screen.queryByRole("button", { name: "Add row" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Columns" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Drag to reorder/)).not.toBeInTheDocument();
+  });
+
+  it("the artist full view follows the sheet's order, names and hidden built-ins", () => {
+    setup({
+      sheetData: {
+        sheet: {
+          id: "s1",
+          columns: [{ key: "notes", label: "Notes", width: 160, visible: true }],
+          builtin_columns: { title: { label: "Act" }, duration: { visible: false } },
+          column_order: ["notes", "title", "time", "duration", "artists"],
+        },
+        rows: [row({ id: "r1", title: "Opening", cells: { notes: "Haze on" } })],
+      },
+      access: { canView: true, canEdit: false },
+      role: "artist",
+      myStatus: "confirmed",
+    });
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Notes", "Act", "Time"]);
+    expect(screen.getByText("Haze on")).toBeInTheDocument();
   });
 
   it("the read table and the editor grid show the columns in the same order", () => {

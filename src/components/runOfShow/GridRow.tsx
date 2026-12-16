@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { GripVertical } from "lucide-react";
 import { Metric } from "@/components/ui/metric";
 import { StatusPill } from "@/components/ui/status-pill";
-import type { RunOfShowColumn, RunOfShowRowKind } from "@/data/runOfShow";
+import type { RunOfShowRowKind } from "@/data/runOfShow";
+import type { DisplayColumn } from "@/lib/runOfShow/columns";
 import {
   formatDurationInput,
   parseDurationInput,
@@ -13,6 +14,7 @@ import { formatDuration } from "@/lib/runOfShow/timing";
 import type { RunOfShowViewRow } from "@/lib/runOfShow/viewModel";
 import { cn } from "@/lib/utils";
 import { GRID_WIDTH } from "./gridLayout";
+import { bandCol } from "./gridKeyboard";
 import { EditableCell } from "./EditableCell";
 import { RowMenu } from "./RowMenu";
 import { RowArtistsCell } from "./RowArtistsCell";
@@ -34,8 +36,12 @@ type Props = {
   row: RunOfShowViewRow;
   index: number;
   count: number;
-  columns: RunOfShowColumn[];
-  showArtists: boolean;
+  /** Visible columns in display order (resolveColumns), each with its width. */
+  columns: DisplayColumn[];
+  /** Keys of the focusable columns (navKeys): a cell's keyboard column is its index here. */
+  nav: string[];
+  /** Name of the Title column, hidden or not, for the band title's aria label. */
+  bandLabel: string;
   booked: BookedArtist[];
   bookingFlowOn: boolean;
   atLimit: boolean;
@@ -53,7 +59,8 @@ export function GridRow({
   index,
   count,
   columns,
-  showArtists,
+  nav,
+  bandLabel,
   booked,
   bookingFlowOn,
   atLimit,
@@ -80,13 +87,13 @@ export function GridRow({
     Object.values(row.cells).some((v) => v !== "");
   const time = row.startClock ?? formatDuration(row.offsetSeconds);
 
-  const titleCell = (
+  const titleCell = (label: string, col: number) => (
     <EditableCell
       value={row.title}
       maxLength={RUN_OF_SHOW_LIMITS.titleChars}
-      ariaLabel={t("grid.titleLabel", { n })}
+      ariaLabel={t("grid.cellLabel", { column: label, n })}
       onCommit={(next) => onTitle(row.id, next)}
-      pos={{ row: index, col: 1 }}
+      pos={{ row: index, col }}
       className={cn(
         row.kind === "section" && "font-semibold",
         row.kind === "note" && "text-muted-foreground",
@@ -94,14 +101,12 @@ export function GridRow({
     />
   );
 
-  const body = (
-    <>
-      {isItem && (
-        <>
-          <div
-            role="gridcell"
-            className={cn(GRID_WIDTH.time, "shrink-0 px-2 py-2")}
-          >
+  const itemCell = (c: DisplayColumn) => {
+    const col = nav.indexOf(c.key);
+    switch (c.kind) {
+      case "time":
+        return (
+          <div className="px-2 py-2">
             <Metric
               size="body"
               className={cn(untimed && "text-muted-foreground")}
@@ -109,17 +114,20 @@ export function GridRow({
               {time}
             </Metric>
           </div>
-          <div role="gridcell" className={cn(GRID_WIDTH.duration, "shrink-0")}>
+        );
+      case "duration":
+        return (
+          <>
             <EditableCell
               value={formatDurationInput(row.durationSeconds ?? 0)}
               maxLength={8}
               validate={validateDuration}
               normalize={normalizeDuration}
-              ariaLabel={t("grid.durationLabel", { n })}
+              ariaLabel={t("grid.cellLabel", { column: c.label, n })}
               onCommit={(next) =>
                 onDuration(row.id, parseDurationInput(next) ?? 0)
               }
-              pos={{ row: index, col: 0 }}
+              pos={{ row: index, col }}
               className="tabular-nums"
               displayClassName={cn(
                 untimed && "text-muted-foreground line-through",
@@ -130,49 +138,51 @@ export function GridRow({
                 <StatusPill tone="neutral">{t("grid.notTimed")}</StatusPill>
               </div>
             )}
-          </div>
-        </>
-      )}
-      <div
-        role="gridcell"
-        className={cn(
-          isItem ? cn(GRID_WIDTH.title, "shrink-0") : "min-w-0 flex-1",
-        )}
-      >
-        {titleCell}
-      </div>
-      {isItem && showArtists && (
-        <div
-          role="gridcell"
-          className={cn(GRID_WIDTH.artists, "shrink-0 px-2 py-2 text-control")}
-        >
-          <RowArtistsCell
-            rowId={row.id}
-            artists={row.artists}
-            booked={booked}
-            bookingFlowOn={bookingFlowOn}
-          />
-        </div>
-      )}
-      {isItem &&
-        columns.map((c, i) => (
-          <div
-            key={c.key}
-            role="gridcell"
-            className="shrink-0"
-            style={{ width: c.width }}
-          >
-            <EditableCell
-              value={row.cells[c.key] ?? ""}
-              maxLength={RUN_OF_SHOW_LIMITS.cellChars}
-              multiline
-              ariaLabel={t("grid.cellLabel", { column: c.label, n })}
-              onCommit={(next) => onCell(row.id, c.key, next)}
-              pos={{ row: index, col: 2 + i }}
+          </>
+        );
+      case "title":
+        return titleCell(c.label, col);
+      case "artists":
+        return (
+          <div className="px-2 py-2 text-control">
+            <RowArtistsCell
+              rowId={row.id}
+              artists={row.artists}
+              booked={booked}
+              bookingFlowOn={bookingFlowOn}
             />
           </div>
-        ))}
-    </>
+        );
+      case "cell":
+        return (
+          <EditableCell
+            value={row.cells[c.key] ?? ""}
+            maxLength={RUN_OF_SHOW_LIMITS.cellChars}
+            multiline
+            ariaLabel={t("grid.cellLabel", { column: c.label, n })}
+            onCommit={(next) => onCell(row.id, c.key, next)}
+            pos={{ row: index, col }}
+          />
+        );
+    }
+  };
+
+  // Sections and notes are full-width bands showing their title, even with Title hidden.
+  const body = isItem ? (
+    columns.map((c) => (
+      <div
+        key={c.key}
+        role="gridcell"
+        className="shrink-0"
+        style={{ width: c.width }}
+      >
+        {itemCell(c)}
+      </div>
+    ))
+  ) : (
+    <div role="gridcell" className="min-w-0 flex-1">
+      {titleCell(bandLabel, bandCol(nav))}
+    </div>
   );
 
   const rowClass = cn(

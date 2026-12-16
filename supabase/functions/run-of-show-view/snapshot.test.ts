@@ -5,11 +5,15 @@ import {
   etagFor,
   ifNoneMatchHits,
   MAX_PUBLIC_COLUMNS,
+  type RunOfShowPublicSnapshot,
   SNAPSHOT_VERSION,
   type EtagParts,
   type SnapshotInput,
   throttleBucket,
 } from "./snapshot.ts";
+import { effectiveOrder } from "./columnOrder.ts";
+
+const cellColumns = (snap: RunOfShowPublicSnapshot) => snap.columns.filter((c) => c.kind === "cell");
 
 function input(overrides: Partial<SnapshotInput> = {}): SnapshotInput {
   return {
@@ -48,8 +52,11 @@ Deno.test("buildPublicSnapshot keeps visible columns in order and only their str
     venue: "Main hall",
     sessions: [{ number: 1, start: "19:30:00" }, { number: 3, start: "22:00:00" }],
     columns: [
-      { key: "cue", label: "Cue", width: 120 },
-      { key: "light", label: "Light", width: 140 },
+      { key: "time", kind: "time", label: null, width: 80 },
+      { key: "duration", kind: "duration", label: null, width: 96 },
+      { key: "title", kind: "title", label: null, width: 288 },
+      { key: "cue", kind: "cell", label: "Cue", width: 120 },
+      { key: "light", kind: "cell", label: "Light", width: 140 },
     ],
     rows: [
       { position: 0, kind: "section", title: "Act one", durationSeconds: null, timed: true, cells: {} },
@@ -78,7 +85,7 @@ Deno.test("buildPublicSnapshot drops malformed columns, unknown row kinds and no
       { position: 1, kind: "item", title: "ok", duration_seconds: 60, cells: ["Q1"] },
     ],
   }));
-  assertEquals(snap.columns, [{ key: "cue", label: "Cue", width: 120 }]);
+  assertEquals(cellColumns(snap), [{ key: "cue", kind: "cell", label: "Cue", width: 120 }]);
   assertEquals(snap.rows, [{ position: 1, kind: "item", title: "ok", durationSeconds: 60, timed: true, cells: {} }]);
 });
 
@@ -87,14 +94,111 @@ Deno.test("buildPublicSnapshot caps visible columns", () => {
     key: `c${i}`, label: `C${i}`, width: 100, visible: true,
   }));
   const snap = buildPublicSnapshot(input({ sheet: { updated_at: "u", columns } }));
-  assertEquals(snap.columns.length, MAX_PUBLIC_COLUMNS);
-  assertEquals(snap.columns[MAX_PUBLIC_COLUMNS - 1].key, `c${MAX_PUBLIC_COLUMNS - 1}`);
+  assertEquals(cellColumns(snap).length, MAX_PUBLIC_COLUMNS);
+  assertEquals(cellColumns(snap)[MAX_PUBLIC_COLUMNS - 1].key, `c${MAX_PUBLIC_COLUMNS - 1}`);
 });
 
 Deno.test("buildPublicSnapshot handles a sheet whose columns are not an array", () => {
   const snap = buildPublicSnapshot(input({ sheet: { updated_at: "u", columns: { cue: true } } }));
-  assertEquals(snap.columns, []);
+  assertEquals(cellColumns(snap), []);
   assertEquals(snap.rows[1].cells, {});
+});
+
+const keysOf = (snap: RunOfShowPublicSnapshot) => snap.columns.map((c) => c.key);
+
+Deno.test("built-ins in column_order order with null labels", () => {
+  const snap = buildPublicSnapshot(input({
+    sheet: { ...input().sheet, column_order: ["light", "title", "cue", "duration", "time", "artists", "secret"] },
+  }));
+  assertEquals(snap.columns, [
+    { key: "light", kind: "cell", label: "Light", width: 140 },
+    { key: "title", kind: "title", label: null, width: 288 },
+    { key: "cue", kind: "cell", label: "Cue", width: 120 },
+    { key: "duration", kind: "duration", label: null, width: 96 },
+    { key: "time", kind: "time", label: null, width: 80 },
+  ]);
+});
+
+Deno.test("renamed built-in carries its label", () => {
+  const snap = buildPublicSnapshot(input({
+    sheet: {
+      ...input().sheet,
+      builtin_columns: { title: { label: "Cue name", width: 320 }, time: { label: "   " }, duration: { width: 9999 } },
+    },
+  }));
+  assertEquals(snap.columns.slice(0, 3), [
+    { key: "time", kind: "time", label: null, width: 80 },
+    { key: "duration", kind: "duration", label: null, width: 480 },
+    { key: "title", kind: "title", label: "Cue name", width: 320 },
+  ]);
+});
+
+Deno.test("hidden built-in and hidden cell absent", () => {
+  const snap = buildPublicSnapshot(input({
+    sheet: { ...input().sheet, builtin_columns: { duration: { visible: false }, time: { visible: true } } },
+  }));
+  assertEquals(keysOf(snap), ["time", "title", "cue", "light"]);
+  for (const r of snap.rows) assertEquals("secret" in r.cells, false);
+});
+
+Deno.test("artists never sent even when visible", () => {
+  const snap = buildPublicSnapshot(input({
+    sheet: {
+      ...input().sheet,
+      builtin_columns: { artists: { visible: true, label: "Who" } },
+      column_order: ["artists", "time", "duration", "title"],
+    },
+  }));
+  assertEquals(keysOf(snap).includes("artists"), false);
+  assertEquals(snap.columns.some((c) => (c.kind as string) === "artists"), false);
+  assertEquals(keysOf(snap), ["time", "duration", "title", "cue", "light"]);
+});
+
+Deno.test("title hidden blanks item titles but not section and note titles", () => {
+  const snap = buildPublicSnapshot(input({
+    sheet: { ...input().sheet, builtin_columns: { title: { visible: false } } },
+  }));
+  assertEquals(keysOf(snap), ["time", "duration", "cue", "light"]);
+  assertEquals(snap.rows.map((r) => r.title), ["Act one", "", "Doors close"]);
+  // Durations still go out: timing uses them.
+  assertEquals(snap.rows[1].durationSeconds, 300);
+});
+
+Deno.test("unknown and missing keys in column_order fall back to the default order", () => {
+  const bad = buildPublicSnapshot(input({ sheet: { ...input().sheet, column_order: "nope" } }));
+  assertEquals(keysOf(bad), ["time", "duration", "title", "cue", "light"]);
+  const empty = buildPublicSnapshot(input({ sheet: { ...input().sheet, column_order: [] } }));
+  assertEquals(keysOf(empty), ["time", "duration", "title", "cue", "light"]);
+  // "ghost" is unknown, "title" repeats, time and duration and every cell are missing.
+  const partial = buildPublicSnapshot(input({
+    sheet: { ...input().sheet, column_order: ["ghost", "title", 7, "title"] },
+  }));
+  assertEquals(keysOf(partial), ["time", "duration", "title", "cue", "light"]);
+  // A missing built-in goes in front of its nearest placed successor in the default order.
+  const moved = buildPublicSnapshot(input({
+    sheet: { ...input().sheet, column_order: ["light", "title", "time"] },
+  }));
+  assertEquals(keysOf(moved), ["light", "duration", "title", "time", "cue"]);
+});
+
+Deno.test("effectiveOrder: default order, unknown dropped, duplicates once, departments appended", () => {
+  assertEquals(effectiveOrder(undefined, ["a", "b"]), ["time", "duration", "title", "artists", "a", "b"]);
+  assertEquals(effectiveOrder(["b", "x", "b"], ["a", "b"]), ["time", "duration", "title", "artists", "b", "a"]);
+  // Artists' default successors are the department keys, so it lands in front of Notes.
+  assertEquals(effectiveOrder(["notes", "title"], ["notes", "fresh"]), ["artists", "notes", "time", "duration", "title", "fresh"]);
+  assertEquals(effectiveOrder(["artists", "title"], []), ["artists", "time", "duration", "title"]);
+  assertEquals(effectiveOrder(["title", "duration"], []), ["title", "time", "duration", "artists"]);
+});
+
+Deno.test("12 cell cap still applies with built-ins present", () => {
+  const columns = Array.from({ length: MAX_PUBLIC_COLUMNS + 3 }, (_, i) => ({
+    key: `c${i}`, label: `C${i}`, width: 100, visible: true,
+  }));
+  const snap = buildPublicSnapshot(input({ sheet: { updated_at: "u", columns, column_order: ["c0", "title"] } }));
+  assertEquals(cellColumns(snap).length, MAX_PUBLIC_COLUMNS);
+  assertEquals(snap.columns.length, MAX_PUBLIC_COLUMNS + 3);
+  assertEquals(keysOf(snap).slice(0, 4), ["c0", "time", "duration", "title"]);
+  assertEquals(keysOf(snap).at(-1), `c${MAX_PUBLIC_COLUMNS - 1}`);
 });
 
 // Tokens are stored unhashed (spec, Public share function). Adding any key here, a
@@ -102,15 +206,20 @@ Deno.test("buildPublicSnapshot handles a sheet whose columns are not an array", 
 // `run_of_show_share_links.token` first and a privacy policy and Trust Center change.
 // Do not update this list without that. `timed` (snapshot version 2) is the exception
 // the run of show timing plan made: it only says whether a row already shown counts
-// toward the total, and adds nothing about people.
+// toward the total, and adds nothing about people. `kind` on columns (version 3, the
+// built-in columns plan) says which built-in a column is; a built-in `label` is the
+// sheet's own column name. Neither adds anything about people, and Artists never goes out.
 Deno.test("payload guard: the snapshot carries exactly the allowed keys at every level", () => {
-  const snap = buildPublicSnapshot(input());
+  const snap = buildPublicSnapshot(input({
+    sheet: { ...input().sheet, builtin_columns: { title: { label: "Cue name" }, artists: { visible: true } } },
+  }));
   const keys = (o: object) => Object.keys(o).sort();
   assertEquals(keys(snap), [
     "allowGerman", "columns", "date", "orgKind", "rows", "sessions", "show", "updatedAt", "venue",
   ]);
   assertEquals(keys(snap.show), ["program", "subProgram"]);
-  for (const c of snap.columns) assertEquals(keys(c), ["key", "label", "width"]);
+  for (const c of snap.columns) assertEquals(keys(c), ["key", "kind", "label", "width"]);
+  assertEquals(snap.columns.map((c) => c.kind).sort(), ["cell", "cell", "duration", "time", "title"]);
   for (const r of snap.rows) assertEquals(keys(r), ["cells", "durationSeconds", "kind", "position", "timed", "title"]);
   for (const s of snap.sessions) assertEquals(keys(s), ["number", "start"]);
   const visible = new Set(snap.columns.map((c) => c.key));
@@ -138,8 +247,8 @@ Deno.test("buildPublicSnapshot: timed is false only for an item whose timed is e
   assertEquals(snap.rows[0].durationSeconds, 120);
 });
 
-Deno.test("SNAPSHOT_VERSION is 2 since rows carry timed", () => {
-  assertEquals(SNAPSHOT_VERSION, "2");
+Deno.test("SNAPSHOT_VERSION is 3 since columns carry built-ins", () => {
+  assertEquals(SNAPSHOT_VERSION, "3");
 });
 
 const BASE_PARTS: EtagParts = {
@@ -155,6 +264,11 @@ Deno.test("etagFor is a stable weak ETag", async () => {
   const b = await etagFor({ ...BASE_PARTS });
   assertEquals(a, b);
   assertEquals(/^W\/"[0-9a-f]{32}"$/.test(a), true);
+});
+
+Deno.test("etag changes with SNAPSHOT_VERSION", async () => {
+  assertEquals(await etagFor(BASE_PARTS), await etagFor(BASE_PARTS, SNAPSHOT_VERSION));
+  assertEquals((await etagFor(BASE_PARTS)) === (await etagFor(BASE_PARTS, "2")), false);
 });
 
 Deno.test("etagFor changes when any one input changes", async () => {

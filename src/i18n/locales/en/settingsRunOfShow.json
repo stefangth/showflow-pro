@@ -27,24 +27,30 @@
   },
   "columns": {
     "title": "Starting columns",
-    "description": "The department columns every new run of show starts with. Sheets that exist keep their columns, and starting from an earlier {{showDate}} copies that sheet's columns.",
+    "description": "Every new run of show starts with these columns. Sheets that already exist keep their own.",
     "notSet": "Not set yet. New sheets get these standard columns.",
-    "countLabel": "{{count}} of {{max}} columns",
+    "builtinGroup": "Built in",
+    "departmentGroup": "Department",
+    "builtinNameLabel": "Name of the {{name}} column",
+    "builtinVisibilityLabel": "{{name}} in new sheets",
+    "builtinHint": "Leave a built-in name empty to use the default.",
+    "countLabel": "{{count}} of {{max}} department columns.",
     "nameLabel": "Name of column {{n}}",
     "dragLabel": "Move column {{n}}. Drag, or use the arrow keys.",
     "shown": "Shown",
     "hidden": "Hidden",
-    "visibilityLabel": "Column {{n}} is {{state}} in new sheets. Switch it.",
+    "visibilityLabel": "Column {{n}} in new sheets",
     "remove": "Remove column {{n}}",
     "add": "Add column",
     "newColumn": "New column",
-    "empty": "No department columns. New sheets start with title and length only.",
+    "empty": "No department columns. New sheets start with the built-in columns only.",
     "save": "Save starting columns",
     "saved": "Starting columns saved.",
     "errors": {
       "blank": "Every column needs a name.",
       "tooLong": "Use 100 characters or fewer for a column name.",
-      "tooMany": "You can have up to 12 columns."
+      "tooMany": "You can have up to 12 columns.",
+      "lastVisible": "At least one column has to stay visible."
     }
   },
   "newRows": {

@@ -143,7 +143,7 @@ are bands); durations are always sent because timing still uses them. The payloa
 pins the new column keys. The Deno type and its hand mirror in `src/data/runOfShow.ts` change
 together; the page treats a missing `kind` as `cell` so a cached v2 response still renders.
 
-## Task 1: database and pgTAP (owner: `supabase/migrations/<ts>_run_of_show_builtin_columns.sql`, `supabase/tests/run_of_show_builtin_columns.test.sql`)
+## Task 1: database and pgTAP (owner: `supabase/migrations/20261216200000_run_of_show_builtin_columns.sql`, `supabase/tests/run_of_show_builtin_columns.test.sql`)
 
 Generate the file with `supabase migration new run_of_show_builtin_columns` (never edit old ones,
 never apply by hand). Contents in order: data fix for reserved keys; the three validators and

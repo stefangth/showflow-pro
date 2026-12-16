@@ -6,6 +6,7 @@ import type {
   SetRunOfShowRowKindArgs,
 } from "../../supabase/functions/_shared/rows.ts";
 import type { OrgKind } from "@/lib/orgKind";
+import type { BuiltinColumnKey } from "@/lib/runOfShow/columns";
 import type {
   RunOfShowColumn,
   RunOfShowRow,
@@ -43,7 +44,9 @@ type PendingRpc =
   | "copy_run_of_show"
   // 20261216170000_run_of_show_timed.sql
   | "set_run_of_show_row_timed"
-  | "run_of_show_sheet_summaries";
+  | "run_of_show_sheet_summaries"
+  // 20261216200000_run_of_show_builtin_columns.sql (A1)
+  | "update_run_of_show_builtin_column";
 interface PendingRpcClient {
   rpc(fn: PendingRpc, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: Error | null }>;
 }
@@ -289,7 +292,30 @@ export async function addRunOfShowColumn(
   return data;
 }
 
-/** Swap one column with its nearest visible neighbour. A no-op at either end. */
+/**
+ * Rename, resize, hide or show a built-in column (time, duration, title, artists). A field
+ * sent as null is cleared back to its default: `{ label: null }` is "Reset to default name".
+ */
+export async function updateRunOfShowBuiltinColumn(
+  client: SupabaseClient<Database>,
+  args: {
+    sheetId: string;
+    key: BuiltinColumnKey;
+    patch: { label?: string | null; width?: number; visible?: boolean };
+  },
+): Promise<void> {
+  await callPendingRpc(client, "update_run_of_show_builtin_column", {
+    p_sheet: args.sheetId,
+    p_key: args.key,
+    p_patch: args.patch,
+  });
+}
+
+/**
+ * Swap one column (built-in or department key) with its nearest visible neighbour in the
+ * effective display order. A no-op at either end. Mirrored by moveKey in
+ * src/lib/runOfShow/columns.ts.
+ */
 export async function moveRunOfShowColumn(
   client: SupabaseClient<Database>,
   args: { sheetId: string; key: string; dir: -1 | 1 },
@@ -512,6 +538,9 @@ export async function fetchRunOfShowSheetDate(
  * (importing that file would pull the edge runtime types into the app project).
  * No ids of any kind, no artist names, no planned duration, no city, no token.
  */
+/** Mirrors PublicColumnKind in supabase/functions/run-of-show-view/snapshot.ts. */
+export type RunOfShowPublicColumnKind = "time" | "duration" | "title" | "cell";
+
 export interface RunOfShowPublicSnapshot {
   show: { program: string | null; subProgram: string | null };
   /** YYYY-MM-DD */
@@ -519,8 +548,13 @@ export interface RunOfShowPublicSnapshot {
   venue: string | null;
   /** Only set sessions, in order. `start` is the Postgres time, e.g. "19:30:00". */
   sessions: { number: 1 | 2 | 3; start: string }[];
-  /** Visible columns only, in sheet order. */
-  columns: { key: string; label: string; width: number }[];
+  /**
+   * Snapshot v3: visible display columns only, in the sheet's display order, built-ins
+   * included. `label` is null for a built-in with no typed name (the page shows its own
+   * localized default) and always a string for `cell`. Artists never appears. A cached v2
+   * answer has no `kind` and only department columns: read it with `publicDisplayColumns`.
+   */
+  columns: { key: string; kind: RunOfShowPublicColumnKind; label: string | null; width: number }[];
   rows: {
     position: number;
     kind: RunOfShowRowKind;

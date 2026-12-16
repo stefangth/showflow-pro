@@ -4,6 +4,7 @@ import {
   defaultShareExpiryDay,
   PUBLIC_REVOKE_LAG_SECONDS,
   publicAnchor,
+  publicDisplayColumns,
   publicViewRows,
   shareExpiryRange,
 } from './publicView';
@@ -16,7 +17,7 @@ const snapshot: RunOfShowPublicSnapshot = {
     { number: 1, start: '14:00:00' },
     { number: 3, start: '19:30:00' },
   ],
-  columns: [{ key: 'notes', label: 'Notes', width: 200 }],
+  columns: [{ key: 'notes', kind: 'cell', label: 'Notes', width: 200 }],
   rows: [
     { position: 1, kind: 'section', title: 'Act one', durationSeconds: null, cells: {}, timed: true },
     { position: 2, kind: 'item', title: 'Opening', durationSeconds: 600, cells: { notes: 'Lights <b>down</b>' }, timed: true },
@@ -27,6 +28,52 @@ const snapshot: RunOfShowPublicSnapshot = {
   orgKind: 'production',
   allowGerman: false,
 };
+
+const LABELS = { time: 'Time', duration: 'Length', title: 'Title', artists: 'Artists' };
+
+describe('publicDisplayColumns', () => {
+  it('maps v3 columns in order, a null label to the localized default', () => {
+    const cols = publicDisplayColumns(
+      {
+        columns: [
+          { key: 'notes', kind: 'cell', label: 'Notes', width: 200 },
+          { key: 'title', kind: 'title', label: 'Act', width: 320 },
+          { key: 'time', kind: 'time', label: null, width: 80 },
+        ],
+      },
+      LABELS,
+    );
+    expect(cols.map((c) => [c.key, c.kind, c.label, c.width])).toEqual([
+      ['notes', 'cell', 'Notes', 200],
+      ['title', 'title', 'Act', 320],
+      ['time', 'time', 'Time', 80],
+    ]);
+    expect(cols.every((c) => c.visible)).toBe(true);
+  });
+
+  it('reads a cached v2 answer: no kind means cell, behind the default Time, Length and Title', () => {
+    const v2 = { columns: [{ key: 'notes', label: 'Notes', width: 200 }] } as unknown as Pick<
+      RunOfShowPublicSnapshot,
+      'columns'
+    >;
+    expect(publicDisplayColumns(v2, LABELS).map((c) => [c.key, c.kind, c.label])).toEqual([
+      ['time', 'time', 'Time'],
+      ['duration', 'duration', 'Length'],
+      ['title', 'title', 'Title'],
+      ['notes', 'cell', 'Notes'],
+    ]);
+  });
+
+  it('never renders an artists column and clamps widths', () => {
+    const odd = {
+      columns: [
+        { key: 'artists', kind: 'artists', label: null, width: 192 },
+        { key: 'notes', kind: 'cell', label: 'Notes', width: 9999 },
+      ],
+    } as unknown as Pick<RunOfShowPublicSnapshot, 'columns'>;
+    expect(publicDisplayColumns(odd, LABELS).map((c) => [c.key, c.width])).toEqual([['notes', 480]]);
+  });
+});
 
 describe('publicAnchor', () => {
   it('returns the start of a set session and null otherwise', () => {

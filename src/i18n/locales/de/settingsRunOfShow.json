@@ -27,24 +27,30 @@
   },
   "columns": {
     "title": "Startspalten",
-    "description": "Die Abteilungsspalten, mit denen jeder neue Ablaufplan beginnt. Bestehende Pläne behalten ihre Spalten, und ein Plan, der von einem früheren kopiert wird, übernimmt dessen Spalten.",
+    "description": "Jeder neue Ablaufplan beginnt mit diesen Spalten. Bestehende Pläne behalten ihre eigenen.",
     "notSet": "Noch nicht festgelegt. Neue Pläne bekommen diese Standardspalten.",
-    "countLabel": "{{count}} von {{max}} Spalten",
+    "builtinGroup": "Eingebaut",
+    "departmentGroup": "Abteilungen",
+    "builtinNameLabel": "Name der Spalte {{name}}",
+    "builtinVisibilityLabel": "{{name}} in neuen Plänen",
+    "builtinHint": "Lass den Namen einer eingebauten Spalte leer, um den Standardnamen zu nutzen.",
+    "countLabel": "{{count}} von {{max}} Abteilungsspalten.",
     "nameLabel": "Name der Spalte {{n}}",
     "dragLabel": "Spalte {{n}} verschieben. Ziehen oder Pfeiltasten nutzen.",
     "shown": "Sichtbar",
     "hidden": "Ausgeblendet",
-    "visibilityLabel": "Spalte {{n}} ist in neuen Plänen {{state}}. Umschalten.",
+    "visibilityLabel": "Spalte {{n}} in neuen Plänen",
     "remove": "Spalte {{n}} entfernen",
     "add": "Spalte hinzufügen",
     "newColumn": "Neue Spalte",
-    "empty": "Keine Abteilungsspalten. Neue Pläne beginnen nur mit Titel und Länge.",
+    "empty": "Keine Abteilungsspalten. Neue Pläne beginnen nur mit den eingebauten Spalten.",
     "save": "Startspalten speichern",
     "saved": "Startspalten gespeichert.",
     "errors": {
       "blank": "Jede Spalte braucht einen Namen.",
       "tooLong": "Nutze höchstens 100 Zeichen für einen Spaltennamen.",
-      "tooMany": "Du kannst bis zu 12 Spalten haben."
+      "tooMany": "Du kannst bis zu 12 Spalten haben.",
+      "lastVisible": "Mindestens eine Spalte muss sichtbar bleiben."
     }
   },
   "newRows": {

@@ -280,19 +280,23 @@ SELECT public.update_run_of_show_column(
 SELECT public.move_run_of_show_column(
   (SELECT id FROM public.run_of_show_sheets WHERE show_date_id = 'a05e0000-0000-4000-8000-000000004002'),
   'video', -1);
+-- Since 20261216200000 a move writes the whole display order to column_order (built-ins
+-- included) and leaves the columns array alone.
 SELECT is(
-  (SELECT array_agg(c->>'key' ORDER BY o) FROM public.run_of_show_sheets s,
-     jsonb_array_elements(s.columns) WITH ORDINALITY AS t(c, o)
+  (SELECT array_agg(k ORDER BY o) FROM public.run_of_show_sheets s,
+     jsonb_array_elements_text(s.column_order) WITH ORDINALITY AS t(k, o)
     WHERE s.show_date_id = 'a05e0000-0000-4000-8000-000000004002'),
-  ARRAY['video','light','audio','notes'], 'move skips a hidden neighbour and swaps with the next visible one');
+  ARRAY['time','duration','title','artists','video','light','audio','notes'],
+  'move skips a hidden neighbour and swaps with the next visible one');
 SELECT public.move_run_of_show_column(
   (SELECT id FROM public.run_of_show_sheets WHERE show_date_id = 'a05e0000-0000-4000-8000-000000004002'),
   'video', -1);
 SELECT is(
-  (SELECT array_agg(c->>'key' ORDER BY o) FROM public.run_of_show_sheets s,
-     jsonb_array_elements(s.columns) WITH ORDINALITY AS t(c, o)
+  (SELECT array_agg(k ORDER BY o) FROM public.run_of_show_sheets s,
+     jsonb_array_elements_text(s.column_order) WITH ORDINALITY AS t(k, o)
     WHERE s.show_date_id = 'a05e0000-0000-4000-8000-000000004002'),
-  ARRAY['video','light','audio','notes'], 'move at the end is a no-op');
+  ARRAY['time','duration','title','video','artists','light','audio','notes'],
+  'a department column moves past a built-in neighbour');
 SELECT throws_ok(
   $$ SELECT public.move_run_of_show_column(
        (SELECT id FROM public.run_of_show_sheets WHERE show_date_id = 'a05e0000-0000-4000-8000-000000004002'), 'nope', 1) $$,
@@ -324,7 +328,7 @@ SELECT ok(
   AND (SELECT array_agg(c->>'key' ORDER BY o) FROM public.run_of_show_sheets s,
          jsonb_array_elements(s.columns) WITH ORDINALITY AS t(c, o)
         WHERE s.show_date_id = 'a05e0000-0000-4000-8000-000000004002')
-      = ARRAY['video','light','notes', (SELECT k FROM ros_col WHERE n = 2)],
+      = ARRAY['light','video','notes', (SELECT k FROM ros_col WHERE n = 2)],
   'removing a column keeps a column added after the client last read the list');
 SELECT throws_ok(
   $$ SELECT public.remove_run_of_show_column(

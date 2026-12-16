@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderRunOfShowPdf, type RunOfShowPdfInput } from './renderRunOfShowPdf';
 import type { RunOfShowViewRow } from '../viewModel';
+import { resolveColumns } from '../columns';
 import { durationCell } from './pdfLayout';
 
 function item(i: number, over: Partial<RunOfShowViewRow> = {}): RunOfShowViewRow {
@@ -19,20 +20,28 @@ function item(i: number, over: Partial<RunOfShowViewRow> = {}): RunOfShowViewRow
   };
 }
 
-function input(rows: RunOfShowViewRow[]): RunOfShowPdfInput {
+const LABELS = { time: 'Time', duration: 'Length', title: 'Title', artists: 'Artists' };
+
+function input(rows: RunOfShowViewRow[], builtin: unknown = {}): RunOfShowPdfInput {
   return {
     rows,
-    columns: [
-      { key: 'audio', label: 'Audio', width: 160, visible: true },
-      { key: 'secret', label: 'Hidden', width: 160, visible: false },
-    ],
-    showArtists: true,
+    columns: resolveColumns(
+      {
+        columns: [
+          { key: 'audio', label: 'Audio', width: 160, visible: true },
+          { key: 'secret', label: 'Hidden', width: 160, visible: false },
+        ],
+        builtin_columns: builtin,
+        column_order: [],
+      },
+      LABELS,
+      true,
+    ),
     eyebrow: 'Run of show',
     showTitle: 'Gala',
     subtitle: 'Tue, 15/12/2026 · Tempodrom',
     totalLine: 'Total 1:00:00',
     exportedLine: 'Exported 15/12/2026 22:10',
-    labels: { time: 'Time', duration: 'Length', title: 'Title', artists: 'Artists' },
     pageLabel: (page, total) => `Page ${page} of ${total}`,
     emptyLine: 'Nothing is planned yet.',
     notTimedLabel: 'Not timed',
@@ -78,6 +87,16 @@ describe('durationCell', () => {
 
   it('renders a sheet with a left out row', async () => {
     const blob = await renderRunOfShowPdf(input([item(1, { timed: false }), item(2)]));
+    expect(await pageCount(blob)).toBe(1);
+  }, 30_000);
+
+  it('renders a left out row with Length hidden and sections with Title hidden', async () => {
+    const rows = [
+      item(0, { kind: 'section', title: 'Act one', durationSeconds: null }),
+      item(1, { timed: false }),
+      item(2),
+    ];
+    const blob = await renderRunOfShowPdf(input(rows, { duration: { visible: false }, title: { visible: false } }));
     expect(await pageCount(blob)).toBe(1);
   }, 30_000);
 });

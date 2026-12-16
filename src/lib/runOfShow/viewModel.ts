@@ -1,6 +1,5 @@
 import type {
   BookedArtist,
-  RunOfShowColumn,
   RunOfShowRowKind,
   RunOfShowRowWithArtists,
 } from '@/data/runOfShow';
@@ -92,8 +91,16 @@ export function buildRunOfShowView(input: RunOfShowViewInput): {
   };
 }
 
-export function visibleColumns(columns: RunOfShowColumn[]): RunOfShowColumn[] {
-  return columns.filter((c) => c.visible);
+/**
+ * The column that carries the "Not timed" marker of an item left out of timing: Length when
+ * shown (A0's place), else Time, else Title, else the first column. Null without columns.
+ */
+export function notTimedHostKey(columns: readonly { key: string; kind: string }[]): string | null {
+  for (const kind of ['duration', 'time', 'title']) {
+    const host = columns.find((c) => c.kind === kind);
+    if (host) return host.key;
+  }
+  return columns[0]?.key ?? null;
 }
 
 export function clampColumnWidth(px: number): number {
