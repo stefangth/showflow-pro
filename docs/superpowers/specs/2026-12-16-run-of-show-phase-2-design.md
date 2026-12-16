@@ -1,0 +1,372 @@
+# Run of show, phase 2: design
+
+Status: draft, 2026-12-16. Mockups await the owner's approval; nothing below is built until
+they are approved. Builds on `2026-12-15-run-of-show-design.md` (the MVP, all merged).
+
+## Intent
+
+Stefan toured the Rundown interactive demo of a competing product on 2026-12-16 and asked to
+close every gap except the teleprompter ("you can skip the prompter for now"). He added two
+asks of his own:
+
+- Every column can be renamed and hidden. Today Time, Length, Title and Artists are fixed.
+- When the module is on, the date card on Shows and Bookings gets a "Create run of show" or
+  "Edit run of show" button next to "Start filling".
+
+Anti-goals from the MVP still hold: nothing may look like the competitor's product, a sheet
+never changes because another date was edited, and a share link never leaks more than the
+owner chose to show.
+
+## Mockups (approval gate)
+
+| Track | Canvas | Cards |
+|---|---|---|
+| Grid and sharing | https://claude.ai/artifact/WdzQDtmeiHr3ABra9CgyhY | built-in columns, hidden Title/Time, Starting columns, date card button, leave out of timing, share column choice, phone share page |
+| Live show | https://claude.ai/artifact/7JKBSr9Zqq7wDdEpFEvTas | plan strip, go live, live editor, phone caller, follow view, speaker timer + timer link, actual vs planned, edge cases |
+| Library and content | https://claude.ai/artifact/5tMBGfDJTnqkUNn89PVUnM | history, templates, segments, CSV import, rich text, images and files |
+
+Every "my call" below is a proposal until Stefan approves the matching card.
+
+## Gap map
+
+| Gap seen in the tour | Phase 2 answer | Section |
+|---|---|---|
+| Fixed planned start, length, end in the header | Plan strip | Live show |
+| Mute a row's duration | Leave out of timing | Grid |
+| Rich text in cells | Markdown subset | Content |
+| Images in cells | Cell images | Content |
+| Templates, reusable segments | Templates, segments | Library |
+| CSV import, files per event | CSV import, Files panel | Library, Content |
+| Guest pass with column choice | Per-link column choice | Sharing |
+| Show caller with live over/under | Live show calling | Live show |
+| Speaker timer view | Timer page + timer link | Live show |
+| History | Version history | Library |
+| Prompter | Skipped (owner) | |
+
+## Grid
+
+### Built-in columns
+
+- Time, Length, Title and Artists get the header menu department columns have: Rename,
+  Hide, "Reset to default name" (shows the name it goes back to), plus the resize edge.
+  They cannot be removed or moved; the menu says so quietly. Department columns keep Rename,
+  Hide, Move, Remove.
+- Storage: a new `run_of_show_sheets.builtin_columns jsonb`, a map keyed `time`, `duration`,
+  `title`, `artists` to `{ label?, width?, visible? }`. A missing key or a missing field means
+  the default. This keeps the 12-column limit and `run_of_show_columns_valid` untouched
+  (validated by a new `run_of_show_builtin_columns_valid`). Default labels stay in i18n so
+  they follow the language and vocabulary; a typed label is stored as typed.
+- Edits go through one RPC, `update_run_of_show_builtin_column(p_sheet, p_key, p_patch)`,
+  same locking and per-key merge as `update_run_of_show_column`.
+- Widths move from `GRID_WIDTH` classes to data with the current values as defaults.
+- At least one column stays visible: the last visible column's Hide is disabled.
+- Section and note rows always render as full-width bands, even with Title hidden. Hiding
+  Time or Length hides only the display; timing, totals and live mode still use durations.
+- Artists still also depends on `booking_flow` (`showArtists`); hide and rename apply on top.
+- Keyboard movement counts visible cells, not `2 + cols.length`.
+- Labels and visibility flow everywhere a column shows: read view, date tab, PDF, CSV, share
+  page. Copy from an earlier date and templates copy `builtin_columns` too.
+- Settings > Starting columns lists the four built-ins in their own locked group (rename,
+  shown or hidden); the 12 limit counts department columns only. The existing
+  `run_of_show_columns` setting gains a `builtin` object with the same shape, validated by the existing `app_settings` trigger. The copy "Time, length, title
+  and artists are always there" is replaced.
+
+### Leave out of timing
+
+- Row menu: "Leave out of timing" / "Count in timing" on item rows. New column
+  `run_of_show_rows.timed boolean not null default true`.
+- A row that is not timed shows its length dimmed with a "Not timed" marker and the clock
+  time it falls at; it does not push the rows after it and is excluded from the total.
+- `timing.ts` gains the rule test-first, and it is the one definition of "timed": the
+  total, total vs plan, the plan strip's planned end, live over/under and the share and
+  timer views all use the timed total. CSV export adds a "Timed" yes/no column; PDF shows
+  the marker. Live mode never makes it the current row.
+
+## Date card button
+
+- When `run_of_show` is entitled and the viewer can read run of show, the date card shows a
+  secondary button: "Create run of show" when the date has no sheet or zero rows, "Edit run
+  of show" when it has rows and the viewer may edit, "View run of show" for readers. The
+  booking primary ("Start filling" etc.) stays primary.
+- Which card (Stefan, 2026-12-16: "All three places"): the Day detail rail card (with a
+  status line: "Not started", or rows, total and plan), the Agenda lens row, and the Waiting
+  on you lens card.
+- "Create" with an earlier date of the same show available opens the editor on the Start from
+  panel; otherwise it opens a blank sheet.
+- Data: a batched `run_of_show_sheet_summaries(p_show_date_ids uuid[])` read returning row
+  count and total per date, so a list does not fetch every sheet. Gated by the entitlement and,
+  per id, by the same predicate as reading the sheet (editors, plus booked artists when artist
+  access is on), never `is_org_member` alone. Ids from another org or ones the caller cannot
+  read return no row. pgTAP covers another org, an unbooked artist and anon.
+
+## Sharing
+
+- Each share link gets its own column choice and an optional name ("Lighting desk").
+  New columns on `run_of_show_share_links`: `name text`, `columns jsonb not null` (list of column keys,
+  built-in keys included; the A2 migration backfills every existing link with the sheet's
+  visible column keys at that moment, never `artists`, so a column added later never appears on an old link), `kind text` (`sheet` or `timer`, see Live show), `share_files boolean default
+  false` (see Content).
+- Title is locked on, Artists locked off ("Artist names never appear on links", MVP owner
+  decision). A column added later stays off on existing links.
+- One rule for what a link shows: a column appears only if it is visible on the sheet **and**
+  chosen on the link. The sheet always wins; a link can only narrow it. "Title locked on"
+  means the link cannot switch Title off; if the sheet hides Title, the link hides it too,
+  and section and note rows still show as bands. A column hidden on the sheet shows in the
+  dialog as "Hidden on the sheet", unavailable, and comes back on the link if the sheet shows
+  it again and the link had it chosen.
+- Links always use the sheet's current labels, renamed built-ins included.
+- `run-of-show-view` filters cells and built-ins by the link's choice server-side. Changes
+  reach open pages within the existing ~45 second lag (state it in the dialog).
+- `run-of-show-ops` gains `link_update` (name, columns, share_files), same guards as create.
+  The table check allows `kind in ('sheet','timer')`; until B2 ships, `link_create` and
+  `link_update` reject anything but `sheet` with `400 invalid_kind`.
+- MVP tokens are 64 hex characters from two `gen_random_uuid()` values (244 random bits
+  from the CSPRNG), so a plain SHA-256 digest with indexed equality is safe.
+- Token hashing moves here (A2), before any new link type or download exists: no plaintext
+  column is kept, the function hashes the incoming token once and looks up the SHA-256
+  digest by indexed equality, the one-time migration hashes in place without logging tokens, and new links store a SHA-256 of
+  the token and show the full link only once, at creation, with a clear
+  "Copy it now" step. A one-time migration hashes the stored tokens of existing links; they
+  keep working (nothing is revoked) but can no longer be copied again. The dialog says so on
+  those links and offers "Make a new link" in one click. The help entry and changelog
+  mention it.
+- The phone share page shows each column as a label and value; no "x of y" count.
+
+## Live show
+
+### Plan strip
+
+Editor header: planned start, planned length, planned end, total vs plan, always visible.
+When live it turns into the live bar.
+
+### Live state
+
+- New table `run_of_show_live`, one row per sheet, separate from the sheet so each step does
+  not bump `run_of_show_sheets.updated_at` (the share ETag). Columns: `sheet_id` (pk,
+  cascade), `org_id`, `state` (`idle`, `live`, `paused`, `ended`), `current_row_id` (set null
+  on delete), `current_started_at`, `paused_at`, `paused_seconds`, `show_started_at`,
+  `ended_at`, `caller_user_id`, `step_seq int`, `keep_times bool`, `run_id uuid`,
+  `updated_at`. Org template, `org_isolation`, `zz_sample_readonly_guard`, realtime.
+- New table `run_of_show_live_log`: one row per played row (`run_id`, `sheet_id`, `org_id`,
+  `row_id` set null on delete, `title` snapshot, `planned_seconds`, `started_at`,
+  `ended_at`). Feeds actual vs planned and export. `run_id` keeps rehearsals apart.
+- RPCs, each checking the edit right and locking the live row: `start_run_of_show_live(p_sheet,
+  p_keep_times)`, `step_run_of_show_live(p_sheet, p_expected_seq, p_dir)` (refuses a stale
+  `step_seq`, which is how a double Next is ignored), `pause_...`, `resume_...`, `end_...`
+  (all of them take `p_expected_seq` and bump `step_seq`, so a stale caller cannot pause or
+  end the show and a stale Next retried after a Pause is refused; a refused call returns
+  `stale` with the current state, and the client resyncs quietly),
+  `take_over_run_of_show_live` (bumps `step_seq`, so the previous caller's in-flight Next is
+  refused). Each returns the state plus the server's `now()` so clients
+  correct their clock offset; countdowns are computed on the client from that.
+- Realtime: UPDATE on `run_of_show_live` filtered by `sheet_id`, no DELETE listener (realtime
+  does not apply RLS to deletes). Caller presence through a Realtime Presence channel
+  `run-of-show-live:<sheet_id>`; after 30 seconds without the caller, other editors see "Take
+  over calling".
+
+### Behaviour
+
+- Who can call: anyone with the edit right (my call; alternative is a new "Call the show"
+  capability in Roles and rights).
+- Go live on the show day starts at once; on another day it asks "Go live for a rehearsal?"
+  and by default does not keep that run's times.
+- Next skips sections, notes and rows left out of timing. Editing stays on while live.
+- Live bar: current title, item countdown, running ahead or behind, projected end, planned
+  end, clock; Back, Pause or Resume, Open timer, End show, a large Next. Keys Space or Right
+  for Next, Left for Back, P for Pause, only while the live bar has focus.
+- Rows: done rows muted with actual length and difference, the current row fills as time
+  runs, the next row says "Up next".
+- Colours from `TONES`: ahead or on time is the success tone, behind is amber (waiting), an
+  item over its time is red (risk).
+- Phone: when live, the editor opens the caller layout (big Next, current and next, countdown,
+  ahead or behind) with the full sheet one tap away.
+- Follow view (date tab, artist full view, public share page): "Live" indicator, current row
+  highlighted, auto-scroll with a Follow switch that turns off when the viewer scrolls away,
+  "Jump to now", paused and ended states. The share page polls every 5 seconds while live and
+  every 30 otherwise; the view function returns the live state and includes the live row's
+  `updated_at` in the ETag.
+- Throttle for live: a crew on one venue network shares one IP, so today's 120 per IP per
+  minute would cut off the tenth follower. Buckets, checked in this order, each request
+  charged once per bucket it passes:
+  1. **Per IP, before any lookup: 1,500 per minute.** Bounds how many token lookups one
+     address can cause.
+  2. Hash the token once and look it up by indexed equality.
+  3. **Unknown, revoked or expired token: 30 per IP per minute** in a separate bucket, so
+     probing is slow while real followers on the same network are unaffected.
+  4. **Valid token, sheet not live: 120 per token hash plus IP** (today's limit, now per link).
+  5. **Valid token, sheet live: 1,200 per token hash plus IP**, sized for 80 followers at
+     5 s (960 a minute) with a quarter left for reloads, retries and second tabs.
+  6. **Per token across all IPs: 3,000 per minute** (about 200 followers with the same
+     headroom), so a leaked token cannot be hammered cheaply from many addresses.
+  Bucket 6 sits above bucket 5 on purpose: one address cannot reach it, it only bounds many
+  addresses together. The raw token never reaches a bucket key, table or log. Deno tests cover
+  each step, including that an unknown token and a valid not-live token never get the live
+  limit, and that 80 followers on one IP polling a live sheet get no 429.
+  Polls are cheap 304s between steps. A step changes the ETag for every follower, so it causes
+  one burst of up to one full response per follower; the body is small and the buckets already
+  count those requests. On a 429 or a network error the page keeps the last state, shows
+  "Reconnecting", honours `Retry-After`, and keeps counting down from the last known state.
+  Pushing live state to anonymous viewers over Realtime broadcast is the upgrade path if
+  this proves too slow or too heavy.
+
+### Speaker timer
+
+- Full-screen page `ROUTES.RUN_OF_SHOW_TIMER` (`/run-of-show/:showDateId/timer`) opened in its
+  own window from the live bar, and a public timer page for a `kind = 'timer'` share link
+  (`/run-of-show/share/:token` renders the timer when the link is a timer link).
+- Shows the current item title, a very large countdown, the next item, ahead or behind. Last
+  minute amber, over time red and counting up; paused and before-the-show states. Timer links
+  show only titles of timed rows and the countdown: no cells, no artists. Choosing the
+  Timer type in the share dialog is the owner's opt-in; the dialog lists exactly what a timer
+  link shows before it is made. Rows left out of timing never appear; if the sheet hides
+  Title, a timer link shows only the countdown.
+
+### Actual vs planned
+
+After the show (or a kept rehearsal) a view lists planned and actual start and length per row
+with the difference and the total. CSV and PDF export can include actual times. Actual times
+are recorded only while live, on Next; later edits do not change them.
+
+## Library
+
+### Version history
+
+- `run_of_show_versions`: `id`, `org_id`, `sheet_id` (cascade), `kind` (`session`,
+  `checkpoint`, `named`), `label`, `summary jsonb` (counts per change kind), `snapshot jsonb`
+  (columns, builtin columns, rows with position, kind, title, duration, timed, cells, artist
+  ids), `created_by`, `created_at`, `last_edit_at`.
+- Sessions: one per sheet (not per user) while edits by anyone are less than 10 minutes
+  apart, so sessions never overlap; the entry lists everyone who edited in it. The
+  snapshot is the sheet **before** the session's first edit, taken inside the edit RPCs by a
+  shared step (`run_of_show_open_session`) that runs before the change is applied, so it never
+  includes the edit itself and no session is ever left without one. The common path (an
+  open session for this sheet) is one indexed lookup and no snapshot, so cell edits stay
+  fast. The state after session N
+  is the snapshot of the next entry, or the current sheet for the newest. The list shows what
+  each session changed (`summary`, computed when the session closes or on read, never written
+  on every edit); "Restore" on an entry brings
+  back the state after it. Checkpoints and named versions are points in time, not sessions:
+  each stores the sheet as it was at that moment and restores exactly that, so pruning
+  sessions never changes what a kept entry restores. A session's "after" state is only
+  offered while the next entry still exists; the prune removes the oldest sessions first
+  and never leaves a kept session without its successor. Checkpoints before go live, Start from or replace, import, template apply and restore.
+  "Save version" with a name.
+- Retention: sessions 90 days (nightly prune), checkpoints and named versions while the sheet
+  exists. Privacy and Trust retention rows updated in the same PR.
+- Personal data: `created_by` (versions, templates, segments, files) and `caller_user_id`
+  (live) reference users with `on delete set null`; `anonymize_user` nulls them, and
+  `export_my_data` lists versions, templates and segments the user created. Snapshots and
+  the live log hold artist ids and copied row titles: a side table
+  `run_of_show_version_artists (version_id, artist_id)` with an index records which versions
+  mention an artist, so an AFTER DELETE trigger on `artists` rewrites only those snapshots (bounded: one
+  artist appears in at most the versions of the sheets they were on; restore also drops
+  unresolved ids), and `delete_org` and date or sheet
+  deletion cascade. Restore drops ids that no longer resolve. pgTAP covers the scrub.
+- `run_of_show_live_log` lives as long as its sheet (it is the show's record, like
+  checkpoints), holds no user ids, and keeps row titles as typed. Names someone typed into a title are not
+  scrubbed when an artist is deleted; the Trust retention row says so plainly.
+- `uploaded_by` on `run_of_show_files` follows the same set-null rule.
+- `restore_run_of_show_version` writes a checkpoint first, then replaces columns, rows and
+  links in the existing lock order (rows first, then sheet). Refused while live. Links to
+  artists no longer booked keep the "No longer booked" chip. Only editors see history. No
+  compare view in v1.
+
+### Templates
+
+- `run_of_show_templates`: org-wide, name unique per org (case-insensitive), description,
+  `columns`, `builtin_columns`, `rows jsonb` (no artist links), `default_show_id` (nullable,
+  set null), at most 50 per org. Copied when used; later template edits do not reach sheets.
+- "Save as template" in the editor menu. Start from offers an earlier date, a template, or
+  blank; a template marked default for a show is offered first.
+- Settings > Run of show > Templates: rename, delete, see where used
+  (`run_of_show_sheets.copied_from_template_id`, set null on delete).
+- RPCs `save_run_of_show_template`, `copy_run_of_show_from_template(p_show_date, p_template,
+  p_replace)` mirroring `copy_run_of_show`.
+
+### Segments
+
+`run_of_show_segments` (name, `rows jsonb`, at most 30 rows, no artist links). Saved from a
+row selection, inserted as a copy from the Add row menu or a library panel
+(`insert_run_of_show_segment` renumbers positions and enforces 300 rows). Rows carry
+`source_segment_id` for a "From library" tag that an edit clears. Linked segments that update
+everywhere: later, only if asked.
+
+### CSV import
+
+Start from option and editor menu item. Upload or paste, map columns (Title, Length, kind,
+department columns, new column), preview with computed start times and row warnings, then
+append or replace. Comma and semicolon files; lengths like `6:30`, `1:05:00`, `90` (minutes),
+`90s`; a bad length imports as 0 with a warning. Pure parsing in
+`src/lib/runOfShow/importCsv.ts`; one set-based RPC `import_run_of_show_rows(p_show_date,
+p_columns_to_add, p_rows, p_mode)` with a checkpoint first on replace. Formula-injection-safe
+on the way back out is already handled by export.
+
+## Content
+
+### Rich text
+
+A safe Markdown subset (bold, italic, bulleted list, links whose scheme is http or https;
+the render-time allowlist is the real defence, the SQL check is a coarse backstop that
+rejects any link target not matching `^https?://` case-insensitively (`~*`), and the
+render allowlist is case-insensitive too, with one shared list of test
+vectors (`JavaScript:`, `java\tscript:`, `data:`, leading spaces, control characters) run
+against both the SQL function and the TypeScript renderer; rendered with `rel="noopener noreferrer"`) in cells; titles get bold
+and italic only. Rendered as React text nodes, never as HTML. Shared renderer for editor,
+read views, share page and PDF; a plain-text stripper for CSV. The 2,000 and 200 character
+limits count visible text through an immutable `run_of_show_plain_text()` SQL function. Floating
+toolbar on selection plus the usual shortcuts.
+
+### Images and files
+
+- Private bucket `run-of-show-files`, path `{org_id}/{sheet_id}/{file_id}`; storage policies,
+  `run_of_show_files` RLS and signed-URL minting all use the same predicate as reading the
+  sheet (editors, plus booked artists when artist access is on), never plain
+  `is_org_member`; writes need the edit right. pgTAP covers an unbooked artist reading
+  neither the rows nor the objects.
+- `run_of_show_files`: `kind` (`cell_image`, `attachment`), `row_id` + `column_key` for cell
+  images (set null on row delete, see below), name, mime, size, path, `share_on_links`, uploaded_by. One image
+  per cell; JPG, PNG, WebP up to 10 MB; attachments PDF, images, Office up to 25 MB, 20 per
+  sheet; downloads are short signed URLs only.
+- Share links: a "Share files" switch per link, off by default, plus a per-file switch; cell
+  images show only when their column is shared. `run-of-show-view` returns short-lived
+  signed URLs only for allowed files. Tokens are already hashed since A2, which satisfies
+  the MVP rule "hash tokens before a link gains a download". Signed URLs live 5 minutes,
+  longer than the 15 second share cache, and the ETag includes a 1 minute time bucket, so a 304 never
+  leaves a client with a URL that has less than 4 minutes to live. A Deno test in C5 checks
+  that a 304 is only served for a body issued in the current bucket.
+- Restore and images: a cell image's file id is stored in the cell value, and
+  `run_of_show_files.row_id` is `on delete set null`, not cascade, so replacing rows never
+  deletes an image. Snapshots carry the cell values and therefore the file ids; restore
+  brings an image back as long as its file still exists. A nightly job deletes cell images
+  no longer referenced by the sheet or any of its versions (object and row). It keys on the
+  file id found in cell values and snapshots, never on `row_id`; a null `row_id` alone does
+  not make a file an orphan. C5 extends the
+  snapshot shape for this, so C5 depends on C1.
+- Copying a sheet or template copies images, not files. Deleting a file is final. Sheet or
+  date deletion removes objects through an ops action. Deletions that bypass it (`delete_org`,
+  cascades from `delete_my_account` or `anonymize_user`) leave storage objects whose row is
+  gone: the same nightly job deletes any object under the bucket whose file row no longer
+  exists and that is older than 24 hours, so an upload in flight (object written before its
+  row) is never pruned. Trust Center subprocessor and
+  retention lines updated.
+
+## Gating, help, docs
+
+- Everything stays behind the `run_of_show` entitlement and the existing capabilities.
+- Every new table scoped to an org carries its own `org_id` (not only a parent foreign key),
+  RLS with explicit policies, the RESTRICTIVE `org_isolation` policy and the
+  `zz_sample_readonly_guard` trigger, in the same migration that creates it.
+- Each PR updates help (`src/lib/help/items.ts`, EN and DE), the page mini if the page changes,
+  `docs/system-map.md` + `src/data/systemMap.ts` for new automation, and the changelog in the
+  release PR.
+- Copy in the `runOfShow` and `settingsRunOfShow` namespaces, vocabulary variables, Du-form,
+  no dashes.
+
+## Open questions for Stefan
+
+1. Resolved 2026-12-16: the button goes on all three cards.
+2. Who can call the show: edit right (proposed) or a new capability.
+3. Segments as copies in v1 (proposed) or linked.
+4. Files on share links off by default with a per-link switch (proposed).
+5. Hashing share tokens (in A2) means an existing link keeps working but can no longer be copied again from the dialog, only at creation. Proposed; the alternative is no timer links and no files on links.
+6. All calls marked "my call" on the three canvases.
