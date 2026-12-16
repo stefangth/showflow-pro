@@ -49,8 +49,17 @@ Every "my call" below is a proposal until Stefan approves the matching card.
 
 - Time, Length, Title and Artists get the header menu department columns have: Rename,
   Hide, "Reset to default name" (shows the name it goes back to), plus the resize edge.
-  They cannot be removed or moved; the menu says so quietly. Department columns keep Rename,
-  Hide, Move, Remove.
+  plus Move left and Move right. They cannot be removed; the menu says so quietly. Department
+  columns keep Rename, Hide, Move, Remove.
+- Column order (Stefan 2026-12-16: a Notes column must be able to sit right of Title): one
+  order across built-in and department columns, stored as
+  `run_of_show_sheets.column_order jsonb`, an array of keys (`time`, `duration`, `title`,
+  `artists` and department column keys). Keys missing from it fall back to the default order
+  (the four built-ins, then department columns in their array order); unknown keys are
+  ignored, so adding or removing a column never breaks it. `move_run_of_show_column` accepts
+  built-in keys and writes `column_order` under the same lock. The row drag handle stays at
+  the far left whatever the order. The order applies everywhere a column shows: editor, read
+  view, date tab, live and follow views, PDF, CSV, share page, and Copy and templates copy it.
 - Storage: a new `run_of_show_sheets.builtin_columns jsonb`, a map keyed `time`, `duration`,
   `title`, `artists` to `{ label?, width?, visible? }`. A missing key or a missing field means
   the default. This keeps the 12-column limit and `run_of_show_columns_valid` untouched
@@ -66,8 +75,8 @@ Every "my call" below is a proposal until Stefan approves the matching card.
 - Keyboard movement counts visible cells, not `2 + cols.length`.
 - Labels and visibility flow everywhere a column shows: read view, date tab, PDF, CSV, share
   page. Copy from an earlier date and templates copy `builtin_columns` too.
-- Settings > Starting columns lists the four built-ins in their own locked group (rename,
-  shown or hidden); the 12 limit counts department columns only. The existing
+- Settings > Starting columns lists the four built-ins in their own group (rename, shown or
+  hidden); the order of all columns is set on the sheet, not in settings; the 12 limit counts department columns only. The existing
   `run_of_show_columns` setting gains a `builtin` object with the same shape, validated by the existing `app_settings` trigger. The copy "Time, length, title
   and artists are always there" is replaced.
 
@@ -178,8 +187,16 @@ When live it turns into the live bar.
   runs, the next row says "Up next".
 - Colours from `TONES`: ahead or on time is the success tone, behind is amber (waiting), an
   item over its time is red (risk).
+- The live editor and every follow view show all visible columns in the sheet's order, so a
+  Notes column right of Title stays there while live. One department column can be picked as
+  the caller's notes with "Show while calling" in its header menu (stored as
+  `run_of_show_sheets.live_notes_column`, a column key or null; matching on the label would
+  break on renames and in German). The live bar and the phone caller layout show that
+  column's value for the current row (my call, to confirm).
 - Phone: when live, the editor opens the caller layout (big Next, current and next, countdown,
-  ahead or behind) with the full sheet one tap away.
+  ahead or behind) with the full sheet one tap away. The current row's notes (the "Show while
+  calling" column) show under its title, and the next row's notes show small; a phone share link shows notes small under each
+  title only when the link shares that column.
 - Follow view (date tab, artist full view, public share page): "Live" indicator, current row
   highlighted, auto-scroll with a Follow switch that turns off when the viewer scrolls away,
   "Jump to now", paused and ended states. The share page polls every 5 seconds while live and
