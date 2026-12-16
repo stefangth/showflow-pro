@@ -5,32 +5,17 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Metric } from '@/components/ui/metric';
 import { StatusPill } from '@/components/ui/status-pill';
-import { TONES, type Tone } from '@/components/ui/tones';
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { TONES } from '@/components/ui/tones';
 import type { LiveRpcResult } from '@/data/runOfShowLive';
-import { useServerNow, type LiveAction } from '@/hooks/useRunOfShowLive';
-import {
-  isCallable,
-  itemRemainingSeconds,
-  neighbourRowId,
-  plannedEndMs,
-  projectedEndMs,
-  running,
-  type LiveRow,
-  type RunOfShowLiveState,
-} from '@/lib/runOfShow/live';
+import type { LiveAction } from '@/hooks/useRunOfShowLive';
+import type { LiveRow, RunOfShowLiveState } from '@/lib/runOfShow/live';
 import { formatDuration } from '@/lib/runOfShow/timing';
 import { cn } from '@/lib/utils';
+import { EndShowDialog } from './EndShowDialog';
+import { berlinClock, RUNNING_TONE, useLiveClock } from './useLiveClock';
+import { MARK, WithMetric } from './WithMetric';
 
-type Props = {
+export type LiveBarProps = {
   showTitle: string;
   live: RunOfShowLiveState;
   rows: LiveRow[];
@@ -46,38 +31,6 @@ type Props = {
   pending: boolean;
   onTakeOver: () => void;
 };
-
-const MARK = '\u0000';
-const NO_PLAYED: ReadonlySet<string> = new Set();
-
-/** Wall-clock time in Europe/Berlin as HH:mm:ss (Decision 10). */
-const BERLIN_CLOCK = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/Berlin',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hourCycle: 'h23',
-});
-
-function berlinClock(ms: number): string {
-  return BERLIN_CLOCK.format(new Date(ms));
-}
-
-/** A translated sentence with one figure as a Metric. */
-function WithMetric({ text, value, className }: { text: string; value: string; className?: string }) {
-  const [before, after = ''] = text.split(MARK);
-  return (
-    <>
-      {before}
-      <Metric size="body" className={className}>
-        {value}
-      </Metric>
-      {after}
-    </>
-  );
-}
-
-const RUNNING_TONE: Record<'ahead' | 'on' | 'behind', Tone> = { ahead: 'confirmed', on: 'confirmed', behind: 'waiting' };
 
 /** Inputs keep every key; a button or link keeps Space, its own activation key. */
 function ownsKey(target: HTMLElement, key: string): boolean {
@@ -99,24 +52,16 @@ export function LiveBar({
   act,
   pending,
   onTakeOver,
-}: Props) {
+}: LiveBarProps) {
   const { t } = useTranslation('runOfShow');
   const [confirmEnd, setConfirmEnd] = useState(false);
-  const now = useServerNow(offsetMs);
-
-  const paused = live.state === 'paused';
-  const current = live.currentRowId ? rows.find((r) => r.id === live.currentRowId) : undefined;
-  const remaining = itemRemainingSeconds(live, rows, now);
-  const nextId = current ? neighbourRowId(rows, current.id, 'next', NO_PLAYED) : null;
-  const next = nextId ? rows.find((r) => r.id === nextId) : undefined;
-  const hasCallable = rows.some(isCallable);
-  const canNext = current ? !!nextId : hasCallable;
-  const canBack = current ? !!neighbourRowId(rows, current.id, 'back', NO_PLAYED) : hasCallable;
+  const { now, paused, current, remaining, next, canNext, canBack, plannedEnd, projectedEnd, pace } = useLiveClock({
+    live,
+    rows,
+    plannedMinutes,
+    offsetMs,
+  });
   const notes = current && notesKey ? cellsByRow.get(current.id)?.[notesKey]?.trim() : '';
-
-  const plannedEnd = plannedEndMs(live.plannedStartAt ? Date.parse(live.plannedStartAt) : null, plannedMinutes, rows);
-  const projectedEnd = projectedEndMs(live, rows, now);
-  const pace = running(projectedEnd, plannedEnd);
 
   const topLine = [
     showTitle,
@@ -319,21 +264,7 @@ export function LiveBar({
       </section>
 
       {/* Outside the section: keys pressed in the dialog must not reach the bar's shortcuts. */}
-      <AlertDialog open={confirmEnd} onOpenChange={setConfirmEnd}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('live.endConfirm.title')}</AlertDialogTitle>
-            <AlertDialogDescription>{t('live.endConfirm.body')}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('live.cancel')}</AlertDialogCancel>
-            {/* A plain Button: AlertDialogAction closes on click, but we close after the call resolves. */}
-            <Button variant="destructive" onClick={() => void end()} disabled={pending}>
-              {t('live.end')}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <EndShowDialog open={confirmEnd} onOpenChange={setConfirmEnd} pending={pending} onConfirm={() => void end()} />
     </>
   );
 }

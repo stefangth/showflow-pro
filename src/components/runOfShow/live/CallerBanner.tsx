@@ -2,14 +2,13 @@ import { useTranslation } from 'react-i18next';
 
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Metric } from '@/components/ui/metric';
 import { TONES } from '@/components/ui/tones';
 import type { RunOfShowLiveState } from '@/lib/runOfShow/live';
 import { cn } from '@/lib/utils';
+import { MARK, WithMetric } from './WithMetric';
 
 /** Seconds without the caller's screen before another editor is nudged to take over. */
 const ABSENT_AFTER_SECONDS = 30;
-const MARK = '\u0000';
 
 export type CallerBannerProps = {
   live: RunOfShowLiveState;
@@ -31,15 +30,12 @@ export function CallerBanner({ live, meUserId, currentTitle, absentSeconds, wasC
   const name = live.callerName ?? t('live.stale.someone');
 
   if (absentSeconds !== null && absentSeconds >= ABSENT_AFTER_SECONDS) {
-    const [before, after = ''] = t('live.callerGone', { name, seconds: MARK }).split(MARK);
     return (
       <Alert
         className={cn('flex items-center justify-between gap-3 border-transparent text-control', TONES.waiting.bg, TONES.waiting.fg)}
       >
         <p>
-          {before}
-          <Metric size="body">{Math.floor(absentSeconds)}</Metric>
-          {after}
+          <WithMetric text={t('live.callerGone', { name, seconds: MARK })} value={Math.floor(absentSeconds)} />
           {currentTitle !== null && ` ${t('live.callerGoneOn', { title: currentTitle })}`}
         </p>
         <Button size="sm" variant="outline" onClick={onTakeOver}>

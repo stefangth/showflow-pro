@@ -302,6 +302,13 @@
       "message": "{{name}} ist kurz vor Dir zu {{title}} gesprungen. Dein Klick wurde nicht gezählt.",
       "undo": "Diesen Schritt rückgängig machen",
       "someone": "Jemand"
+    },
+    "notesFallback": "Notizen",
+    "phone": {
+      "running": "Zeitplan",
+      "projectedEnd": "Voraussichtliches Ende",
+      "leftOfStarted": "Übrig von {{duration}} · gestartet {{time}}",
+      "viewSheet": "Ablauf ansehen"
     }
   },
   "more": {

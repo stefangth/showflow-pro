@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { GRID_WIDTH } from "./gridLayout";
 import { bandCol } from "./gridKeyboard";
 import { EditableCell } from "./EditableCell";
+import { MARK, WithMetric } from "./live/WithMetric";
 import { RowMenu } from "./RowMenu";
 import { RowArtistsCell } from "./RowArtistsCell";
 import type { BookedArtist } from "@/data/runOfShow";
@@ -54,20 +55,6 @@ type Props = {
   /** Played length of a done row (sum of its plays), shown under the planned length. */
   actualSeconds?: number | null;
 } & GridRowHandlers;
-
-const MARK = "\u0000";
-
-/** A translated phrase with one figure as a Metric. */
-function WithMetric({ text, value }: { text: string; value: string }) {
-  const [before, after = ""] = text.split(MARK);
-  return (
-    <>
-      {before}
-      <Metric>{value}</Metric>
-      {after}
-    </>
-  );
-}
 
 const normalizeDuration = (text: string) => {
   const seconds = parseDurationInput(text);
@@ -180,6 +167,7 @@ export function GridRow({
                 {doneDiff > 0 && (
                   <span className={TONES.waiting.fg}>
                     <WithMetric
+                      size="inline"
                       text={t("live.late", { duration: MARK })}
                       value={formatDuration(doneDiff)}
                     />
@@ -188,6 +176,7 @@ export function GridRow({
                 {doneDiff < 0 && (
                   <span className={TONES.confirmed.fg}>
                     <WithMetric
+                      size="inline"
                       text={t("live.early", { duration: MARK })}
                       value={formatDuration(doneDiff)}
                     />
