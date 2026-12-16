@@ -14,6 +14,7 @@ describe('runOfShowErrorKey', () => {
     ['run_of_show_row_not_on_sheet', 'errors.stale'],
     ['sample_read_only', 'errors.sampleReadOnly'],
     ['run_of_show_copy_target_not_empty', 'errors.copyNotEmpty'],
+    ['run_of_show_not_empty', 'errors.dateHasRows'],
     ['run_of_show_copy_source_not_found', 'errors.copySourceGone'],
     ['run_of_show_copy_same_sheet', 'errors.copySourceGone'],
     ['run_of_show_copy_source_empty', 'errors.copySourceGone'],

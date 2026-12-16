@@ -782,11 +782,11 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     },
   },
   {
-    id: 'P4.9', role: 'producer', stage: 4, status: 'new', surface: 'Run of show · Start from', updated: '2026-12-15',
+    id: 'P4.9', role: 'producer', stage: 4, status: 'new', surface: 'Run of show · Start from', updated: '2026-12-16',
     q: { en: 'How do I start a running order for a {{showDate}}?', de: 'Wie starte ich einen neuen Ablaufplan?' },
     a: {
-      en: 'This applies only if run of show is turned on for your workspace, and you need the right to edit it. On an empty {{showDate}} choose Start blank, or Start from an earlier {{showDate}} of the same {{show}} to copy its rows. A {{showDate}} at the same venue is suggested first. Replacing a sheet that already has rows cannot be undone.',
-      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist und du das Recht zum Bearbeiten hast. Ist der Ablaufplan noch leer, wählst du Leer starten oder kopierst einen früheren Ablauf aus dem gleichen Bereich ({{Show}}), um dessen Zeilen zu übernehmen. Ein Ablauf vom selben Ort wird zuerst vorgeschlagen. Ein Blatt, das schon Zeilen hat, zu ersetzen lässt sich nicht rückgängig machen.',
+      en: 'This applies only if run of show is turned on for your workspace, and you need the right to edit it. On an empty {{showDate}} choose Start blank, or Start from an earlier {{showDate}} of the same {{show}} to copy its rows. A {{showDate}} at the same venue is suggested first. Replacing a sheet that already has rows cannot be undone. To start over, open More actions next to Export and choose Clear all rows: every row goes, while columns, share links and settings stay. Clearing cannot be undone either.',
+      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist und du das Recht zum Bearbeiten hast. Ist der Ablaufplan noch leer, wählst du Leer starten oder kopierst einen früheren Ablauf aus dem gleichen Bereich ({{Show}}), um dessen Zeilen zu übernehmen. Ein Ablauf vom selben Ort wird zuerst vorgeschlagen. Ein Blatt, das schon Zeilen hat, zu ersetzen lässt sich nicht rückgängig machen. Um neu anzufangen, öffne Weitere Aktionen neben dem Export und wähle Alle Zeilen löschen: Alle Zeilen werden gelöscht, Spalten, Freigabelinks und Einstellungen bleiben. Auch das lässt sich nicht rückgängig machen.',
     },
   },
   {

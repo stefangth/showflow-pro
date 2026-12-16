@@ -19,6 +19,7 @@ vi.mock("@/hooks/useRunOfShow", () => ({
   useRunOfShowCopySources: vi.fn(),
   useRunOfShowSheetDate: vi.fn(),
   useCopyRunOfShow: vi.fn(),
+  useClearRunOfShow: () => ({ mutate: vi.fn(), isPending: false }),
   // The grid's own mutations are covered in RunOfShowGrid.test.tsx.
   useInsertRunOfShowRow: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useUpdateRunOfShowRow: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
@@ -183,6 +184,17 @@ describe("RunOfShowPage", () => {
     u2();
     setup({ sheetData: { sheet, rows: [] } });
     expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
+  });
+
+  it("shows the More menu (Clear all rows) to an editor with rows only", () => {
+    const { unmount } = setup({ sheetData: withRows });
+    expect(screen.getByRole("button", { name: "More actions" })).toBeInTheDocument();
+    unmount();
+    const { unmount: u2 } = setup({ sheetData: withRows, access: { canView: true, canEdit: false } });
+    expect(screen.queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
+    u2();
+    setup({ sheetData: { sheet, rows: [] } });
+    expect(screen.queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
   });
 
   it("never ensures a sheet on open", () => {

@@ -20,6 +20,7 @@ import { resolveColumns } from '@/lib/runOfShow/columns';
 import { anchorForSession } from '@/lib/runOfShow/timing';
 import { formatDateWithWeekday } from '@/lib/dates';
 import { showIdentityLabel } from '@/types';
+import { RunOfShowMoreMenu } from '@/components/runOfShow/RunOfShowMoreMenu';
 import { ExportRunOfShowMenu } from '@/components/runOfShow/ExportRunOfShowMenu';
 import { ShareRunOfShowButton } from '@/components/runOfShow/ShareRunOfShowDialog';
 import { RunOfShowHeader, type RunOfShowSession } from '@/components/runOfShow/RunOfShowHeader';
@@ -197,6 +198,14 @@ export default function RunOfShowPage() {
                   multipleSessions={sessions.length > 1}
                   view={view}
                   columns={columns}
+                />
+              )}
+              {hasRows && (
+                <RunOfShowMoreMenu
+                  sheetId={sheet.id}
+                  dateIso={date.date}
+                  rowCount={view.rows.length}
+                  refreshing={sheetQuery.isFetching}
                 />
               )}
             </>

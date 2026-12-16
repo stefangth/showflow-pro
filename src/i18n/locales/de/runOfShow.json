@@ -17,6 +17,7 @@
     "invalidExpiry": "Wähle einen Tag ab heute, höchstens 90 Tage im Voraus.",
     "linkFailed": "Der Link konnte nicht gespeichert werden. Versuche es erneut.",
     "shareLinksDisabled": "Freigabelinks sind für deinen Arbeitsbereich ausgeschaltet. Ein Admin kann sie in den Einstellungen einschalten.",
+    "dateHasRows": "Dieser Termin hat einen Ablaufplan. Sage ihn stattdessen ab oder lösche zuerst seine Zeilen im Ablaufplan.",
     "generic": "Etwas ist schiefgelaufen. Versuche es erneut.",
     "lastVisible": "Mindestens eine Spalte muss sichtbar bleiben. Blende zuerst eine andere Spalte ein."
   },
@@ -201,5 +202,21 @@
     "timed": "Gezählt",
     "yes": "ja",
     "no": "nein"
+  },
+  "more": {
+    "label": "Weitere Aktionen"
+  },
+  "clear": {
+    "action": "Alle Zeilen löschen",
+    "menuNote": "Spalten, Freigabelinks und Einstellungen bleiben.",
+    "title_one": "Die einzige Zeile löschen?",
+    "title_other": "Alle {{count}} Zeilen löschen?",
+    "body": "Jede Zeile am {{dateLabel}} wird gelöscht, mit Zelltext und verknüpften Personen. Spalten, Freigabelinks und Einstellungen bleiben, wer einen Link hat, sieht danach einen leeren Ablaufplan.",
+    "irreversible": "Das lässt sich nicht rückgängig machen.",
+    "cancel": "Abbrechen",
+    "confirm_one": "1 Zeile löschen",
+    "confirm_other": "{{count}} Zeilen löschen",
+    "done_one": "1 Zeile gelöscht.",
+    "done_other": "{{count}} Zeilen gelöscht."
   }
 }

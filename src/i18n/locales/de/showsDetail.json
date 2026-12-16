@@ -122,7 +122,7 @@
       "keepDate": "{{ShowDate}} behalten",
       "deleteSyncedTooltip": "Synchronisierte {{ShowDates}} können nicht gelöscht werden, sage stattdessen ab",
       "deleteHasBookingsTooltip": "Hat Buchungen, sage stattdessen ab",
-      "deleteHasRunOfShowTooltip": "Hat einen Ablaufplan, sage stattdessen ab",
+      "deleteHasRunOfShowTooltip": "Hat einen Ablaufplan. Sage stattdessen ab oder lösche zuerst seine Zeilen im Ablaufplan.",
       "delete": "Löschen",
       "deleteTitle": "$t(showsDetail:showDateSheet.setup.deleteTitle_{{kind}})",
       "deleteTitle_production": "Diesen Termin löschen?",

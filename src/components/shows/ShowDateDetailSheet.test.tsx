@@ -254,7 +254,7 @@ describe("ShowDateDetailSheet capability gates", () => {
     const del = await screen.findByRole("button", { name: /^delete$/i });
     await waitFor(() => expect(del).toBeDisabled());
     fireEvent.focus(del.parentElement as HTMLElement);
-    expect((await screen.findAllByText("Has a run of show, cancel instead")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("Has a run of show. Cancel instead, or clear its rows in the run of show first.")).length).toBeGreaterThan(0);
     expect(screen.queryByText("Has bookings, cancel instead")).not.toBeInTheDocument();
   });
 

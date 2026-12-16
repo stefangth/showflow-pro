@@ -90,7 +90,7 @@
       "keepDate": "Keep {{showDate}}",
       "deleteSyncedTooltip": "Synced {{showDates}} can't be deleted, cancel instead",
       "deleteHasBookingsTooltip": "Has bookings, cancel instead",
-      "deleteHasRunOfShowTooltip": "Has a run of show, cancel instead",
+      "deleteHasRunOfShowTooltip": "Has a run of show. Cancel instead, or clear its rows in the run of show first.",
       "delete": "Delete",
       "deleteTitle": "Delete this {{showDate}}?",
       "deleteDescription": "This permanently removes the {{showDate}}. This cannot be undone.",
