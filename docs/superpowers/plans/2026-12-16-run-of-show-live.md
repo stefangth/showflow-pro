@@ -76,9 +76,8 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
    log entries. B3 relies on this rule.
 6. **(decision)** A rehearsal that does not keep its times deletes that run's log rows at End show.
    Kept runs stay as long as the sheet (Trust row + privacy bullet).
-7. **(decision)** End show asks for confirmation in an `AlertDialog` ("End the show?"). This is the
-   one element not on the mockup; build it only if Stefan says yes in the plan PR, otherwise End
-   show acts at once.
+7. **(decision, approved by Stefan 2026-12-16)** End show asks for confirmation in an
+   `AlertDialog` ("End the {{show}}?"), the one element not on the mockup.
 8. **(decision)** Presence payload is `{ user_id }` only. The caller's name is never stored:
    `run_of_show_live_state` joins `profiles.display_name` at read time, so deleting or anonymizing a
    user needs no change to `anonymize_user` (spec "Personal data": `caller_user_id` references
@@ -490,7 +489,7 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
     focused Pause button pauses once and does not also step).
   - non-caller sees no Next, Back, Pause or End and sees "Take over calling".
   - "Open timer" is not rendered in B1 (the timer page is B2).
-  - with Decision 7 approved: End show opens "End the show?" and only "End show" in the dialog
+  - End show (Decision 7) opens "End the show?" and only "End show" in the dialog
     calls `act({kind:'end'})`.
 - [ ] **Step 2: Run** `npx vitest run src/components/runOfShow/live/LiveBar.test.tsx`. Expected: FAIL.
 - [ ] **Step 3: Implement** as a `section` with `aria-label` "Live show", the dark band of the Live
