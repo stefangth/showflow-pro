@@ -10,6 +10,8 @@ import { runOfShowPath } from '@/config/app.config';
 import { useRunOfShowView } from '@/hooks/useRunOfShowView';
 import { useRunOfShowRealtime } from '@/hooks/useRunOfShowRealtime';
 import { useRunOfShowSettings } from '@/hooks/useRunOfShowSettings';
+import { useBuiltinColumnLabels } from '@/hooks/useBuiltinColumnLabels';
+import { resolveColumns } from '@/lib/runOfShow/columns';
 import { anchorForSession } from '@/lib/runOfShow/timing';
 import { myMoments, wholeMinutes } from '@/lib/runOfShow/myMoments';
 import { Eyebrow } from '@/components/ui/eyebrow';
@@ -63,6 +65,7 @@ export function RunOfShowTab({
   useRunOfShowRealtime(sheet?.id ?? null, true);
   // Share defaults are editor concerns; readers never fetch the settings here.
   const { settings } = useRunOfShowSettings({ enabled: canEdit });
+  const builtinLabels = useBuiltinColumnLabels();
 
   if (sheetQuery.isLoading) {
     return (
@@ -94,6 +97,11 @@ export function RunOfShowTab({
   }
 
   const moments = myArtistId ? myMoments(view.rows, myArtistId) : [];
+  // One resolve: the export follows the sheet; the compact table keeps the built-ins only,
+  // in the sheet's order and names. A sheet showing department columns only falls back to them.
+  const columns = resolveColumns(sheet, builtinLabels, showArtists);
+  const builtinsOnly = columns.filter((c) => c.kind !== 'cell');
+  const compact = builtinsOnly.length > 0 ? builtinsOnly : columns;
 
   return (
     <div className="space-y-3">
@@ -128,7 +136,7 @@ export function RunOfShowTab({
           t('tab.relativeCaption')
         )}
       </p>
-      <RunOfShowReadTable view={view} columns={[]} showArtists={showArtists} />
+      <RunOfShowReadTable view={view} columns={compact} />
       <div className="flex flex-wrap items-center gap-2">
         <Button asChild variant={canEdit ? 'default' : 'secondary'}>
           <Link to={href}>{canEdit ? t('tab.openEditor') : t('tab.openFullView')}</Link>
@@ -150,8 +158,7 @@ export function RunOfShowTab({
             anchor={anchor}
             multipleSessions={!!(showDate.session_2 || showDate.session_3)}
             view={view}
-            columns={sheet.columns}
-            showArtists={showArtists}
+            columns={columns}
           />
         )}
       </div>

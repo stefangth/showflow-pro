@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { useFeature } from "@/hooks/useEntitlements";
 import { Button } from "@/components/ui/button";
 import { Eyebrow } from "@/components/ui/eyebrow";
+import { useBuiltinColumnLabels } from "@/hooks/useBuiltinColumnLabels";
 import {
   Tooltip,
   TooltipContent,
@@ -21,6 +22,7 @@ import {
   useDeleteRunOfShowRow,
   useMoveRunOfShowColumn,
   useRemoveRunOfShowColumn,
+  useUpdateRunOfShowBuiltinColumn,
   useUpdateRunOfShowColumn,
   useInsertRunOfShowRow,
   useReorderRunOfShowRows,
@@ -32,21 +34,28 @@ import {
 } from "@/hooks/useRunOfShow";
 import { RUN_OF_SHOW_LIMITS } from "@/lib/runOfShow/limits";
 import {
-  visibleColumns,
-  type RunOfShowViewRow,
-} from "@/lib/runOfShow/viewModel";
+  allColumns,
+  canHide,
+  moveKey,
+  type DisplayColumn,
+} from "@/lib/runOfShow/columns";
+import type { RunOfShowViewRow } from "@/lib/runOfShow/viewModel";
 import { cn } from "@/lib/utils";
 import { ColumnMenu, ColumnsMenu } from "./ColumnMenu";
 import { ColumnResizeHandle } from "./ColumnResizeHandle";
 import { GridRow } from "./GridRow";
 import { GRID_WIDTH } from "./gridLayout";
-import { nextCell, type CellKey } from "./gridKeyboard";
+import { navKeys, nextCell, type CellKey } from "./gridKeyboard";
 import { sameOrder, takeDragOrder } from "./dragOrder";
 
 const NO_BOOKED: BookedArtist[] = [];
 
 type Props = {
-  sheet: Pick<RunOfShowSheet, "id" | "show_date_id">;
+  /** `builtin_columns` and `column_order` set the built-ins and the order of every column. */
+  sheet: Pick<
+    RunOfShowSheet,
+    "id" | "show_date_id" | "builtin_columns" | "column_order"
+  >;
   view: { rows: RunOfShowViewRow[] };
   /** Department columns. Hidden ones are skipped. */
   columns: RunOfShowColumn[];
@@ -60,9 +69,10 @@ type Props = {
 /**
  * The run of show sheet as an editable grid: inline edits, keyboard movement, a row menu and
  * drag reorder. Every edit is its own mutation; the sheet refetches, nothing is optimistic.
- * Editors only: readers get RunOfShowReadTable. Column edits (add, move, remove) each touch
- * one key server-side, so a stale column list on this client never drops another editor's
- * column.
+ * Editors only: readers get RunOfShowReadTable. Built-in (Time, Length, Title, Artists) and
+ * department columns share one display order (resolveColumns); the row drag handle stays far
+ * left whatever it is. Column edits (add, move, remove) each touch one key server-side, so a
+ * stale column list on this client never drops another editor's column.
  */
 export function RunOfShowGrid({
   sheet,
@@ -79,20 +89,34 @@ export function RunOfShowGrid({
     base: number;
     width: number;
   } | null>(null);
+  const labels = useBuiltinColumnLabels();
+  // Every column in display order, hidden ones included (menus); widths as saved.
+  const all = allColumns(
+    {
+      columns,
+      builtin_columns: sheet.builtin_columns,
+      column_order: sheet.column_order,
+    },
+    labels,
+    showArtists,
+  );
+  const savedWidth = (key: string) => all.find((c) => c.key === key)?.width;
   // Drop the override once the saved width moved off its base (saved, changed elsewhere, or
   // the column is gone), so a stale override can never come back.
-  if (
-    resizing &&
-    columns.find((c) => c.key === resizing.key)?.width !== resizing.base
-  ) {
+  if (resizing && savedWidth(resizing.key) !== resizing.base) {
     setResizing(null);
   }
-  const cols = visibleColumns(columns).map((c) =>
-    resizing && resizing.key === c.key && resizing.base === c.width
-      ? { ...c, width: resizing.width }
-      : c,
-  );
-  const hiddenCols = columns.filter((c) => !c.visible);
+  const cols = all
+    .filter((c) => c.visible)
+    .map((c) =>
+      resizing && resizing.key === c.key && resizing.base === c.width
+        ? { ...c, width: resizing.width }
+        : c,
+    );
+  const nav = navKeys(cols);
+  const titleLabel = all.find((c) => c.kind === "title")?.label ?? labels.title;
+  const hiddenCols = all.filter((c) => !c.visible);
+  // The limit counts department columns only.
   const columnsAtLimit = columns.length >= RUN_OF_SHOW_LIMITS.columns;
   const rows = view.rows;
   const count = rows.length;
@@ -110,15 +134,37 @@ export function RunOfShowGrid({
   const remove = useDeleteRunOfShowRow();
   const reorder = useReorderRunOfShowRows();
   const updateColumn = useUpdateRunOfShowColumn();
+  const updateBuiltin = useUpdateRunOfShowBuiltinColumn();
   const addColumn = useAddRunOfShowColumn();
   const moveColumn = useMoveRunOfShowColumn();
   const removeColumn = useRemoveRunOfShowColumn();
 
+  // One dispatcher: built-ins and department columns are stored apart. A null label resets
+  // a built-in to its default name.
   const patchColumn = (
-    key: string,
-    patch: Partial<Omit<RunOfShowColumn, "key">>,
+    col: DisplayColumn,
+    patch: { label?: string | null; width?: number; visible?: boolean },
     options?: { onError?: () => void; onSuccess?: () => void },
-  ) => updateColumn.mutate({ sheetId: sheet.id, key, patch }, options);
+  ) => {
+    if (col.kind === "cell") {
+      const { label, ...rest } = patch;
+      updateColumn.mutate(
+        {
+          sheetId: sheet.id,
+          key: col.key,
+          patch: label == null ? rest : { ...rest, label },
+        },
+        options,
+      );
+    } else {
+      updateBuiltin.mutate(
+        { sheetId: sheet.id, key: col.kind, patch },
+        options,
+      );
+    }
+  };
+  const atDisplayEnd = (key: string, dir: -1 | 1) =>
+    moveKey(all, key, dir).every((k, i) => k === all[i].key);
 
   // A dragged order is shown until the server order changes (after the refetch, or a failure).
   const serverIds = useMemo(() => rows.map((r) => r.id), [rows]);
@@ -219,7 +265,8 @@ export function RunOfShowGrid({
       key = e.key;
     if (!key) return;
 
-    const size = { rows: count, cols: 2 + cols.length };
+    // Columns are counted in focusable display order, so hidden ones are skipped.
+    const size = { rows: count, cols: Math.max(1, nav.length) };
     const from = { row: Number(row), col: Number(col) };
     let pos = from;
     // Section and note rows only have a title cell: keep stepping until a cell exists.
@@ -238,39 +285,24 @@ export function RunOfShowGrid({
     }
   };
 
+  const menuProps = (c: DisplayColumn) => ({
+    label: c.label,
+    isFirst: atDisplayEnd(c.key, -1),
+    isLast: atDisplayEnd(c.key, 1),
+    canHide: canHide(all, c.key),
+    onRename: (label: string) => patchColumn(c, { label }),
+    onHide: () => patchColumn(c, { visible: false }),
+    onMove: (dir: -1 | 1) =>
+      moveColumn.mutate({ sheetId: sheet.id, key: c.key, dir }),
+  });
+
   const header = (
     <div
       role="row"
       className="flex min-w-max border-b border-border bg-well-tint"
     >
       <div role="columnheader" className={cn(GRID_WIDTH.handle, "shrink-0")} />
-      <div
-        role="columnheader"
-        className={cn(GRID_WIDTH.time, "shrink-0 px-2 py-2")}
-      >
-        <Eyebrow>{t("columns.time")}</Eyebrow>
-      </div>
-      <div
-        role="columnheader"
-        className={cn(GRID_WIDTH.duration, "shrink-0 px-2 py-2")}
-      >
-        <Eyebrow>{t("columns.duration")}</Eyebrow>
-      </div>
-      <div
-        role="columnheader"
-        className={cn(GRID_WIDTH.title, "shrink-0 px-2 py-2")}
-      >
-        <Eyebrow>{t("columns.title")}</Eyebrow>
-      </div>
-      {showArtists && (
-        <div
-          role="columnheader"
-          className={cn(GRID_WIDTH.artists, "shrink-0 px-2 py-2")}
-        >
-          <Eyebrow>{t("columns.artists")}</Eyebrow>
-        </div>
-      )}
-      {cols.map((c, i) => (
+      {cols.map((c) => (
         <div
           key={c.key}
           role="columnheader"
@@ -278,41 +310,44 @@ export function RunOfShowGrid({
           style={{ width: c.width }}
         >
           <Eyebrow className="min-w-0 truncate">{c.label}</Eyebrow>
-          <ColumnMenu
-            label={c.label}
-            isFirst={i === 0}
-            isLast={i === cols.length - 1}
-            onRename={(label) => patchColumn(c.key, { label })}
-            onHide={() => patchColumn(c.key, { visible: false })}
-            onMove={(dir) =>
-              moveColumn.mutate({ sheetId: sheet.id, key: c.key, dir })
-            }
-            // Destructive: remove_run_of_show_column deletes this column's key from every
-            // row's cells, so its text is gone for good. Hide is the safe option.
-            onRemove={() =>
-              removeColumn.mutate({ sheetId: sheet.id, key: c.key })
-            }
-          />
+          {c.kind === "cell" ? (
+            <ColumnMenu
+              {...menuProps(c)}
+              // Destructive: remove_run_of_show_column deletes this column's key from every
+              // row's cells, so its text is gone for good. Hide is the safe option.
+              onRemove={() =>
+                removeColumn.mutate({ sheetId: sheet.id, key: c.key })
+              }
+            />
+          ) : (
+            <ColumnMenu
+              {...menuProps(c)}
+              builtin={{
+                defaultLabel: c.defaultLabel ?? c.label,
+                renamed: c.customLabel,
+                onReset: () => patchColumn(c, { label: null }),
+              }}
+            />
+          )}
           <ColumnResizeHandle
             label={t("columns.resize", { column: c.label })}
             width={c.width}
             onPreview={(width) =>
               setResizing({
                 key: c.key,
-                base: columns.find((x) => x.key === c.key)?.width ?? c.width,
+                base: savedWidth(c.key) ?? c.width,
                 width,
               })
             }
             onCommit={(width) => {
-              const base =
-                columns.find((x) => x.key === c.key)?.width ?? c.width;
+              const base = savedWidth(c.key) ?? c.width;
               setResizing((r) =>
                 r && r.key === c.key
                   ? { ...r, width }
                   : { key: c.key, base, width },
               );
               patchColumn(
-                c.key,
+                c,
                 { width },
                 {
                   onError: () => setResizing(null),
@@ -339,7 +374,8 @@ export function RunOfShowGrid({
     index,
     count,
     columns: cols,
-    showArtists,
+    nav,
+    bandLabel: titleLabel,
     booked,
     bookingFlowOn,
     atLimit,
@@ -411,7 +447,7 @@ export function RunOfShowGrid({
           hidden={hiddenCols}
           atLimit={columnsAtLimit}
           onAdd={(label) => addColumn.mutate({ sheetId: sheet.id, label })}
-          onShow={(key) => patchColumn(key, { visible: true })}
+          onShow={(c) => patchColumn(c, { visible: true })}
         />
       </div>
     </div>

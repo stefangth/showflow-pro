@@ -17,6 +17,8 @@ export const RUN_OF_SHOW_ERROR_KEYS = [
   'errors.invalidExpiry',
   'errors.linkFailed',
   'errors.shareLinksDisabled',
+  'errors.lastVisible',
+  'errors.dateHasRows',
   'errors.generic',
 ] as const;
 
@@ -38,7 +40,13 @@ const MESSAGE_MAP: [string, RunOfShowErrorKey][] = [
   ['run_of_show_rows_title_length', 'errors.titleTooLong'],
   ['run_of_show_rows_cells_size', 'errors.cellsTooLarge'],
   ['run_of_show_sheets_columns_limit', 'errors.columnLimit'],
+  // A1 (run_of_show_builtin_columns migration): at least one visible column besides Artists.
+  ['run_of_show_sheets_one_visible', 'errors.lastVisible'],
+  ['run_of_show_sheets_builtin_shape', 'errors.badColumns'],
+  ['run_of_show_sheets_column_order_shape', 'errors.badColumns'],
   ['run_of_show_copy_target_not_empty', 'errors.copyNotEmpty'],
+  // Deleting a date (or its show) whose run of show has rows: the show_dates delete guard.
+  ['run_of_show_not_empty', 'errors.dateHasRows'],
   ['run_of_show_copy_source_not_found', 'errors.copySourceGone'],
   ['run_of_show_copy_same_sheet', 'errors.copySourceGone'],
   ['run_of_show_copy_source_empty', 'errors.copySourceGone'],

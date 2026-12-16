@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, Columns3 } from "lucide-react";
+import { ChevronDown, Columns3, Lock } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -28,7 +28,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { RunOfShowColumn } from "@/data/runOfShow";
+import { StatusPill } from "@/components/ui/status-pill";
+import type { DisplayColumn } from "@/lib/runOfShow/columns";
 import { RUN_OF_SHOW_LIMITS } from "@/lib/runOfShow/limits";
 
 type LabelDialogProps = {
@@ -91,30 +92,47 @@ function LabelForm({ initial, onOpenChange, onSave }: LabelFormProps) {
   );
 }
 
-type ColumnMenuProps = {
+type ColumnMenuBase = {
   /** The column label, shown as typed. */
   label: string;
   isFirst: boolean;
   isLast: boolean;
+  /** False on the last visible column that is not Artists (see canHide): Hide is disabled. */
+  canHide?: boolean;
   onRename: (label: string) => void;
   onHide: () => void;
   onMove: (direction: -1 | 1) => void;
-  onRemove: () => void;
 };
 
-/** Menu in a department column header: rename, hide, move, remove. */
+type ColumnMenuProps = ColumnMenuBase &
+  (
+    | { builtin?: undefined; onRemove: () => void }
+    | {
+        /** A built-in column (Time, Length, Title, Artists): reset instead of remove. */
+        builtin: { defaultLabel: string; renamed: boolean; onReset: () => void };
+        onRemove?: undefined;
+      }
+  );
+
+/**
+ * Menu in a column header: rename, hide, move. Department columns can also be removed;
+ * built-ins cannot, and offer "Reset to default name" once renamed.
+ */
 export function ColumnMenu({
   label,
   isFirst,
   isLast,
+  canHide = true,
   onRename,
   onHide,
   onMove,
+  builtin,
   onRemove,
 }: ColumnMenuProps) {
   const { t } = useTranslation("runOfShow");
   const [renaming, setRenaming] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const hideReasonId = useId();
 
   return (
     <>
@@ -132,7 +150,26 @@ export function ColumnMenu({
           <DropdownMenuItem onSelect={() => setRenaming(true)}>
             {t("columns.rename")}
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={onHide}>{t("columns.hide")}</DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={!canHide}
+            aria-describedby={canHide ? undefined : hideReasonId}
+            onSelect={onHide}
+          >
+            {t("columns.hide")}
+          </DropdownMenuItem>
+          {!canHide && (
+            <p id={hideReasonId} className="m-0 px-2 pb-1.5 text-caption text-muted-foreground">
+              {t("columns.lastVisible")}
+            </p>
+          )}
+          {builtin?.renamed && (
+            <DropdownMenuItem onSelect={builtin.onReset}>
+              {t("columns.resetName")}
+              <span className="ml-auto pl-4 text-caption text-muted-foreground">
+                {builtin.defaultLabel}
+              </span>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem disabled={isFirst} onSelect={() => onMove(-1)}>
             {t("columns.moveLeft")}
           </DropdownMenuItem>
@@ -140,9 +177,16 @@ export function ColumnMenu({
             {t("columns.moveRight")}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem className="text-destructive" onSelect={() => setRemoving(true)}>
-            {t("columns.remove")}
-          </DropdownMenuItem>
+          {builtin ? (
+            <p className="m-0 flex max-w-60 items-start gap-1.5 px-2 py-1.5 text-caption text-muted-foreground">
+              <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {t("columns.builtinLocked")}
+            </p>
+          ) : (
+            <DropdownMenuItem className="text-destructive" onSelect={() => setRemoving(true)}>
+              {t("columns.remove")}
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       <LabelDialog
@@ -152,32 +196,36 @@ export function ColumnMenu({
         onOpenChange={setRenaming}
         onSave={onRename}
       />
-      <AlertDialog open={removing} onOpenChange={setRemoving}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("columns.removeTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("columns.removeBody")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("columns.cancel")}</AlertDialogCancel>
-            <AlertDialogAction className={buttonVariants({ variant: "destructive" })} onClick={onRemove}>
-              {t("columns.removeConfirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {onRemove && (
+        <AlertDialog open={removing} onOpenChange={setRemoving}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t("columns.removeTitle")}</AlertDialogTitle>
+              <AlertDialogDescription>{t("columns.removeBody")}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{t("columns.cancel")}</AlertDialogCancel>
+              <AlertDialogAction className={buttonVariants({ variant: "destructive" })} onClick={onRemove}>
+                {t("columns.removeConfirm")}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </>
   );
 }
 
 type ColumnsMenuProps = {
-  hidden: RunOfShowColumn[];
+  /** Hidden columns in display order, built-ins included (from allColumns). */
+  hidden: DisplayColumn[];
+  /** Department columns only: built-ins never count toward the limit. */
   atLimit: boolean;
   onAdd: (label: string) => void;
-  onShow: (key: string) => void;
+  onShow: (column: DisplayColumn) => void;
 };
 
-/** Header level control: add a column and bring hidden columns back. */
+/** Header level control: add a column and bring hidden columns back. The trigger counts the hidden ones. */
 export function ColumnsMenu({ hidden, atLimit, onAdd, onShow }: ColumnsMenuProps) {
   const { t } = useTranslation("runOfShow");
   const [adding, setAdding] = useState(false);
@@ -189,6 +237,13 @@ export function ColumnsMenu({ hidden, atLimit, onAdd, onShow }: ColumnsMenuProps
           <Button variant="outline" size="sm">
             <Columns3 className="mr-1 h-4 w-4" />
             {t("columns.manage")}
+            {hidden.length > 0 && (
+              <span className="ml-1.5">
+                <StatusPill tone="neutral">
+                  {t("columns.hiddenCount", { count: hidden.length })}
+                </StatusPill>
+              </span>
+            )}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
@@ -205,8 +260,13 @@ export function ColumnsMenu({ hidden, atLimit, onAdd, onShow }: ColumnsMenuProps
               <DropdownMenuSeparator />
               <DropdownMenuLabel>{t("columns.hidden")}</DropdownMenuLabel>
               {hidden.map((c) => (
-                <DropdownMenuItem key={c.key} onSelect={() => onShow(c.key)}>
-                  {c.label}
+                <DropdownMenuItem key={c.key} onSelect={() => onShow(c)}>
+                  {t("columns.show", { column: c.label })}
+                  {c.kind !== "cell" && (
+                    <span className="ml-auto pl-4 text-caption text-muted-foreground">
+                      {t("columns.builtinHint")}
+                    </span>
+                  )}
                 </DropdownMenuItem>
               ))}
             </>

@@ -59,7 +59,7 @@ export function RunOfShowSettingsTab({ readOnly = false }: Props) {
             <AlertDescription>{t("tab.readOnly")}</AlertDescription>
           </Alert>
         )}
-        <StartingColumnsCard stored={settings.columns} readOnly={readOnly} />
+        <StartingColumnsCard stored={settings.columns} builtin={settings.builtin} readOnly={readOnly} />
         <NewRowsCard defaults={settings.defaults} readOnly={readOnly} />
         <ShareLinksCard
           enabled={settings.shareLinks}

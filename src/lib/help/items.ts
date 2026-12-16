@@ -782,11 +782,11 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     },
   },
   {
-    id: 'P4.9', role: 'producer', stage: 4, status: 'new', surface: 'Run of show · Start from', updated: '2026-12-15',
+    id: 'P4.9', role: 'producer', stage: 4, status: 'new', surface: 'Run of show · Start from', updated: '2026-12-16',
     q: { en: 'How do I start a running order for a {{showDate}}?', de: 'Wie starte ich einen neuen Ablaufplan?' },
     a: {
-      en: 'This applies only if run of show is turned on for your workspace, and you need the right to edit it. On an empty {{showDate}} choose Start blank, or Start from an earlier {{showDate}} of the same {{show}} to copy its rows. A {{showDate}} at the same venue is suggested first. Replacing a sheet that already has rows cannot be undone.',
-      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist und du das Recht zum Bearbeiten hast. Ist der Ablaufplan noch leer, wählst du Leer starten oder kopierst einen früheren Ablauf aus dem gleichen Bereich ({{Show}}), um dessen Zeilen zu übernehmen. Ein Ablauf vom selben Ort wird zuerst vorgeschlagen. Ein Blatt, das schon Zeilen hat, zu ersetzen lässt sich nicht rückgängig machen.',
+      en: 'This applies only if run of show is turned on for your workspace, and you need the right to edit it. On an empty {{showDate}} choose Start blank, or Start from an earlier {{showDate}} of the same {{show}} to copy its rows. A {{showDate}} at the same venue is suggested first. Replacing a sheet that already has rows cannot be undone. To start over, open More actions next to Export and choose Clear all rows: every row goes, while columns, share links and settings stay. Clearing cannot be undone either.',
+      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist und du das Recht zum Bearbeiten hast. Ist der Ablaufplan noch leer, wählst du Leer starten oder kopierst einen früheren Ablauf aus dem gleichen Bereich ({{Show}}), um dessen Zeilen zu übernehmen. Ein Ablauf vom selben Ort wird zuerst vorgeschlagen. Ein Blatt, das schon Zeilen hat, zu ersetzen lässt sich nicht rückgängig machen. Um neu anzufangen, öffne Weitere Aktionen neben dem Export und wähle Alle Zeilen löschen: Alle Zeilen werden gelöscht, Spalten, Freigabelinks und Einstellungen bleiben. Auch das lässt sich nicht rückgängig machen.',
     },
   },
   {
@@ -811,6 +811,14 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     a: {
       en: 'This applies only if run of show is turned on for your workspace, and only people who can edit it see Export. The PDF is A4 landscape for printing and the CSV is for spreadsheets. Columns you have hidden stay out of the file. In German the CSV uses semicolons so spreadsheet apps split it correctly.',
       de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist, und nur Personen, die ihn bearbeiten können, sehen Exportieren. Das PDF ist A4 quer zum Drucken, die CSV ist für Tabellenprogramme. Spalten, die du ausgeblendet hast, bleiben aus der Datei draußen. Auf Deutsch nutzt die CSV Semikolons, damit Tabellenprogramme sie richtig trennen.',
+    },
+  },
+  {
+    id: 'P4.13', role: 'producer', stage: 4, status: 'new', surface: 'Run of show · Columns', updated: '2026-12-16',
+    q: { en: 'Can I rename, hide or move the columns of a run of show?', de: 'Kann ich die Spalten im Ablaufplan umbenennen, ausblenden oder verschieben?' },
+    a: {
+      en: 'This applies only if run of show is turned on for your workspace. Every column has a menu in its header with Rename, Hide, Move left and Move right, Time, Length, Title and the {{artist}} column included. Those four are built in: they cannot be removed, and Reset to default name brings back their usual name. At least one column stays visible. Hidden columns are listed under Columns, where you can unhide them. Names, hidden columns and the order apply to the read view, the PDF, the CSV and share links too. Hiding Time or Length only hides it: times and the total still count.',
+      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist. Jede Spalte hat im Kopf ein Menü mit Umbenennen, Ausblenden, Nach links und Nach rechts, auch Zeit, Länge, Titel und die Spalte für {{artists}}. Diese vier sind fest eingebaut: Du kannst sie nicht entfernen, und Auf Standardnamen zurücksetzen holt ihren üblichen Namen zurück. Mindestens eine Spalte bleibt sichtbar. Ausgeblendete Spalten findest du unter Spalten, dort blendest du sie wieder ein. Namen, ausgeblendete Spalten und die Reihenfolge gelten auch für die Leseansicht, das PDF, die CSV und Freigabelinks. Blendest du Zeit oder Länge aus, ist sie nur verborgen: Zeiten und Summe rechnen weiter.',
     },
   },
   {

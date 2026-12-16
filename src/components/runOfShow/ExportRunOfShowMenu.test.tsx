@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import i18n from "@/i18n";
 import type { RunOfShowViewRow } from "@/lib/runOfShow/viewModel";
+import { resolveColumns } from "@/lib/runOfShow/columns";
 import { ExportRunOfShowMenu, type ExportRunOfShowProps } from "./ExportRunOfShowMenu";
 
 vi.mock("@/lib/runOfShow/exportCsv", async (importOriginal) => ({
@@ -38,11 +39,18 @@ const props: ExportRunOfShowProps = {
   anchor: "21:30:00",
   multipleSessions: true,
   view: { rows, totalSeconds: 300, delta: { deltaSeconds: -300, state: "under" } },
-  columns: [
-    { key: "audio", label: "Audio", width: 160, visible: true },
-    { key: "secret", label: "Secret", width: 160, visible: false },
-  ],
-  showArtists: true,
+  columns: resolveColumns(
+    {
+      columns: [
+        { key: "audio", label: "Audio", width: 160, visible: true },
+        { key: "secret", label: "Secret", width: 160, visible: false },
+      ],
+      builtin_columns: {},
+      column_order: [],
+    },
+    { time: "Time", duration: "Length", title: "Title", artists: "Artists" },
+    true,
+  ),
 };
 
 function openMenu() {
@@ -81,8 +89,8 @@ describe("ExportRunOfShowMenu", () => {
     const [blob, name] = vi.mocked(downloadBlob).mock.calls[0];
     expect(name).toBe("run-of-show-2026-12-15-gala-s2.csv");
     const csv = await readBlob(blob);
-    expect(csv).toContain("Time,Length,Timed,Type,Title");
-    expect(csv).toContain("20:00,5:00,yes,Item,Opening,Ana,Mic 1");
+    expect(csv).toContain("Type,Time,Length,Timed,Title,Artists,Audio");
+    expect(csv).toContain("Item,20:00,5:00,yes,Opening,Ana,Mic 1");
     expect(csv).not.toContain("crew only");
   });
 
@@ -120,7 +128,7 @@ describe("ExportRunOfShowMenu", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: "CSV for spreadsheets" }));
     await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(2));
     const csv = await readBlob(vi.mocked(downloadBlob).mock.calls[1][0]);
-    expect(csv).toContain("20:00,30:00,no,Item,Walk in");
+    expect(csv).toContain("Item,20:00,30:00,no,Walk in");
   });
 
   it("says times count from the start when the date has no session time", async () => {
@@ -148,7 +156,11 @@ describe("ExportRunOfShowMenu", () => {
   it("writes a German CSV with semicolons, a byte order mark and a German file name", async () => {
     localStorage.setItem("showflow.lang.v1", "de");
     try {
-      renderWithProviders(<ExportRunOfShowMenu {...props} />);
+      // Column headers come with the columns, resolved by the caller in the viewer's language.
+      const columns = props.columns.map((c) =>
+        c.kind === "time" ? { ...c, label: "Zeit" } : c.kind === "duration" ? { ...c, label: "Länge" } : c.kind === "title" ? { ...c, label: "Titel" } : c,
+      );
+      renderWithProviders(<ExportRunOfShowMenu {...props} columns={columns} />);
       fireEvent.keyDown(await screen.findByRole("button", { name: "Exportieren" }), { key: "Enter" });
       fireEvent.click(await screen.findByRole("menuitem", { name: "CSV für Tabellen" }));
       const [blob, name] = vi.mocked(downloadBlob).mock.calls[0];
@@ -156,8 +168,8 @@ describe("ExportRunOfShowMenu", () => {
       const bytes = await readBytes(blob);
       expect(Array.from(bytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
       const csv = new TextDecoder().decode(bytes);
-      expect(csv).toContain("Zeit;Länge;Gezählt;Art;Titel");
-      expect(csv).toContain("20:00;5:00;ja;Punkt;Opening;Ana;Mic 1");
+      expect(csv).toContain("Art;Zeit;Länge;Gezählt;Titel");
+      expect(csv).toContain("Punkt;20:00;5:00;ja;Opening;Ana;Mic 1");
     } finally {
       localStorage.removeItem("showflow.lang.v1");
       await i18n.changeLanguage("en");

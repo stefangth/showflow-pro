@@ -16,6 +16,7 @@ import {
   deleteRunOfShowRow,
   reorderRunOfShowRows,
   updateRunOfShowColumn,
+  updateRunOfShowBuiltinColumn,
   addRunOfShowColumn,
   moveRunOfShowColumn,
   removeRunOfShowColumn,
@@ -132,6 +133,8 @@ export const useReorderRunOfShowRows = () =>
   useRunOfShowMutation((a: Args<typeof reorderRunOfShowRows>) => reorderRunOfShowRows(supabase, a));
 export const useUpdateRunOfShowColumn = () =>
   useRunOfShowMutation((a: Args<typeof updateRunOfShowColumn>) => updateRunOfShowColumn(supabase, a));
+export const useUpdateRunOfShowBuiltinColumn = () =>
+  useRunOfShowMutation((a: Args<typeof updateRunOfShowBuiltinColumn>) => updateRunOfShowBuiltinColumn(supabase, a));
 export const useAddRunOfShowColumn = () =>
   useRunOfShowMutation((a: Args<typeof addRunOfShowColumn>) => addRunOfShowColumn(supabase, a));
 export const useMoveRunOfShowColumn = () =>

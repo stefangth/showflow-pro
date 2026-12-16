@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { RunOfShowColumn, RunOfShowRowWithArtists } from '@/data/runOfShow';
-import { buildRunOfShowView, clampColumnWidth, visibleColumns } from './viewModel';
+import type { RunOfShowRowWithArtists } from '@/data/runOfShow';
+import { buildRunOfShowView, clampColumnWidth, notTimedHostKey } from './viewModel';
 
 const row = (
   id: string,
@@ -109,14 +109,16 @@ describe('buildRunOfShowView', () => {
   });
 });
 
-describe('visibleColumns', () => {
-  it('keeps only visible columns in order', () => {
-    const cols: RunOfShowColumn[] = [
-      { key: 'audio', label: 'Audio', width: 160, visible: true },
-      { key: 'light', label: 'Light', width: 160, visible: false },
-      { key: 'video', label: 'Video', width: 160, visible: true },
-    ];
-    expect(visibleColumns(cols).map((c) => c.key)).toEqual(['audio', 'video']);
+describe('notTimedHostKey', () => {
+  const c = (key: string, kind: string = key) => ({ key, kind });
+  it('puts the marker under Length when it is shown, wherever it sits', () => {
+    expect(notTimedHostKey([c('notes', 'cell'), c('title'), c('duration'), c('time')])).toBe('duration');
+  });
+  it('falls back to Time, then Title, then the first column', () => {
+    expect(notTimedHostKey([c('title'), c('time')])).toBe('time');
+    expect(notTimedHostKey([c('notes', 'cell'), c('title')])).toBe('title');
+    expect(notTimedHostKey([c('notes', 'cell'), c('audio', 'cell')])).toBe('notes');
+    expect(notTimedHostKey([])).toBeNull();
   });
 });
 

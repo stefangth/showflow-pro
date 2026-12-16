@@ -27,6 +27,7 @@ describe("fetchRunOfShowSettings", () => {
     const fake = createFakeSupabase({ app_settings: { data: [], error: null } });
     expect(await fetchRunOfShowSettings(asSupabase(fake), { orgId: ORG })).toEqual({
       columns: null,
+      builtin: {},
       defaults: { itemSeconds: 300, shareExpiry: "day_after" },
       shareLinks: true,
       artistAccess: true,
@@ -48,6 +49,7 @@ describe("fetchRunOfShowSettings", () => {
     });
     expect(await fetchRunOfShowSettings(asSupabase(fake), { orgId: ORG })).toEqual({
       columns: [{ key: "a", label: "Cue", width: 160, visible: true }],
+      builtin: {},
       defaults: { itemSeconds: 120, shareExpiry: "show_day" },
       shareLinks: true,
       artistAccess: false,
@@ -72,6 +74,27 @@ describe("fetchRunOfShowSettings", () => {
       app_settings: { data: [{ org_id: ORG, key: "run_of_show_columns", value: "nope" }], error: null },
     });
     expect((await fetchRunOfShowSettings(asSupabase(fake), { orgId: ORG })).columns).toBeNull();
+  });
+
+  it("reads the object shape into columns and builtin", async () => {
+    const fake = createFakeSupabase({
+      app_settings: {
+        data: [
+          {
+            org_id: ORG,
+            key: "run_of_show_columns",
+            value: {
+              columns: [{ key: "a", label: "Cue", width: 160, visible: false }],
+              builtin: { title: { label: "Act" }, artists: { visible: false } },
+            },
+          },
+        ],
+        error: null,
+      },
+    });
+    const settings = await fetchRunOfShowSettings(asSupabase(fake), { orgId: ORG });
+    expect(settings.columns).toEqual([{ key: "a", label: "Cue", width: 160, visible: false }]);
+    expect(settings.builtin).toEqual({ title: { label: "Act" }, artists: { visible: false } });
   });
 
   it("throws a read error", async () => {

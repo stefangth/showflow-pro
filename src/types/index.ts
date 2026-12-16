@@ -33,6 +33,14 @@ export interface RunOfShowColumn {
 export type RunOfShowRowKind = 'item' | 'section' | 'note';
 export type RunOfShowSheet = Omit<Database['public']['Tables']['run_of_show_sheets']['Row'], 'columns'> & {
   columns: RunOfShowColumn[];
+  /**
+   * Built-in column settings and the display order of all columns (A1,
+   * run_of_show_builtin_columns migration). Optional until types.ts is regenerated after that
+   * migration is live; always read through normalizeBuiltinColumns / effectiveOrder in
+   * src/lib/runOfShow/columns.ts.
+   */
+  builtin_columns?: unknown;
+  column_order?: unknown;
 };
 export type RunOfShowRow = Omit<Database['public']['Tables']['run_of_show_rows']['Row'], 'cells' | 'kind'> & {
   kind: RunOfShowRowKind;
