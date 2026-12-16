@@ -779,7 +779,7 @@ SELECT is(
   0, 'a start refused with no_rows writes no checkpoint');
 SELECT is(
   (SELECT count(*)::int FROM public.run_of_show_versions WHERE sheet_id = 'a0b10000-0000-4000-8000-000000007004' AND reason = 'before_live'),
-  3, 'every Go live writes one, after an abandoned run too');
+  1, 'repeated Go lives on an unchanged sheet reuse one before_live checkpoint (history hardening dedupe), after an abandoned run too');
 
 -- The snapshot carries live_notes_column when it is set, and only then (so a sheet with
 -- no pick snapshots exactly as before B1).
