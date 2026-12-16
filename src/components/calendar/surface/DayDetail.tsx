@@ -11,8 +11,10 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Eyebrow } from '@/components/ui/eyebrow';
 import { HireOrderStatusBadge } from '@/components/hireOrders/HireOrderStatusBadge';
+import { runOfShowKindFor, type RunOfShowCardContext } from '@/lib/calendar/runOfShowAction';
 import { FillMeter } from './FillMeter';
 import { ArtistRunOfShowLink } from './ArtistRunOfShowLink';
+import { RunOfShowButton, RunOfShowStatusLine } from './RunOfShowCardParts';
 
 export interface DayDetailProps {
   role: 'producer' | 'artist';
@@ -47,6 +49,10 @@ export interface DayDetailProps {
    *  hides when its source is absent — the Expires tile stays dark until the
    *  offer's `offerExpiresAt` clock has started. */
   showInfoTiles?: boolean;
+  /** Run of show status line per date and its button (producer role only). With one date
+   *  the button stacks in the footer under the primary; with several, each status line
+   *  carries its own. Absent (module off, or not staff) renders the card as without it. */
+  runOfShow?: RunOfShowCardContext;
   className?: string;
 }
 
@@ -169,7 +175,14 @@ function buildRailHeader(
   };
 }
 
-function ProducerDayCard({ entry }: { entry: ProducerDateEntry }) {
+interface ProducerDayCardProps {
+  entry: ProducerDateEntry;
+  runOfShow?: RunOfShowCardContext;
+  /** Several dates on the day: the status line carries its own button. */
+  runOfShowButtonInLine?: boolean;
+}
+
+function ProducerDayCard({ entry, runOfShow, runOfShowButtonInLine }: ProducerDayCardProps) {
   const { t } = useTranslation('bookings');
   const toneSpec = PRODUCER_TONES[entry.status];
   const meter =
@@ -210,6 +223,15 @@ function ProducerDayCard({ entry }: { entry: ProducerDateEntry }) {
         <div className="mt-1.5" data-testid={`day-rail-order-status-${entry.id}`}>
           <HireOrderStatusBadge status={entry.hireOrderStatus} />
         </div>
+      )}
+      {runOfShow && entry.status !== 'cancelled' && (
+        <RunOfShowStatusLine
+          ctx={runOfShow}
+          showDateId={entry.id}
+          plannedMinutes={entry.plannedMinutes}
+          withButton={runOfShowButtonInLine}
+          className="mt-2.5"
+        />
       )}
     </div>
   );
@@ -268,6 +290,7 @@ export function DayDetail({
   actionGates,
   hideSecondary,
   showInfoTiles,
+  runOfShow,
   className,
 }: DayDetailProps) {
   const { t } = useTranslation(['bookings', 'availability', 'common']);
@@ -301,6 +324,16 @@ export function DayDetail({
   const primaryGate = producerPrimary ? actionGates?.[producerPrimary.kind] : undefined;
   const primaryDisabled = primaryGate?.disabled ?? false;
 
+  // Run of show: producer role only. One date on the day puts its button in the footer,
+  // stacked under the primary; several dates put one in each status line instead.
+  const rosCtx = role === 'producer' ? runOfShow : undefined;
+  const rosInLine = !!rosCtx && resolvedProducerEntries.length > 1;
+  const rosFooterEntry =
+    rosCtx && resolvedProducerEntries.length === 1 && resolvedProducerEntries[0].status !== 'cancelled'
+      ? resolvedProducerEntries[0]
+      : undefined;
+  const rosFooter = !!rosCtx && !!rosFooterEntry && runOfShowKindFor(rosCtx, rosFooterEntry.id) !== null;
+
   return (
     <div className={cn('overflow-hidden rounded-card border-[0.5px] border-border bg-card shadow-elev2', className)}>
       <div data-testid="day-rail-header" className="border-b-[0.5px] border-border px-4 pb-3 pt-3.5">
@@ -312,7 +345,9 @@ export function DayDetail({
       <div className="flex flex-col gap-3.5 p-4">
         {entries.length > 0 ? (
           role === 'producer' ? (
-            resolvedProducerEntries.map(entry => <ProducerDayCard key={entry.id} entry={entry} />)
+            resolvedProducerEntries.map(entry => (
+              <ProducerDayCard key={entry.id} entry={entry} runOfShow={rosCtx} runOfShowButtonInLine={rosInLine} />
+            ))
           ) : (
             resolvedArtistEntries.map(entry => <ArtistDayCard key={entry.id} entry={entry} statusLabels={statusLabels} />)
           )
@@ -344,7 +379,35 @@ export function DayDetail({
           </div>
         )}
 
-        {(resolvedPrimaryLabel || resolvedSecondaryLabel) && (
+        {rosFooter && rosCtx && rosFooterEntry ? (
+          <div className="flex flex-col gap-2">
+            {resolvedPrimaryLabel && (
+              <Button
+                type="button"
+                className="w-full"
+                data-testid="day-rail-primary"
+                disabled={primaryDisabled}
+                title={primaryDisabled ? primaryGate?.title : undefined}
+                onClick={() => onPrimary?.()}
+              >
+                {resolvedPrimaryLabel}
+              </Button>
+            )}
+            <RunOfShowButton ctx={rosCtx} showDateId={rosFooterEntry.id} testId="day-rail-ros-button" className="w-full" />
+            {resolvedSecondaryLabel && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full"
+                data-testid="day-rail-secondary"
+                onClick={() => onSecondary?.()}
+              >
+                {resolvedSecondaryLabel}
+              </Button>
+            )}
+          </div>
+        ) : (resolvedPrimaryLabel || resolvedSecondaryLabel) && (
           <div className="flex gap-2">
             {resolvedPrimaryLabel && (
               <Button

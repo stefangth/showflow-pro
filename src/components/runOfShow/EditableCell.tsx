@@ -14,6 +14,8 @@ type Props = {
   ariaLabel: string;
   multiline?: boolean;
   className?: string;
+  /** Extra classes for the resting (not editing) state only, e.g. a dimmed length. */
+  displayClassName?: string;
   /** Grid position, read by the grid's keyboard handler. */
   pos?: { row: number; col: number };
 };
@@ -35,6 +37,7 @@ export function EditableCell({
   ariaLabel,
   multiline = false,
   className,
+  displayClassName,
   pos,
 }: Props) {
   const { t } = useTranslation("runOfShow");
@@ -105,6 +108,7 @@ export function EditableCell({
           "block min-h-8 w-full rounded-field px-2 py-1.5 text-left text-control hover:bg-hover-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           multiline && "whitespace-pre-wrap",
           className,
+          displayClassName,
         )}
         {...posAttrs}
       >

@@ -21,6 +21,8 @@ import {
   removeRunOfShowColumn,
   setRowArtists,
   setRunOfShowRowDuration,
+  setRunOfShowRowTimed,
+  fetchRunOfShowSheetSummaries,
   clearRunOfShow,
   fetchRunOfShowCopySources,
   fetchRunOfShowSheetDate,
@@ -142,6 +144,10 @@ export const useSetRunOfShowRowDuration = (showDateId: string) =>
   useRunOfShowMutation((a: Args<typeof setRunOfShowRowDuration>) => setRunOfShowRowDuration(supabase, a), {
     explainForbidden: (a) => ({ showDateId, rowId: a.rowId }),
   });
+export const useSetRunOfShowRowTimed = (showDateId: string) =>
+  useRunOfShowMutation((a: Args<typeof setRunOfShowRowTimed>) => setRunOfShowRowTimed(supabase, a), {
+    explainForbidden: (a) => ({ showDateId, rowId: a.rowId }),
+  });
 export const useClearRunOfShow = () =>
   useRunOfShowMutation((a: Args<typeof clearRunOfShow>) => clearRunOfShow(supabase, a));
 
@@ -216,5 +222,20 @@ export function useRunOfShowPublicSnapshot(token: string | null | undefined) {
       }
       return result;
     },
+  });
+}
+
+/**
+ * Row count and timed total per date for the date cards on Shows and Bookings. Under the
+ * "run-of-show" prefix, so every run of show write refreshes it. Callers gate `enabled` on the
+ * run_of_show entitlement and a staff role; RLS answers the rest per id.
+ */
+export function useRunOfShowSummaries(showDateIds: string[], options: { enabled: boolean }) {
+  const ids = [...new Set(showDateIds)].sort();
+  return useQuery({
+    queryKey: ["run-of-show", "summaries", ids],
+    enabled: options.enabled && ids.length > 0,
+    queryFn: () => fetchRunOfShowSheetSummaries(supabase, ids),
+    staleTime: 30_000,
   });
 }

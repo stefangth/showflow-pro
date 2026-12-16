@@ -18,10 +18,10 @@ const snapshot: RunOfShowPublicSnapshot = {
   ],
   columns: [{ key: 'notes', label: 'Notes', width: 200 }],
   rows: [
-    { position: 1, kind: 'section', title: 'Act one', durationSeconds: null, cells: {} },
-    { position: 2, kind: 'item', title: 'Opening', durationSeconds: 600, cells: { notes: 'Lights <b>down</b>' } },
-    { position: 3, kind: 'item', title: 'Song', durationSeconds: 90, cells: { notes: '' } },
-    { position: 4, kind: 'note', title: 'Hold', durationSeconds: null, cells: {} },
+    { position: 1, kind: 'section', title: 'Act one', durationSeconds: null, cells: {}, timed: true },
+    { position: 2, kind: 'item', title: 'Opening', durationSeconds: 600, cells: { notes: 'Lights <b>down</b>' }, timed: true },
+    { position: 3, kind: 'item', title: 'Song', durationSeconds: 90, cells: { notes: '' }, timed: true },
+    { position: 4, kind: 'note', title: 'Hold', durationSeconds: null, cells: {}, timed: true },
   ],
   updatedAt: '2026-12-15T10:00:00Z',
   orgKind: 'production',
@@ -55,6 +55,26 @@ describe('publicViewRows', () => {
     expect(rows[1].title).toBe('Opening');
     expect(rows[1].durationSeconds).toBe(600);
     expect(rows.every((r) => r.artists.length === 0)).toBe(true);
+  });
+});
+
+describe('publicViewRows timing', () => {
+  it('carries timed and does not let a left out row push the next one', () => {
+    const left: RunOfShowPublicSnapshot = {
+      ...snapshot,
+      rows: snapshot.rows.map((r) => (r.position === 2 ? { ...r, timed: false } : r)),
+    };
+    const rows = publicViewRows(left, publicAnchor(left, 3));
+    expect(rows.map((r) => r.timed)).toEqual([true, false, true, true]);
+    expect(rows.map((r) => r.startClock)).toEqual(['19:30', '19:30', '19:30', '19:31']);
+  });
+
+  it('reads a snapshot without the flag as timed', () => {
+    const old = {
+      ...snapshot,
+      rows: snapshot.rows.map(({ timed: _timed, ...r }) => r),
+    } as unknown as RunOfShowPublicSnapshot;
+    expect(publicViewRows(old, null).every((r) => r.timed)).toBe(true);
   });
 });
 

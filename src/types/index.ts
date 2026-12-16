@@ -37,6 +37,11 @@ export type RunOfShowSheet = Omit<Database['public']['Tables']['run_of_show_shee
 export type RunOfShowRow = Omit<Database['public']['Tables']['run_of_show_rows']['Row'], 'cells' | 'kind'> & {
   kind: RunOfShowRowKind;
   cells: Record<string, string>;
+  /**
+   * False when an item is left out of timing (20261216170000_run_of_show_timed.sql). Optional
+   * until types.ts is regenerated after that migration is live; read it as `timed !== false`.
+   */
+  timed?: boolean;
 };
 export type RunOfShowRowArtist = Database['public']['Tables']['run_of_show_row_artists']['Row'];
 

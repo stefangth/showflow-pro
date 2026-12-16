@@ -128,7 +128,9 @@ interface ShowDateRow {
   updated_at: string; show_id: string;
 }
 interface ShowRow { program: string | null; sub_program: string | null; updated_at: string }
-interface PublicRow { position: number; kind: string; title: string; duration_seconds: number | null; cells: unknown }
+interface PublicRow {
+  position: number; kind: string; title: string; duration_seconds: number | null; timed: boolean; cells: unknown;
+}
 
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (req.method === "OPTIONS") return preflight();
@@ -224,7 +226,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
   const { data: rowsData, error: rowsErr } = await admin
     .from("run_of_show_rows")
-    .select("position, kind, title, duration_seconds, cells")
+    .select("position, kind, title, duration_seconds, timed, cells")
     .eq("sheet_id", link.sheet_id)
     .eq("org_id", org)
     .order("position")
@@ -235,7 +237,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     sheet,
     showDate,
     show,
-    rows: (rowsData ?? []) as PublicRow[],
+    // `as unknown`: run_of_show_rows.timed (20261216170000) is not in the generated types yet.
+    rows: (rowsData ?? []) as unknown as PublicRow[],
     orgKind,
     allowGerman,
   });

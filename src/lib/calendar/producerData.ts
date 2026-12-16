@@ -30,6 +30,8 @@ export interface ProducerShowDateRow {
    *  in `producerData.test.ts` keep compiling unchanged — same rationale as
    *  `ProducerDateEntry.castNotifiedAt` in `types.ts`. */
   cast_notified_at?: string | null;
+  /** Optional: only present when the caller's select includes it. */
+  duration_minutes?: number | null;
   show: {
     program: string | null;
     sub_program: string | null;
@@ -89,6 +91,7 @@ export function toProducerEntries(
       hireOrderStatus: order?.status ?? null,
       castNotifiedAt: sd.cast_notified_at ?? null,
       showId: sd.show_id,
+      plannedMinutes: sd.duration_minutes ?? null,
     };
   });
 }

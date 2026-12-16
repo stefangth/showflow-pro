@@ -7,7 +7,7 @@
 import type { OrgKind } from "../_shared/orgKind.ts";
 
 /** Bump whenever the snapshot shape changes, so cached ETags stop matching. */
-export const SNAPSHOT_VERSION = "1";
+export const SNAPSHOT_VERSION = "2";
 
 /** At most this many visible columns leave the server. */
 export const MAX_PUBLIC_COLUMNS = 12;
@@ -35,6 +35,12 @@ export interface RunOfShowPublicSnapshot {
     kind: PublicRowKind;
     title: string;
     durationSeconds: number | null;
+    /**
+     * False only for an item left out of timing: it keeps its length and clock time
+     * but does not push later rows and is not in the total. Sections and notes are
+     * always true.
+     */
+    timed: boolean;
     /** Visible column keys only, string values only. */
     cells: Record<string, string>;
   }[];
@@ -60,6 +66,8 @@ export interface SnapshotInput {
     kind: string;
     title: string;
     duration_seconds: number | null;
+    /** run_of_show_rows.timed; anything but exactly false reads as true. */
+    timed?: boolean | null;
     cells: unknown;
   }>;
   orgKind: OrgKind;
@@ -103,6 +111,7 @@ export function buildPublicSnapshot(input: SnapshotInput): RunOfShowPublicSnapsh
       kind: r.kind,
       title: typeof r.title === "string" ? r.title : "",
       durationSeconds: typeof r.duration_seconds === "number" ? r.duration_seconds : null,
+      timed: r.kind !== "item" || r.timed !== false,
       cells,
     });
   }

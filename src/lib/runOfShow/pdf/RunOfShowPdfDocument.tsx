@@ -4,7 +4,7 @@ import { HIRE_ORDER_THEME_DEFAULTS } from '@/lib/hireOrders/pdf/pdfTheme';
 import { formatDuration } from '../timing';
 import { rowArtistNames, rowStartLabel } from '../exportCsv';
 import type { RunOfShowViewRow } from '../viewModel';
-import { layoutPdfColumns, pdfFontSize, PDF_PAGE, softBreakLongWords, type PdfColumn } from './pdfLayout';
+import { durationCell, layoutPdfColumns, pdfFontSize, PDF_PAGE, softBreakLongWords, type PdfColumn } from './pdfLayout';
 
 // The PDF reuses the hire-order PDF palette, the one place raw colours for react-pdf live.
 const COLORS = HIRE_ORDER_THEME_DEFAULTS.base.colors;
@@ -28,6 +28,8 @@ export type RunOfShowPdfInput = {
   pageLabel: (page: number, total: number) => string;
   /** Shown instead of the table when the sheet has no rows. */
   emptyLine: string;
+  /** "Not timed": printed under the length of an item left out of timing. */
+  notTimedLabel: string;
 };
 
 function buildStyles(fontSize: number) {
@@ -58,6 +60,9 @@ function buildStyles(fontSize: number) {
       paddingVertical: 4,
     },
     cell: { paddingHorizontal: 3 },
+    untimedLength: { color: COLORS.faint, textDecoration: 'line-through' },
+    untimedClock: { color: COLORS.faint },
+    marker: { fontSize: 7, fontWeight: 600, color: COLORS.muted, marginTop: 1 },
     sectionRow: {
       backgroundColor: COLORS.surface2,
       borderBottomWidth: 0.5,
@@ -107,23 +112,46 @@ function cellText(row: RunOfShowViewRow, col: PdfColumn): string {
   }
 }
 
-function ItemRow({ row, columns, styles }: { row: RunOfShowViewRow; columns: PdfColumn[]; styles: Styles }) {
+function ItemRow({
+  row,
+  columns,
+  styles,
+  notTimedLabel,
+}: {
+  row: RunOfShowViewRow;
+  columns: PdfColumn[];
+  styles: Styles;
+  notTimedLabel: string;
+}) {
   const texts = columns.map((c) => cellText(row, c));
   const length = texts.reduce((n, s) => n + s.length, 0);
+  const untimed = !row.timed;
   return (
     <View style={styles.row} wrap={length > KEEP_TOGETHER_CHARS}>
-      {columns.map((c, i) => (
-        <Text
-          key={c.key}
-          style={[
-            styles.cell,
-            { width: c.width },
-            c.kind === 'title' ? { fontWeight: 500 } : {},
-          ]}
-        >
-          {softBreakLongWords(texts[i])}
-        </Text>
-      ))}
+      {columns.map((c, i) => {
+        if (c.kind === 'duration') {
+          const cell = durationCell(row, notTimedLabel);
+          return (
+            <View key={c.key} style={[styles.cell, { width: c.width }]}>
+              <Text style={untimed ? styles.untimedLength : {}}>{cell.text}</Text>
+              {cell.marker && <Text style={styles.marker}>{cell.marker}</Text>}
+            </View>
+          );
+        }
+        return (
+          <Text
+            key={c.key}
+            style={[
+              styles.cell,
+              { width: c.width },
+              c.kind === 'title' ? { fontWeight: 500 } : {},
+              c.kind === 'time' && untimed ? styles.untimedClock : {},
+            ]}
+          >
+            {softBreakLongWords(texts[i])}
+          </Text>
+        );
+      })}
     </View>
   );
 }
@@ -171,7 +199,15 @@ export function RunOfShowPdfDocument(input: RunOfShowPdfInput) {
                   </Text>
                 );
               }
-              return <ItemRow key={row.id} row={row} columns={columns} styles={styles} />;
+              return (
+                <ItemRow
+                  key={row.id}
+                  row={row}
+                  columns={columns}
+                  styles={styles}
+                  notTimedLabel={input.notTimedLabel}
+                />
+              );
             })}
           </>
         )}

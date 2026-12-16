@@ -45,7 +45,7 @@ vi.mock("@/hooks/useEntitlements", () => ({
   useFeature: (f: string) => f === "booking_flow",
   useEntitlements: () => ({ features: new Set(["booking_flow"]), isLoading: false }),
 }));
-vi.mock("@/hooks/useCapabilities", () => ({ useCan: () => true }));
+vi.mock("@/hooks/useCapabilities", () => ({ useCan: () => true , useResolvedCapabilities: () => ({ isLoading: false }),}));
 vi.mock("@/hooks/useBookingSetup", () => ({
   useBookingSetupStatus: () => ({
     status: { steps: [], doneCount: 0, totalCount: 0, canOffer: true, complete: true, datesWithoutCity: 0 },

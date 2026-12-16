@@ -38,7 +38,12 @@ export interface BookedArtist {
  * covers exactly those calls; delete it (and call client.rpc directly) at the next type
  * regeneration after the merge.
  */
-type PendingRpc = "run_of_show_copy_sources" | "copy_run_of_show";
+type PendingRpc =
+  | "run_of_show_copy_sources"
+  | "copy_run_of_show"
+  // 20261216170000_run_of_show_timed.sql
+  | "set_run_of_show_row_timed"
+  | "run_of_show_sheet_summaries";
 interface PendingRpcClient {
   rpc(fn: PendingRpc, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: Error | null }>;
 }
@@ -145,6 +150,64 @@ export async function setRunOfShowRowDuration(
     p_duration_seconds: args.durationSeconds,
   });
   if (error) throw error;
+}
+
+/**
+ * Leave an item out of timing (`timed = false`) or count it again. Raises
+ * run_of_show_timed_not_item for a section or note.
+ */
+export async function setRunOfShowRowTimed(
+  client: SupabaseClient<Database>,
+  args: { rowId: string; timed: boolean },
+): Promise<void> {
+  await callPendingRpc(client, "set_run_of_show_row_timed", { p_row: args.rowId, p_timed: args.timed });
+}
+
+/** Row count and timed total per date, for the date cards. Dates without a sheet are absent. */
+export interface RunOfShowSheetSummary {
+  showDateId: string;
+  /** Every row, sections and notes included. */
+  rowCount: number;
+  /** Timed item rows only. */
+  totalSeconds: number;
+  /** Item rows left out of timing. */
+  untimedCount: number;
+}
+
+interface SheetSummaryRow {
+  show_date_id: string;
+  row_count: number;
+  total_seconds: number;
+  untimed_count: number;
+}
+
+/** At most this many ids per call; the RPC refuses more. */
+export const RUN_OF_SHOW_SUMMARY_BATCH = 500;
+
+/**
+ * Summaries for the given dates, batched by RUN_OF_SHOW_SUMMARY_BATCH. RLS decides per id:
+ * dates the caller cannot read, or of another org, simply return nothing.
+ */
+export async function fetchRunOfShowSheetSummaries(
+  client: SupabaseClient<Database>,
+  showDateIds: string[],
+): Promise<RunOfShowSheetSummary[]> {
+  const ids = [...new Set(showDateIds)];
+  const out: RunOfShowSheetSummary[] = [];
+  for (let i = 0; i < ids.length; i += RUN_OF_SHOW_SUMMARY_BATCH) {
+    const data = (await callPendingRpc(client, "run_of_show_sheet_summaries", {
+      p_show_date_ids: ids.slice(i, i + RUN_OF_SHOW_SUMMARY_BATCH),
+    })) as SheetSummaryRow[] | null;
+    for (const r of data ?? []) {
+      out.push({
+        showDateId: r.show_date_id,
+        rowCount: r.row_count,
+        totalSeconds: r.total_seconds,
+        untimedCount: r.untimed_count,
+      });
+    }
+  }
+  return out;
 }
 
 /**
@@ -464,6 +527,8 @@ export interface RunOfShowPublicSnapshot {
     title: string;
     durationSeconds: number | null;
     cells: Record<string, string>;
+    /** False when an item is left out of timing. */
+    timed: boolean;
   }[];
   updatedAt: string;
   orgKind: OrgKind;

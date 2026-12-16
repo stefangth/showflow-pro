@@ -5,6 +5,7 @@ import {
   formatDuration,
   planDelta,
   totalSeconds,
+  untimedCount,
   type TimedRowInput,
 } from './timing';
 
@@ -67,6 +68,50 @@ describe('computeTimeline', () => {
     const rows = [item('a', null), item('b', 60)];
     const out = computeTimeline(rows, null);
     expect(out.map((r) => r.offsetSeconds)).toEqual([0, 0]);
+    expect(totalSeconds(rows)).toBe(60);
+  });
+});
+
+describe('leaving a row out of timing', () => {
+  const left = (id: string, durationSeconds: number | null): TimedRowInput => ({
+    id,
+    kind: 'item',
+    durationSeconds,
+    timed: false,
+  });
+
+  it('keeps the clock of a left out row where it falls and does not push the rows after it', () => {
+    const rows = [left('walk', 1800), item('open', 720), item('clown', 510)];
+    const out = computeTimeline(rows, '19:30');
+    expect(out.map((r) => r.startClock)).toEqual(['19:30', '19:30', '19:42']);
+    expect(out.map((r) => r.offsetSeconds)).toEqual([0, 0, 720]);
+  });
+
+  it('gives a left out row in the middle the offset of the row before it ends', () => {
+    const rows = [item('a', 300), left('b', 600), item('c', 60)];
+    const out = computeTimeline(rows, null);
+    expect(out.map((r) => r.offsetSeconds)).toEqual([0, 300, 300]);
+  });
+
+  it('excludes left out rows from the total and counts them', () => {
+    const rows = [left('walk', 1800), item('open', 720), item('clown', 510)];
+    expect(totalSeconds(rows)).toBe(1230);
+    expect(untimedCount(rows)).toBe(1);
+  });
+
+  it('treats a missing flag as timed', () => {
+    const rows = [item('a', 60), { ...item('b', 60), timed: true }];
+    expect(totalSeconds(rows)).toBe(120);
+    expect(untimedCount(rows)).toBe(0);
+  });
+
+  it('never counts sections or notes as not timed', () => {
+    const rows: TimedRowInput[] = [
+      { id: 's', kind: 'section', durationSeconds: null, timed: false },
+      { id: 'n', kind: 'note', durationSeconds: null, timed: false },
+      item('a', 60),
+    ];
+    expect(untimedCount(rows)).toBe(0);
     expect(totalSeconds(rows)).toBe(60);
   });
 });

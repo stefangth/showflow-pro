@@ -41,6 +41,16 @@ function makeItem(overrides: Partial<NeedsYouItem> & Pick<NeedsYouItem, 'dateId'
   };
 }
 
+function rosCtx(rows: Record<string, number>, canEdit = true, onOpen = vi.fn()) {
+  return {
+    summaries: new Map(
+      Object.entries(rows).map(([id, rowCount]) => [id, { showDateId: id, rowCount, totalSeconds: 6120, untimedCount: 0 }])
+    ),
+    canEdit,
+    onOpen,
+  };
+}
+
 describe('NeedsYouLens', () => {
   it('renders expires-today and ready-to-issue sections, fires bulk + item actions, and gates the expiry chip on the group key', () => {
     const expiresEntry = makeEntry({ id: 'd-expires', date: new Date(2026, 7, 15), status: 'partially_filled' });
@@ -351,5 +361,54 @@ describe('NeedsYouLens', () => {
 
     const mutedPill = screen.getByTestId('needs-you-receipt-pill-1');
     expect(mutedPill).toHaveClass(TONE_BG.muted, TONE_TEXT.muted);
+  });
+
+  describe('run of show button', () => {
+    const entry = makeEntry({ id: 'd-atrisk', date: new Date(2026, 7, 20), status: 'partially_filled' });
+    const item = makeItem({ dateId: 'd-atrisk', entry, group: 'at-risk', openMainSlots: 2, leadDays: 5 });
+    const queue: NeedsYouQueue = {
+      groups: [{ key: 'at-risk', items: [item] }],
+      totalItems: 1,
+      countByGroup: { 'expires-today': 0, 'at-risk': 1, 'ready-to-issue': 0, cancelled: 0 },
+    };
+
+    it('renders no run of show button without the context', () => {
+      render(<NeedsYouLens queue={queue} onItemAction={vi.fn()} onOpenDate={vi.fn()} onBulk={vi.fn()} receipts={[]} />);
+      expect(screen.queryByTestId('needs-you-ros-d-atrisk')).not.toBeInTheDocument();
+    });
+
+    it('puts a secondary Create run of show after the primary and opens without opening the card', () => {
+      const onOpen = vi.fn();
+      const onOpenDate = vi.fn();
+      render(
+        <NeedsYouLens
+          queue={queue}
+          onItemAction={vi.fn()}
+          onOpenDate={onOpenDate}
+          onBulk={vi.fn()}
+          receipts={[]}
+          runOfShow={rosCtx({}, true, onOpen)}
+        />
+      );
+      const btn = screen.getByTestId('needs-you-ros-d-atrisk');
+      expect(btn).toHaveTextContent('Create run of show');
+      const primary = screen.getByTestId('needs-you-primary-d-atrisk');
+      expect(primary.compareDocumentPosition(btn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      fireEvent.click(btn);
+      expect(onOpen).toHaveBeenCalledWith('d-atrisk');
+      expect(onOpenDate).not.toHaveBeenCalled();
+    });
+
+    it('offers View to a reader once rows exist, nothing before', () => {
+      const { unmount } = render(
+        <NeedsYouLens queue={queue} onItemAction={vi.fn()} onOpenDate={vi.fn()} onBulk={vi.fn()} receipts={[]} runOfShow={rosCtx({ 'd-atrisk': 2 }, false)} />
+      );
+      expect(screen.getByTestId('needs-you-ros-d-atrisk')).toHaveTextContent('View run of show');
+      unmount();
+      render(
+        <NeedsYouLens queue={queue} onItemAction={vi.fn()} onOpenDate={vi.fn()} onBulk={vi.fn()} receipts={[]} runOfShow={rosCtx({}, false)} />
+      );
+      expect(screen.queryByTestId('needs-you-ros-d-atrisk')).not.toBeInTheDocument();
+    });
   });
 });

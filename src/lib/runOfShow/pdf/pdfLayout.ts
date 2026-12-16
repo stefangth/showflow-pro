@@ -1,5 +1,6 @@
 import type { RunOfShowColumn } from '@/data/runOfShow';
-import { clampColumnWidth, visibleColumns } from '../viewModel';
+import { formatDuration } from '../timing';
+import { clampColumnWidth, visibleColumns, type RunOfShowViewRow } from '../viewModel';
 
 /** A4 landscape in PDF points, with the margins the run of show PDF uses. */
 export const PDF_PAGE = {
@@ -90,4 +91,15 @@ export function softBreakLongWords(text: string, every = 20): string {
     for (let i = 0; i < chars.length; i += every) parts.push(chars.slice(i, i + every).join(''));
     return parts.join(ZERO_WIDTH_SPACE);
   });
+}
+
+/** The length cell: the length, plus the marker line when the item is left out of timing. */
+export function durationCell(
+  row: RunOfShowViewRow,
+  notTimedLabel: string,
+): { text: string; marker: string | null } {
+  return {
+    text: row.durationSeconds === null ? '' : formatDuration(row.durationSeconds),
+    marker: row.kind === 'item' && !row.timed ? notTimedLabel : null,
+  };
 }

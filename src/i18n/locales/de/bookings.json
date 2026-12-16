@@ -182,6 +182,18 @@
       "rowSummary_other": "{{count}} {{ShowDates}} · -{{unfilled}}",
       "cellTooltip": "{{filled}}/{{total}} Haupt",
       "openFooterLabel": "Offen"
+    },
+    "runOfShow": {
+      "title": "Ablaufplan",
+      "create": "Ablaufplan erstellen",
+      "edit": "Ablaufplan bearbeiten",
+      "view": "Ablaufplan ansehen",
+      "notStarted": "Noch nicht begonnen",
+      "rows_one": "{{value}} Zeile",
+      "rows_other": "{{value}} Zeilen",
+      "onPlan": "im Plan",
+      "overPlan": "{{duration}} über Plan",
+      "underPlan": "{{duration}} unter Plan"
     }
   },
   "rowPeek": {

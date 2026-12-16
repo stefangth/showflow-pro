@@ -10,6 +10,7 @@ describe('runOfShowErrorKey', () => {
     ['run_of_show_duration_not_item', 'errors.duration'],
     ['run_of_show_duration_required', 'errors.duration'],
     ['run_of_show_reorder_mismatch', 'errors.stale'],
+    ['run_of_show_timed_not_item', 'errors.stale'],
     ['run_of_show_row_not_on_sheet', 'errors.stale'],
     ['sample_read_only', 'errors.sampleReadOnly'],
     ['run_of_show_copy_target_not_empty', 'errors.copyNotEmpty'],

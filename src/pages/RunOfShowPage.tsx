@@ -151,6 +151,7 @@ export default function RunOfShowPage() {
         onSessionChange={setPicked}
         totalSeconds={view.totalSeconds}
         delta={view.delta}
+        untimedCount={view.untimedCount}
         copiedFromLabel={
           canEdit && copiedFrom.data
             ? t('copy.copiedFrom', { dateLabel: formatDateWithWeekday(copiedFrom.data.date) })

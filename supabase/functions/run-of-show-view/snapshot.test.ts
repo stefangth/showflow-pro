@@ -5,6 +5,7 @@ import {
   etagFor,
   ifNoneMatchHits,
   MAX_PUBLIC_COLUMNS,
+  SNAPSHOT_VERSION,
   type EtagParts,
   type SnapshotInput,
   throttleBucket,
@@ -51,9 +52,9 @@ Deno.test("buildPublicSnapshot keeps visible columns in order and only their str
       { key: "light", label: "Light", width: 140 },
     ],
     rows: [
-      { position: 0, kind: "section", title: "Act one", durationSeconds: null, cells: {} },
-      { position: 1, kind: "item", title: "Opening", durationSeconds: 300, cells: { cue: "Q1" } },
-      { position: 2, kind: "note", title: "Doors close", durationSeconds: null, cells: { light: "blue" } },
+      { position: 0, kind: "section", title: "Act one", durationSeconds: null, timed: true, cells: {} },
+      { position: 1, kind: "item", title: "Opening", durationSeconds: 300, timed: true, cells: { cue: "Q1" } },
+      { position: 2, kind: "note", title: "Doors close", durationSeconds: null, timed: true, cells: { light: "blue" } },
     ],
     updatedAt: "2026-06-01T10:00:00+00:00",
     orgKind: "production",
@@ -78,7 +79,7 @@ Deno.test("buildPublicSnapshot drops malformed columns, unknown row kinds and no
     ],
   }));
   assertEquals(snap.columns, [{ key: "cue", label: "Cue", width: 120 }]);
-  assertEquals(snap.rows, [{ position: 1, kind: "item", title: "ok", durationSeconds: 60, cells: {} }]);
+  assertEquals(snap.rows, [{ position: 1, kind: "item", title: "ok", durationSeconds: 60, timed: true, cells: {} }]);
 });
 
 Deno.test("buildPublicSnapshot caps visible columns", () => {
@@ -99,7 +100,9 @@ Deno.test("buildPublicSnapshot handles a sheet whose columns are not an array", 
 // Tokens are stored unhashed (spec, Public share function). Adding any key here, a
 // download, or artist names to the public view requires hashing
 // `run_of_show_share_links.token` first and a privacy policy and Trust Center change.
-// Do not update this list without that.
+// Do not update this list without that. `timed` (snapshot version 2) is the exception
+// the run of show timing plan made: it only says whether a row already shown counts
+// toward the total, and adds nothing about people.
 Deno.test("payload guard: the snapshot carries exactly the allowed keys at every level", () => {
   const snap = buildPublicSnapshot(input());
   const keys = (o: object) => Object.keys(o).sort();
@@ -108,7 +111,7 @@ Deno.test("payload guard: the snapshot carries exactly the allowed keys at every
   ]);
   assertEquals(keys(snap.show), ["program", "subProgram"]);
   for (const c of snap.columns) assertEquals(keys(c), ["key", "label", "width"]);
-  for (const r of snap.rows) assertEquals(keys(r), ["cells", "durationSeconds", "kind", "position", "title"]);
+  for (const r of snap.rows) assertEquals(keys(r), ["cells", "durationSeconds", "kind", "position", "timed", "title"]);
   for (const s of snap.sessions) assertEquals(keys(s), ["number", "start"]);
   const visible = new Set(snap.columns.map((c) => c.key));
   for (const r of snap.rows) {
@@ -117,6 +120,26 @@ Deno.test("payload guard: the snapshot carries exactly the allowed keys at every
       assertEquals(typeof v, "string");
     }
   }
+});
+
+Deno.test("buildPublicSnapshot: timed is false only for an item whose timed is exactly false", () => {
+  const snap = buildPublicSnapshot(input({
+    rows: [
+      { position: 0, kind: "item", title: "Left out", duration_seconds: 120, timed: false, cells: {} },
+      { position: 1, kind: "item", title: "Counted", duration_seconds: 60, timed: true, cells: {} },
+      { position: 2, kind: "item", title: "No flag", duration_seconds: 30, cells: {} },
+      { position: 3, kind: "item", title: "Null flag", duration_seconds: 30, timed: null, cells: {} },
+      { position: 4, kind: "section", title: "Section", duration_seconds: null, timed: false, cells: {} },
+      { position: 5, kind: "note", title: "Note", duration_seconds: null, timed: false, cells: {} },
+    ],
+  }));
+  assertEquals(snap.rows.map((r) => r.timed), [false, true, true, true, true, true]);
+  // Left out of timing keeps its length: the client decides what the total counts.
+  assertEquals(snap.rows[0].durationSeconds, 120);
+});
+
+Deno.test("SNAPSHOT_VERSION is 2 since rows carry timed", () => {
+  assertEquals(SNAPSHOT_VERSION, "2");
 });
 
 const BASE_PARTS: EtagParts = {

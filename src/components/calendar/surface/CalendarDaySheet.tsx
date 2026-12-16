@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { ActionGates, ArtistDateEntry, ArtistStatus, ProducerDateEntry } from '@/lib/calendar/types';
 import { Drawer, DrawerContent } from '@/components/ui/drawer';
+import type { RunOfShowCardContext } from '@/lib/calendar/runOfShowAction';
 import { DayDetail } from './DayDetail';
 
 export interface CalendarDaySheetProps {
@@ -33,6 +34,8 @@ export interface CalendarDaySheetProps {
   /** Capability gates for the producer primary action, passed straight
    *  through to `DayDetail` — see its doc comment. */
   actionGates?: ActionGates;
+  /** Passed straight through to `DayDetail` (producer role only). */
+  runOfShow?: RunOfShowCardContext;
 }
 
 /**
@@ -71,6 +74,7 @@ export function CalendarDaySheet({
   onMessageProducer,
   statusLabels,
   actionGates,
+  runOfShow,
 }: CalendarDaySheetProps) {
   const { t } = useTranslation(['availability', 'common']);
 
@@ -91,6 +95,7 @@ export function CalendarDaySheet({
             secondaryLabel={secondaryLabel}
             statusLabels={statusLabels}
             actionGates={actionGates}
+            runOfShow={runOfShow}
             hideSecondary
             showInfoTiles={role === 'artist'}
           />

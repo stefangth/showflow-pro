@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { RunOfShowArtistChips } from './RunOfShowArtistChips';
 import { Metric } from '@/components/ui/metric';
+import { StatusPill } from '@/components/ui/status-pill';
 import {
   Table,
   TableBody,
@@ -12,6 +13,7 @@ import {
 import type { RunOfShowColumn } from '@/data/runOfShow';
 import { formatDuration } from '@/lib/runOfShow/timing';
 import { visibleColumns, type RunOfShowViewRow } from '@/lib/runOfShow/viewModel';
+import { cn } from '@/lib/utils';
 
 type Props = {
   view: { rows: RunOfShowViewRow[] };
@@ -67,14 +69,25 @@ export function RunOfShowReadTable({ view, columns, showArtists, useColumnWidths
               </TableRow>
             );
           }
+          // Left out of timing: clock and length dimmed, the length struck through, plus a pill.
+          const untimed = !row.timed;
           return (
             <TableRow key={row.id}>
               <TableCell>
-                <Metric size="body">{row.startClock ?? formatDuration(row.offsetSeconds)}</Metric>
+                <Metric size="body" className={cn(untimed && 'text-muted-foreground')}>
+                  {row.startClock ?? formatDuration(row.offsetSeconds)}
+                </Metric>
               </TableCell>
               <TableCell>
                 {row.durationSeconds === null ? null : (
-                  <Metric size="body">{formatDuration(row.durationSeconds)}</Metric>
+                  <Metric size="body" className={cn(untimed && 'text-muted-foreground line-through')}>
+                    {formatDuration(row.durationSeconds)}
+                  </Metric>
+                )}
+                {untimed && (
+                  <div className="pt-1">
+                    <StatusPill tone="neutral">{t('grid.notTimed')}</StatusPill>
+                  </div>
                 )}
               </TableCell>
               <TableCell className="text-foreground">{row.title}</TableCell>

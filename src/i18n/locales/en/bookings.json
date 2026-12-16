@@ -166,6 +166,18 @@
       "rowSummary_other": "{{count}} {{showDates}} · -{{unfilled}}",
       "cellTooltip": "{{filled}}/{{total}} main",
       "openFooterLabel": "Open"
+    },
+    "runOfShow": {
+      "title": "Run of show",
+      "create": "Create run of show",
+      "edit": "Edit run of show",
+      "view": "View run of show",
+      "notStarted": "Not started",
+      "rows_one": "{{value}} row",
+      "rows_other": "{{value}} rows",
+      "onPlan": "on plan",
+      "overPlan": "{{duration}} over plan",
+      "underPlan": "{{duration}} under plan"
     }
   },
   "rowPeek": {

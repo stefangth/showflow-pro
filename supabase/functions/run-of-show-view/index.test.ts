@@ -30,7 +30,7 @@ interface Setup {
 
 const ROWS = [
   { position: 0, kind: "section", title: "Act one", duration_seconds: null, cells: {} },
-  { position: 1, kind: "item", title: "Opening", duration_seconds: 300, cells: { cue: "Q1", crew: "hidden", light: 3 } },
+  { position: 1, kind: "item", title: "Opening", duration_seconds: 300, timed: false, cells: { cue: "Q1", crew: "hidden", light: 3 } },
   { position: 2, kind: "note", title: "<b>Doors</b>", duration_seconds: null, cells: { light: "blue" } },
 ];
 
@@ -234,9 +234,9 @@ Deno.test("live link answers 200 with the curated snapshot and cache headers", a
         { key: "light", label: "Light", width: 140 },
       ],
       rows: [
-        { position: 0, kind: "section", title: "Act one", durationSeconds: null, cells: {} },
-        { position: 1, kind: "item", title: "Opening", durationSeconds: 300, cells: { cue: "Q1" } },
-        { position: 2, kind: "note", title: "<b>Doors</b>", durationSeconds: null, cells: { light: "blue" } },
+        { position: 0, kind: "section", title: "Act one", durationSeconds: null, timed: true, cells: {} },
+        { position: 1, kind: "item", title: "Opening", durationSeconds: 300, timed: false, cells: { cue: "Q1" } },
+        { position: 2, kind: "note", title: "<b>Doors</b>", durationSeconds: null, timed: true, cells: { light: "blue" } },
       ],
       updatedAt: "2026-06-01T10:00:00+00:00",
       orgKind: "staffing",
@@ -264,7 +264,7 @@ Deno.test("live link reads only allowed tables, scoped to the link's org, rows c
   const limit = calls.find((c) => c.table === "run_of_show_rows" && c.method === "limit");
   assertEquals(limit?.args[0], 300);
   const rowSelect = calls.find((c) => c.table === "run_of_show_rows" && c.method === "select");
-  assertEquals(rowSelect?.args[0], "position, kind, title, duration_seconds, cells");
+  assertEquals(rowSelect?.args[0], "position, kind, title, duration_seconds, timed, cells");
 });
 
 Deno.test("If-None-Match with the current ETag gives 304, no body, rows never read", async () => {

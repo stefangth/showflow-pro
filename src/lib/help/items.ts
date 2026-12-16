@@ -790,11 +790,11 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     },
   },
   {
-    id: 'P4.10', role: 'producer', stage: 4, status: 'new', surface: 'Run of show · Times', updated: '2026-12-15',
+    id: 'P4.10', role: 'producer', stage: 4, status: 'new', surface: 'Run of show · Times', updated: '2026-12-16',
     q: { en: 'How are the times in the run of show calculated?', de: 'Wie werden die Zeiten im Ablaufplan berechnet?' },
     a: {
-      en: 'This applies only if run of show is turned on for your workspace. Each item starts when the one before it ends, counting from the start of the session you picked. Sections and notes have no length. The total is compared with the planned length of the {{showDate}}. If the {{showDate}} has no session time, times count from the start instead of the clock.',
-      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist. Jeder Punkt beginnt, wenn der vorherige endet, gerechnet ab dem Beginn der gewählten Session. Abschnitte und Notizen haben keine Länge. Die Summe wird mit der geplanten Länge verglichen. Ist keine Session-Zeit hinterlegt, zählen die Zeiten ab dem Start statt nach der Uhr.',
+      en: 'This applies only if run of show is turned on for your workspace. Each item starts when the one before it ends, counting from the start of the session you picked. Sections and notes have no length. The total is compared with the planned length of the {{showDate}}. If the {{showDate}} has no session time, times count from the start instead of the clock. To keep an item for reference without it moving later times, open its row menu and pick Leave out of timing: it then reads Not timed, keeps the time it falls at and is left out of the total.',
+      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist. Jeder Punkt beginnt, wenn der vorherige endet, gerechnet ab dem Beginn der gewählten Session. Abschnitte und Notizen haben keine Länge. Die Summe wird mit der geplanten Länge verglichen. Ist keine Session-Zeit hinterlegt, zählen die Zeiten ab dem Start statt nach der Uhr. Soll ein Punkt nur zur Info stehen, ohne spätere Zeiten zu verschieben, wähle im Zeilenmenü Aus der Zeitrechnung nehmen: Er zeigt dann Nicht gezählt, behält seine Uhrzeit und fehlt in der Summe.',
     },
   },
   {

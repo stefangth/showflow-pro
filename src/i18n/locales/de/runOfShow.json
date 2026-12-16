@@ -29,7 +29,9 @@
     "under": "{{duration}} unter Plan",
     "on": "Im Plan",
     "noPlan": "Keine geplante Länge",
-    "label": "Gesamt {{duration}}"
+    "label": "Gesamt {{duration}}",
+    "untimed_one": "<m>{{count}}</m> Zeile nicht gezählt",
+    "untimed_other": "<m>{{count}}</m> Zeilen nicht gezählt"
   },
   "tab": {
     "empty": "Für diesen Termin ist noch nichts geplant.",
@@ -112,7 +114,10 @@
     "deleteTitle": "Diese Zeile löschen?",
     "deleteBody": "Titel, verknüpfte {{artists}} und Text in den Spalten werden entfernt. Das lässt sich nicht rückgängig machen.",
     "deleteConfirm": "Zeile löschen",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "leaveOutOfTiming": "Aus der Zeitrechnung nehmen",
+    "countInTiming": "In der Zeitrechnung zählen",
+    "notTimed": "Nicht gezählt"
   },
   "copy": {
     "suggestion": "Mit {{showTitle}} in {{venueName}} am {{dateLabel}} starten",
@@ -184,6 +189,9 @@
     "kind": "Art",
     "sessionAt": "Session {{n}}, Beginn {{time}}",
     "exportedAt": "Exportiert am {{when}}",
-    "page": "Seite {{page}} von {{total}}"
+    "page": "Seite {{page}} von {{total}}",
+    "timed": "Gezählt",
+    "yes": "ja",
+    "no": "nein"
   }
 }
