@@ -729,7 +729,8 @@ revoke all on function public.run_of_show_version_target(uuid) from public, anon
 -- no-op for a caller that holds it already; sheet only is safe because it writes no
 -- rows) and writes the checkpoint. Called on its own it can only add a checkpoint of
 -- the sheet as it is, which an editor could do with Save version anyway.
-create or replace function public.run_of_show_checkpoint(p_sheet uuid, p_reason text, p_meta jsonb)
+create or replace function public.run_of_show_checkpoint(
+  p_sheet uuid, p_reason text, p_source_sheet uuid default null)
 returns uuid
 language plpgsql
 security definer
@@ -737,21 +738,35 @@ set search_path = public, pg_temp
 as $$
 declare
   v_org uuid;
+  v_meta jsonb;
+  v_source_date date;
 begin
   select s.org_id into v_org from public.run_of_show_sheets s where s.id = p_sheet;
   if v_org is null or not public.can_edit_run_of_show(v_org) then
     raise exception 'run_of_show_forbidden' using errcode = '42501';
   end if;
-  if p_reason is null or p_reason not in ('before_copy', 'before_clear') then
-    raise exception 'run_of_show_bad_checkpoint_reason' using errcode = '22023';
+  -- The meta is built here, never taken from the client.
+  if p_reason = 'before_clear' and p_source_sheet is null then
+    v_meta := '{}'::jsonb;
+  elsif p_reason = 'before_copy' and p_source_sheet is not null then
+    select sd.date into v_source_date
+      from public.run_of_show_sheets s
+      join public.show_dates sd on sd.id = s.show_date_id
+     where s.id = p_source_sheet and s.org_id = v_org;
+    if not found then
+      raise exception 'run_of_show_bad_checkpoint' using errcode = '22023';
+    end if;
+    v_meta := jsonb_build_object('source_sheet_id', p_source_sheet, 'source_date', v_source_date);
+  else
+    raise exception 'run_of_show_bad_checkpoint' using errcode = '22023';
   end if;
   perform 1 from public.run_of_show_sheets s where s.id = p_sheet for no key update;
-  return public.run_of_show_write_point(p_sheet, 'checkpoint', p_reason, null, p_meta);
+  return public.run_of_show_write_point(p_sheet, 'checkpoint', p_reason, null, v_meta);
 end;
 $$;
 
-revoke all on function public.run_of_show_checkpoint(uuid, text, jsonb) from public, anon;
-grant execute on function public.run_of_show_checkpoint(uuid, text, jsonb) to authenticated, service_role;
+revoke all on function public.run_of_show_checkpoint(uuid, text, uuid) from public, anon;
+grant execute on function public.run_of_show_checkpoint(uuid, text, uuid) to authenticated, service_role;
 
 -- ── Save version ──────────────────────────────────────────────────────────────
 create or replace function public.save_run_of_show_version(p_sheet uuid, p_label text)
@@ -832,8 +847,13 @@ begin
              left join public.profiles ep on ep.user_id = ed.user_id
             where ed.version_id = e.id), '{}'::text[])
          else '{}'::text[] end,
-         not (e.rn = 1 and (e.kind = 'session' or e.snapshot = v_current))
+         coalesce(tg.resolved is not null and tg.resolved <> v_current, false)
     from entries e
+    -- has_after is true exactly when restore would succeed: the resolved target exists
+    -- and differs from the sheet as it is (v_current is computed once, above).
+    cross join lateral (
+      select public.run_of_show_resolve_snapshot(public.run_of_show_version_target(e.id), v_org) as resolved
+    ) tg
     left join public.profiles p on p.user_id = e.created_by
    order by e.rn;
 end;
@@ -925,6 +945,13 @@ begin
     raise exception 'run_of_show_forbidden' using errcode = '42501';
   end if;
 
+  -- A concurrent prune can delete the version between the first read and the locks.
+  -- Not reachable from a single-transaction test (the lock wait cannot be interleaved).
+  perform 1 from public.run_of_show_versions ver where ver.id = p_version;
+  if not found then
+    raise exception 'run_of_show_version_not_found' using errcode = 'P0002';
+  end if;
+
   -- 2. The target, resolved under the locks.
   v_target := public.run_of_show_resolve_snapshot(public.run_of_show_version_target(p_version), v.org_id);
   if v_target is null or v_target = public.run_of_show_snapshot(v.sheet_id) then
@@ -1007,7 +1034,7 @@ begin
   end if;
   -- Version history: a checkpoint of the rows about to go (none for an empty sheet).
   if exists (select 1 from public.run_of_show_rows r where r.sheet_id = p_sheet) then
-    perform public.run_of_show_checkpoint(p_sheet, 'before_clear', '{}'::jsonb);
+    perform public.run_of_show_checkpoint(p_sheet, 'before_clear');
   end if;
   delete from public.run_of_show_rows where sheet_id = p_sheet;
   get diagnostics v_count = row_count;
@@ -1128,16 +1155,12 @@ begin
   end if;
 
   -- Version history: a checkpoint of the target before its first write (the delete or
-  -- the column update below). Every lock is held and every check but the overwrite
-  -- check has passed; a refused overwrite rolls the checkpoint back with it.
-  perform public.run_of_show_checkpoint(
-    v_target, 'before_copy',
-    jsonb_build_object(
-      'source_sheet_id', p_source_sheet,
-      'source_date', (select sd.date
-                        from public.run_of_show_sheets s
-                        join public.show_dates sd on sd.id = s.show_date_id
-                       where s.id = p_source_sheet)));
+  -- the column update below), skipped when the target has no rows (as clear does). Every
+  -- lock is held and every check but the overwrite check has passed; a refused overwrite
+  -- rolls the checkpoint back with it.
+  if exists (select 1 from public.run_of_show_rows r where r.sheet_id = v_target) then
+    perform public.run_of_show_checkpoint(v_target, 'before_copy', p_source_sheet);
+  end if;
 
   -- 5. Never overwrite silently. This is the last check; the delete is the first
   --    destructive write.

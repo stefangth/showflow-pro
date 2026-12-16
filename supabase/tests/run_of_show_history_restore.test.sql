@@ -19,7 +19,7 @@
 --   sheets 0000000070NN (= date), rows 0000000080NN (first digit = sheet)
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(64);
+SELECT plan(76);
 
 -- ── Fixtures (triggers off) ─────────────────────────────────────────────────
 SET session_replication_role = replica;
@@ -423,13 +423,71 @@ RESET ROLE;
 -- The checkpoint entry point used by copy and clear checks the right and the reason.
 SELECT set_config('request.jwt.claims','{"sub":"c1b00000-0000-4000-8000-000000000103","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
-SELECT throws_ok($$ SELECT public.run_of_show_checkpoint('c1b00000-0000-4000-8000-000000007001', 'before_clear', '{}') $$,
+SELECT throws_ok($$ SELECT public.run_of_show_checkpoint('c1b00000-0000-4000-8000-000000007001', 'before_clear') $$,
   '42501', 'run_of_show_forbidden', 'checkpoint: refused without the right');
 RESET ROLE;
 SELECT set_config('request.jwt.claims','{"sub":"c1b00000-0000-4000-8000-000000000101","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
-SELECT throws_ok($$ SELECT public.run_of_show_checkpoint('c1b00000-0000-4000-8000-000000007001', 'before_restore', '{}') $$,
-  '22023', 'run_of_show_bad_checkpoint_reason', 'checkpoint: only the copy and clear reasons');
+SELECT throws_ok($$ SELECT public.run_of_show_checkpoint('c1b00000-0000-4000-8000-000000007001', 'before_restore') $$,
+  '22023', 'run_of_show_bad_checkpoint', 'checkpoint: only the copy and clear reasons');
+RESET ROLE;
+
+-- ── Server-built checkpoint meta (fix 1) ────────────────────────────────────
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($$ SELECT public.run_of_show_checkpoint('c1b00000-0000-4000-8000-000000007005', 'before_clear', 'c1b00000-0000-4000-8000-000000007002') $$,
+  '22023', 'run_of_show_bad_checkpoint', 'checkpoint: before_clear takes no source sheet');
+SELECT throws_ok($$ SELECT public.run_of_show_checkpoint('c1b00000-0000-4000-8000-000000007005', 'before_copy') $$,
+  '22023', 'run_of_show_bad_checkpoint', 'checkpoint: before_copy needs a source sheet');
+SELECT throws_ok($$ SELECT public.run_of_show_checkpoint('c1b00000-0000-4000-8000-000000007005', 'before_copy', 'c1b00000-0000-4000-8000-000000007004') $$,
+  '22023', 'run_of_show_bad_checkpoint', 'checkpoint: before_copy source must be of the same org');
+SELECT lives_ok($$ SELECT public.run_of_show_checkpoint('c1b00000-0000-4000-8000-000000007005', 'before_copy', 'c1b00000-0000-4000-8000-000000007002') $$,
+  'checkpoint: before_copy with a source sheet of the org');
+RESET ROLE;
+SELECT ok(
+  (SELECT count(*) = 1 AND bool_and(meta = jsonb_build_object('source_sheet_id', 'c1b00000-0000-4000-8000-000000007002', 'source_date', '2026-03-11'))
+     FROM public.run_of_show_versions WHERE sheet_id = 'c1b00000-0000-4000-8000-000000007005' AND reason = 'before_copy'),
+  'checkpoint: before_copy meta is built by the server');
+SELECT set_config('showflow.ros_history_paused', '', true);
+SET LOCAL ROLE authenticated;
+SELECT lives_ok($$ SELECT public.run_of_show_checkpoint('c1b00000-0000-4000-8000-000000007005', 'before_clear') $$,
+  'checkpoint: before_clear with no source sheet');
+RESET ROLE;
+SELECT ok(
+  (SELECT count(*) = 2 AND bool_and(meta = '{}'::jsonb)
+     FROM public.run_of_show_versions WHERE sheet_id = 'c1b00000-0000-4000-8000-000000007005' AND reason = 'before_clear'),
+  'checkpoint: before_clear meta is empty');
+
+-- ── Copy into an empty target writes no checkpoint (fix 2) ──────────────────
+SELECT set_config('showflow.ros_history_paused', '', true);
+SET LOCAL ROLE authenticated;
+SELECT public.copy_run_of_show('c1b00000-0000-4000-8000-000000004006', 'c1b00000-0000-4000-8000-000000007002');
+RESET ROLE;
+SELECT is(
+  (SELECT count(*)::int FROM public.run_of_show_rows WHERE sheet_id = 'c1b00000-0000-4000-8000-000000007006'),
+  1, 'copy into an empty target: the copy runs');
+SELECT is(
+  (SELECT count(*)::int FROM public.run_of_show_versions WHERE sheet_id = 'c1b00000-0000-4000-8000-000000007006' AND kind = 'checkpoint'),
+  0, 'copy into an empty target: no checkpoint');
+
+-- ── has_after is true exactly when restore would succeed (fix 3) ────────────
+SELECT set_config('showflow.ros_history_paused', '', true);
+SET LOCAL ROLE authenticated;
+UPDATE public.run_of_show_rows SET title = 'Source edited' WHERE id = 'c1b00000-0000-4000-8000-000000008021';
+SELECT public.save_run_of_show_version('c1b00000-0000-4000-8000-000000007002', 'Saved');
+SELECT is(
+  (SELECT array_agg(l.has_after ORDER BY ord)
+     FROM public.list_run_of_show_versions('c1b00000-0000-4000-8000-000000007002') WITH ORDINALITY l(id, kind, label, reason, meta, summary, created_at, last_edit_at, created_by_name, editor_names, has_after, ord)),
+  ARRAY[false, false], 'list: a session followed by an entry equal to the sheet has nothing to restore');
+SELECT throws_ok(
+  format('SELECT public.restore_run_of_show_version(%L)',
+    (SELECT id FROM public.list_run_of_show_versions('c1b00000-0000-4000-8000-000000007002') WHERE kind = 'session')),
+  'P0001', 'run_of_show_version_is_current', 'restore agrees: that session is refused');
+SELECT set_config('showflow.ros_history_paused', '', true);
+UPDATE public.run_of_show_rows SET title = 'Source edited again' WHERE id = 'c1b00000-0000-4000-8000-000000008021';
+SELECT is(
+  (SELECT array_agg(l.has_after ORDER BY ord)
+     FROM public.list_run_of_show_versions('c1b00000-0000-4000-8000-000000007002') WITH ORDINALITY l(id, kind, label, reason, meta, summary, created_at, last_edit_at, created_by_name, editor_names, has_after, ord)),
+  ARRAY[false, true, true], 'list: after a new edit the older entries can be restored, the open session has no after');
 RESET ROLE;
 
 SELECT * FROM finish();
