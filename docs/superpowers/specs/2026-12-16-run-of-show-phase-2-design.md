@@ -280,10 +280,8 @@ toolbar on selection plus the usual shortcuts.
   sheet; downloads are short signed URLs only.
 - Share links: a "Share files" switch per link, off by default, plus a per-file switch; cell
   images show only when their column is shared. `run-of-show-view` returns short-lived
-  signed URLs only for allowed files. The MVP rule "hash tokens before a link gains a
-  download" applies: this PR hashes share tokens (store a SHA-256, show the full link only at
-  creation; existing links get a one-time migration that keeps them working by hashing the
-  stored token).
+  signed URLs only for allowed files. Tokens are already hashed since A2, which satisfies
+  the MVP rule "hash tokens before a link gains a download".
 - Restore and images: a cell image's file id is stored in the cell value, and
   `run_of_show_files.row_id` is `on delete set null`, not cascade, so replacing rows never
   deletes an image. Snapshots carry the cell values and therefore the file ids; restore
@@ -309,5 +307,5 @@ toolbar on selection plus the usual shortcuts.
 2. Who can call the show: edit right (proposed) or a new capability.
 3. Segments as copies in v1 (proposed) or linked.
 4. Files on share links off by default with a per-link switch (proposed).
-5. Hashing share tokens when files arrive means an existing link can no longer be copied again from the dialog (only at creation). Proposed; the alternative is keeping files off links.
+5. Hashing share tokens (in A2) means an existing link keeps working but can no longer be copied again from the dialog, only at creation. Proposed; the alternative is no timer links and no files on links.
 6. All calls marked "my call" on the three canvases.
