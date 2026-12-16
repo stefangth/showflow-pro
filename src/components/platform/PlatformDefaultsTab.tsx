@@ -8,7 +8,8 @@ import {
 } from "@/data/platform";
 import { BOOKING_ENGINE_DEFAULTS } from "@/config/app.config";
 import type { Json } from "@/integrations/supabase/types";
-import { FEATURE_KEYS, FEATURE_REGISTRY, type FeatureKey } from "@/lib/entitlements";
+import { FEATURE_KEYS, FEATURE_REGISTRY, LANGUAGE_FEATURE_KEYS, MODULE_FEATURE_KEYS, type FeatureKey } from "@/lib/entitlements";
+import { FeatureSwitchList } from "./FeatureSwitchList";
 import { TERMS_LIBRARY_KEY } from "@/data/hireOrders";
 import { useDerivedDraft } from "@/hooks/useDerivedDraft";
 import { HIRE_ORDER_STARTER_TERMS } from "@/lib/hireOrders/starterTerms";
@@ -20,7 +21,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -219,24 +219,24 @@ function DefaultModulesCard() {
           Modules new organizations start with, seeded at creation time. An organization's own
           toggle in Edit organization overrides this afterward.
         </p>
-        {FEATURE_KEYS.map((key) => {
-          const def = FEATURE_REGISTRY[key];
-          return (
-            <div key={key} className="flex items-center justify-between gap-4">
-              <div>
-                <Label htmlFor={`default-module-${key}`} className="font-medium">{def.label}</Label>
-                <p className="text-xs text-muted-foreground mt-0.5">{def.description}</p>
-              </div>
-              <Switch
-                id={`default-module-${key}`}
-                aria-label={def.label}
-                checked={current[key] ?? def.defaultEnabled}
-                disabled={save.isPending}
-                onCheckedChange={(checked) => save.mutate({ ...current, [key]: checked })}
-              />
-            </div>
-          );
-        })}
+        <FeatureSwitchList
+          title="Modules"
+          keys={MODULE_FEATURE_KEYS}
+          idPrefix="default-module"
+          isChecked={(key) => current[key] ?? FEATURE_REGISTRY[key].defaultEnabled}
+          disabled={save.isPending}
+          onChange={(key, checked) => save.mutate({ ...current, [key]: checked })}
+        />
+        <div className="border-t border-border pt-4">
+          <FeatureSwitchList
+            title="Languages"
+            keys={LANGUAGE_FEATURE_KEYS}
+            idPrefix="default-module"
+            isChecked={(key) => current[key] ?? FEATURE_REGISTRY[key].defaultEnabled}
+            disabled={save.isPending}
+            onChange={(key, checked) => save.mutate({ ...current, [key]: checked })}
+          />
+        </div>
       </CardContent>
     </Card>
   );

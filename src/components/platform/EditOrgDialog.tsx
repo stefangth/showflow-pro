@@ -9,7 +9,8 @@ import { useAuth } from "@/features/auth/AuthContext";
 import { updateOrg, exportOrgData, deleteOrg, setOrgEntitlement, type OrgStat } from "@/data/platform";
 import { setOrgKind } from "@/data/orgs";
 import { fetchEntitlements } from "@/data/entitlements";
-import { FEATURE_KEYS, FEATURE_REGISTRY, type FeatureKey } from "@/lib/entitlements";
+import { FEATURE_REGISTRY, LANGUAGE_FEATURE_KEYS, MODULE_FEATURE_KEYS, type FeatureKey } from "@/lib/entitlements";
+import { FeatureSwitchList } from "./FeatureSwitchList";
 import type { OrgKind } from "@/lib/orgKind";
 import { OrgKindSelect } from "@/components/settings/OrgKindSelect";
 import { PermissionsMatrix } from "@/components/settings/permissions/PermissionsMatrix";
@@ -17,7 +18,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import {
   AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader,
   AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
@@ -127,25 +127,24 @@ export function EditOrgDialog({ org, onClose }: { org: OrgStat | null; onClose: 
           <DialogFooter><Button type="submit" disabled={mutation.isPending}>Save</Button></DialogFooter>
         </form>
         <div className="mt-6 border border-border rounded-control p-4 space-y-3">
-          <p className="text-sm font-medium">Modules</p>
-          {FEATURE_KEYS.map((key) => {
-            const def = FEATURE_REGISTRY[key];
-            return (
-              <div key={key} className="flex items-center justify-between gap-4">
-                <div>
-                  <Label htmlFor={`module-${key}`} className="font-medium">{def.label}</Label>
-                  <p className="text-xs text-muted-foreground mt-0.5">{def.description}</p>
-                </div>
-                <Switch
-                  id={`module-${key}`}
-                  aria-label={def.label}
-                  checked={isModuleEnabled(key)}
-                  disabled={toggleModule.isPending}
-                  onCheckedChange={(checked) => toggleModule.mutate({ feature: key, enabled: checked })}
-                />
-              </div>
-            );
-          })}
+          <FeatureSwitchList
+            title="Modules"
+            keys={MODULE_FEATURE_KEYS}
+            idPrefix="module"
+            isChecked={isModuleEnabled}
+            disabled={toggleModule.isPending}
+            onChange={(feature, enabled) => toggleModule.mutate({ feature, enabled })}
+          />
+        </div>
+        <div className="mt-4 border border-border rounded-control p-4 space-y-3">
+          <FeatureSwitchList
+            title="Languages"
+            keys={LANGUAGE_FEATURE_KEYS}
+            idPrefix="module"
+            isChecked={isModuleEnabled}
+            disabled={toggleModule.isPending}
+            onChange={(feature, enabled) => toggleModule.mutate({ feature, enabled })}
+          />
         </div>
         <div className="mt-6 rounded-card border border-border p-4">
           <div className="flex items-center justify-between">
