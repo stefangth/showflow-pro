@@ -25,6 +25,7 @@ import { artistMeter } from '@/lib/flowCopy';
 import { ROUTES } from '@/config/app.config';
 import type { OrderData } from '@/lib/hireOrders/types';
 import { UnlinkedArtistCard } from '@/components/artists/UnlinkedArtistCard';
+import { ArtistNextShowCard } from '@/components/dashboard/ArtistNextShowCard';
 import { respondToOffer } from '@/data/bookings';
 import { acceptConsequenceNote } from '@/lib/bookings/actionCopy';
 import { termLabel } from '@/i18n/terms';
@@ -192,6 +193,10 @@ export function ArtistDashboard() {
               <p className="text-lead text-muted-foreground mt-1">{meter.headerSentence}</p>
             )}
           </div>
+
+          {/* Gated inside on the run_of_show module; renders nothing without an upcoming
+              booked date that has a running order. */}
+          <ArtistNextShowCard />
 
           <ModuleGate feature="booking_flow">
             {bookingsError && (

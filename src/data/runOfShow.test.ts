@@ -30,6 +30,7 @@ import {
   createRunOfShowShareLink,
   revokeRunOfShowShareLink,
   fetchRunOfShowPublicSnapshot,
+  fetchMyRunOfShowDates,
 } from "./runOfShow";
 
 const asClient = (f: unknown) => f as never;
@@ -500,5 +501,63 @@ describe("share links", () => {
       const c = stub({ data: null, error: httpError({ ok: false, reason: "error" }, 500) });
       await expect(fetchRunOfShowPublicSnapshot(asClient(c.client), { token: "t" })).rejects.toBeDefined();
     });
+  });
+});
+
+describe("fetchMyRunOfShowDates", () => {
+  const sd = (id: string, date: string, session_1: string | null = "19:30:00") => ({
+    id, date, session_1, session_2: null, session_3: null, duration_minutes: 120, venue: "Hall", show: { program: "Revue", sub_program: null },
+  });
+
+  it("returns upcoming booked dates with a non-empty sheet, soonest first, rows in order", async () => {
+    const fake = createFakeSupabase({
+      bookings: {
+        data: [
+          { status: "confirmed", show_date: sd("d2", "2026-12-20") },
+          { status: "soft_booked", show_date: sd("d1", "2026-12-19") },
+          { status: "confirmed", show_date: sd("past", "2026-12-01") },
+          { status: "confirmed", show_date: sd("empty", "2026-12-21") },
+          { status: "confirmed", show_date: sd("nosheet", "2026-12-22") },
+          { status: "confirmed", show_date: null },
+        ],
+      },
+      run_of_show_sheets: {
+        data: [
+          { id: "s1", show_date_id: "d1", updated_at: "2026-12-15T10:00:00Z" },
+          { id: "s2", show_date_id: "d2", updated_at: "2026-12-15T11:00:00Z" },
+          { id: "s3", show_date_id: "empty", updated_at: "2026-12-15T11:00:00Z" },
+          { id: "sp", show_date_id: "past", updated_at: "2026-12-15T11:00:00Z" },
+        ],
+      },
+      run_of_show_rows: {
+        data: [
+          { id: "r2", sheet_id: "s1", position: 1, run_of_show_row_artists: [] },
+          { id: "r1", sheet_id: "s1", position: 0, run_of_show_row_artists: [{ artist_id: "me" }] },
+          { id: "r3", sheet_id: "s2", position: 0, run_of_show_row_artists: null },
+        ],
+      },
+    });
+    const res = await fetchMyRunOfShowDates(asClient(fake), { artistId: "me", fromDate: "2026-12-15" });
+    expect(res.map((d) => d.showDateId)).toEqual(["d1", "d2"]);
+    expect(res[0].bookingStatus).toBe("soft_booked");
+    expect(res[0].sheet).toEqual({ id: "s1", updated_at: "2026-12-15T10:00:00Z" });
+    expect(res[0].rows.map((r) => r.id)).toEqual(["r1", "r2"]);
+    expect(res[0].rows[0].artistIds).toEqual(["me"]);
+    expect(res[1].rows[0].artistIds).toEqual([]);
+    expect(fake.calls).toContainEqual({ table: "bookings", method: "eq", args: ["artist_id", "me"] });
+    expect(fake.calls).toContainEqual({ table: "bookings", method: "in", args: ["status", ["soft_booked", "confirmed"]] });
+    const sheetIn = fake.calls.find((c) => c.table === "run_of_show_sheets" && c.method === "in");
+    expect(sheetIn?.args[1]).not.toContain("past");
+  });
+
+  it("skips the sheet and row reads when nothing is booked ahead", async () => {
+    const fake = createFakeSupabase({ bookings: { data: [{ status: "confirmed", show_date: sd("past", "2026-01-01") }] } });
+    expect(await fetchMyRunOfShowDates(asClient(fake), { artistId: "me", fromDate: "2026-12-15" })).toEqual([]);
+    expect(fake.calls.some((c) => c.table === "run_of_show_sheets")).toBe(false);
+  });
+
+  it("throws the booking read error", async () => {
+    const fake = createFakeSupabase({ bookings: { data: null, error: new Error("boom") } });
+    await expect(fetchMyRunOfShowDates(asClient(fake), { artistId: "me", fromDate: "2026-12-15" })).rejects.toThrow("boom");
   });
 });

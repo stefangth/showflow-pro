@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { FileText } from 'lucide-react';
+import { FileText, ListOrdered } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -31,7 +31,11 @@ import { bookingsViewCopy, bookingStatusLabels } from '@/lib/flowCopy';
 import { formatDateDMY, parseDateOnly, isPastDate, pastRowClassName } from '@/lib/dates';
 import { showIdentityLabel } from '@/types';
 import { cn } from '@/lib/utils';
-import { ROUTES } from '@/config/app.config';
+import { ROUTES, runOfShowPath } from '@/config/app.config';
+import { useMyRunOfShowDates } from '@/hooks/useMyRunOfShowDates';
+import { viewForMyDate } from '@/lib/runOfShow/myMoments';
+import { termLabel } from '@/i18n/terms';
+import { Metric } from '@/components/ui/metric';
 import { useColumnTemplate } from '@/features/editor/EditorContext';
 import { useColumnHeaders } from '@/features/editor/useColumnHeaders';
 import { ColumnLayoutEditor } from '@/features/editor/ColumnLayoutEditor';
@@ -72,7 +76,7 @@ function customFor(d: DateRow): Record<string, unknown> | null {
  * Artist-scoped Bookings view: same list/calendar UI, filtered to eligible dates.
  */
 export function ArtistBookingsView() {
-  const { t } = useTranslation('bookings');
+  const { t, i18n } = useTranslation('bookings');
   const { t: tFlow } = useTranslation('flowCopy');
   const { data: artist } = useMyArtist();
   const { data: eligibleDates, isLoading } = useArtistEligibleDates();
@@ -136,6 +140,22 @@ export function ArtistBookingsView() {
     });
     return m;
   }, [myHireOrders]);
+
+  // show_date_id -> the artist's first stage time on that date's run of show ("HH:MM"), or
+  // null when the sheet exists but the artist is on no timed row. Only upcoming booked dates
+  // whose sheet has rows are in the map, so a key here means "this date has a run of show
+  // the artist may open" (the hook applies the run_of_show module gate).
+  const { data: myRunOfShowDates, artistId: runOfShowArtistId } = useMyRunOfShowDates({ enabled: bookingFlowEnabled });
+  const runOfShowOnAtByDateId = useMemo(() => {
+    const m = new Map<string, string | null>();
+    if (!runOfShowArtistId) return m;
+    myRunOfShowDates?.forEach((date) => {
+      const { moments } = viewForMyDate(date, runOfShowArtistId);
+      m.set(date.showDateId, moments[0]?.startClock ?? null);
+    });
+    return m;
+  }, [myRunOfShowDates, runOfShowArtistId]);
+  const runOfShowLabel = termLabel('runOfShow', i18n.language?.startsWith('de') ? 'de' : 'en');
 
   const statusFor = (d: DateRow): string => {
     if (isCancelledEntry(d)) return 'cancelled';
@@ -285,6 +305,27 @@ export function ArtistBookingsView() {
                                 <FileText className="h-3 w-3" />
                                 {t('artist.hireOrderLink')}
                               </Link>
+                            )}
+                            {!cancelled && runOfShowOnAtByDateId.has(d.id) && (
+                              <div className="mt-1">
+                                <Link
+                                  to={runOfShowPath(d.id)}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                                >
+                                  <ListOrdered className="h-3 w-3" aria-hidden="true" />
+                                  {runOfShowLabel}
+                                  {runOfShowOnAtByDateId.get(d.id) && (
+                                    <>
+                                      {' · '}
+                                      {t('artist.runOfShowOnAt')}{' '}
+                                      <Metric size="inline" className="text-xs font-semibold">
+                                        {runOfShowOnAtByDateId.get(d.id)}
+                                      </Metric>
+                                    </>
+                                  )}
+                                </Link>
+                              </div>
                             )}
                           </TableCell>
                         );

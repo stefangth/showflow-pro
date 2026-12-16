@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
+import { createTestQueryClient } from "@/test/queryClient";
 import { createFakeSupabase, type TableSeed } from "@/test/supabaseFake";
 // The per-row confirm success toast is asserted directly (Booked ${name}.), so sonner's
 // toast is a plain spy rather than the real module (which has nothing to observe without a
@@ -47,7 +48,8 @@ vi.mock("@/features/editor/EditorContext", () => ({ useEditorConfig: () => ({ is
 vi.mock("@/hooks/useEligibleArtists", () => ({
   useEligibleArtists: () => ({ data: { artistIds: null, castIds: [] }, isError: false }),
 }));
-vi.mock("@/hooks/useMyArtist", () => ({ useMyArtist: () => ({ data: undefined }) }));
+const myArtist = vi.hoisted(() => ({ data: undefined as { id: string } | undefined }));
+vi.mock("@/hooks/useMyArtist", () => ({ useMyArtist: () => ({ data: myArtist.data }) }));
 vi.mock("@/hooks/useSkills", () => ({ useSkills: () => ({ data: [] }) }));
 vi.mock("@/hooks/useBookingFlow", () => ({
   useBookingFlow: () => ({ data: undefined }), // falls back to BOOKING_FLOW_DEFAULTS (artist_acceptance: true)
@@ -61,7 +63,9 @@ vi.mock("@/hooks/useShowDates", () => ({
 vi.mock("@/components/chat/ChatPanel", () => ({ ChatPanel: () => null }));
 vi.mock("@/components/shows/hireOrders/HireOrdersCard", () => ({ HireOrdersCard: () => null }));
 vi.mock("@/components/runOfShow/RunOfShowTab", () => ({
-  RunOfShowTab: ({ canEdit }: { canEdit: boolean }) => <div data-testid="run-of-show-tab">{String(canEdit)}</div>,
+  RunOfShowTab: ({ canEdit, myArtistId }: { canEdit: boolean; myArtistId?: string | null }) => (
+    <div data-testid="run-of-show-tab" data-my-artist={String(myArtistId ?? null)}>{String(canEdit)}</div>
+  ),
 }));
 vi.mock("@/components/shows/ShowDateFormDialog", () => ({ ShowDateFormDialog: () => null }));
 vi.mock("@/components/shows/date/DryRunDialog", () => ({ DryRunDialog: () => null }));
@@ -269,6 +273,114 @@ describe("ShowDateDetailSheet capability gates", () => {
     } finally {
       vi.mocked(useResolvedCapabilities).mockImplementation(real);
     }
+  });
+
+  describe("a booked artist", () => {
+    const CONFIRMED_ME = { ...SOFT_BOOKED, id: "bk-me", artist_id: "ar-me", status: "confirmed", artist: { id: "ar-me", name: "Lena" } };
+    function seedArtist(rowCount: number, booking: Record<string, unknown> = CONFIRMED_ME) {
+      seedClient({
+        show_dates: { data: SHOW_DATE, error: null },
+        bookings: { data: [booking], error: null },
+        casts: { data: [], error: null },
+        show_date_cast_eligibility: { data: [], error: null },
+        run_of_show_sheets: { data: { id: "sheet-1" }, error: null },
+        run_of_show_rows: { data: null, error: null, count: rowCount },
+      });
+    }
+    let queryClient = createTestQueryClient();
+    /** The row count query has settled, and bookings too, so a landing would have happened. */
+    async function rowCountRead() {
+      await waitFor(() => {
+        expect(queryClient.getQueryState(["run-of-show", "row-count", "sd-1"])?.status).toBe("success");
+        expect(screen.getByRole("button", { name: /^run of show$/i })).toBeInTheDocument();
+      });
+    }
+    function renderArtistSheet(extra: { initialTab?: "chat" } = {}) {
+      return renderWithProviders(
+        <ShowDateDetailSheet showDateId="sd-1" open onOpenChange={vi.fn()} {...extra} />,
+        { queryClient },
+      );
+    }
+    beforeEach(() => {
+      queryClient = createTestQueryClient();
+      vi.mocked(useAuth).mockReturnValue({
+        hasRole: (r: string) => r === "artist",
+        roles: ["artist"],
+        user: { id: "u-me" },
+        currentOrg: { id: "org-1", name: "Aurora Productions" },
+      } as never);
+      vi.mocked(useFeature).mockImplementation((f) => f === "booking_flow" || f === "run_of_show");
+      myArtist.data = { id: "ar-me" };
+    });
+    afterEach(() => {
+      myArtist.data = undefined;
+    });
+
+    it("opens on the Run of show tab when the date has a running order", async () => {
+      seedArtist(3);
+      renderArtistSheet();
+      const tab = await screen.findByTestId("run-of-show-tab");
+      expect(tab).toHaveTextContent("false");
+      expect(tab).toHaveAttribute("data-my-artist", "ar-me");
+    });
+
+    it("also lands for a soft booked artist", async () => {
+      seedArtist(3, { ...CONFIRMED_ME, status: "soft_booked" });
+      renderArtistSheet();
+      expect(await screen.findByTestId("run-of-show-tab")).toBeInTheDocument();
+    });
+
+    it("stays on the default tab when the running order is empty", async () => {
+      seedArtist(0);
+      renderArtistSheet();
+      await rowCountRead();
+      expect(screen.queryByTestId("run-of-show-tab")).not.toBeInTheDocument();
+    });
+
+    it("never lands for an artist who was only asked", async () => {
+      seedArtist(3, { ...CONFIRMED_ME, status: "suggested" });
+      renderArtistSheet();
+      await waitFor(() =>
+        expect(queryClient.getQueryState(["run-of-show", "row-count", "sd-1"])?.status).toBe("success"),
+      );
+      await screen.findByText("Main Hall");
+      expect(screen.queryByRole("button", { name: /^run of show$/i })).not.toBeInTheDocument();
+      expect(screen.queryByTestId("run-of-show-tab")).not.toBeInTheDocument();
+    });
+
+    it("keeps a tab the caller asked for", async () => {
+      seedArtist(3);
+      renderArtistSheet({ initialTab: "chat" });
+      await rowCountRead();
+      expect(screen.queryByTestId("run-of-show-tab")).not.toBeInTheDocument();
+    });
+
+    it("does not override a tab the artist picked before the count arrived", async () => {
+      seedArtist(3);
+      renderArtistSheet();
+      fireEvent.click(await screen.findByRole("button", { name: /^chat$/i }));
+      await rowCountRead();
+      expect(screen.queryByTestId("run-of-show-tab")).not.toBeInTheDocument();
+    });
+  });
+
+  it("staff never land on the Run of show tab", async () => {
+    authAs("admin");
+    vi.mocked(useFeature).mockImplementation((f) => f === "booking_flow" || f === "run_of_show");
+    const queryClient = createTestQueryClient();
+    seedClient({
+      show_dates: { data: SHOW_DATE, error: null },
+      bookings: { data: [], error: null },
+      casts: { data: [], error: null },
+      show_date_cast_eligibility: { data: [], error: null },
+      run_of_show_sheets: { data: { id: "sheet-1" }, error: null },
+      run_of_show_rows: { data: null, error: null, count: 3 },
+    });
+    renderWithProviders(<ShowDateDetailSheet showDateId="sd-1" open onOpenChange={vi.fn()} />, { queryClient });
+    await waitFor(() =>
+      expect(queryClient.getQueryState(["run-of-show", "row-count", "sd-1"])?.status).toBe("success"),
+    );
+    expect(screen.queryByTestId("run-of-show-tab")).not.toBeInTheDocument();
   });
 
   it("run_offer_engine off: TierTimeline receives canManage=false", async () => {

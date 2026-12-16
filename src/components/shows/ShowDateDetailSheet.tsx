@@ -234,9 +234,13 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
   // — otherwise a stale tab (e.g. Setup) carries over. Render-time reset avoids an
   // effect-driven flash.
   const [tabResetFor, setTabResetFor] = useState(showDateId);
+  // The date the run of show landing (below) already ran for; cleared with the tab reset so
+  // reopening the same date lands again.
+  const [runOfShowLandingFor, setRunOfShowLandingFor] = useState<string | null>(null);
   if (showDateId !== tabResetFor) {
     setTabResetFor(showDateId);
     setActiveTab(initialTab ?? 'cast');
+    setRunOfShowLandingFor(null);
   }
 
   const { data: showDate, isLoading } = useQuery({
@@ -432,6 +436,27 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
     ? ((bookingsForDate ?? []).find((b) => b.artist_id === myArtist.id && b.status !== 'cancelled')?.status ?? null)
     : null;
   const runOfShowAccess = useRunOfShowAccess(myBookingStatus);
+
+  // A booked artist opening a date that has a running order lands on it: it is what they
+  // came for (when am I on). Once per opening, only when no caller asked for a tab, and never
+  // after the viewer picked a tab themselves (onTab records the date as decided too).
+  if (
+    !canManage &&
+    !initialTab &&
+    showDateId &&
+    runOfShowLandingFor !== showDateId &&
+    activeTab === 'cast' &&
+    runOfShowAccess.canView &&
+    !runOfShowAccess.pending &&
+    (runOfShowRowCount ?? 0) > 0
+  ) {
+    setRunOfShowLandingFor(showDateId);
+    setActiveTab('run-of-show');
+  }
+  const selectTab = (tab: CockpitTab) => {
+    if (showDateId) setRunOfShowLandingFor(showDateId);
+    setActiveTab(tab);
+  };
   const deletable = canHardDelete && showDate && runOfShowRowCount !== undefined && !runOfShowRowCountError
     ? canHardDeleteDate({ synced, bookingCount, runOfShowRowCount })
     : false;
@@ -960,7 +985,7 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
                     { id: 'setup', label: t('showDateSheet.tabs.setup'), hidden: !canManage },
                   ]}
                   activeTab={activeTab}
-                  onTab={setActiveTab}
+                  onTab={selectTab}
                   devBadge={isEditorMode && isRealAdmin}
                   overflowActions={canManage ? [
                     { label: t('showDateSheet.overflow.editDateSetup'), onSelect: () => setActiveTab('setup') },
@@ -1173,7 +1198,7 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
                       <Skeleton className="h-24 w-full" />
                     </div>
                   ) : (
-                    <RunOfShowTab showDate={showDate} canEdit={runOfShowAccess.canEdit} />
+                    <RunOfShowTab showDate={showDate} canEdit={runOfShowAccess.canEdit} myArtistId={canManage ? null : (myArtist?.id ?? null)} />
                   )
                 )}
 

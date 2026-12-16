@@ -13,6 +13,7 @@ What's new in ShowFlow, newest first.
 - **Start from an earlier date** — A new running order can start as a copy of another date of the same show. When the same show played the same venue before, that date is suggested first.
 - **Share with crew who have no login** — Create a read-only link that ends on a day you pick, and switch it off any time. The page refreshes by itself and works on a phone. It never shows artist names, but everything typed into the sheet is visible to anyone with the link.
 - **Print it or open it in a spreadsheet** — Export the running order as a PDF that fits an A4 landscape page, or as a CSV file.
+- **Artists see when they are on** — A booked artist's dashboard shows the next running order with the time they are on and their later moments. On Availability each booked date with a running order has a link to it, and opening the date goes straight to its running order.
 
 ## 1.21.0 — December 4, 2026
 

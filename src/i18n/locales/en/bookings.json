@@ -181,6 +181,7 @@
     "sortChronoLabel": "Date",
     "loadError": "Failed to load your bookings. Please refresh.",
     "hireOrderLink": "{{HireOrder}}",
+    "runOfShowOnAt": "on at",
     "emptyState": "No {{showDates}} yet. Once you're added to one {{cast}}, {{showDates}} you're asked about appear here.",
     "calendarEmpty": "No {{showDates}} yet"
   },

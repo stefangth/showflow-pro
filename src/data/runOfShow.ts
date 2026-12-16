@@ -584,3 +584,118 @@ export async function fetchRunOfShowPublicSnapshot(
   if (!body?.ok || !body.snapshot) throw new Error("run_of_show_view_failed");
   return { ok: true, snapshot: body.snapshot };
 }
+
+/** An upcoming date the viewing artist is booked on whose run of show has at least one row. */
+export interface MyRunOfShowDate {
+  showDateId: string;
+  date: string;
+  session_1: string | null;
+  session_2: string | null;
+  session_3: string | null;
+  duration_minutes: number | null;
+  venue: string | null;
+  show: { program: string | null; sub_program: string | null } | null;
+  bookingStatus: "soft_booked" | "confirmed";
+  sheet: { id: string; updated_at: string };
+  rows: RunOfShowRowWithArtists[];
+}
+
+interface MyBookedDateRow {
+  status: "soft_booked" | "confirmed";
+  show_date: {
+    id: string;
+    date: string;
+    session_1: string | null;
+    session_2: string | null;
+    session_3: string | null;
+    duration_minutes: number | null;
+    venue: string | null;
+    show: { program: string | null; sub_program: string | null } | null;
+  } | null;
+}
+
+/** Keeps `.in()` filters short enough for a URL. */
+const IN_CHUNK = 100;
+
+function chunks<T>(items: T[]): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += IN_CHUNK) out.push(items.slice(i, i + IN_CHUNK));
+  return out;
+}
+
+/**
+ * The artist's own upcoming booked dates (soft booked or confirmed, `fromDate` onward) that have
+ * a run of show with rows, soonest first, each with its rows. Feeds the artist entry points
+ * (dashboard "Up next" card, the run of show link on Availability). RLS is the real gate: a
+ * booked artist reads only sheets of dates they are booked on, and only while the module is on.
+ */
+export async function fetchMyRunOfShowDates(
+  client: SupabaseClient<Database>,
+  args: { artistId: string; fromDate: string },
+): Promise<MyRunOfShowDate[]> {
+  const { data: bookingData, error: bookingErr } = await client
+    .from("bookings")
+    .select(
+      "status, show_date:show_dates(id, date, session_1, session_2, session_3, duration_minutes, venue, show:shows(program, sub_program))",
+    )
+    .eq("artist_id", args.artistId)
+    .in("status", ["soft_booked", "confirmed"]);
+  if (bookingErr) throw bookingErr;
+  const booked = new Map<string, MyBookedDateRow>();
+  for (const b of (bookingData ?? []) as unknown as MyBookedDateRow[]) {
+    if (b.show_date && b.show_date.date >= args.fromDate) booked.set(b.show_date.id, b);
+  }
+  if (booked.size === 0) return [];
+
+  const sheets: { id: string; show_date_id: string; updated_at: string }[] = [];
+  for (const ids of chunks([...booked.keys()])) {
+    const { data, error } = await client
+      .from("run_of_show_sheets")
+      .select("id, show_date_id, updated_at")
+      .in("show_date_id", ids);
+    if (error) throw error;
+    sheets.push(...((data ?? []) as { id: string; show_date_id: string; updated_at: string }[]));
+  }
+  if (sheets.length === 0) return [];
+
+  const rowsBySheet = new Map<string, RunOfShowRowWithArtists[]>();
+  for (const ids of chunks(sheets.map((s) => s.id))) {
+    const { data, error } = await client
+      .from("run_of_show_rows")
+      .select("*, run_of_show_row_artists(artist_id)")
+      .in("sheet_id", ids)
+      .order("position", { ascending: true });
+    if (error) throw error;
+    for (const r of (data ?? []) as unknown as RowWithArtistLinks[]) {
+      const { run_of_show_row_artists, ...row } = r;
+      const list = rowsBySheet.get(row.sheet_id) ?? [];
+      list.push({ ...row, artistIds: (run_of_show_row_artists ?? []).map((a) => a.artist_id) });
+      rowsBySheet.set(row.sheet_id, list);
+    }
+  }
+
+  const out: MyRunOfShowDate[] = [];
+  for (const sheet of sheets) {
+    const rows = rowsBySheet.get(sheet.id) ?? [];
+    const b = booked.get(sheet.show_date_id);
+    if (!b?.show_date || rows.length === 0) continue;
+    rows.sort((x, y) => x.position - y.position);
+    out.push({
+      showDateId: b.show_date.id,
+      date: b.show_date.date,
+      session_1: b.show_date.session_1,
+      session_2: b.show_date.session_2,
+      session_3: b.show_date.session_3,
+      duration_minutes: b.show_date.duration_minutes,
+      venue: b.show_date.venue,
+      show: b.show_date.show,
+      bookingStatus: b.status,
+      sheet: { id: sheet.id, updated_at: sheet.updated_at },
+      rows,
+    });
+  }
+  return out.sort(
+    (x, y) =>
+      x.date.localeCompare(y.date) || (x.session_1 ?? "99").localeCompare(y.session_1 ?? "99"),
+  );
+}

@@ -18,6 +18,25 @@
       "question": "Can you do this one?",
       "acceptNote": "Say yes and the part is yours, nobody has to confirm it afterwards.",
       "acceptNoteConfirm": "Say yes and the part is yours to lose, your {{roleProducer}} still has to confirm it."
+    },
+    "nextShow": {
+      "eyebrow": "Up next",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "starts": "Starts",
+      "onAt": "You're on at",
+      "minutes": "{{n}} min",
+      "afterStart": "{{n}} min after the start",
+      "atStart": "Right at the start",
+      "plusMinutes": "+{{n}} min",
+      "with": "with {{names}}",
+      "notOnRow": "You are not on a row yet. Open the run of show to see the whole running order.",
+      "later": "Later",
+      "open": "Open run of show",
+      "allDates": "All my {{showDates}}",
+      "updated": "Updated {{when}}",
+      "runningOrder": "Running order",
+      "you": "You"
     }
   },
   "producer": {

@@ -72,10 +72,11 @@ The owner decides when, per organisation, in Platform → Organizations. Open it
    right and the run of show rows, each saying "only if your organisation turns on run of show".
    Owner call: keep, or hide until the first organisation has it.
 5. **Demo org:** reset a demo org once after #422 merges so its sheets appear.
-6. **Artists find it three taps deep.** A booked artist reaches the sheet from Availability:
-   tap the date, open the Run of show tab in the date sheet, then Open full view. There is no
-   path when `booking_flow` is off (the Availability list is gated on it) and nothing on the
-   artist dashboard. Owner call: a more visible entry point (mockups in progress) or launch as is.
+6. **Artist entry points: done** (follow-up PR, stacked on this one). Booked artists get an
+   "Up next" card on the dashboard (works without `booking_flow`), a "Run of show · on at HH:MM"
+   link on Availability, and the date sheet opens on the Run of show tab with their moments
+   first. Times anchor on session 1, like the date tab; an artist booked only for a later
+   session sees session 1 times (owner call if that matters).
 
 Known follow-ups, not blocking:
 

@@ -10,6 +10,8 @@ import { runOfShowPath } from '@/config/app.config';
 import { useRunOfShowView } from '@/hooks/useRunOfShowView';
 import { useRunOfShowRealtime } from '@/hooks/useRunOfShowRealtime';
 import { anchorForSession } from '@/lib/runOfShow/timing';
+import { myMoments, wholeMinutes } from '@/lib/runOfShow/myMoments';
+import { Eyebrow } from '@/components/ui/eyebrow';
 import { showIdentityLabel } from '@/types';
 import { ExportRunOfShowMenu } from './ExportRunOfShowMenu';
 import { ShareRunOfShowButton } from './ShareRunOfShowDialog';
@@ -37,7 +39,16 @@ function clock(value: string): string {
  * The cockpit's Run of show tab: a compact read view of the date's running order.
  * Anchors on session 1; the full editor (or full view for readers) is one click away.
  */
-export function RunOfShowTab({ showDate, canEdit }: { showDate: RunOfShowTabDate; canEdit: boolean }) {
+export function RunOfShowTab({
+  showDate,
+  canEdit,
+  myArtistId = null,
+}: {
+  showDate: RunOfShowTabDate;
+  canEdit: boolean;
+  /** The viewing artist: their own rows are listed first as "Your moments". Null for staff. */
+  myArtistId?: string | null;
+}) {
   const { t } = useTranslation('runOfShow');
   const navigate = useNavigate();
 
@@ -79,8 +90,31 @@ export function RunOfShowTab({ showDate, canEdit }: { showDate: RunOfShowTabDate
     );
   }
 
+  const moments = myArtistId ? myMoments(view.rows, myArtistId) : [];
+
   return (
     <div className="space-y-3">
+      {moments.length > 0 && (
+        <section aria-labelledby="run-of-show-your-moments" className="rounded-card bg-accent-tint px-4 py-3">
+          <Eyebrow tone="accent">
+            <span id="run-of-show-your-moments">{t('tab.yourMoments')}</span>
+          </Eyebrow>
+          <ol role="list" className="m-0 mt-1.5 flex list-none flex-col p-0 text-control">
+            {moments.map((m) => (
+              <li key={m.rowId} className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-3 py-1">
+                <span className="min-w-12 font-semibold text-accent-text">
+                  {m.startClock ? (
+                    <Metric size="body">{m.startClock}</Metric>
+                  ) : (
+                    <OffsetText minutes={wholeMinutes(m.offsetSeconds)} />
+                  )}
+                </span>
+                <span className="min-w-0 font-medium">{m.title}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       <TotalVsPlan totalSeconds={view.totalSeconds} delta={view.delta} />
       <p className="m-0 text-control text-muted-foreground">
         {anchor ? (
@@ -112,5 +146,18 @@ export function RunOfShowTab({ showDate, canEdit }: { showDate: RunOfShowTabDate
         )}
       </div>
     </div>
+  );
+}
+
+/** "+12 min" from the start, the number a Metric. */
+function OffsetText({ minutes }: { minutes: number }) {
+  const { t } = useTranslation('runOfShow');
+  const [before, after = ''] = t('tab.momentOffset', { minutes: '\u0000' }).split('\u0000');
+  return (
+    <>
+      {before}
+      <Metric size="body">{minutes}</Metric>
+      {after}
+    </>
   );
 }

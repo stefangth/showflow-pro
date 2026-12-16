@@ -141,4 +141,46 @@ describe("RunOfShowTab", () => {
     renderTab(true);
     expect(screen.getByRole("alert")).toHaveTextContent("The running order could not be loaded.");
   });
+
+  it("lists the viewing artist's own moments first", () => {
+    setRole("artist");
+    vi.mocked(useRunOfShowArtistNames).mockReturnValue({ data: [{ artist_id: "me", name: "Lena" }] } as never);
+    setData({
+      sheet,
+      rows: [
+        row({ id: "r1", title: "Welcome", duration_seconds: 600 }),
+        row({ id: "r2", title: "Opening", duration_seconds: 300, artistIds: ["me"] }),
+        row({ id: "r3", kind: "section", title: "Act two", duration_seconds: null, artistIds: ["me"] }),
+      ],
+    });
+    renderWithProviders(
+      <MemoryRouter>
+        <RunOfShowTab showDate={DATE} canEdit={false} myArtistId="me" />
+      </MemoryRouter>,
+    );
+    const mine = screen.getByRole("region", { name: "Your moments" });
+    expect(mine.textContent).toBe("Your moments20:10Opening");
+  });
+
+  it("shows no moments block for staff or an artist on no row", () => {
+    setData({ sheet, rows: [row({ id: "r1", artistIds: ["someone"] })] });
+    renderWithProviders(
+      <MemoryRouter>
+        <RunOfShowTab showDate={DATE} canEdit={false} myArtistId="me" />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole("region", { name: "Your moments" })).not.toBeInTheDocument();
+  });
+
+  it("counts the artist's moments from the start when there is no session time", () => {
+    setRole("artist");
+    vi.mocked(useRunOfShowArtistNames).mockReturnValue({ data: [] } as never);
+    setData({ sheet, rows: [row({ id: "r1", duration_seconds: 720 }), row({ id: "r2", title: "Duet", artistIds: ["me"] })] });
+    renderWithProviders(
+      <MemoryRouter>
+        <RunOfShowTab showDate={{ ...DATE, session_1: null }} canEdit={false} myArtistId="me" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("region", { name: "Your moments" }).textContent).toBe("Your moments+12 minDuet");
+  });
 });
