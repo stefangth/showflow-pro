@@ -21,7 +21,7 @@
 --   rows 0000000080NN on S1: 11 section, 12 item (not timed), 13 item
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(105);
+SELECT plan(106);
 
 -- ── Fixtures (triggers off) ─────────────────────────────────────────────────
 SET session_replication_role = replica;
@@ -499,6 +499,14 @@ RESET ROLE;
 SELECT is(
   (SELECT builtin_columns->'title' FROM public.run_of_show_sheets WHERE id = 'a1c00000-0000-4000-8000-000000007001'),
   '{"label":"Cue","width":300}'::jsonb, 'nothing the refused callers sent was stored');
+
+-- Tripwire for the lanes that each redefine copy_run_of_show (A1 here, B1 live show):
+-- a new sheet column must be carried (or deliberately left out) by copy_run_of_show.
+-- If this fails, update copy_run_of_show first, then add the column to this list.
+SELECT columns_are('public', 'run_of_show_sheets', ARRAY[
+  'builtin_columns', 'column_order', 'columns', 'copied_from_sheet_id', 'created_at',
+  'created_by', 'id', 'org_id', 'show_date_id', 'updated_at'],
+  'run_of_show_sheets columns are the ones copy_run_of_show was written for');
 
 SELECT * FROM finish();
 ROLLBACK;
