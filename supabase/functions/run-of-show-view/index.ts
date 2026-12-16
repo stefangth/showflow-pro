@@ -5,7 +5,12 @@
 // read is an inline service-role read over an explicit column list, with no
 // SECURITY DEFINER RPC for content (so no service-role-grant footgun), and the answer
 // is the curated snapshot from snapshot.ts: no artist names, no ids, no token, no
-// hidden column, never the Artists column. run_of_show_row_artists, artists and bookings are never read.
+// link name, no hidden column, no column the link did not choose (Title excepted),
+// never the Artists column. run_of_show_row_artists, artists and bookings are never read.
+//
+// Tokens are stored hashed: the link is looked up by `token_hash` = hashShareToken(token)
+// (_shared/shareLinks.ts, the twin of SQL run_of_show_share_token_hash), computed once
+// after the shape check. No log line carries the token or its hash.
 //
 // Check order, and why every check precedes the 304 shortcut:
 //   1. OPTIONS preflight; anything but GET is 405.
@@ -14,8 +19,9 @@
 //      then x-real-ip, then the leftmost x-forwarded-for entry (client-controlled,
 //      last resort only); IPv6 is bucketed by /64. Fails open on an RPC error: it
 //      protects availability and is not an access check.
-//   3. Token shape (missing 400, malformed 404 with no table read).
-//   4. Link: unknown 404, revoked 410, expired 410.
+//   3. Token shape (missing 400, malformed 404 with no table read), then the hash.
+//   4. Link by token_hash: unknown 404, a kind other than "sheet" 404 (timer links
+//      until B2), revoked 410, expired 410.
 //   5. run_of_show entitlement (fails closed): off answers exactly like a revoked link.
 //      Then the effective run_of_show_share_links setting (org row, else platform
 //      default): exactly false answers like a revoked link too. Switching an org's
@@ -23,7 +29,7 @@
 //      platform default, which revokes nothing. A read error is a 500.
 //   6. Org (missing 404, suspended 410), then sheet, show date, show, org kind,
 //      language_packages, all scoped to the link's org.
-//   7. ETag over those rows' updated_at; If-None-Match hit answers 304.
+//   7. ETag over those rows' updated_at and the link's columns; If-None-Match hit answers 304.
 //   8. Rows (capped) and the snapshot, 200.
 // A 304 tells a client its cached snapshot is still good, so it may only ever be
 // sent for a link that is live right now. A revoked, expired or switched-off link
@@ -36,6 +42,7 @@ import { checkFeature } from "../_shared/entitlements.ts";
 import { coerceOrgKind } from "../_shared/orgKind.ts";
 import { realDeps, type Deps } from "../_shared/deps.ts";
 import { resolveOrgSetting } from "../_shared/settings.ts";
+import { hashShareToken } from "../_shared/shareLinks.ts";
 import {
   buildPublicSnapshot,
   clientIp,
@@ -120,7 +127,23 @@ async function claimSlot(deps: Deps, req: Request): Promise<boolean> {
   }
 }
 
-interface LinkRow { org_id: string; sheet_id: string; expires_at: string; revoked_at: string | null }
+interface LinkRow {
+  org_id: string; sheet_id: string; expires_at: string; revoked_at: string | null; kind: string; columns: unknown;
+}
+
+/**
+ * token_hash (A2) is not in the generated types yet, so `.eq("token_hash", …)` does not
+ * type-check. Narrow local cast; delete it at the next `supabase gen types` regeneration.
+ */
+type LinkByHashQuery = {
+  eq: (column: "token_hash", value: string) => {
+    maybeSingle: () => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+  };
+};
+
+/** The link's column keys; anything that is not an array of strings reads as none (Title only). */
+const linkColumnKeys = (raw: unknown): string[] =>
+  Array.isArray(raw) ? raw.filter((k): k is string => typeof k === "string") : [];
 interface SheetRow {
   updated_at: string; columns: unknown; builtin_columns: unknown; column_order: unknown; show_date_id: string;
 }
@@ -150,14 +173,19 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     return refuse("error", 500);
   };
 
-  const { data: linkData, error: linkErr } = await admin
+  const tokenHash = await hashShareToken(token);
+  const { data: linkData, error: linkErr } = await (admin
     .from("run_of_show_share_links")
-    .select("org_id, sheet_id, expires_at, revoked_at")
-    .eq("token", token)
+    .select("org_id, sheet_id, expires_at, revoked_at, kind, columns") as unknown as LinkByHashQuery)
+    .eq("token_hash", tokenHash)
     .maybeSingle();
   if (linkErr) return readFailed("link", linkErr.message);
-  const link = linkData as LinkRow | null;
+  // `as unknown`: token_hash, kind and columns (A2) are not in the generated types yet.
+  const link = linkData as unknown as LinkRow | null;
   if (!link) return refuse("not_found", 404);
+  // Timer links have no public view until B2.
+  if (link.kind !== "sheet") return refuse("not_found", 404);
+  const linkColumns = linkColumnKeys(link.columns);
   if (link.revoked_at) return refuse("revoked", 410);
   if (new Date(link.expires_at).getTime() <= deps.now().getTime()) return refuse("expired", 410);
 
@@ -222,6 +250,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     showUpdatedAt: show.updated_at,
     orgKind,
     allowGerman,
+    linkColumns,
   });
   if (ifNoneMatchHits(req.headers.get("If-None-Match"), etag)) {
     return new Response(null, { status: 304, headers: okHeaders(etag) });
@@ -244,6 +273,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     rows: (rowsData ?? []) as unknown as PublicRow[],
     orgKind,
     allowGerman,
+    linkColumns,
   });
   return new Response(JSON.stringify({ ok: true, snapshot }), {
     status: 200,

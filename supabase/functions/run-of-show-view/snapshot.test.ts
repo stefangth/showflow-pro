@@ -40,6 +40,8 @@ function input(overrides: Partial<SnapshotInput> = {}): SnapshotInput {
     ],
     orgKind: "production",
     allowGerman: false,
+    // The link chose everything the fixtures use; the A2 tests below narrow it.
+    linkColumns: ["time", "duration", "title", "cue", "secret", "light", ...Array.from({ length: 15 }, (_, i) => `c${i}`)],
     ...overrides,
   };
 }
@@ -229,14 +231,15 @@ Deno.test("12 cell cap still applies with built-ins present", () => {
   assertEquals(keysOf(snap).at(-1), `c${MAX_PUBLIC_COLUMNS - 1}`);
 });
 
-// Tokens are stored unhashed (spec, Public share function). Adding any key here, a
-// download, or artist names to the public view requires hashing
-// `run_of_show_share_links.token` first and a privacy policy and Trust Center change.
-// Do not update this list without that. `timed` (snapshot version 2) is the exception
-// the run of show timing plan made: it only says whether a row already shown counts
-// toward the total, and adds nothing about people. `kind` on columns (version 3, the
-// built-in columns plan) says which built-in a column is; a built-in `label` is the
-// sheet's own column name. Neither adds anything about people, and Artists never goes out.
+// Tokens are stored hashed (A2: only a SHA-256 of each token is kept), but the link
+// is still a bearer credential. Adding any key here, a download, or artist names to
+// the public view requires a privacy policy and Trust Center change. Do not update
+// this list without that. `timed` (snapshot version 2) is the exception the run of
+// show timing plan made: it only says whether a row already shown counts toward the
+// total, and adds nothing about people. `kind` on columns (version 3, the built-in
+// columns plan) says which built-in a column is; a built-in `label` is the sheet's own
+// column name. Neither adds anything about people, and Artists never goes out. The
+// link's name and its column list are never sent; the list only narrows `columns`.
 Deno.test("payload guard: the snapshot carries exactly the allowed keys at every level", () => {
   const snap = buildPublicSnapshot(input({
     sheet: { ...input().sheet, builtin_columns: { title: { label: "Cue name" }, artists: { visible: true } } },
@@ -285,6 +288,7 @@ const BASE_PARTS: EtagParts = {
   showUpdatedAt: "2026-04-01T10:00:00+00:00",
   orgKind: "production",
   allowGerman: false,
+  linkColumns: ["title", "cue"],
 };
 
 Deno.test("etagFor is a stable weak ETag", async () => {
@@ -307,6 +311,7 @@ Deno.test("etagFor changes when any one input changes", async () => {
     { ...BASE_PARTS, showUpdatedAt: "2026-04-01T10:00:01+00:00" },
     { ...BASE_PARTS, orgKind: "staffing" },
     { ...BASE_PARTS, allowGerman: true },
+    { ...BASE_PARTS, linkColumns: ["title", "cue", "light"] },
   ];
   for (const v of variants) assertEquals((await etagFor(v)) === base, false);
 });
@@ -358,4 +363,78 @@ Deno.test("throttleBucket is a keyed hash that never contains the IP", async () 
   assertEquals(await throttleBucket("203.0.113.9", "service-key"), a);
   assertEquals((await throttleBucket("203.0.113.10", "service-key")) === a, false);
   assertEquals((await throttleBucket("203.0.113.9", "other-key")) === a, false);
+});
+
+// --- per-link columns (A2) ---
+
+Deno.test("link narrows columns: visible and chosen only", () => {
+  const snap = buildPublicSnapshot(input({ linkColumns: ["title", "light", "duration"] }));
+  assertEquals(keysOf(snap), ["duration", "title", "light"]);
+});
+
+Deno.test("title shown although missing from the link list", () => {
+  const snap = buildPublicSnapshot(input({ linkColumns: ["cue"] }));
+  assertEquals(keysOf(snap), ["title", "cue"]);
+  assertEquals(snap.rows[1].title, "Opening");
+  assertEquals(buildPublicSnapshot(input({ linkColumns: [] })).columns.map((c) => c.key), ["title"]);
+});
+
+Deno.test("column hidden on the sheet but chosen is absent, and present again when the sheet shows it", () => {
+  const hidden = buildPublicSnapshot(input({ linkColumns: ["title", "secret"] }));
+  assertEquals(keysOf(hidden), ["title"]);
+  for (const r of hidden.rows) assertEquals("secret" in r.cells, false);
+  const sheet = input().sheet;
+  const shown = buildPublicSnapshot(input({
+    sheet: { ...sheet, columns: (sheet.columns as Array<Record<string, unknown>>).map((c) => ({ ...c, visible: true })) },
+    linkColumns: ["title", "secret"],
+  }));
+  assertEquals(keysOf(shown), ["title", "secret"]);
+  assertEquals(shown.rows[1].cells, { secret: "hidden text" });
+});
+
+Deno.test("artists never, even if a link of old data lists it", () => {
+  const snap = buildPublicSnapshot(input({
+    sheet: { ...input().sheet, builtin_columns: { artists: { visible: true } } },
+    linkColumns: ["title", "artists", "cue"],
+  }));
+  assertEquals(keysOf(snap), ["title", "cue"]);
+});
+
+Deno.test("cells only for shown keys", () => {
+  const snap = buildPublicSnapshot(input({ linkColumns: ["title", "cue"] }));
+  const shown = new Set(keysOf(snap));
+  for (const r of snap.rows) for (const k of Object.keys(r.cells)) assertEquals(shown.has(k), true);
+  assertEquals(snap.rows[2].cells, {});
+  assertEquals(snap.rows[1].cells, { cue: "Q1" });
+});
+
+Deno.test("title hidden on the sheet blanks item titles even when the link lists title", () => {
+  const snap = buildPublicSnapshot(input({
+    sheet: { ...input().sheet, builtin_columns: { title: { visible: false } } },
+    linkColumns: ["title", "cue"],
+  }));
+  assertEquals(keysOf(snap), ["cue"]);
+  assertEquals(snap.rows.map((r) => r.title), ["Act one", "", "Doors close"]);
+  // The link lists neither Time nor Length, so no durations and no session starts go out.
+  assertEquals(snap.rows[1].durationSeconds, null);
+  assertEquals(snap.sessions, []);
+});
+
+Deno.test("12 cell cap applies after the link filter", () => {
+  const columns = Array.from({ length: MAX_PUBLIC_COLUMNS + 3 }, (_, i) => ({
+    key: `c${i}`, label: `C${i}`, width: 100, visible: true,
+  }));
+  // The link leaves out c0 to c2: c3 to c14 (12 columns) all fit.
+  const chosen = ["title", ...columns.slice(3).map((c) => c.key)];
+  const snap = buildPublicSnapshot(input({ sheet: { updated_at: "u", columns }, linkColumns: chosen }));
+  assertEquals(cellColumns(snap).length, MAX_PUBLIC_COLUMNS);
+  assertEquals(cellColumns(snap)[0].key, "c3");
+  assertEquals(cellColumns(snap).at(-1)?.key, `c${MAX_PUBLIC_COLUMNS + 2}`);
+});
+
+Deno.test("etag changes when link columns change, not when their order does", async () => {
+  const base = await etagFor({ ...BASE_PARTS, linkColumns: ["title", "cue", "light"] });
+  assertEquals(await etagFor({ ...BASE_PARTS, linkColumns: ["light", "title", "cue"] }), base);
+  assertEquals((await etagFor({ ...BASE_PARTS, linkColumns: ["title", "cue"] })) === base, false);
+  assertEquals((await etagFor({ ...BASE_PARTS, linkColumns: ["title", "cue", "lights"] })) === base, false);
 });

@@ -30,6 +30,7 @@ import {
   copyRunOfShow,
   fetchRunOfShowShareLinks,
   createRunOfShowShareLink,
+  updateRunOfShowShareLink,
   revokeRunOfShowShareLink,
   fetchRunOfShowPublicSnapshot,
   type RunOfShowPublicResult,
@@ -80,6 +81,8 @@ export function useRunOfShowMutation<TArgs, TResult>(
   options: {
     skipToastFor?: RunOfShowErrorKey[];
     invalidateOnError?: RunOfShowErrorKey[];
+    /** Mutation cache lifetime. 0 for results that must not outlive their caller (a raw share token). */
+    gcTime?: number;
     /**
      * The cell, duration and kind RPCs raise run_of_show_forbidden for a row that no longer
      * exists as well as for a missing right. Given the target, a forbidden error refetches the
@@ -92,6 +95,7 @@ export function useRunOfShowMutation<TArgs, TResult>(
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
+    ...(options.gcTime !== undefined ? { gcTime: options.gcTime } : {}),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["run-of-show"] }),
     onError: async (e: unknown, args: TArgs) => {
       const key = runOfShowErrorKey(e);
@@ -191,8 +195,17 @@ export function useRunOfShowShareLinks(sheetId: string | null | undefined) {
   });
 }
 
+// gcTime 0: the answer carries the raw token, which is shown once and must not stay cached.
 export const useCreateRunOfShowShareLink = () =>
-  useRunOfShowMutation((a: Args<typeof createRunOfShowShareLink>) => createRunOfShowShareLink(supabase, a));
+  useRunOfShowMutation((a: Args<typeof createRunOfShowShareLink>) => createRunOfShowShareLink(supabase, a), {
+    gcTime: 0,
+  });
+/** Changes a live link's columns (or name). Open pages pick it up within PUBLIC_REVOKE_LAG_SECONDS. */
+export const useUpdateRunOfShowShareLink = () =>
+  useRunOfShowMutation((a: Args<typeof updateRunOfShowShareLink>) => updateRunOfShowShareLink(supabase, a), {
+    // The link was revoked or expired meanwhile: refresh the list so its row drops out.
+    invalidateOnError: ["errors.shareLinkInactive"],
+  });
 export const useRevokeRunOfShowShareLink = () =>
   useRunOfShowMutation((a: Args<typeof revokeRunOfShowShareLink>) => revokeRunOfShowShareLink(supabase, a));
 

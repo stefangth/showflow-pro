@@ -84,6 +84,12 @@ export interface SnapshotInput {
   }>;
   orgKind: OrgKind;
   allowGerman: boolean;
+  /**
+   * The share link's chosen column keys (run_of_show_share_links.columns). A column
+   * goes out only if it is visible on the sheet and is "title" or in this list. Keys
+   * of columns that no longer exist are ignored; "artists" is ignored.
+   */
+  linkColumns: string[];
 }
 
 const ROW_KINDS: readonly PublicRowKind[] = ["item", "section", "note"];
@@ -122,24 +128,29 @@ function builtinColumn(raw: unknown, key: BuiltinColumnKey): BuiltinColumn {
 }
 
 /**
- * Visible display columns in effective order. Artists is never public; hidden
- * built-ins and hidden department columns are absent; at most MAX_PUBLIC_COLUMNS
- * `cell` entries, the first ones in display order.
+ * Visible display columns in effective order, narrowed to the link's choice. Artists
+ * is never public; hidden built-ins and hidden department columns are absent; a
+ * column the link did not choose is absent, except Title (always on a link when the
+ * sheet shows it); at most MAX_PUBLIC_COLUMNS `cell` entries, the first ones in
+ * display order after the link filter.
  */
-function publicColumns(sheet: SnapshotInput["sheet"]): RunOfShowPublicSnapshot["columns"] {
+function publicColumns(sheet: SnapshotInput["sheet"], linkColumns: string[]): RunOfShowPublicSnapshot["columns"] {
+  const chosen = new Set(linkColumns);
+  chosen.add("title");
+  chosen.delete("artists");
   const departments = departmentColumns(sheet.columns);
   const byKey = new Map(departments.map((d) => [d.key, d]));
   const out: RunOfShowPublicSnapshot["columns"] = [];
   let cells = 0;
   for (const key of effectiveOrder(sheet.column_order, departments.map((d) => d.key))) {
     if (isBuiltinKey(key)) {
-      if (key === "artists") continue;
+      if (key === "artists" || !chosen.has(key)) continue;
       const b = builtinColumn(sheet.builtin_columns, key);
       if (b.visible) out.push({ key, kind: key, label: b.label, width: b.width });
       continue;
     }
     const d = byKey.get(key);
-    if (!d || !d.visible || cells >= MAX_PUBLIC_COLUMNS) continue;
+    if (!d || !d.visible || !chosen.has(d.key) || cells >= MAX_PUBLIC_COLUMNS) continue;
     cells += 1;
     out.push({ key: d.key, kind: "cell", label: d.label, width: d.width });
   }
@@ -147,7 +158,7 @@ function publicColumns(sheet: SnapshotInput["sheet"]): RunOfShowPublicSnapshot["
 }
 
 export function buildPublicSnapshot(input: SnapshotInput): RunOfShowPublicSnapshot {
-  const columns = publicColumns(input.sheet);
+  const columns = publicColumns(input.sheet, input.linkColumns);
   const visibleKeys = columns.filter((c) => c.kind === "cell").map((c) => c.key);
   // Hidden Title: item titles stay off the link. Sections and notes are bands and keep theirs.
   const titleShown = columns.some((c) => c.kind === "title");
@@ -202,6 +213,8 @@ export interface EtagParts {
   showUpdatedAt: string;
   orgKind: OrgKind;
   allowGerman: boolean;
+  /** The link's chosen column keys; order and duplicates do not change the ETag. */
+  linkColumns: string[];
 }
 
 const hex = (buf: ArrayBuffer) =>
@@ -210,12 +223,15 @@ const hex = (buf: ArrayBuffer) =>
 /**
  * Weak ETag over everything the snapshot is derived from. Row, column and session
  * edits bump the sheet's or the show date's updated_at (Task 1 triggers), a show
- * rename bumps the show's, so rows never have to be read to answer a 304.
+ * rename bumps the show's, so rows never have to be read to answer a 304. The
+ * link's columns are part of it, so a column change made through link_update reaches
+ * open pages at their next poll (within PUBLIC_REVOKE_LAG_SECONDS).
  * `version` exists for the test only; callers leave it at SNAPSHOT_VERSION.
  */
 export async function etagFor(p: EtagParts, version: string = SNAPSHOT_VERSION): Promise<string> {
   const material = [
     version, p.sheetUpdatedAt, p.showDateUpdatedAt, p.showUpdatedAt, p.orgKind, String(p.allowGerman),
+    [...new Set(p.linkColumns)].sort().join(","),
   ].join("|");
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(material));
   return `W/"${hex(digest).slice(0, 32)}"`;

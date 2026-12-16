@@ -19,6 +19,10 @@ export const RUN_OF_SHOW_ERROR_KEYS = [
   'errors.shareLinksDisabled',
   'errors.lastVisible',
   'errors.dateHasRows',
+  'errors.shareInvalidKind',
+  'errors.shareInvalidColumns',
+  'errors.shareInvalidName',
+  'errors.shareLinkInactive',
   'errors.generic',
 ] as const;
 
@@ -67,6 +71,12 @@ const OPS_CODES: Record<string, RunOfShowErrorKey> = {
   lookup_failed: 'errors.linkFailed',
   feature_disabled: 'errors.linkFailed',
   capability_disabled: 'errors.linkFailed',
+  // A2 (run-of-show-ops link_create / link_update): per-link name, columns and kind.
+  invalid_kind: 'errors.shareInvalidKind',
+  invalid_columns: 'errors.shareInvalidColumns',
+  invalid_name: 'errors.shareInvalidName',
+  // link_update on a link that was revoked or has expired (409).
+  link_inactive: 'errors.shareLinkInactive',
 };
 
 function field(error: unknown, name: 'message' | 'code'): string {

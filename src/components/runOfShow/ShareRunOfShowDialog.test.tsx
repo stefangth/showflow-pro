@@ -3,35 +3,92 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import i18n from "@/i18n";
 import { runOfShowSharePath } from "@/config/app.config";
+import type { RunOfShowShareLink } from "@/data/runOfShow";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 import { toast } from "sonner";
 
-vi.mock("@/hooks/useRunOfShow", () => ({
+vi.mock("@/hooks/useRunOfShow", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/hooks/useRunOfShow")>()),
   useRunOfShowShareLinks: vi.fn(),
   useCreateRunOfShowShareLink: vi.fn(),
+  useUpdateRunOfShowShareLink: vi.fn(),
   useRevokeRunOfShowShareLink: vi.fn(),
 }));
 import {
+  useRunOfShowMutation,
   useRunOfShowShareLinks,
   useCreateRunOfShowShareLink,
+  useUpdateRunOfShowShareLink,
   useRevokeRunOfShowShareLink,
 } from "@/hooks/useRunOfShow";
 import { ShareRunOfShowButton } from "./ShareRunOfShowDialog";
 
 const createMutate = vi.fn();
+const updateMutate = vi.fn();
 const revokeMutate = vi.fn();
 const writeText = vi.fn();
 
-function setup(links: unknown[] = [], dateIso: string | null = "2026-12-20") {
+/** Built-ins in the default order, one visible and one hidden department column. */
+const SHEET = {
+  id: "sh-1",
+  columns: [
+    { key: "audio", label: "Audio", width: 160, visible: true },
+    { key: "light", label: "Light", width: 160, visible: false },
+  ],
+  builtin_columns: {},
+  column_order: null,
+};
+
+function link(over: Partial<RunOfShowShareLink> = {}): RunOfShowShareLink {
+  // 2026-12-21T23:00:00Z is 00:00 on the 22nd in Berlin, so the last day is the 21st.
+  return {
+    id: "l1",
+    name: null,
+    columns: ["title", "audio"],
+    kind: "sheet",
+    expiresAt: "2026-12-21T23:00:00Z",
+    createdAt: "2026-12-15T10:00:00Z",
+    ...over,
+  };
+}
+
+function mockHooks(links: RunOfShowShareLink[] = [], pending = false) {
   vi.mocked(useRunOfShowShareLinks).mockReturnValue({ data: links } as never);
-  vi.mocked(useCreateRunOfShowShareLink).mockReturnValue({ mutate: createMutate, isPending: false } as never);
+  vi.mocked(useCreateRunOfShowShareLink).mockReturnValue({ mutate: createMutate, isPending: pending } as never);
+  vi.mocked(useUpdateRunOfShowShareLink).mockReturnValue({ mutate: updateMutate, isPending: false } as never);
   vi.mocked(useRevokeRunOfShowShareLink).mockReturnValue({ mutate: revokeMutate, isPending: false } as never);
-  renderWithProviders(<ShareRunOfShowButton sheetId="sh-1" dateIso={dateIso} />);
+}
+
+function open(props: { dateIso?: string | null; expiryOption?: "day_after" | "week_after" } = {}) {
+  renderWithProviders(
+    <ShareRunOfShowButton
+      sheet={SHEET}
+      dateIso={props.dateIso === undefined ? "2026-12-20" : props.dateIso}
+      expiryOption={props.expiryOption}
+    />,
+  );
   fireEvent.click(screen.getByRole("button", { name: "Share" }));
 }
 
+function setup(links: RunOfShowShareLink[] = [], dateIso: string | null = "2026-12-20") {
+  mockHooks(links);
+  open({ dateIso });
+}
+
+const url = (token: string) => `${window.location.origin}${runOfShowSharePath(token)}`;
+const created = (token: string, over: Partial<RunOfShowShareLink> = {}) => ({ ...link({ id: "new", ...over }), token });
+
 describe("ShareRunOfShowDialog", () => {
+  it("stays open while a link is being made, so its one-time token is not lost", () => {
+    mockHooks([], true);
+    open();
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
   beforeEach(async () => {
     vi.resetAllMocks();
     await i18n.changeLanguage("en");
@@ -52,76 +109,230 @@ describe("ShareRunOfShowDialog", () => {
     expect(screen.getByText("No active links.")).toBeInTheDocument();
   });
 
-  it("creates with the sheet id and the default day after the show date", () => {
+  it("name optional with placeholder", () => {
     setup();
+    const name = screen.getByRole("textbox", { name: "Name" });
+    expect(name).toHaveAttribute("placeholder", "Optional, for example Lighting desk");
+    expect(name).not.toBeRequired();
     fireEvent.click(screen.getByRole("button", { name: "Create link" }));
-    expect(createMutate).toHaveBeenCalledWith({ sheetId: "sh-1", expiresOn: "2026-12-21" }, expect.anything());
+    expect(createMutate).toHaveBeenCalledWith(expect.objectContaining({ name: null }), expect.anything());
+  });
+
+  it("switch list in sheet order with count 3 of 4", () => {
+    setup();
+    expect(screen.getAllByRole("switch").map((s) => s.closest("li")?.getAttribute("data-key"))).toEqual([
+      "time",
+      "duration",
+      "title",
+      "artists",
+      "audio",
+      "light",
+    ]);
+    expect(screen.getByTestId("share-column-count")).toHaveTextContent("4 of 4 columns");
+    fireEvent.click(screen.getByRole("switch", { name: "Length" }));
+    expect(screen.getByTestId("share-column-count")).toHaveTextContent("3 of 4 columns");
+    expect(within(screen.getByTestId("share-column-count")).getByText("3")).toHaveClass("tabular-nums");
+  });
+
+  it("title locked on with always shown", () => {
+    setup();
+    const title = screen.getByRole("switch", { name: "Title" });
+    expect(title).toBeChecked();
+    expect(title).toBeDisabled();
+    expect(within(title.closest("li")!).getByText("always shown")).toBeInTheDocument();
+  });
+
+  it("hidden column listed, disabled, hidden in the sheet", () => {
+    setup();
+    const light = screen.getByRole("switch", { name: "Light" });
+    expect(light).toBeDisabled();
+    expect(light).not.toBeChecked();
+    expect(within(light.closest("li")!).getByText("hidden in the sheet")).toBeInTheDocument();
+  });
+
+  it("artists row locked off with the never appear text", () => {
+    setup();
+    const artists = screen.getByRole("switch", { name: "Artists" });
+    expect(artists).toBeDisabled();
+    expect(artists).not.toBeChecked();
+    const row = artists.closest("li")!;
+    expect(row).toHaveClass("bg-well-tint");
+    expect(within(row).getByText("Artist names never appear on links")).toBeInTheDocument();
+  });
+
+  it("create sends trimmed name and chosen columns", () => {
+    setup();
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "  Lighting desk  " } });
+    fireEvent.click(screen.getByRole("switch", { name: "Audio" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create link" }));
+    expect(createMutate).toHaveBeenCalledWith(
+      { sheetId: "sh-1", expiresOn: "2026-12-21", name: "Lighting desk", columns: ["time", "duration", "title"] },
+      expect.anything(),
+    );
   });
 
   it("uses the org's default expiry option", () => {
-    vi.mocked(useRunOfShowShareLinks).mockReturnValue({ data: [] } as never);
-    vi.mocked(useCreateRunOfShowShareLink).mockReturnValue({ mutate: createMutate, isPending: false } as never);
-    vi.mocked(useRevokeRunOfShowShareLink).mockReturnValue({ mutate: revokeMutate, isPending: false } as never);
-    renderWithProviders(<ShareRunOfShowButton sheetId="sh-1" dateIso="2026-12-20" expiryOption="week_after" />);
-    fireEvent.click(screen.getByRole("button", { name: "Share" }));
+    mockHooks();
+    open({ expiryOption: "week_after" });
     fireEvent.click(screen.getByRole("button", { name: "Create link" }));
-    expect(createMutate).toHaveBeenCalledWith({ sheetId: "sh-1", expiresOn: "2026-12-27" }, expect.anything());
-  });
-
-  it("shows a hint instead of the button while share links are off", () => {
-    vi.mocked(useRunOfShowShareLinks).mockReturnValue({ data: [] } as never);
-    renderWithProviders(<ShareRunOfShowButton sheetId="sh-1" dateIso="2026-12-20" sharingOn={false} />);
-    expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
-    expect(screen.getByTestId("share-links-off")).toHaveTextContent("Share links are off in Settings.");
+    expect(createMutate).toHaveBeenCalledWith(expect.objectContaining({ expiresOn: "2026-12-27" }), expect.anything());
   });
 
   it("caps the default at today + 90 for a show far out", () => {
     setup([], "2027-04-14");
     fireEvent.click(screen.getByRole("button", { name: "Create link" }));
-    expect(createMutate).toHaveBeenCalledWith({ sheetId: "sh-1", expiresOn: "2027-03-15" }, expect.anything());
+    expect(createMutate).toHaveBeenCalledWith(expect.objectContaining({ expiresOn: "2027-03-15" }), expect.anything());
   });
 
-  it("copies the new link and says so after create", async () => {
+  it("shows a hint instead of the button while share links are off", () => {
+    mockHooks();
+    renderWithProviders(<ShareRunOfShowButton sheet={SHEET} dateIso="2026-12-20" sharingOn={false} />);
+    expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("share-links-off")).toHaveTextContent("Share links are off in Settings.");
+  });
+
+  it("Copy it now step shows the url and copies", async () => {
     setup();
-    createMutate.mockImplementation((_a, opts) => opts.onSuccess({ id: "l1", token: "tok-new", expiresAt: "x", createdAt: "x" }));
+    createMutate.mockImplementation((_a, opts) => opts.onSuccess(created("tok-new")));
     fireEvent.click(screen.getByRole("button", { name: "Create link" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Link created and copied."));
-    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}${runOfShowSharePath("tok-new")}`);
+    expect(writeText).toHaveBeenCalledWith(url("tok-new"));
+    const step = screen.getByTestId("share-copy-now");
+    expect(within(step).getByText(url("tok-new"))).toBeInTheDocument();
+    expect(within(step).getByText("Copy it now. The full link is shown only this once.")).toBeInTheDocument();
+    writeText.mockClear();
+    fireEvent.click(within(step).getByRole("button", { name: "Copy" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Link copied."));
+    expect(writeText).toHaveBeenCalledWith(url("tok-new"));
+    fireEvent.click(within(step).getByRole("button", { name: "Done" }));
+    expect(screen.queryByTestId("share-copy-now")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create link" })).toBeInTheDocument();
   });
 
   it("keeps going and tells the user when the clipboard fails", async () => {
     writeText.mockRejectedValue(new Error("denied"));
     setup();
-    createMutate.mockImplementation((_a, opts) => opts.onSuccess({ id: "l1", token: "t", expiresAt: "x", createdAt: "x" }));
+    createMutate.mockImplementation((_a, opts) => opts.onSuccess(created("t")));
     fireEvent.click(screen.getByRole("button", { name: "Create link" }));
     await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(expect.stringMatching(/could not be copied/)));
     expect(toast.success).not.toHaveBeenCalled();
+    expect(screen.getByTestId("share-copy-now")).toHaveTextContent(url("t"));
   });
 
-  it("lists links with their last day (the day before the midnight end) and copies one", async () => {
-    // 2026-12-21T23:00:00Z is 00:00 on the 22nd in Berlin, so the last day is the 21st.
-    setup([{ id: "l1", token: "abc", expiresAt: "2026-12-21T23:00:00Z", createdAt: "2026-12-15T10:00:00Z" }]);
+  it("a link created in this dialog keeps its Copy button in the list", async () => {
+    mockHooks();
+    createMutate.mockImplementation((_a, opts) => opts.onSuccess(created("tok-l1", { id: "l1" })));
+    renderWithProviders(<ShareRunOfShowButton sheet={SHEET} dateIso="2026-12-20" />);
+    fireEvent.click(screen.getByRole("button", { name: "Share" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create link" }));
+    await waitFor(() => expect(screen.getByTestId("share-copy-now")).toBeInTheDocument());
+    // The list query now returns the new link.
+    vi.mocked(useRunOfShowShareLinks).mockReturnValue({ data: [link()] } as never);
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
     const row = screen.getByTestId("share-link");
-    expect(within(row).getByText(`${window.location.origin}${runOfShowSharePath("abc")}`)).toBeInTheDocument();
-    expect(within(row).getByText("Expires Mon, 21/12/2026")).toBeInTheDocument();
     fireEvent.click(within(row).getByRole("button", { name: "Copy the link that expires Mon, 21/12/2026" }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Link copied."));
-    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}${runOfShowSharePath("abc")}`);
+    await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(url("tok-l1")));
+    expect(within(row).queryByRole("button", { name: /make a new link/i })).not.toBeInTheDocument();
+  });
+
+  it("unnamed row titled by expiry", () => {
+    setup([link()]);
+    const row = screen.getByTestId("share-link");
+    expect(within(row).getByTestId("share-link-title")).toHaveTextContent("Expires Mon, 21/12/2026");
+    expect(within(row).getByTestId("share-link-summary")).toHaveTextContent(
+      "Expires Mon, 21/12/2026 · 2 of 4 columns",
+    );
+  });
+
+  it("named row titled by its name", () => {
+    setup([link({ name: "Lighting desk" })]);
+    const row = screen.getByTestId("share-link");
+    expect(within(row).getByTestId("share-link-title")).toHaveTextContent("Lighting desk");
+    expect(within(row).getByTestId("share-link-summary")).toHaveTextContent("Expires Mon, 21/12/2026");
+  });
+
+  it("older row shows Make a new link and no Copy", () => {
+    setup([link()]);
+    const row = screen.getByTestId("share-link");
+    expect(within(row).queryByRole("button", { name: /^copy/i })).not.toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: "Make a new link like the one that expires Mon, 21/12/2026" })).toBeInTheDocument();
+    expect(within(row).getByText("This link can no longer be copied.")).toBeInTheDocument();
+  });
+
+  it("Make a new link sends the same name and columns and shows Copy it now", async () => {
+    setup([link({ name: "Lighting desk" })]);
+    createMutate.mockImplementation((_a, opts) => opts.onSuccess(created("tok-again", { name: "Lighting desk" })));
+    fireEvent.click(screen.getByRole("button", { name: "Make a new link like Lighting desk" }));
+    expect(createMutate).toHaveBeenCalledWith(
+      { sheetId: "sh-1", expiresOn: "2026-12-21", name: "Lighting desk", columns: ["title", "audio"] },
+      expect.anything(),
+    );
+    await waitFor(() => expect(screen.getByTestId("share-copy-now")).toHaveTextContent(url("tok-again")));
+    expect(revokeMutate).not.toHaveBeenCalled();
+  });
+
+  it("Make a new link falls back to the default day when the last day is out of range", () => {
+    // Already past: the 14th ended before today (the 15th).
+    setup([link({ expiresAt: "2026-12-14T23:00:00Z" })]);
+    fireEvent.click(screen.getByRole("button", { name: /^make a new link like/i }));
+    expect(createMutate).toHaveBeenCalledWith(expect.objectContaining({ expiresOn: "2026-12-21" }), expect.anything());
+  });
+
+  it("Columns dialog titled with the name, lag text, Save sends only columns, Cancel sends nothing", () => {
+    setup([link({ name: "Lighting desk" })]);
+    fireEvent.click(screen.getByRole("button", { name: "Columns of the link Lighting desk" }));
+    let dialog = screen.getByRole("dialog", { name: "Lighting desk" });
+    expect(within(dialog).getByText("Changes reach open pages within 45 seconds.")).toBeInTheDocument();
+    expect(within(dialog).getByTestId("share-column-count")).toHaveTextContent("2 of 4 columns");
+    fireEvent.click(within(dialog).getByRole("switch", { name: "Length" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(updateMutate).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: "Lighting desk" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Columns of the link Lighting desk" }));
+    dialog = screen.getByRole("dialog", { name: "Lighting desk" });
+    const save = within(dialog).getByRole("button", { name: "Save" });
+    expect(save).toBeDisabled();
+    fireEvent.click(within(dialog).getByRole("switch", { name: "Length" }));
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
+    expect(updateMutate).toHaveBeenCalledWith({ linkId: "l1", columns: ["title", "audio", "duration"] }, expect.anything());
+  });
+
+  it("Columns dialog of an unnamed link is titled by its expiry", () => {
+    setup([link()]);
+    fireEvent.click(screen.getByRole("button", { name: "Columns of the link that expires Mon, 21/12/2026" }));
+    expect(screen.getByRole("dialog", { name: "Link that expires Mon, 21/12/2026" })).toBeInTheDocument();
   });
 
   it("revokes by link id", () => {
-    setup([{ id: "l1", token: "abc", expiresAt: "2026-12-21T23:00:00Z", createdAt: "x" }]);
+    setup([link()]);
     fireEvent.click(screen.getByRole("button", { name: "Revoke the link that expires Mon, 21/12/2026" }));
     expect(revokeMutate).toHaveBeenCalledWith({ linkId: "l1" }, expect.anything());
   });
 
   it("disables create while a link is being created", () => {
-    vi.mocked(useRunOfShowShareLinks).mockReturnValue({ data: [] } as never);
-    vi.mocked(useCreateRunOfShowShareLink).mockReturnValue({ mutate: createMutate, isPending: true } as never);
-    vi.mocked(useRevokeRunOfShowShareLink).mockReturnValue({ mutate: revokeMutate, isPending: false } as never);
-    renderWithProviders(<ShareRunOfShowButton sheetId="sh-1" dateIso="2026-12-20" />);
-    fireEvent.click(screen.getByRole("button", { name: "Share" }));
+    mockHooks([], true);
+    open();
     expect(screen.getByRole("button", { name: "Create link" })).toBeDisabled();
+  });
+
+  it("invalid_columns error toasts its message", async () => {
+    mockHooks();
+    // The real mutation wrapper: the dialog adds no error handling of its own.
+    vi.mocked(useCreateRunOfShowShareLink).mockImplementation(() =>
+      useRunOfShowMutation(async () => {
+        throw new Error("invalid_columns");
+      }) as never,
+    );
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Create link" }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Those columns cannot be shared. Pick up to 16 columns, without artist names.",
+      ),
+    );
+    expect(screen.queryByTestId("share-copy-now")).not.toBeInTheDocument();
   });
 
   it("names the expiry trigger with the label and date and shows the date as a figure", () => {
