@@ -35,7 +35,7 @@ type Props = {
   sheetId: string;
   /** The show date (YYYY-MM-DD); the default expiry is counted from it. */
   dateIso: string | null;
-  /** The org's default "Links end" choice (Settings > Run of show > New rows). */
+  /** The org's default "Links end" choice (Settings > Run of show > Share links). */
   expiryOption?: ShareExpiryOption;
 };
 

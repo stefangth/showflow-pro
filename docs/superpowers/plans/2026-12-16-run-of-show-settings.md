@@ -115,3 +115,12 @@ org's admin; `ensure_run_of_show_sheet` uses the setting and falls back when abs
   facts: artist visibility row mentions the switch if it states artists always read.
 - `public/changelog.md` 2.0.0 block gains one bullet; regenerate `public/changelog.json`.
 - Spec `docs/superpowers/specs/2026-12-15-run-of-show-design.md` gains a "Settings tab" section.
+
+## Review notes (2026-12-16)
+
+- Turning an org's own share links switch off revokes live links for good. Links that were
+  only hidden by a platform default of false, or that a `link_create` committed in the same
+  instant as the switch-off, are not revoked: the view and `link_create` refuse them while the
+  effective setting is false, and they work again if it returns to true. Accepted for now.
+- The two cards that write `run_of_show_defaults` update the settings cache before the request,
+  so the second save builds on the first.

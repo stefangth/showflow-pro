@@ -10,6 +10,7 @@ import {
 } from "@/data/runOfShowSettings";
 import {
   RUN_OF_SHOW_SETTINGS_FALLBACK,
+  withSettingValue,
   type RunOfShowSettingKey,
   type RunOfShowSettings,
 } from "@/lib/runOfShow/settings";
@@ -44,7 +45,20 @@ export function useSaveRunOfShowSetting() {
       if (!currentOrg) throw new Error("No active organization");
       return saveRunOfShowSetting(supabase, { orgId: currentOrg.id, key: args.key, value: args.value });
     },
-    onSuccess: () => {
+    // Write the new value into the cache first: two cards share run_of_show_defaults and each
+    // saves the whole object, so the second save must build on the first one's value, not on
+    // what it rendered with before the refetch. Rolled back if the save fails.
+    onMutate: async (args) => {
+      const key = runOfShowSettingsKey(currentOrg?.id ?? null);
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<RunOfShowSettings>(key);
+      if (previous) qc.setQueryData(key, withSettingValue(previous, args.key, args.value));
+      return { key, previous };
+    },
+    onError: (_e, _args, context) => {
+      if (context?.previous) qc.setQueryData(context.key, context.previous);
+    },
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ["run-of-show-settings"] });
       // The change history rail reads ["app-settings", "audit", ...].
       qc.invalidateQueries({ queryKey: ["app-settings"] });

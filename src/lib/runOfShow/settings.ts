@@ -191,3 +191,25 @@ export function runOfShowSettingsErrorKey(error: unknown): RunOfShowSettingsErro
   }
   return 'errors.generic';
 }
+
+/**
+ * `settings` with one stored value applied, normalized like a fresh read. The save hook writes
+ * this into the cache before the request goes out, so a second card that spreads the defaults
+ * right after a first save builds on the new value instead of the one it rendered with.
+ */
+export function withSettingValue(
+  settings: RunOfShowSettings,
+  key: RunOfShowSettingKey,
+  value: unknown,
+): RunOfShowSettings {
+  switch (key) {
+    case RUN_OF_SHOW_COLUMNS_KEY:
+      return { ...settings, columns: normalizeColumns(value) };
+    case RUN_OF_SHOW_DEFAULTS_KEY:
+      return { ...settings, defaults: normalizeDefaults(value) };
+    case RUN_OF_SHOW_SHARE_LINKS_KEY:
+      return { ...settings, shareLinks: normalizeSwitch(value) };
+    case RUN_OF_SHOW_ARTIST_ACCESS_KEY:
+      return { ...settings, artistAccess: normalizeSwitch(value) };
+  }
+}

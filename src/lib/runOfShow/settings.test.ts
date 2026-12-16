@@ -1,8 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
   BUILT_IN_COLUMNS,
+  RUN_OF_SHOW_ARTIST_ACCESS_KEY,
   RUN_OF_SHOW_DEFAULTS_FALLBACK,
+  RUN_OF_SHOW_DEFAULTS_KEY,
+  RUN_OF_SHOW_SETTINGS_FALLBACK,
   RUN_OF_SHOW_SETTING_KEYS,
+  RUN_OF_SHOW_SHARE_LINKS_KEY,
   builtInColumns,
   columnsDraftError,
   newColumnKey,
@@ -10,6 +14,7 @@ import {
   normalizeDefaults,
   normalizeSwitch,
   runOfShowSettingsErrorKey,
+  withSettingValue,
 } from './settings';
 
 describe('RUN_OF_SHOW_SETTING_KEYS', () => {
@@ -140,5 +145,22 @@ describe('runOfShowSettingsErrorKey', () => {
     expect(runOfShowSettingsErrorKey({ message: 'x', code: '42501' })).toBe('errors.forbidden');
     expect(runOfShowSettingsErrorKey(new Error('boom'))).toBe('errors.generic');
     expect(runOfShowSettingsErrorKey(null)).toBe('errors.generic');
+  });
+});
+
+describe('withSettingValue', () => {
+  it('applies one key and keeps the others', () => {
+    const next = withSettingValue(RUN_OF_SHOW_SETTINGS_FALLBACK, RUN_OF_SHOW_DEFAULTS_KEY, {
+      item_seconds: 90,
+      share_expiry: 'week_after',
+    });
+    expect(next.defaults).toEqual({ itemSeconds: 90, shareExpiry: 'week_after' });
+    expect(next.shareLinks).toBe(true);
+    expect(next.columns).toBeNull();
+  });
+
+  it('normalizes the switches like a read', () => {
+    expect(withSettingValue(RUN_OF_SHOW_SETTINGS_FALLBACK, RUN_OF_SHOW_SHARE_LINKS_KEY, false).shareLinks).toBe(false);
+    expect(withSettingValue(RUN_OF_SHOW_SETTINGS_FALLBACK, RUN_OF_SHOW_ARTIST_ACCESS_KEY, false).artistAccess).toBe(false);
   });
 });
