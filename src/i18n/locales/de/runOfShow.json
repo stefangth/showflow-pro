@@ -217,6 +217,37 @@
       "body_staffing": "Dieses {{show}} ist am {{date}}. Wenn Du heute live gehst, startet die Uhr jetzt, Zeiten werden erfasst und alle, die dem Ablauf folgen, sehen die aktuelle Zeile.",
       "dontKeep": "Zeiten dieses Durchlaufs nicht behalten",
       "confirm": "Jetzt live gehen"
+    },
+    "barLabel": "Live",
+    "stateLive": "Live",
+    "statePaused": "Pausiert",
+    "calledBy": "gerufen von {{name}}",
+    "projectedEnd": "Voraussichtliches Ende {{time}}",
+    "plannedEnd": "Geplantes Ende {{time}}",
+    "now": "Jetzt {{time}}",
+    "leftOf": "Jetzt, übrig von {{duration}}",
+    "noCurrent": "Keine Zeile ist aktuell",
+    "upNext": "Als Nächstes: {{title}}, {{duration}}",
+    "running": {
+      "behind": "{{duration}} hinter Plan",
+      "ahead": "{{duration}} vor Plan",
+      "on": "Im Zeitplan"
+    },
+    "back": "Zurück",
+    "pause": "Pausieren",
+    "resume": "Fortsetzen",
+    "next": "Weiter",
+    "end": "{{Show}} beenden",
+    "takeOver": "Calling übernehmen",
+    "keys": {
+      "next": "<kbd>Leertaste</kbd> oder <kbd>→</kbd> weiter",
+      "back": "<kbd>←</kbd> zurück",
+      "pause": "<kbd>P</kbd> Pause"
+    },
+    "editingOn": "Bearbeiten bleibt an. Änderungen sind sofort bei der Crew.",
+    "endConfirm": {
+      "title": "{{Show}} beenden?",
+      "body": "Der Countdown stoppt für alle, die dem Ablauf folgen."
     }
   }
 }

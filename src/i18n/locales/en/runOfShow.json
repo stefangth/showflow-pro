@@ -215,6 +215,37 @@
       "body": "This {{show}} is on {{date}}. Going live today starts the clock now, records times and shows the live row to everyone following the sheet.",
       "dontKeep": "Don't keep the times from this run",
       "confirm": "Go live now"
+    },
+    "barLabel": "Live",
+    "stateLive": "Live",
+    "statePaused": "Paused",
+    "calledBy": "called by {{name}}",
+    "projectedEnd": "Projected end {{time}}",
+    "plannedEnd": "Planned end {{time}}",
+    "now": "Now {{time}}",
+    "leftOf": "Now, left of {{duration}}",
+    "noCurrent": "No row is current",
+    "upNext": "Up next: {{title}}, {{duration}}",
+    "running": {
+      "behind": "{{duration}} behind",
+      "ahead": "{{duration}} ahead",
+      "on": "On time"
+    },
+    "back": "Back",
+    "pause": "Pause",
+    "resume": "Resume",
+    "next": "Next",
+    "end": "End {{show}}",
+    "takeOver": "Take over calling",
+    "keys": {
+      "next": "<kbd>Space</kbd> or <kbd>→</kbd> next",
+      "back": "<kbd>←</kbd> back",
+      "pause": "<kbd>P</kbd> pause"
+    },
+    "editingOn": "Editing stays on. Changes reach the crew right away.",
+    "endConfirm": {
+      "title": "End the {{show}}?",
+      "body": "The countdown stops for everyone following the sheet."
     }
   }
 }
