@@ -1,6 +1,6 @@
 # Datenschutzerklärung
 
-_Stand: 15. Dezember 2026_
+_Stand: 16. Dezember 2026_
 
 Diese Datenschutzerklärung erläutert, wie ShowFlow Pro ("**wir**", "**uns**", "**ShowFlow Pro**") personenbezogene Daten verarbeitet, wenn Sie die Web-Anwendung von ShowFlow Pro und die zugehörigen transaktionalen E-Mails (zusammen der "**Dienst**") nutzen. Sie ist nach den Anforderungen der Artikel 12–14 der Datenschutz-Grundverordnung (DSGVO) und § 25 des Telekommunikation-Telemedien-Datenschutz-Gesetzes (TTDSG) verfasst.
 
@@ -63,6 +63,8 @@ Wir erheben **keine** besonderen Kategorien personenbezogener Daten (z. B. Gesun
 
 ### 3.8 Ablaufplan
 Aus den Tabellen `run_of_show_sheets`, `run_of_show_rows` und `run_of_show_row_artists`: Ablaufpläne pro Showtermin mit Freitext-Titeln und -Zellen, Dauern sowie der Angabe, welche Artists in einer Zeile auftreten. Sie sind für die Admins und das Produktionsteam Ihrer Organisation sowie für die an diesem Termin gebuchten Artists sichtbar. Bitte geben Sie in diese Freitextfelder keine besonderen Kategorien personenbezogener Daten ein. Ein Admin oder ein Mitglied des Produktionsteams mit dem Recht, Ablaufpläne zu bearbeiten, kann einen schreibgeschützten Link zu einem Ablaufplan erstellen. Ein Link kann einen Namen erhalten und zeigt nur die Spalten, die seine Erstellerin oder sein Ersteller dafür gewählt hat, nie mehr, als der Ablaufplan selbst zeigt. Wer den Link hat, kann Show, Termin, Spielort, Session-Zeiten, diese Spalten und die Zeilen ohne Anmeldung öffnen, bis der Link abläuft, widerrufen wird oder der Zugriff abgeschaltet wird (das Ablaufplan-Modul wird ausgeschaltet oder die Organisation gesperrt). Der Link zeigt nie die mit einer Zeile verknüpften Artists. Der Dienst speichert von jedem Link nur einen kryptografischen Hashwert, nicht den Link selbst, daher lässt sich ein Link nur beim Erstellen kopieren. In Titel und Zellen eingegebener Text wird so angezeigt, wie er geschrieben wurde. Geben Sie dort daher keine personenbezogenen Daten ein, es sei denn, diese dürfen öffentlich sein.
+
+Der Dienst speichert außerdem einen Bearbeitungsverlauf jedes Ablaufplans, damit sich Änderungen rückgängig machen lassen: wer ihn wann bearbeitet hat, den früheren Inhalt des Ablaufplans (Titel, Zellen, Dauern und die mit Zeilen verknüpften Artists) sowie einen Namen, den eine Bearbeiterin oder ein Bearbeiter einer gespeicherten Version gibt. Nur Admins und Mitglieder des Produktionsteams mit dem Recht, Ablaufpläne zu bearbeiten, können ihn sehen; Artists und Inhaber eines schreibgeschützten Links nie. Wird ein Artist gelöscht, wird er auch aus dem gespeicherten Verlauf entfernt. In Titel oder Zellen eingegebene Namen bleiben so stehen, wie sie geschrieben wurden.
 
 ---
 
@@ -134,6 +136,7 @@ Wir speichern Ihre personenbezogenen Daten nur so lange, wie es für die in dies
 - **PostHog-Events, Session-Replays und Fehlerberichte:** 12 Monate.
 - **Vercel Web Analytics (öffentliche Website):** Vercel verwirft die aus der jeweiligen Anfrage abgeleitete Besucherkennung nach 24 Stunden. Die aggregierten Seitenaufruf-Statistiken werden für das von Vercel veröffentlichte Auswertungsfenster („reporting window") vorgehalten, das je nach genutztem Tarif zwischen 1 und 24 Monaten liegt; Vercel gibt an, dass dieses Fenster den Zeitraum bezeichnet, für den die Daten garantiert verfügbar bleiben, und dass die Daten auch länger gespeichert werden können.
 - **Ablaufpläne:** für die Dauer ihres Showtermins. Ein Ablaufplan wird mit seinem Showtermin gelöscht (ein Termin, dessen Ablaufplan noch Zeilen enthält, lässt sich erst löschen, nachdem dieser geleert wurde) oder mit der Organisation; kein geplanter Vorgang löscht ihn früher.
+- **Bearbeitungsverlauf von Ablaufplänen:** 90 Tage nach der letzten Bearbeitung; Sicherungspunkte vor größeren Änderungen und Versionen, die eine Bearbeiterin oder ein Bearbeiter unter einem Namen gespeichert hat, so lange der Ablaufplan besteht. Alles wird mit dem Ablaufplan, seinem Showtermin oder der Organisation gelöscht, und ein nächtlicher Vorgang löscht ältere Bearbeitungen.
 - **Ratenbegrenzung öffentlicher Links:** bis zu zwei (2) Stunden. Ein mit einem geheimen Schlüssel gebildeter Hash der IP-Adresse des Besuchers, nie die Adresse selbst, wird von einem stündlichen Vorgang gelöscht, sobald sein einminütiges Zählfenster eine Stunde alt ist.
 - **Sicherungen (Backups):** Aufbewahrung höchstens 30 Tage; in der Live-Datenbank gelöschte Daten werden innerhalb dieses Zeitraums auch aus Backups entfernt. Dies ist eine Höchstspeicherdauer und keine Zusage, dass 30 Tage wiederherstellbarer Sicherungen vorgehalten werden.
 

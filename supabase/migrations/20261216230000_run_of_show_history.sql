@@ -1219,3 +1219,162 @@ $$;
 revoke all on function public.copy_run_of_show(uuid, uuid, boolean) from public, anon;
 -- service_role can call it but is always refused: can_edit_run_of_show needs auth.uid().
 grant execute on function public.copy_run_of_show(uuid, uuid, boolean) to authenticated, service_role;
+
+-- ═════════════════════════════════════════════════════════════════════════════
+-- Task 3: personal data and retention.
+-- ═════════════════════════════════════════════════════════════════════════════
+
+-- ── Artist delete: scrub the id from every snapshot that holds it ────────────
+-- run_of_show_version_artists (no FK) names the versions to rewrite, so the scrub touches
+-- only those. AFTER DELETE, and named after the RI_ConstraintTrigger_* triggers, so it
+-- runs after the cascade through run_of_show_row_artists: when a signed-in user deletes a
+-- linked artist, that cascade opens (or extends) a session in the same transaction whose
+-- snapshot still holds the id, and this scrub catches it too.
+-- Only `snapshot` changes (under the version row lock; an UPDATE that waits re-reads the
+-- newer row, so a concurrent last_edit_at bump is not lost). Summaries hold counts only.
+-- The bulk deleters (delete_org, wipe_demo_org) set showflow.bulk_delete and skip it: the
+-- org's versions go with the org, and preview and restore drop ids that no longer resolve
+-- (run_of_show_resolve_snapshot).
+create or replace function public.scrub_run_of_show_version_artist()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if coalesce(current_setting('showflow.bulk_delete', true), '') = 'on' then
+    return old;
+  end if;
+
+  update public.run_of_show_versions v
+     set snapshot = jsonb_set(v.snapshot, '{rows}', coalesce((
+           select jsonb_agg(
+                    case when jsonb_typeof(r->'artist_ids') = 'array' and r->'artist_ids' ? old.id::text
+                         then jsonb_set(r, '{artist_ids}', (r->'artist_ids') - old.id::text)
+                         else r end
+                    order by t.ord)
+             from jsonb_array_elements(coalesce(v.snapshot->'rows', '[]'::jsonb)) with ordinality t(r, ord)),
+           '[]'::jsonb))
+   where v.id in (select va.version_id from public.run_of_show_version_artists va
+                   where va.artist_id = old.id);
+
+  delete from public.run_of_show_version_artists where artist_id = old.id;
+  return old;
+end;
+$$;
+
+revoke all on function public.scrub_run_of_show_version_artist() from public, anon, authenticated;
+
+create trigger trg_scrub_run_of_show_version_artist
+  after delete on public.artists
+  for each row execute function public.scrub_run_of_show_version_artist();
+
+-- ── _anonymize_user_data: versions lose their author, editor rows go ──────────
+-- Copied verbatim from 20261203120400_sample_seat_privacy.sql (the newest definition),
+-- plus the two run_of_show_version lines.
+CREATE OR REPLACE FUNCTION public._anonymize_user_data(p_user uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_email text;
+  v_prev text := coalesce(current_setting('showflow.sample_write', true), 'off');
+begin
+  select lower(email) into v_email from auth.users where id = p_user;
+
+  delete from public.blocked_dates
+    where artist_id in (select id from public.artists where user_id = p_user);
+
+  update public.artists
+    set name = 'Deleted artist', email = null, phone = null, bio = null, user_id = null
+    where user_id = p_user;
+
+  -- chat_messages.user_id is NOT NULL; delete the user's messages rather than nulling.
+  delete from public.chat_messages where user_id = p_user;
+
+  update public.booking_audit_log set performed_by = null where performed_by = p_user;
+  update public.hire_order_signatures set signer_user_id = null where signer_user_id = p_user;
+  update public.hire_orders set created_by = null where created_by = p_user;
+  update public.run_of_show_versions set created_by = null where created_by = p_user;
+  delete from public.run_of_show_version_editors where user_id = p_user;
+
+  delete from public.notifications where user_id = p_user;
+  delete from public.notification_preferences where user_id = p_user;
+  -- Sample: remove the user's sample seats with the write switch on.
+  perform set_config('showflow.sample_write', 'on', true);
+  delete from public.org_memberships where user_id = p_user and sample_until is not null;
+  perform set_config('showflow.sample_write', v_prev, true);
+  delete from public.org_memberships where user_id = p_user;
+  delete from public.org_invitations
+    where lower(email) = (select lower(email) from auth.users where id = p_user);
+  delete from public.profiles where user_id = p_user;
+
+  if v_email is not null then
+    update public.email_send_log set recipient_email = '[anonymized]'
+      where lower(recipient_email) = v_email;
+    delete from public.email_unsubscribe_tokens where lower(email) = v_email;
+  end if;
+end;
+$function$;
+revoke all on function public._anonymize_user_data(uuid) from public, anon, authenticated;
+
+-- ── export_my_data: the versions the user created (no snapshots) ──────────────
+-- Copied verbatim from 20260622205426_gdpr_review_fixes.sql (the newest definition),
+-- plus the run_of_show_versions key.
+create or replace function public.export_my_data()
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare v_uid uuid := auth.uid(); v_result jsonb;
+begin
+  if v_uid is null then
+    raise exception 'Unauthorized' using errcode = '42501';
+  end if;
+  select jsonb_build_object(
+    'schema_version', 2,
+    'exported_at', now(),
+    'account', (select to_jsonb(p) from public.profiles p where p.user_id = v_uid),
+    'memberships', coalesce((select jsonb_agg(to_jsonb(m)) from public.org_memberships m where m.user_id = v_uid), '[]'::jsonb),
+    'notification_preferences', coalesce((select jsonb_agg(to_jsonb(np)) from public.notification_preferences np where np.user_id = v_uid), '[]'::jsonb),
+    'artists', coalesce((select jsonb_agg(to_jsonb(a)) from public.artists a where a.user_id = v_uid), '[]'::jsonb),
+    'artist_skills', coalesce((select jsonb_agg(to_jsonb(s)) from public.artist_skills s
+                          where s.artist_id in (select id from public.artists where user_id = v_uid)), '[]'::jsonb),
+    'bookings', coalesce((select jsonb_agg(to_jsonb(b)) from public.bookings b
+                          where b.artist_id in (select id from public.artists where user_id = v_uid)), '[]'::jsonb),
+    'availability', coalesce((select jsonb_agg(to_jsonb(bd)) from public.blocked_dates bd
+                          where bd.artist_id in (select id from public.artists where user_id = v_uid)), '[]'::jsonb),
+    'chat_messages', coalesce((select jsonb_agg(to_jsonb(c)) from
+                          (select * from public.chat_messages where user_id = v_uid order by created_at limit 100000) c), '[]'::jsonb),
+    'notifications', coalesce((select jsonb_agg(to_jsonb(n)) from
+                          (select * from public.notifications where user_id = v_uid order by created_at desc limit 100000) n), '[]'::jsonb),
+    'run_of_show_versions', coalesce((select jsonb_agg(jsonb_build_object(
+                          'id', v.id, 'kind', v.kind, 'label', v.label, 'created_at', v.created_at)
+                          order by v.created_at)
+                          from public.run_of_show_versions v where v.created_by = v_uid), '[]'::jsonb)
+  ) into v_result;
+  return v_result;
+end;
+$$;
+revoke all on function public.export_my_data() from public, anon;
+grant execute on function public.export_my_data() to authenticated;
+
+-- ── Nightly prune: sessions 90 days after their last edit ─────────────────────
+-- Checkpoints and named versions stay as long as the sheet (they cascade with it).
+-- Sessions never overlap on a sheet, so an older session's last edit is never later than
+-- a newer one's: the prune removes the oldest sessions first and a kept session never
+-- loses its successor. Side rows cascade. Idempotent: unschedule first.
+DO $$
+BEGIN
+  PERFORM cron.unschedule(jobname)
+  FROM cron.job
+  WHERE jobname = 'prune-run-of-show-versions';
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
+
+-- Nightly at 03:23 (no overlap with the on-the-hour jobs or the 03:41 sample reseed).
+SELECT cron.schedule(
+  'prune-run-of-show-versions',
+  '23 3 * * *',
+  $$ delete from public.run_of_show_versions where kind = 'session' and last_edit_at < now() - interval '90 days' $$
+);

@@ -29,7 +29,7 @@ export interface SystemMapEdge {
 }
 
 export const SYSTEM_MAP_NODES: SystemMapNode[] = [
-  // ---- triggers: crons (13)
+  // ---- triggers: crons (14)
   {
     id: "c_poll",
     column: "trigger",
@@ -197,6 +197,19 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
       Fires: "a direct DELETE on public_link_throttle, no net.http_post",
       Note: "removes rows whose window started over 30 minutes ago (a keyed hash of a visitor IP and a one-minute counter), so a row lives at most about 90 minutes after the last request; invisible to cron-health-watcher, check cron.job_run_details for liveness",
       Cite: "20261215195141_run_of_show_share_links.sql",
+    },
+  },
+  {
+    id: "c_ros_history",
+    column: "trigger",
+    kind: "cron",
+    label: "prune-run-of-show-versions clock",
+    sub: "23 3 * * * — daily at 03:23, no edge fn",
+    subsystems: ["platform", "gdpr"],
+    detail: {
+      Fires: "a direct DELETE on run_of_show_versions, no net.http_post",
+      Note: "removes run of show history sessions whose last edit is over 90 days old (side rows cascade); checkpoints and named versions stay while the sheet exists; invisible to cron-health-watcher, check cron.job_run_details for liveness",
+      Cite: "20261216230000_run_of_show_history.sql",
     },
   },
   // ---- triggers: user groups (4)

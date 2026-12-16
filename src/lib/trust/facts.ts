@@ -353,6 +353,30 @@ export const VISIBILITY_MATRIX: MatrixRow[] = [
     },
   },
   {
+    // Version history (20261216230000_run_of_show_history.sql): run_of_show_versions,
+    // run_of_show_version_editors and run_of_show_version_artists each have one SELECT
+    // policy, can_edit_run_of_show(org_id) (run_of_show entitlement + admin, or producer
+    // with producer_can_edit_run_of_show), and no write policy or grant: only the
+    // SECURITY DEFINER history functions write, and the four RPCs check the same right.
+    // run-of-show-view (share links) never reads these tables, and artists hold no policy.
+    object: "Run of show history",
+    admin: {
+      value: "Full",
+      tone: "gated",
+      note: "Only if your organisation turns on run of show. You see, save and restore earlier versions.",
+    },
+    producer: {
+      value: "With right",
+      tone: "gated",
+      note: 'Only if your organisation turns on run of show, with the "Edit run of show" right.',
+    },
+    artist: {
+      value: "No access",
+      tone: "gated",
+      note: "Only if your organisation turns on run of show. Artists and link holders never see history.",
+    },
+  },
+  {
     object: "Another organisation's data",
     // "Every table" was false and its own cited evidence said so:
     // supabase/tests/rls/org_coverage.sql:11-19 names four org_id-carrying
@@ -674,6 +698,19 @@ export const RETENTION: RetentionRow[] = [
     period: "Life of the show date",
     basis:
       "Applied by the database: a sheet is deleted with its show date, once its running order is cleared, or with the organisation. No scheduled job deletes it.",
+  },
+  {
+    // Section 7's run of show edit history bullet. Migration
+    // 20261216230000_run_of_show_history.sql: the nightly pg_cron job
+    // prune-run-of-show-versions ('23 3 * * *') deletes run_of_show_versions rows of kind
+    // 'session' whose last_edit_at is over 90 days old. Checkpoints and named versions have
+    // no prune; every version cascades with its sheet (and so its show date) and its
+    // organisation. Deleting an artist scrubs the id from stored snapshots
+    // (scrub_run_of_show_version_artist); a name typed into a title is not scrubbed.
+    item: "Run of show edit history",
+    period: "90 days · Life of the sheet",
+    basis:
+      "Applied by the database: a nightly job deletes edits 90 days after the last one. Checkpoints and named versions go with the sheet, its show date or the organisation. A deleted artist is removed from it; names typed into titles stay as written.",
   },
   {
     // public.public_link_throttle (counter rows keyed by an HMAC of the IP, keyed with the
@@ -1012,7 +1049,7 @@ export const DOCUMENTS: TrustDocument[] = [
     // literal nobody checked; facts.privacy.test.ts now parses the policy's
     // `_Last updated:_` line and fails if the two disagree, and pins the
     // German twin's `_Stand:_` to the same day.
-    meta: "Web · the product policy, covering the app and the showflow.pro website · updated 15 December 2026",
+    meta: "Web · the product policy, covering the app and the showflow.pro website · updated 16 December 2026",
     href: `${APP_HOST}/privacy`,
     cta: "Read",
   },

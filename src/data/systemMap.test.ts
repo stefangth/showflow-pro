@@ -7,7 +7,7 @@ describe("systemMap data", () => {
 
   it("has the expected node counts per kind", () => {
     const by = (k: string) => SYSTEM_MAP_NODES.filter((n) => n.kind === k).length;
-    expect(by("cron")).toBe(13);
+    expect(by("cron")).toBe(14);
     expect(by("user")).toBe(4);
     expect(by("fn")).toBe(31);
     expect(by("db")).toBe(19);
