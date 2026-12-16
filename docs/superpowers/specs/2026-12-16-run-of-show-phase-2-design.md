@@ -98,9 +98,9 @@ Every "my call" below is a proposal until Stefan approves the matching card.
 ## Sharing
 
 - Each share link gets its own column choice and an optional name ("Lighting desk").
-  New columns on `run_of_show_share_links`: `name text`, `columns jsonb` (list of column keys,
-  built-in keys included; null means "all visible columns", which is how existing links keep
-  working), `kind text` (`sheet` or `timer`, see Live show), `share_files boolean default
+  New columns on `run_of_show_share_links`: `name text`, `columns jsonb not null` (list of column keys,
+  built-in keys included; the A2 migration backfills every existing link with the sheet's
+  visible column keys at that moment, so a column added later never appears on an old link), `kind text` (`sheet` or `timer`, see Live show), `share_files boolean default
   false` (see Content).
 - Title is locked on, Artists locked off ("Artist names never appear on links", MVP owner
   decision). A column added later stays off on existing links.
@@ -182,7 +182,8 @@ When live it turns into the live bar.
   per IP. Polls are cheap 304s. On a 429 or a network error the page keeps the last state,
   shows "Reconnecting", honours `Retry-After`, and keeps counting down from the last known
   state. Unknown or invalid tokens fall into the default 120 per IP bucket before any
-  sheet lookup, so the lookup cannot be abused; the 600 ceiling is per token plus IP, with an extra
+  sheet lookup, so the lookup cannot be abused; the 600 ceiling is per token hash plus IP (the raw token never reaches a bucket key, table
+  or log), with an extra
   per-token ceiling of 3,000 per minute across all IPs, so a leaked token cannot be hammered
   cheaply from many addresses. Pushing live state to anonymous viewers over Realtime broadcast is the upgrade path
   if this proves too slow or too heavy.
@@ -234,8 +235,8 @@ are recorded only while live, on Next; later edits do not change them.
   unresolved ids), and `delete_org` and date or sheet
   deletion cascade. Restore drops ids that no longer resolve. pgTAP covers the scrub.
 - `run_of_show_live_log` lives as long as its sheet (it is the show's record, like
-  checkpoints), holds no user ids, and is covered by the artist scrub only through row
-  titles the owner typed; the Trust retention table gets a row for it.
+  checkpoints), holds no user ids, and keeps row titles as typed. Names someone typed into a title are not
+  scrubbed when an artist is deleted; the Trust retention row says so plainly.
 - `uploaded_by` on `run_of_show_files` follows the same set-null rule.
 - `restore_run_of_show_version` writes a checkpoint first, then replaces columns, rows and
   links in the existing lock order (rows first, then sheet). Refused while live. Links to
