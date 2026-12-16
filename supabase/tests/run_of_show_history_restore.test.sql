@@ -19,7 +19,7 @@
 --   sheets 0000000070NN (= date), rows 0000000080NN (first digit = sheet)
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(77);
+SELECT plan(83);
 
 -- ── Fixtures (triggers off) ─────────────────────────────────────────────────
 SET session_replication_role = replica;
@@ -453,9 +453,9 @@ SELECT lives_ok($$ SELECT public.run_of_show_checkpoint('c1b00000-0000-4000-8000
   'checkpoint: before_clear with no source sheet');
 RESET ROLE;
 SELECT ok(
-  (SELECT count(*) = 2 AND bool_and(meta = '{}'::jsonb)
+  (SELECT count(*) = 1 AND bool_and(meta = '{}'::jsonb)
      FROM public.run_of_show_versions WHERE sheet_id = 'c1b00000-0000-4000-8000-000000007005' AND reason = 'before_clear'),
-  'checkpoint: before_clear meta is empty');
+  'checkpoint: before_clear on a sheet with no rows writes nothing more (meta of the earlier one is empty)');
 
 -- ── Copy into an empty target writes no checkpoint (fix 2) ──────────────────
 SELECT set_config('showflow.ros_history_paused', '', true);
@@ -499,6 +499,52 @@ SELECT is(
     WHERE rn > 20 AND has_after),
   (SELECT count(*)::int - 20 FROM public.run_of_show_versions WHERE sheet_id = 'c1b00000-0000-4000-8000-000000007002'),
   'list: entries beyond position 20 have has_after true when their target exists');
+RESET ROLE;
+
+-- ── Growth bounds ───────────────────────────────────────────────────────────
+-- Checkpoint dedupe: the same snapshot with no session after the newest entry is not
+-- stored twice; the existing entry's id comes back.
+SELECT set_config('request.jwt.claims','{"sub":"c1b00000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+SELECT set_config('showflow.ros_history_paused', '', true);
+SET LOCAL ROLE authenticated;
+INSERT INTO ids VALUES ('D1', public.run_of_show_checkpoint('c1b00000-0000-4000-8000-000000007002', 'before_clear'), null);
+SELECT set_config('showflow.ros_history_paused', '', true);
+INSERT INTO ids SELECT 'C0', null, to_jsonb(count(*)) FROM public.run_of_show_versions WHERE sheet_id = 'c1b00000-0000-4000-8000-000000007002';
+SELECT is(
+  public.run_of_show_checkpoint('c1b00000-0000-4000-8000-000000007002', 'before_clear'),
+  (SELECT id FROM ids WHERE name = 'D1'), 'dedupe: an identical checkpoint returns the existing id');
+RESET ROLE;
+SELECT is(
+  (SELECT to_jsonb(count(*)) FROM public.run_of_show_versions WHERE sheet_id = 'c1b00000-0000-4000-8000-000000007002'),
+  (SELECT snap FROM ids WHERE name = 'C0'), 'dedupe: no duplicate checkpoint row');
+SELECT set_config('showflow.ros_history_paused', '', true);
+SET LOCAL ROLE authenticated;
+UPDATE public.run_of_show_rows SET title = 'Dedupe edit' WHERE id = 'c1b00000-0000-4000-8000-000000008021';
+SELECT isnt(
+  public.run_of_show_checkpoint('c1b00000-0000-4000-8000-000000007002', 'before_clear'),
+  (SELECT id FROM ids WHERE name = 'D1'), 'dedupe: after an edit a new checkpoint is written');
+-- before_clear on a sheet with no rows writes nothing.
+SELECT set_config('showflow.ros_history_paused', '', true);
+SELECT is(
+  public.run_of_show_checkpoint('c1b00000-0000-4000-8000-000000007005', 'before_clear'),
+  NULL::uuid, 'before_clear on an empty sheet writes nothing and returns null');
+RESET ROLE;
+
+-- Version limit and old-session has_after (sheet 7001).
+INSERT INTO public.run_of_show_versions (sheet_id, kind, label, snapshot, created_by)
+SELECT 'c1b00000-0000-4000-8000-000000007001', 'named', 'Filler ' || g, (SELECT snap FROM ids WHERE name = 'S1'),
+       'c1b00000-0000-4000-8000-000000000101'
+  FROM generate_series(1, 50 - (SELECT count(*)::int FROM public.run_of_show_versions
+                                 WHERE sheet_id = 'c1b00000-0000-4000-8000-000000007001' AND kind = 'named')) g;
+SELECT set_config('showflow.ros_history_paused', '', true);
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(
+  $$ SELECT public.save_run_of_show_version('c1b00000-0000-4000-8000-000000007001', 'One too many') $$,
+  'P0001', 'run_of_show_version_limit', 'save: refused at 50 named versions');
+SELECT is(
+  (SELECT l.has_after FROM public.list_run_of_show_versions('c1b00000-0000-4000-8000-000000007001') l
+    WHERE l.id = (SELECT id FROM ids WHERE name = 'S2')),
+  true, 'list: an old session beyond position 20 with a successor has has_after true');
 RESET ROLE;
 
 SELECT * FROM finish();

@@ -27,6 +27,7 @@
     "versionIsCurrent": "Diese Version entspricht dem Plan, wie er jetzt ist.",
     "versionLive": "Solange der Plan live ist, kannst Du nichts wiederherstellen.",
     "versionLabel": "Gib der Version einen Namen mit höchstens 80 Zeichen.",
+    "versionLimit": "Dieser Plan hat schon 50 benannte Versionen.",
     "versionGone": "Diese Version gibt es nicht mehr.",
     "templateNameTaken": "Es gibt schon eine Vorlage mit diesem Namen. Wähle einen anderen Namen.",
     "segmentNameTaken": "Es gibt schon einen Baustein mit diesem Namen. Wähle einen anderen Namen.",

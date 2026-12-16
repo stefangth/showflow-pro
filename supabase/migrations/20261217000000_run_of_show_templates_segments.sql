@@ -522,7 +522,8 @@ end;
 $$;
 
 -- ── Checkpoint door: add before_template ─────────────────────────────────────
--- Verbatim from 20261216230000_run_of_show_history.sql, plus the before_template branch.
+-- Verbatim from 20261216231500_run_of_show_history_hardening.sql (the newest definition),
+-- plus the before_template branch.
 -- For before_template, p_source_sheet carries the template id (the parameter cannot be
 -- renamed); meta is {template_id, template_name}.
 create or replace function public.run_of_show_checkpoint(
@@ -566,6 +567,11 @@ begin
     raise exception 'run_of_show_bad_checkpoint' using errcode = '22023';
   end if;
   perform 1 from public.run_of_show_sheets s where s.id = p_sheet for no key update;
+  -- Nothing to keep for a sheet with no rows.
+  if p_reason = 'before_clear'
+     and not exists (select 1 from public.run_of_show_rows r where r.sheet_id = p_sheet) then
+    return null;
+  end if;
   return public.run_of_show_write_point(p_sheet, 'checkpoint', p_reason, null, v_meta);
 end;
 $$;

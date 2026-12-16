@@ -12,7 +12,7 @@ function lookup(tree: unknown, path: string): unknown {
 describe("run of show error keys", () => {
   it("lists every key once", () => {
     expect(new Set(RUN_OF_SHOW_ERROR_KEYS).size).toBe(RUN_OF_SHOW_ERROR_KEYS.length);
-    expect(RUN_OF_SHOW_ERROR_KEYS).toHaveLength(40);
+    expect(RUN_OF_SHOW_ERROR_KEYS).toHaveLength(41);
   });
 
   it.each(["en", "de"] as const)("every key resolves to copy in %s", (lang) => {

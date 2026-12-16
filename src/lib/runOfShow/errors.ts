@@ -26,6 +26,7 @@ export const RUN_OF_SHOW_ERROR_KEYS = [
   'errors.versionIsCurrent',
   'errors.versionLive',
   'errors.versionLabel',
+  'errors.versionLimit',
   'errors.versionGone',
   'errors.templateNameTaken',
   'errors.segmentNameTaken',
@@ -74,6 +75,7 @@ const MESSAGE_MAP: [string, RunOfShowErrorKey][] = [
   ['run_of_show_version_is_current', 'errors.versionIsCurrent'],
   ['run_of_show_live', 'errors.versionLive'],
   ['run_of_show_version_label', 'errors.versionLabel'],
+  ['run_of_show_version_limit', 'errors.versionLimit'],
   ['run_of_show_version_not_found', 'errors.versionGone'],
   // Templates and segments (run_of_show_templates_segments migration). The two name_taken
   // codes carry errcode 23505: matched here by message, before any code-based fallback.

@@ -27,6 +27,7 @@
     "versionIsCurrent": "This version matches the sheet as it is now.",
     "versionLive": "You can't restore while the sheet is live.",
     "versionLabel": "Give the version a name of up to 80 characters.",
+    "versionLimit": "This sheet already has 50 named versions.",
     "versionGone": "This version no longer exists.",
     "templateNameTaken": "A template with this name already exists. Pick another name.",
     "segmentNameTaken": "A segment with this name already exists. Pick another name.",
