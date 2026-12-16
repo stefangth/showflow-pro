@@ -710,7 +710,7 @@ export const RETENTION: RetentionRow[] = [
     item: "Run of show edit history",
     period: "90 days · Life of the sheet",
     basis:
-      "Applied by the database: a nightly job deletes edits 90 days after the last one. Checkpoints and named versions go with the sheet, its show date or the organisation. A deleted artist is removed from it; names typed into titles stay as written.",
+      "Applied by the database: a nightly job deletes edits 90 days after the last one. Checkpoints and named versions go with the sheet, its show date or the organisation. A deleted artist is removed from it; names typed into titles or cells stay as written.",
   },
   {
     // public.public_link_throttle (counter rows keyed by an HMAC of the IP, keyed with the
