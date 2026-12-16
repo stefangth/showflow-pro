@@ -20,7 +20,10 @@
 --   4. The reads: run_of_show_live_state and run_of_show_is_live.
 --   5. The calls: start, step, pause, resume, end and take over, and
 --      set_run_of_show_live_notes_column.
---   6. copy_run_of_show (A1's body in 20261216200000) carries live_notes_column.
+--   6. copy_run_of_show (C1's body in 20261216230000, itself A1's plus the before_copy
+--      checkpoint) carries live_notes_column.
+--   7. C1's run_of_show_snapshot, restore_run_of_show_version and trg_run_of_show_history
+--      carry live_notes_column.
 --
 -- Rules (plan decisions):
 --   * Callable row: kind = 'item' and timed (A0). Next and Back skip everything else and
@@ -67,6 +70,22 @@
 --      KEY SHARE of the current row (step 2), so waiting here could deadlock. On retry a
 --      deleted row is gone and the pick moves on. Edits that leave position alone take
 --      FOR NO KEY UPDATE, which does not conflict with KEY SHARE, so they never cause busy.
+--   5. start only, after the target: the sheet again, FOR NO KEY UPDATE SKIP LOCKED,
+--      then the before_live checkpoint (run_of_show_write_point). C1 writes version rows
+--      only under that lock, taken after an editor's rows and links (rows, links, sheet,
+--      then the version rows). Waiting for it here could deadlock: an editor that holds
+--      it (a restore, clear or copy with replace, a row delete or reorder) can go on to
+--      need FOR UPDATE on the current row, on which this call holds KEY SHARE (step 2),
+--      or the live row (the FK action of a delete), which this call holds (step 3). The
+--      checkpoint cannot move before step 1 either: it would hold the open session's
+--      version row while waiting for step 2, and an editor that deletes the current row
+--      takes that row first and the version row next. So the lock is tried, never waited
+--      on: a locked sheet returns busy and changes nothing, like a locked target. Once
+--      held, the version rows wait on nothing this call does not already exclude (only
+--      the nightly prune, which holds no other lock, can touch them).
+--      This relies on run_of_show_write_point taking no lock of its own (C1's header);
+--      this file only calls it. A redefinition that made it lock or wait (Lane C's
+--      PR #436 redefines it) must keep that, or this step needs another look.
 -- The FK checks of the writes that follow need only KEY SHARE locks on the sheet and the
 -- current and target rows, which the call already holds. The editor RPCs take FOR NO KEY
 -- UPDATE on rows and the sheet, which never conflicts with KEY SHARE, and never touch the
@@ -74,9 +93,11 @@
 -- in between only to null (a delete) or through start or step, and both bump step_seq,
 -- so the call is then refused (stale, already_live) and writes nothing.
 --
--- Lane C (version history, C1) is not merged: run_of_show_is_live is defined here with
--- C1's agreed signature. When C1 merges after this, it calls run_of_show_write_point from
--- start_run_of_show_live and adds live_notes_column to its snapshot and restore.
+-- Version history (C1, 20261216230000_run_of_show_history.sql, applied first): this file
+-- replaces C1's run_of_show_is_live stub with the real body (section 4), calls
+-- run_of_show_write_point from start_run_of_show_live (section 5), carries C1's
+-- before_copy checkpoint in copy_run_of_show (section 6) and adds live_notes_column to
+-- C1's snapshot, restore and column trigger (section 7).
 
 -- ── 1. live_notes_column ──────────────────────────────────────────────────────
 alter table public.run_of_show_sheets
@@ -546,6 +567,17 @@ begin
     return public.run_of_show_live_result(p_sheet, false, 'busy');
   end if;
 
+  -- Version history (C1): a before_live checkpoint of the sheet, so the running order as
+  -- it was at Go live can be found and restored later. Version rows are written only
+  -- under the sheet's FOR NO KEY UPDATE lock, which this call takes last and without
+  -- waiting (see Lock order, step 5); an editor holding it makes this call busy, and the
+  -- client retries once, as for a locked target.
+  perform 1 from public.run_of_show_sheets s where s.id = p_sheet for no key update skip locked;
+  if not found then
+    return public.run_of_show_live_result(p_sheet, false, 'busy');
+  end if;
+  perform public.run_of_show_write_point(p_sheet, 'checkpoint', 'before_live', null, '{}'::jsonb);
+
   -- An abandoned run ends here, at its last activity.
   if v_live.state in ('live', 'paused') then
     perform public.run_of_show_live_close_log(v_live, v_live.last_activity_at);
@@ -987,3 +1019,165 @@ $$;
 revoke all on function public.copy_run_of_show(uuid, uuid, boolean) from public, anon;
 -- service_role can call it but is always refused: can_edit_run_of_show needs auth.uid().
 grant execute on function public.copy_run_of_show(uuid, uuid, boolean) to authenticated, service_role;
+
+-- ── 7. Version history (C1) carries live_notes_column ────────────────────────
+-- C1 (20261216230000_run_of_show_history.sql) shipped before this column existed. Its
+-- snapshot, restore and column trigger are redefined here from C1's bodies, each with
+-- live_notes_column added and nothing else changed. The snapshot carries the key only
+-- when it is set, so a snapshot of a sheet with no notes column is exactly what C1 stored
+-- before B1 (snapshots compare by equality: "is current", "nothing after it"), and an
+-- older snapshot reads as "no notes column". run_of_show_snapshot_diff is unchanged: a
+-- session that only picked the notes column summarises as no counted change.
+
+-- The whole running order of one sheet: columns, built-in columns, column order, the
+-- live notes column when set, and the rows by position with their artist ids (sorted).
+-- NULL when the sheet does not exist.
+create or replace function public.run_of_show_snapshot(p_sheet uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select jsonb_build_object(
+    'columns', s.columns,
+    'builtin_columns', s.builtin_columns,
+    'column_order', s.column_order,
+    'rows', coalesce((
+      select jsonb_agg(
+               jsonb_build_object(
+                 'id', r.id,
+                 'position', r.position,
+                 'kind', r.kind,
+                 'title', r.title,
+                 'duration_seconds', r.duration_seconds,
+                 'timed', r.timed,
+                 'cells', r.cells,
+                 'artist_ids', coalesce((
+                   select jsonb_agg(a.artist_id order by a.artist_id)
+                     from public.run_of_show_row_artists a
+                    where a.row_id = r.id), '[]'::jsonb))
+               order by r.position)
+        from public.run_of_show_rows r
+       where r.sheet_id = s.id), '[]'::jsonb))
+    || case when s.live_notes_column is not null
+            then jsonb_build_object('live_notes_column', s.live_notes_column)
+            else '{}'::jsonb end
+    from public.run_of_show_sheets s
+   where s.id = p_sheet;
+$$;
+
+revoke all on function public.run_of_show_snapshot(uuid) from public, anon, authenticated;
+
+-- ── Restore ───────────────────────────────────────────────────────────────────
+-- Locks first (rows ascending id FOR NO KEY UPDATE, then their links, then the sheet),
+-- then resolves the target under them, so a concurrent edit cannot change which entry
+-- is newest between the check and the write. Refuses the current state and a live
+-- sheet. Writes a before_restore checkpoint (which also pauses the session hook for the
+-- rest of the transaction), then replaces columns, rows (with the snapshot's ids and
+-- positions) and links (only artists of the org that still exist). meta.at is the time
+-- of the state restored: a session's last edit, otherwise the entry's created_at.
+-- live_notes_column comes back with the columns, in the same UPDATE, so
+-- trg_run_of_show_live_notes_column sees the restored columns and nulls a key that is no
+-- longer among them. A snapshot without the key (taken while it was null, or before B1)
+-- restores null.
+create or replace function public.restore_run_of_show_version(p_version uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v record;
+  v_target jsonb;
+begin
+  select ver.sheet_id, ver.org_id, ver.kind, ver.created_at, ver.last_edit_at into v
+    from public.run_of_show_versions ver where ver.id = p_version;
+  if not found or not public.can_edit_run_of_show(v.org_id) then
+    raise exception 'run_of_show_forbidden' using errcode = '42501';
+  end if;
+
+  -- 1. Locks, in the documented order.
+  perform 1
+     from public.run_of_show_rows r
+    where r.sheet_id = v.sheet_id
+    order by r.id
+      for no key update;
+  perform 1
+     from public.run_of_show_row_artists ra
+     join public.run_of_show_rows r on r.id = ra.row_id
+    where r.sheet_id = v.sheet_id
+    order by ra.id
+      for update of ra;
+  perform 1 from public.run_of_show_sheets s where s.id = v.sheet_id for no key update;
+  if not found then
+    raise exception 'run_of_show_forbidden' using errcode = '42501';
+  end if;
+
+  -- A concurrent prune can delete the version between the first read and the locks.
+  -- Not reachable from a single-transaction test (the lock wait cannot be interleaved).
+  perform 1 from public.run_of_show_versions ver where ver.id = p_version;
+  if not found then
+    raise exception 'run_of_show_version_not_found' using errcode = 'P0002';
+  end if;
+
+  -- 2. The target, resolved under the locks.
+  v_target := public.run_of_show_resolve_snapshot(public.run_of_show_version_target(p_version), v.org_id);
+  if v_target is null or v_target = public.run_of_show_snapshot(v.sheet_id) then
+    raise exception 'run_of_show_version_is_current' using errcode = 'P0001';
+  end if;
+  if public.run_of_show_is_live(v.sheet_id) then
+    raise exception 'run_of_show_live' using errcode = 'P0001';
+  end if;
+
+  -- 3. The checkpoint (the undo of this restore).
+  perform public.run_of_show_write_point(
+    v.sheet_id, 'checkpoint', 'before_restore', null,
+    jsonb_build_object(
+      'version_id', p_version,
+      'at', case when v.kind = 'session' then v.last_edit_at else v.created_at end));
+
+  -- 4. Replace. Rows go first (their links cascade), so the column update below and the
+  --    inserts never meet the rows being replaced.
+  delete from public.run_of_show_rows where sheet_id = v.sheet_id;
+
+  update public.run_of_show_sheets
+     set columns = v_target->'columns',
+         builtin_columns = coalesce(v_target->'builtin_columns', '{}'::jsonb),
+         column_order = coalesce(v_target->'column_order', '[]'::jsonb),
+         live_notes_column = v_target->>'live_notes_column'
+   where id = v.sheet_id;
+
+  insert into public.run_of_show_rows (id, sheet_id, position, kind, title, duration_seconds, timed, cells)
+  select x.id, v.sheet_id, x.position, x.kind, coalesce(x.title, ''), x.duration_seconds,
+         coalesce(x.timed, true), coalesce(x.cells, '{}'::jsonb)
+    from jsonb_to_recordset(v_target->'rows')
+         as x(id uuid, position int, kind text, title text, duration_seconds int, timed boolean, cells jsonb)
+   order by x.position;
+
+  -- A separate statement: the link triggers look the row up, and rows inserted by the
+  -- same statement would be invisible to them. The ids are already resolved to artists
+  -- of the org that exist.
+  insert into public.run_of_show_row_artists (row_id, artist_id)
+  select x.id, a.artist_id::uuid
+    from jsonb_to_recordset(v_target->'rows') as x(id uuid, artist_ids jsonb)
+    cross join lateral jsonb_array_elements_text(coalesce(x.artist_ids, '[]'::jsonb)) as a(artist_id)
+  on conflict (row_id, artist_id) do nothing;
+end;
+$$;
+
+revoke all on function public.restore_run_of_show_version(uuid) from public, anon;
+grant execute on function public.restore_run_of_show_version(uuid) to authenticated, service_role;
+
+-- The column hook also fires on a change of the notes column (Show while calling), so
+-- picking or clearing it opens or extends a session like any other column change.
+drop trigger if exists trg_run_of_show_history on public.run_of_show_sheets;
+create trigger trg_run_of_show_history
+  before update of columns, builtin_columns, column_order, live_notes_column
+  on public.run_of_show_sheets
+  for each row
+  when (old.columns is distinct from new.columns
+        or old.builtin_columns is distinct from new.builtin_columns
+        or old.column_order is distinct from new.column_order
+        or old.live_notes_column is distinct from new.live_notes_column)
+  execute function public.run_of_show_sheets_history();

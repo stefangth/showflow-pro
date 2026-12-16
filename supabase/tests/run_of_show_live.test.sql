@@ -9,6 +9,9 @@
 --     (Review Focus 5, Decision 9), the abandoned run (Decision 11)
 --   * set_run_of_show_live_notes_column, the column removal trigger and copy_run_of_show
 --     (which also carries A1's builtin_columns and column_order)
+--   * version history (C1): the before_live checkpoint of Go live, live_notes_column in
+--     the snapshot (only when set), restore (brings it back, nulls a key not among the
+--     restored columns, refused while live) and the column trigger
 --
 -- Concurrency: two starts in two sessions would need dblink, and a dblink session cannot
 -- see this file's uncommitted fixtures. The second start is run sequentially instead: it
@@ -35,7 +38,7 @@
 --                      on 04: 41, 42; 51 on B, 61 on C, 71 on D, 91 on the sample
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(199);
+SELECT plan(217);
 
 -- ── Fixtures (triggers off) ─────────────────────────────────────────────────
 SET session_replication_role = replica;
@@ -758,6 +761,98 @@ SELECT throws_ok($$ SELECT public.start_run_of_show_live('a0b10000-0000-4000-800
 SELECT throws_ok($$ SELECT public.set_run_of_show_live_notes_column('a0b10000-0000-4000-8000-000000007009', 'notes') $$,
   'P0001', 'sample_read_only', 'the notes column pick in a sample org is refused by the sample guard');
 RESET ROLE;
+
+-- ── 12. Version history (C1) ────────────────────────────────────────────────
+-- Go live writes a before_live checkpoint after its locks; a refused start writes none.
+SELECT is(
+  (SELECT count(*)::int FROM public.run_of_show_versions
+    WHERE sheet_id = 'a0b10000-0000-4000-8000-000000007001' AND kind = 'checkpoint' AND reason = 'before_live'),
+  1, 'Go live writes one before_live checkpoint (the refused second start writes none)');
+SELECT ok(
+  (SELECT created_by = 'a0b10000-0000-4000-8000-000000000101' AND meta = '{}'::jsonb AND label IS NULL
+          AND jsonb_array_length(snapshot->'rows') = 9
+     FROM public.run_of_show_versions
+    WHERE sheet_id = 'a0b10000-0000-4000-8000-000000007001' AND reason = 'before_live'),
+  'the before_live checkpoint: by the caller, no meta, the sheet as it was at Go live');
+SELECT is(
+  (SELECT count(*)::int FROM public.run_of_show_versions WHERE sheet_id = 'a0b10000-0000-4000-8000-000000007003' AND reason = 'before_live'),
+  0, 'a start refused with no_rows writes no checkpoint');
+SELECT is(
+  (SELECT count(*)::int FROM public.run_of_show_versions WHERE sheet_id = 'a0b10000-0000-4000-8000-000000007004' AND reason = 'before_live'),
+  3, 'every Go live writes one, after an abandoned run too');
+
+-- The snapshot carries live_notes_column when it is set, and only then (so a sheet with
+-- no pick snapshots exactly as before B1).
+SELECT ok(NOT (public.run_of_show_snapshot((SELECT id FROM public.run_of_show_sheets WHERE show_date_id = 'a0b10000-0000-4000-8000-000000004005')) ? 'live_notes_column'),
+  'snapshot: no live_notes_column key while none is picked');
+SELECT set_config('request.jwt.claims','{"sub":"a0b10000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
+SELECT lives_ok($$ SELECT public.set_run_of_show_live_notes_column(
+    (SELECT id FROM public.run_of_show_sheets WHERE show_date_id = 'a0b10000-0000-4000-8000-000000004005'), 'notes') $$,
+  'pick the notes column on the copy target');
+INSERT INTO ros_res SELECT 'saved_notes', to_jsonb(public.save_run_of_show_version((SELECT id FROM public.run_of_show_sheets WHERE show_date_id = 'a0b10000-0000-4000-8000-000000004005'), 'With notes'));
+SELECT lives_ok($$ SELECT public.set_run_of_show_live_notes_column(
+    (SELECT id FROM public.run_of_show_sheets WHERE show_date_id = 'a0b10000-0000-4000-8000-000000004005'), null) $$,
+  'clear the pick after saving the version');
+RESET ROLE;
+SELECT is((SELECT snapshot->>'live_notes_column' FROM public.run_of_show_versions
+            WHERE id = (SELECT (res#>>'{}')::uuid FROM ros_res WHERE label = 'saved_notes')),
+  'notes', 'snapshot: a saved version carries live_notes_column');
+
+-- Restore brings it back.
+SELECT set_config('request.jwt.claims','{"sub":"a0b10000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
+SELECT lives_ok($$ SELECT public.restore_run_of_show_version(
+    (SELECT (res#>>'{}')::uuid FROM ros_res WHERE label = 'saved_notes')) $$,
+  'restore the version saved with the pick');
+RESET ROLE;
+SELECT is((SELECT live_notes_column FROM public.run_of_show_sheets WHERE id = (SELECT id FROM public.run_of_show_sheets WHERE show_date_id = 'a0b10000-0000-4000-8000-000000004005')),
+  'notes', 'restore brings live_notes_column back');
+
+-- A restored key that is not among the restored columns becomes null (the sheet trigger).
+INSERT INTO public.run_of_show_versions (sheet_id, kind, label, snapshot, created_by)
+SELECT (SELECT id FROM public.run_of_show_sheets WHERE show_date_id = 'a0b10000-0000-4000-8000-000000004005'), 'named', 'Ghost pick',
+       public.run_of_show_snapshot((SELECT id FROM public.run_of_show_sheets WHERE show_date_id = 'a0b10000-0000-4000-8000-000000004005')) || '{"live_notes_column":"ghost"}'::jsonb,
+       'a0b10000-0000-4000-8000-000000000101';
+SELECT set_config('request.jwt.claims','{"sub":"a0b10000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
+SELECT lives_ok($$ SELECT public.restore_run_of_show_version(
+    (SELECT id FROM public.run_of_show_versions WHERE label = 'Ghost pick')) $$,
+  'restore a version whose pick is not among its columns');
+RESET ROLE;
+SELECT ok((SELECT live_notes_column IS NULL FROM public.run_of_show_sheets WHERE id = (SELECT id FROM public.run_of_show_sheets WHERE show_date_id = 'a0b10000-0000-4000-8000-000000004005')),
+  'restore: a pick that is not among the restored columns becomes null');
+
+-- Restore is refused while the sheet is live (C1 asks run_of_show_is_live, real here).
+SELECT set_config('request.jwt.claims','{"sub":"a0b10000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
+SELECT ok(public.run_of_show_is_live('a0b10000-0000-4000-8000-000000007002'), 'sheet 02 is live');
+UPDATE public.run_of_show_rows SET title = 'Only, changed' WHERE id = 'a0b10000-0000-4000-8000-000000008021';
+SELECT throws_ok($$ SELECT public.restore_run_of_show_version(
+    (SELECT id FROM public.run_of_show_versions
+      WHERE sheet_id = 'a0b10000-0000-4000-8000-000000007002' AND reason = 'before_live'
+      ORDER BY created_at DESC, id DESC LIMIT 1)) $$,
+  'P0001', 'run_of_show_live', 'restore while live is refused');
+RESET ROLE;
+
+-- Picking the notes column is a column change for the session hook.
+SELECT ok(
+  (SELECT pg_get_triggerdef(t.oid) LIKE '%UPDATE OF columns, builtin_columns, column_order, live_notes_column%'
+     FROM pg_trigger t
+    WHERE t.tgname = 'trg_run_of_show_history' AND t.tgrelid = 'public.run_of_show_sheets'::regclass),
+  'trg_run_of_show_history fires on live_notes_column');
+SELECT is(
+  (SELECT count(*)::int FROM public.run_of_show_versions WHERE sheet_id = 'a0b10000-0000-4000-8000-000000007003'),
+  0, 'sheet 03 has no history yet');
+SELECT set_config('request.jwt.claims','{"sub":"a0b10000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
+SELECT lives_ok($$ SELECT public.set_run_of_show_live_notes_column('a0b10000-0000-4000-8000-000000007003', 'notes') $$,
+  'pick the notes column on sheet 03');
+RESET ROLE;
+SELECT ok(
+  (SELECT kind = 'session' AND NOT (snapshot ? 'live_notes_column')
+     FROM public.run_of_show_versions WHERE sheet_id = 'a0b10000-0000-4000-8000-000000007003'),
+  'picking the notes column opens a session holding the sheet before the pick');
 
 SELECT * FROM finish();
 ROLLBACK;
