@@ -106,7 +106,7 @@ export function publicDisplayColumns(
 ): DisplayColumn[] {
   // Read loosely: a v2 answer has no kind, and nothing from the network is trusted as typed.
   const raw = snapshot.columns as readonly { key: string; kind?: unknown; label?: unknown; width?: unknown }[];
-  const legacy = raw.every((c) => c.kind === undefined);
+  const legacy = raw.length > 0 && raw.every((c) => c.kind === undefined);
   const builtin = (kind: PublicBuiltinKind, label: unknown, width: unknown): DisplayColumn => ({
     key: kind,
     kind,

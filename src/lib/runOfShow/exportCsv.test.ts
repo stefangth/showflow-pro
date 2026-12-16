@@ -106,6 +106,15 @@ describe('buildRunOfShowCsv', () => {
     expect(lines[1]).toBe('Item,Spot,Welcome,20:00,5:00,yes,Ana,Mic 1');
   });
 
+  it('with Title hidden a section or note keeps its text in the first column', () => {
+    const cols = display([], { showArtists: false, builtin: { title: { visible: false } } });
+    const rows = [row({ kind: 'section', title: 'Act one', durationSeconds: null }), row({ title: 'Opening' })];
+    const lines = buildRunOfShowCsv({ rows, columns: cols, labels, delimiter: ',' }).slice(1).split('\r\n');
+    expect(lines[0]).toBe('Type,Time,Length,Timed');
+    expect(lines[1]).toBe('Section,Act one,,');
+    expect(lines[2]).toBe('Item,20:00,5:00,yes');
+  });
+
   it('Timed left out with Length hidden', () => {
     const cols = display([], { showArtists: false, builtin: { duration: { visible: false } } });
     const rows = [row({ title: 'Walk in', timed: false })];

@@ -368,7 +368,8 @@ grant execute on function public.update_run_of_show_builtin_column(uuid, text, j
 -- Redefined from 20261215154053_run_of_show_editor.sql, same signature. Works on the
 -- effective order (built-in and department keys) and swaps p_key with its nearest
 -- neighbour that is visible on the sheet (a built-in is visible unless its entry says
--- visible false; Artists counts like any column, editors always see it). No-op at either
+-- visible false; Artists counts only while the org has booking_flow, the only time the
+-- editor shows it, so a move never swaps with a column nobody can see). No-op at either
 -- end. Writes the full effective order to column_order; the columns array is left alone.
 create or replace function public.move_run_of_show_column(p_sheet uuid, p_key text, p_dir int)
 returns void
@@ -385,9 +386,10 @@ declare
   v_from int;
   v_to int;
   v_tmp text;
+  v_org uuid;
 begin
-  select s.columns, s.builtin_columns, s.column_order
-    into v_columns, v_builtin, v_stored
+  select s.columns, s.builtin_columns, s.column_order, s.org_id
+    into v_columns, v_builtin, v_stored, v_org
     from public.run_of_show_sheets s
    where s.id = p_sheet
    for no key update;
@@ -416,7 +418,9 @@ begin
                    else exists (select 1 from jsonb_array_elements(v_columns) c
                                  where c->>'key' = v_order[v_to]
                                    and c->'visible' = 'true'::jsonb)
-                 end) loop
+                 end
+                 and (v_order[v_to] <> 'artists'
+                      or public.is_feature_enabled(v_org, 'booking_flow'))) loop
     v_to := v_to + p_dir;
   end loop;
   if v_to < 1 or v_to > v_len then

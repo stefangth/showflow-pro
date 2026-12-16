@@ -32,6 +32,10 @@ const snapshot: RunOfShowPublicSnapshot = {
 const LABELS = { time: 'Time', duration: 'Length', title: 'Title', artists: 'Artists' };
 
 describe('publicDisplayColumns', () => {
+  it('reads an empty v3 column list as empty, not as a legacy answer', () => {
+    expect(publicDisplayColumns({ columns: [] }, LABELS)).toEqual([]);
+  });
+
   it('maps v3 columns in order, a null label to the localized default', () => {
     const cols = publicDisplayColumns(
       {

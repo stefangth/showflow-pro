@@ -92,7 +92,14 @@ export function buildRunOfShowCsv(args: {
     ...columns.flatMap((c) => (c.kind === 'duration' ? [c.label, labels.timed] : [c.label])),
   ];
 
-  const lines = rows.map((row) => [labels.kinds[row.kind], ...columns.flatMap((c) => csvFields(row, c, labels))]);
+  // Sections and notes are bands: with Title hidden their text goes in the first column,
+  // as the read views and the PDF still print it.
+  const titleShown = columns.some((c) => c.kind === 'title');
+  const lines = rows.map((row) => {
+    const fields = columns.flatMap((c) => csvFields(row, c, labels));
+    if (!titleShown && row.kind !== 'item' && fields.length > 0) fields[0] = row.title;
+    return [labels.kinds[row.kind], ...fields];
+  });
 
   return (
     '\uFEFF' +
