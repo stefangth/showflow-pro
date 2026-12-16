@@ -6,7 +6,7 @@ import type {
   SetRunOfShowRowKindArgs,
 } from "../../supabase/functions/_shared/rows.ts";
 import type { OrgKind } from "@/lib/orgKind";
-import type { BuiltinColumnKey } from "@/lib/runOfShow/columns";
+import { normalizeBuiltinColumns, type BuiltinColumnKey, type RunOfShowBuiltinColumns } from "@/lib/runOfShow/columns";
 import type {
   RunOfShowColumn,
   RunOfShowRow,
@@ -46,7 +46,12 @@ type PendingRpc =
   | "set_run_of_show_row_timed"
   | "run_of_show_sheet_summaries"
   // 20261216200000_run_of_show_builtin_columns.sql (A1)
-  | "update_run_of_show_builtin_column";
+  | "update_run_of_show_builtin_column"
+  // 20261216230000_run_of_show_history.sql (C1)
+  | "save_run_of_show_version"
+  | "list_run_of_show_versions"
+  | "get_run_of_show_version_state"
+  | "restore_run_of_show_version";
 interface PendingRpcClient {
   rpc(fn: PendingRpc, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: Error | null }>;
 }
@@ -851,4 +856,145 @@ export async function fetchMyRunOfShowDates(
     (x, y) =>
       x.date.localeCompare(y.date) || (x.session_1 ?? "99").localeCompare(y.session_1 ?? "99"),
   );
+}
+
+// ── Version history (C1) ─────────────────────────────────────────────────────
+
+export type RunOfShowVersionKind = "session" | "checkpoint" | "named";
+
+/** Counts per change kind, as run_of_show_snapshot_diff stores them. Zero counts are absent. */
+export interface RunOfShowVersionSummary {
+  rows_added?: number;
+  rows_removed?: number;
+  rows_moved?: number;
+  titles?: number;
+  lengths?: number;
+  kinds?: number;
+  timed?: number;
+  artists?: number;
+  cells?: Record<string, number>;
+  columns_added?: number;
+  columns_removed?: number;
+  columns_renamed?: number;
+  renamed?: string[];
+  moved?: string[];
+}
+
+export interface RunOfShowVersion {
+  id: string;
+  kind: RunOfShowVersionKind;
+  label: string | null;
+  reason: string | null;
+  meta: Record<string, unknown>;
+  summary: RunOfShowVersionSummary | null;
+  createdAt: string;
+  lastEditAt: string;
+  createdByName: string | null;
+  editorNames: (string | null)[];
+  hasAfter: boolean;
+}
+
+interface VersionRow {
+  id: string;
+  kind: RunOfShowVersionKind;
+  label: string | null;
+  reason: string | null;
+  meta: Record<string, unknown> | null;
+  summary: RunOfShowVersionSummary | null;
+  created_at: string;
+  last_edit_at: string;
+  created_by_name: string | null;
+  editor_names: (string | null)[] | null;
+  has_after: boolean;
+}
+
+/** The newest 200 entries of a sheet's history (editors only), newest first. */
+export async function fetchRunOfShowVersions(
+  client: SupabaseClient<Database>,
+  args: { sheetId: string },
+): Promise<RunOfShowVersion[]> {
+  const data = (await callPendingRpc(client, "list_run_of_show_versions", {
+    p_sheet: args.sheetId,
+  })) as VersionRow[] | null;
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    kind: r.kind,
+    label: r.label,
+    reason: r.reason,
+    meta: r.meta ?? {},
+    summary: r.summary,
+    createdAt: r.created_at,
+    lastEditAt: r.last_edit_at,
+    createdByName: r.created_by_name,
+    editorNames: r.editor_names ?? [],
+    hasAfter: r.has_after,
+  }));
+}
+
+export interface RunOfShowVersionState {
+  snapshot: {
+    columns: RunOfShowColumn[];
+    builtin_columns: RunOfShowBuiltinColumns;
+    column_order: string[];
+    rows: RunOfShowRowWithArtists[];
+  };
+  artistNames: { id: string; name: string }[];
+}
+
+interface VersionStateRow {
+  snapshot: {
+    columns?: RunOfShowColumn[] | null;
+    builtin_columns?: unknown;
+    column_order?: unknown;
+    rows?:
+      | (Omit<RunOfShowRow, "sheet_id" | "org_id" | "created_at" | "updated_at"> & { artist_ids?: string[] | null })[]
+      | null;
+  };
+  artist_names?: { id: string; name: string }[] | null;
+}
+
+/** What restoring the entry would produce, for the read only preview. Null when nothing to restore. */
+export async function fetchRunOfShowVersionState(
+  client: SupabaseClient<Database>,
+  args: { versionId: string },
+): Promise<RunOfShowVersionState | null> {
+  const data = (await callPendingRpc(client, "get_run_of_show_version_state", {
+    p_version: args.versionId,
+  })) as VersionStateRow | null;
+  if (!data) return null;
+  const snap = data.snapshot;
+  return {
+    snapshot: {
+      columns: snap.columns ?? [],
+      builtin_columns: normalizeBuiltinColumns(snap.builtin_columns),
+      column_order: Array.isArray(snap.column_order)
+        ? snap.column_order.filter((k): k is string => typeof k === "string")
+        : [],
+      rows: (snap.rows ?? []).map(({ artist_ids, ...row }) => ({
+        ...(row as unknown as RunOfShowRow),
+        artistIds: artist_ids ?? [],
+      })),
+    },
+    artistNames: data.artist_names ?? [],
+  };
+}
+
+/** Stores the sheet as a named version (1 to 80 characters) and returns its id. */
+export async function saveRunOfShowVersion(
+  client: SupabaseClient<Database>,
+  args: { sheetId: string; label: string },
+): Promise<string> {
+  const data = await callPendingRpc(client, "save_run_of_show_version", {
+    p_sheet: args.sheetId,
+    p_label: args.label,
+  });
+  return data as string;
+}
+
+/** Makes the sheet match the entry. The sheet as it was is kept as a checkpoint, so it can be undone. */
+export async function restoreRunOfShowVersion(
+  client: SupabaseClient<Database>,
+  args: { versionId: string },
+): Promise<void> {
+  await callPendingRpc(client, "restore_run_of_show_version", { p_version: args.versionId });
 }

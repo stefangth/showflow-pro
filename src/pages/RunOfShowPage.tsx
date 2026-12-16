@@ -1,15 +1,21 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, History } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useEffectiveUserId } from '@/features/auth/AuthContext';
 import { useLanguage } from '@/features/i18n/LanguageContext';
 import { useIsMobile } from '@/hooks/use-mobile';
-import type { RunOfShowCopySource } from '@/data/runOfShow';
-import { useRunOfShowCopySources, useRunOfShowSheetDate } from '@/hooks/useRunOfShow';
+import type { RunOfShowCopySource, RunOfShowVersion } from '@/data/runOfShow';
+import {
+  useRunOfShowCopySources,
+  useRunOfShowSheetDate,
+  useRunOfShowVersionState,
+  useRunOfShowVersions,
+} from '@/hooks/useRunOfShow';
 import { useMyBookingStatusOnDate } from '@/hooks/useMyBookingStatusOnDate';
 import { useRunOfShowAccess } from '@/hooks/useRunOfShowAccess';
 import { useRunOfShowBackLink } from '@/hooks/useRunOfShowBackLink';
@@ -31,7 +37,8 @@ import {
   type LiveRow,
   type RunOfShowLiveState,
 } from '@/lib/runOfShow/live';
-import type { RunOfShowViewRow } from '@/lib/runOfShow/viewModel';
+import { buildRunOfShowView, type RunOfShowViewRow } from '@/lib/runOfShow/viewModel';
+import { cn } from '@/lib/utils';
 import { formatDateWithWeekday } from '@/lib/dates';
 import { showIdentityLabel } from '@/types';
 import { RunOfShowMoreMenu } from '@/components/runOfShow/RunOfShowMoreMenu';
@@ -49,6 +56,10 @@ import { LiveBar } from '@/components/runOfShow/live/LiveBar';
 import { CallerBanner } from '@/components/runOfShow/live/CallerBanner';
 import { CallerPhone } from '@/components/runOfShow/live/CallerPhone';
 import { useStaleStepToast } from '@/components/runOfShow/live/useStaleStepToast';
+import { HistoryPanel } from '@/components/runOfShow/history/HistoryPanel';
+import { HistoryPreviewBanner } from '@/components/runOfShow/history/HistoryPreviewBanner';
+import { RestoreVersionDialog } from '@/components/runOfShow/history/RestoreVersionDialog';
+import { SaveVersionDialog } from '@/components/runOfShow/history/SaveVersionDialog';
 
 const SESSIONS: RunOfShowSession[] = [1, 2, 3];
 
@@ -122,7 +133,7 @@ export default function RunOfShowPage() {
   const session = picked && sessions.includes(picked) ? picked : (sessions[0] ?? 1);
   const anchor = date ? anchorForSession(date, session) : null;
 
-  const { sheetQuery, sheet, view, showArtists, booked } = useRunOfShowView({
+  const { sheetQuery, sheet, view, showArtists, booked, isStaff } = useRunOfShowView({
     showDateId,
     anchor,
     plannedMinutes: date?.duration_minutes ?? null,
@@ -187,6 +198,49 @@ export default function RunOfShowPage() {
     [act, live, staleToast],
   );
   const takeOver = useCallback(() => void act({ kind: 'takeOver' }), [act]);
+
+  // History (editors only). The list refetches as the sheet changes; a preview is keyed by
+  // the entry's id, so it stays on the chosen version while others keep editing.
+  const [historyOpenRaw, setHistoryOpen] = useState(false);
+  const historyOpen = historyOpenRaw && canEdit && !!sheet;
+  // The selection is an id: the entry is read from the current list, so hasAfter follows a
+  // newer edit, and an entry that leaves the list (pruned) ends the preview.
+  const versions = useRunOfShowVersions(historyOpen ? (sheet?.id ?? null) : null, sheet?.updated_at);
+  const [selectedEntry, setSelectedEntry] = useState<RunOfShowVersion | null>(null);
+  const selectedId = selectedEntry?.id ?? null;
+  // While the list has no data (reloading), the entry as it was chosen stands in, so the
+  // preview stays. A loaded list that lacks the id ends the preview.
+  const foundSelected = selectedId ? (versions.data?.find((v) => v.id === selectedId) ?? null) : null;
+  const selected = historyOpen && selectedEntry ? (versions.data ? foundSelected : selectedEntry) : null;
+  const historyHeadingRef = useRef<HTMLHeadingElement>(null);
+  const [savingVersion, setSavingVersion] = useState(false);
+  const [restoring, setRestoring] = useState<RunOfShowVersion | null>(null);
+  const versionState = useRunOfShowVersionState(selected?.hasAfter ? selected.id : null);
+  const previewState = selected?.hasAfter ? versionState.data : undefined;
+  const preview = useMemo(() => {
+    if (!previewState) return null;
+    const snap = previewState.snapshot;
+    return {
+      view: buildRunOfShowView({
+        rows: snap.rows,
+        artistNames: previewState.artistNames.map((a) => ({ artist_id: a.id, name: a.name })),
+        bookedArtistIds: isStaff ? new Set(booked.map((b) => b.artistId)) : null,
+        anchor,
+        plannedMinutes: date?.duration_minutes ?? null,
+      }),
+      columns: resolveColumns(snap, builtinLabels, showArtists),
+    };
+  }, [previewState, isStaff, booked, anchor, date?.duration_minutes, builtinLabels, showArtists]);
+  // An entry the list offered as restorable whose state came back empty (it became the
+  // current sheet, or was pruned): show it as the sheet as it is now, not an empty grid.
+  const bannerVersion = selected
+    ? { ...selected, hasAfter: selected.hasAfter && previewState !== null }
+    : null;
+  const leavePreview = () => setSelectedEntry(null);
+  // A previewed state is on screen (or loading): the header's editing actions would act on
+  // the live sheet behind the "Read only" banner, so they step aside and Export follows it.
+  const previewing = !!bannerVersion?.hasAfter;
+  const exportSource = previewing ? preview : { view, columns };
 
   if (dateQuery.isLoading || pending || myBooking.isLoading) {
     return (
@@ -280,6 +334,17 @@ export default function RunOfShowPage() {
     ) : (
       <EmptyState title={t('editor.notReady')} reason={t('editor.notReadyReason')} />
     );
+  } else if (selected?.hasAfter && versionState.isLoading) {
+    body = <Skeleton className="h-40 w-full" data-testid="history-preview-loading" />;
+  } else if (selected?.hasAfter && versionState.isError) {
+    body = (
+      <Alert variant="destructive">
+        <AlertCircle className="h-4 w-4" />
+        <AlertDescription>{t('history.previewError')}</AlertDescription>
+      </Alert>
+    );
+  } else if (preview) {
+    body = <RunOfShowReadTable view={preview.view} columns={preview.columns} />;
   } else {
     const grid = canEdit ? (
       <EditorGrid
@@ -340,7 +405,7 @@ export default function RunOfShowPage() {
         extraActions={
           canEdit && sheet ? (
             <>
-              {canGoLive && (
+              {!previewing && canGoLive && (
                 <GoLiveButton
                   dateIso={date.date}
                   session={anchor ? session : null}
@@ -349,7 +414,7 @@ export default function RunOfShowPage() {
                   pending={livePending}
                 />
               )}
-              {hasRows && (replaceSources.data?.length ?? 0) > 0 && (
+              {!previewing && hasRows && (replaceSources.data?.length ?? 0) > 0 && (
                 <CopySourcePicker
                   sources={replaceSources.data ?? []}
                   onPick={setReplaceSource}
@@ -362,7 +427,7 @@ export default function RunOfShowPage() {
                 expiryOption={settings.defaults.shareExpiry}
                 sharingOn={settings.shareLinks}
               />
-              {hasRows && (
+              {exportSource && exportSource.view.rows.length > 0 && (
                 <ExportRunOfShowMenu
                   showTitle={showIdentityLabel(date.show)}
                   dateIso={date.date}
@@ -370,11 +435,24 @@ export default function RunOfShowPage() {
                   session={anchor ? session : null}
                   anchor={anchor}
                   multipleSessions={sessions.length > 1}
-                  view={view}
-                  columns={columns}
+                  view={exportSource.view}
+                  columns={exportSource.columns}
                 />
               )}
-              {hasRows && (
+              <Button
+                type="button"
+                variant="outline"
+                aria-pressed={historyOpen}
+                className={cn(historyOpen && 'border-accent-500 bg-accent-tint text-accent-text hover:bg-accent-tint')}
+                onClick={() => {
+                  if (historyOpen) setSelectedEntry(null);
+                  setHistoryOpen(!historyOpen);
+                }}
+              >
+                <History className="h-4 w-4" aria-hidden="true" />
+                {t('history.button')}
+              </Button>
+              {!previewing && hasRows && (
                 <RunOfShowMoreMenu
                   sheetId={sheet.id}
                   dateIso={date.date}
@@ -394,7 +472,43 @@ export default function RunOfShowPage() {
         refreshing={sheetQuery.isFetching}
         onClose={() => setReplaceSource(null)}
       />
-      <div className="overflow-x-auto">{body}</div>
+      <div className={cn(historyOpen && 'grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]')}>
+        <div className="min-w-0 space-y-3">
+          {bannerVersion && (
+            <HistoryPreviewBanner
+              version={bannerVersion}
+              onBack={leavePreview}
+              onRestore={() => setRestoring(selected)}
+            />
+          )}
+          <div className="overflow-x-auto">{body}</div>
+        </div>
+        {historyOpen && sheet && (
+          <HistoryPanel
+            sheetId={sheet.id}
+            columns={sheet.columns}
+            refreshKey={sheet.updated_at}
+            selectedId={selected?.id ?? null}
+            onSelect={(v) => setSelectedEntry(v)}
+            headingRef={historyHeadingRef}
+            onSave={() => setSavingVersion(true)}
+          />
+        )}
+      </div>
+      {sheet && canEdit && (
+        <>
+          <SaveVersionDialog sheetId={sheet.id} open={savingVersion} onClose={() => setSavingVersion(false)} />
+          <RestoreVersionDialog
+            version={restoring}
+            onClose={() => setRestoring(null)}
+            returnFocusTo={historyHeadingRef}
+            onDone={() => {
+              setRestoring(null);
+              leavePreview();
+            }}
+          />
+        </>
+      )}
     </div>
   );
 }

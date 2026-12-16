@@ -18,6 +18,7 @@ import {
   useCreateRunOfShowShareLink,
   useRevokeRunOfShowShareLink,
   useRunOfShowPublicSnapshot,
+  useRunOfShowVersionState,
   PUBLIC_SNAPSHOT_POLL_MS,
 } from "./useRunOfShow";
 
@@ -404,5 +405,30 @@ describe("share link hooks", () => {
       const { result } = renderHookWithProviders(() => useRunOfShowPublicSnapshot("tok"));
       await waitFor(() => expect(result.current.data).toEqual({ ok: false, reason: "rate_limited" }));
     });
+  });
+});
+
+describe("useRunOfShowVersionState", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const spyRpc = (data: unknown) => {
+    const fake = createFakeSupabase({ "rpc:get_run_of_show_version_state": { data, error: null } });
+    return vi.spyOn(supabase, "rpc").mockImplementation(((n: string, a: unknown) =>
+      (fake as unknown as { rpc: (n: string, a: unknown) => unknown }).rpc(n, a)) as never);
+  };
+
+  it("keeps a found state fresh forever", async () => {
+    spyRpc({ snapshot: { columns: [], rows: [] }, artist_names: [] });
+    const { result, queryClient } = renderHookWithProviders(() => useRunOfShowVersionState("v-1"));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(queryClient.getQueryCache().getAll()[0].isStale()).toBe(false);
+  });
+
+  it("treats a null answer as stale, so reopening the entry asks again", async () => {
+    spyRpc(null);
+    const { result, queryClient } = renderHookWithProviders(() => useRunOfShowVersionState("v-1"));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toBeNull();
+    expect(queryClient.getQueryCache().getAll()[0].isStale()).toBe(true);
   });
 });

@@ -239,6 +239,24 @@
       }
     },
     {
+      "object": "Run of show history",
+      "admin": {
+        "value": "Full",
+        "tone": "gated",
+        "note": "Only if your organisation turns on run of show. You see, save and restore earlier versions."
+      },
+      "producer": {
+        "value": "With right",
+        "tone": "gated",
+        "note": "Only if your organisation turns on run of show, with the \"Edit run of show\" right."
+      },
+      "artist": {
+        "value": "No access",
+        "tone": "gated",
+        "note": "Only if your organisation turns on run of show. Artists and link holders never see history."
+      }
+    },
+    {
       "object": "Another organisation's data",
       "admin": {
         "value": "No access",
@@ -372,6 +390,11 @@
       "basis": "Applied by the database: the times recorded while a show is live are deleted with the sheet, and the log of a rehearsal that does not keep its times is deleted when it ends, or at the next Go live if it was left running. No scheduled job deletes them. Row titles are kept as typed, so a name typed into a title is not removed when that person's record is deleted."
     },
     {
+      "item": "Run of show edit history",
+      "period": "90 days · Life of the sheet",
+      "basis": "Applied by the database: a nightly job deletes edits 90 days after the last one. Checkpoints and named versions go with the sheet, its show date or the organisation. A deleted artist is removed from it; names typed into titles or cells stay as written."
+    },
+    {
       "item": "Public link rate limit",
       "period": "Up to 2 hours",
       "basis": "Applied by the database: a keyed hash of the visitor's IP address, never the address itself, deleted by an hourly job once its one-minute window is 30 minutes old."
@@ -403,7 +426,7 @@
   "documents": [
     {
       "title": "Privacy policy",
-      "meta": "Web · the product policy, covering the app and the showflow.pro website · updated 15 December 2026",
+      "meta": "Web · the product policy, covering the app and the showflow.pro website · updated 16 December 2026",
       "href": "https://app.showflow.pro/privacy",
       "cta": "Read"
     },

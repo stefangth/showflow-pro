@@ -289,6 +289,7 @@ describe("retention table matches the privacy policy", () => {
     "Public link rate limit": /Public link rate limit:\*\* up to two \(2\) hours/,
     "Run of show sheets": /Run of show sheets:\*\* for the life of their show date[\s\S]*?or with the organisation/,
     "Run of show live log": /Run of show live log:\*\* for the life of its show date[\s\S]*?next Go live/,
+    "Run of show edit history": /Run of show edit history:\*\* 90 days after the last edit[\s\S]*?while the sheet exists/,
   };
 
   /** All "<number> <hour|day|month|year>[s]" fragments in a string,

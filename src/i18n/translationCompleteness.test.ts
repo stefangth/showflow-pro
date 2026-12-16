@@ -194,6 +194,8 @@ const IDENTICAL_OK: Record<string, string> = {
   'runOfShow.live.notesLine': 'a label, a colon and a value: the same pattern in both languages',
   'runOfShow.live.late': 'a plus sign and a duration: no words to translate',
   'runOfShow.columns.artists': 'whole value is one vocabulary variable, so both languages carry the same token and the noun resolves per language at runtime',
+  'runOfShow.history.entry.edits': 'a name and a time joined by a middle dot, no words to translate',
+  'runOfShow.history.saveDialog.label': 'Name is the same word in German',
   'onboarding.stageChain.org.hireName': 'whole value is one vocabulary variable, so both languages carry the same token and the noun resolves per language at runtime',
 };
 

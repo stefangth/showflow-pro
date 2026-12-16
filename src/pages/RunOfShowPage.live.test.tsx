@@ -25,6 +25,11 @@ vi.mock("@/hooks/useRunOfShow", () => ({
   useEnsureRunOfShowSheet: () => ({ mutate: vi.fn(), isPending: false }),
   useCopyRunOfShow: () => ({ mutate: vi.fn(), isPending: false }),
   useClearRunOfShow: () => ({ mutate: vi.fn(), isPending: false }),
+  // History stays closed in these tests.
+  useRunOfShowVersions: () => ({ data: [], isLoading: false, isError: false }),
+  useRunOfShowVersionState: () => ({ data: undefined, isLoading: false, isError: false }),
+  useSaveRunOfShowVersion: () => ({ mutate: vi.fn(), isPending: false }),
+  useRestoreRunOfShowVersion: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/useRunOfShowLive", () => ({ useRunOfShowLive: vi.fn(), useServerNow: vi.fn() }));
 vi.mock("@/hooks/useLiveCallerPresence", () => ({ useLiveCallerPresence: vi.fn() }));

@@ -813,8 +813,8 @@ grant execute on function public.take_over_run_of_show_live(uuid, int) to authen
 grant execute on function public.set_run_of_show_live_notes_column(uuid, text) to authenticated;
 
 -- ── 6. Copy carries live_notes_column ─────────────────────────────────────────
--- Same body as 20261216200000_run_of_show_builtin_columns.sql (A1, which carries
--- builtin_columns, column_order and A0's timed); the only change is live_notes_column,
+-- Same body as 20261216230000_run_of_show_history.sql (C1, which is A1's body from
+-- 20261216200000 plus the before_copy checkpoint); the only change is live_notes_column,
 -- read with the source in the one-statement snapshot and written with the columns
 -- (null when its key is not among the copied department columns; the sheet trigger
 -- would null it too). This is the "whichever of A1 and B1 merges second" redefinition:
@@ -925,6 +925,14 @@ begin
   -- An empty source would leave an empty target: refuse it before the delete below.
   if jsonb_array_length(v_rows) = 0 then
     raise exception 'run_of_show_copy_source_empty' using errcode = '22023';
+  end if;
+
+  -- Version history: a checkpoint of the target before its first write (the delete or
+  -- the column update below), skipped when the target has no rows (as clear does). Every
+  -- lock is held and every check but the overwrite check has passed; a refused overwrite
+  -- rolls the checkpoint back with it.
+  if exists (select 1 from public.run_of_show_rows r where r.sheet_id = v_target) then
+    perform public.run_of_show_checkpoint(v_target, 'before_copy', p_source_sheet);
   end if;
 
   -- 5. Never overwrite silently. This is the last check; the delete is the first
