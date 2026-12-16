@@ -180,6 +180,55 @@ describe("RunOfShowSharePage", () => {
     }
   });
 
+  it("phone layout shows only the snapshot's columns as label and value pairs", async () => {
+    const width = window.innerWidth;
+    window.innerWidth = 375;
+    try {
+      // A link that narrowed the sheet to Title and Lights: the snapshot carries nothing else.
+      answer({
+        data: {
+          ok: true,
+          snapshot: snapshot({
+            columns: [
+              { key: "title", kind: "title", label: null, width: 288 },
+              { key: "lights", kind: "cell", label: "Lights", width: 180 },
+            ],
+            rows: [
+              { position: 0, kind: "item", title: "Opening", durationSeconds: 600, cells: { lights: "Cue 12" }, timed: true },
+            ],
+          }),
+        },
+        error: null,
+      });
+      renderPage();
+      const opening = (await screen.findByText("Opening")).closest("li")!;
+      expect(screen.queryByRole("table")).not.toBeInTheDocument();
+      expect(within(opening).getAllByRole("term").map((t) => t.textContent)).toEqual(["Lights"]);
+      expect(within(opening).getAllByRole("definition").map((d) => d.textContent)).toEqual(["Cue 12"]);
+      expect(screen.queryByText("Sound")).not.toBeInTheDocument();
+      expect(screen.queryByText("Playback")).not.toBeInTheDocument();
+    } finally {
+      window.innerWidth = width;
+    }
+  });
+
+  it.each([
+    ["desktop", 1280],
+    ["phone", 375],
+  ])("no column count anywhere on the page (%s)", async (_layout, px) => {
+    const width = window.innerWidth;
+    window.innerWidth = px;
+    try {
+      answer({ data: { ok: true, snapshot: snapshot() }, error: null });
+      const { container } = renderPage();
+      await screen.findByText("Opening");
+      expect(container.textContent).not.toMatch(/\d+\s+of\s+\d+/i);
+      expect(container.textContent).not.toMatch(/columns?\b/i);
+    } finally {
+      window.innerWidth = width;
+    }
+  });
+
   it("switches the session start time with two sessions and nothing else", async () => {
     answer({
       data: {

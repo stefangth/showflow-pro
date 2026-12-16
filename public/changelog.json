@@ -1,5 +1,27 @@
 [
   {
+    "version": "2.1.0",
+    "date": "2026-12-16",
+    "dateLabel": "December 16, 2026",
+    "title": "Share links that fit each crew",
+    "changes": {
+      "improved": [
+        {
+          "title": "Choose what each share link shows",
+          "description": "When you create a share link for a running order, pick the columns that link gets. The lighting desk can see the light cues without the sound notes. Title is always on, a column hidden in the sheet stays hidden, and artist names never appear. You can change the columns of a live link later, and open pages pick up the change within a minute."
+        },
+        {
+          "title": "Name your share links",
+          "description": "Give a link a name such as Lighting desk, so you know which crew has which link."
+        },
+        {
+          "title": "Copy a link when you make it",
+          "description": "A share link can now be copied only right after you create it. Links made before this update keep working but can no longer be copied; make a new one, which keeps the same name and columns."
+        }
+      ]
+    }
+  },
+  {
     "version": "2.0.0",
     "date": "2026-12-15",
     "dateLabel": "December 15, 2026",

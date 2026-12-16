@@ -22,10 +22,11 @@
  *      fixture date of test 1 free of copy sources, so its "Start blank" flow is unchanged.
  *
  *   4. Share links: a third describe seeds its own date and sheet (two rows, one linked to an
- *      artist, one hidden column carrying a cell value). The admin creates a link in the Share
- *      dialog and reads the URL from its Token. A fresh context with no session opens it and
- *      sees both titles but neither the artist's name nor the hidden column's value. The admin
- *      revokes the link and the anonymous context reloads into the revoked state.
+ *      artist, a visible and a hidden column each carrying a cell value). The admin switches the
+ *      visible column off, creates a link in the Share dialog and reads the URL from the Copy it
+ *      now step. A fresh context with no session opens it and sees both titles but neither the
+ *      artist's name nor either column's value. The admin revokes the link and the anonymous
+ *      context reloads into the revoked state.
  *
  * Teardown: a BEFORE DELETE trigger on show_dates refuses to delete a date whose sheet has rows
  * (`run_of_show_not_empty`), so the sheet's rows are deleted first, then the shared booking
@@ -290,6 +291,8 @@ test.describe("Run of show start from an earlier date", () => {
 const SHARE_DATE_ISO = isoDays(70);
 const SHARE_TITLES = ["Share test opener", "Share test finale"];
 const SHARE_HIDDEN_VALUE = "HIDDEN-LIGHT-CUE-7731";
+/** A visible column's value that the link leaves out (Audio switched off before creating). */
+const SHARE_OFF_VALUE = "OFF-AUDIO-CUE-5519";
 const SHARE_ARTIST_NAME = `${E2E_TAG}-ros-share-artist`;
 
 test.describe("Run of show share link", () => {
@@ -330,7 +333,8 @@ test.describe("Run of show share link", () => {
     if (artistErr || !artist) throw new Error(`seed share artist failed: ${artistErr?.message}`);
     artistId = artist.id;
 
-    // One visible column and one hidden column; only the hidden one carries a value on row 1.
+    // One visible column and one hidden column, both with a value on row 1. The link leaves the
+    // visible one out, so neither value may reach the share page.
     const { data: sheet, error: sheetErr } = await admin
       .from("run_of_show_sheets")
       .insert({
@@ -356,7 +360,7 @@ test.describe("Run of show share link", () => {
           kind: "item",
           title,
           duration_seconds: 600,
-          cells: position === 0 ? { light: SHARE_HIDDEN_VALUE } : {},
+          cells: position === 0 ? { light: SHARE_HIDDEN_VALUE, audio: SHARE_OFF_VALUE } : {},
         })),
       )
       .select("id, position");
@@ -415,9 +419,12 @@ test.describe("Run of show share link", () => {
 
     await page.getByRole("button", { name: /^share$/i }).click();
     const dialog = page.getByRole("dialog");
+    await dialog.getByRole("switch", { name: "Audio" }).click();
     await dialog.getByRole("button", { name: /^create link$/i }).click();
 
-    const linkText = dialog.getByText(/\/run-of-show\/share\/[A-Za-z0-9_-]+/).first();
+    // Only a hash is stored: the full link is shown once, in the Copy it now step.
+    const copyNow = dialog.getByTestId("share-copy-now");
+    const linkText = copyNow.getByText(/\/run-of-show\/share\/[A-Za-z0-9_-]+/);
     await expect(linkText).toBeVisible({ timeout: 15_000 });
     const shareUrl = ((await linkText.textContent()) ?? "").trim();
     expect(shareUrl).toMatch(/^http.*\/run-of-show\/share\//);
@@ -433,8 +440,10 @@ test.describe("Run of show share link", () => {
       const body = (await anon.locator("body").innerText()) + (await anon.content());
       expect(body).not.toContain(SHARE_ARTIST_NAME);
       expect(body).not.toContain(SHARE_HIDDEN_VALUE);
+      expect(body).not.toContain(SHARE_OFF_VALUE);
 
-      // Revoke as admin. The dialog is still open with the link listed.
+      // Revoke as admin. Done leaves the Copy it now step for the list.
+      await copyNow.getByRole("button", { name: /^done$/i }).click();
       await dialog.getByRole("button", { name: /revoke/i }).first().click();
       await expect(dialog.getByTestId("share-link")).toHaveCount(0, { timeout: 15_000 });
 

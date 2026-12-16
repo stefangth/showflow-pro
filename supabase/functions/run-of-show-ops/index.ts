@@ -1,19 +1,40 @@
-// run-of-show-ops: create and revoke read-only share links for a run of show sheet.
+// run-of-show-ops: create, rename or re-column, and revoke read-only share links for a
+// run of show sheet.
 //
 // Actions (POST, user JWT):
-//  - `link_create { sheet_id, expires_on? }` mints a `run_of_show_share_links` row
-//    that expires at the end of `expires_on` (Europe/Berlin; default: the org's
-//    run_of_show_defaults.share_expiry option, else the day after the show date, see
-//    expiry.ts) and answers `{ ok, link: { id, token, expires_at } }`.
-//    At most MAX_ACTIVE_LINKS unrevoked, unexpired links per sheet. When the effective
-//    run_of_show_share_links setting is false it answers 403 share_links_disabled.
+//  - `link_create { sheet_id, expires_on?, name?, columns?, kind?, share_files? }` mints a
+//    `run_of_show_share_links` row that expires at the end of `expires_on` (Europe/Berlin;
+//    default: the org's run_of_show_defaults.share_expiry option, else the day after the
+//    show date, see expiry.ts) and answers
+//    `{ ok, link: { id, token, name, columns, kind, expires_at } }`.
+//    `columns` omitted: the keys visible on the sheet (visibleLinkKeys), so an older
+//    client keeps working. At most MAX_ACTIVE_LINKS unrevoked, unexpired links per
+//    sheet. When the effective run_of_show_share_links setting is false it answers
+//    403 share_links_disabled.
+//  - `link_update { link_id, name?, columns?, share_files?, kind? }` changes the name,
+//    the columns or share_files (at least one) of a live link and answers
+//    `{ ok, link: { id, name, columns, kind, expires_at } }`. A revoked or expired link
+//    is 409 link_inactive. Expiry and kind never change here. Same gate as create.
 //  - `link_revoke { link_id }` stamps `revoked_at`. Idempotent: an already revoked
 //    link still answers `{ ok: true }`.
+//
+// Hashing: the table stores only `token_hash` (hashShareToken, the twin of SQL
+// run_of_show_share_token_hash). The raw token exists only in the link_create answer:
+// this is the one and only time it leaves the server. No log line ever carries a
+// token or a hash.
+//
+// Body checks, before auth and before any table read: 400 bad_request (shape, or
+// share_files true until C5), 400 invalid_kind (any kind present that is not in
+// ENABLED_LINK_KINDS, "timer" included until B2), 400 invalid_name (over
+// LINK_NAME_MAX after trim), 400 invalid_columns (not an array of strings, "artists",
+// over LINK_COLUMNS_MAX). Names are trimmed; blank is stored as null. Columns are
+// normalized against the sheet (normalizeLinkColumns) once it is read.
 //
 // Why the service-role client: RLS has no authenticated write policy on
 // `run_of_show_share_links` (a token is a credential, so only this function mints
 // one), the same reason demo-ops writes `demo_sandbox_links`. Listing links goes
-// through the existing RLS select policy from the browser, so there is no list action.
+// through the existing RLS select policy from the browser (column grants hide
+// token_hash), so there is no list action.
 //
 // Why the org comes from the row: the org of a sheet or a link is read server-side
 // (`run_of_show_sheets.org_id`, `run_of_show_share_links.org_id`). A body `org_id`
@@ -26,8 +47,8 @@
 // requireOrgRole(admin); if that is the sample read-only refusal return it as is;
 // else requireOrgRole(producer) plus the producer_can_edit_run_of_show capability.
 // Super-admins pass the admin branch. Then the run_of_show entitlement, then (create
-// only) the org's run_of_show_share_links setting. Nothing is written until every gate
-// has passed. Revoking stays possible while sharing is off.
+// and update) the org's run_of_show_share_links setting. Nothing is written until every
+// gate has passed. Revoking stays possible while sharing is off.
 import { json, preflight } from "../_shared/http.ts";
 import { requireOrgRole } from "../_shared/auth.ts";
 import { requireCapability } from "../_shared/capabilities.ts";
@@ -35,7 +56,16 @@ import { requireFeature } from "../_shared/entitlements.ts";
 import { isSampleRefusal } from "../_shared/sample.ts";
 import { realDeps, type Deps } from "../_shared/deps.ts";
 import { resolveOrgSetting } from "../_shared/settings.ts";
-import type { TablesInsert } from "../_shared/database.types.ts";
+import type { TablesInsert, TablesUpdate } from "../_shared/database.types.ts";
+import {
+  ENABLED_LINK_KINDS,
+  hashShareToken,
+  isLinkColumnsShape,
+  LINK_NAME_MAX,
+  newShareToken,
+  normalizeLinkColumns,
+  visibleLinkKeys,
+} from "../_shared/shareLinks.ts";
 import { berlinEndOfDay, defaultExpiryDay, isAllowedExpiryDay, isIsoDay, parseShareExpiryOption } from "./expiry.ts";
 
 /** Most unrevoked, unexpired links one sheet may have at once. */
@@ -45,26 +75,106 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isUuid = (v: unknown): v is string => typeof v === "string" && UUID.test(v);
 
 type Parsed =
-  | { action: "link_create"; sheetId: string; expiresOn: string | null }
+  | { action: "link_create"; sheetId: string; expiresOn: string | null; name: string | null; columns: string[] | null }
+  | { action: "link_update"; linkId: string; name?: string | null; columns?: string[]; shareFiles?: false }
   | { action: "link_revoke"; linkId: string };
 
-function parseBody(body: unknown): Parsed | null {
-  if (!body || typeof body !== "object") return null;
+type ParseError = "bad_request" | "invalid_kind" | "invalid_name" | "invalid_columns";
+type ParseResult = { ok: true; value: Parsed } | { ok: false; error: ParseError };
+
+const fail = (error: ParseError): ParseResult => ({ ok: false, error });
+
+/**
+ * The optional link fields shared by create and update. `undefined` means absent.
+ * A blank name is null. share_files may only be false until C5.
+ */
+function parseLinkFields(b: Record<string, unknown>):
+  | { ok: true; name?: string | null; columns?: string[]; shareFiles?: false }
+  | { ok: false; error: ParseError } {
+  if (b.kind !== undefined && !(typeof b.kind === "string" && ENABLED_LINK_KINDS.includes(b.kind))) {
+    return { ok: false, error: "invalid_kind" };
+  }
+  if (b.share_files !== undefined && b.share_files !== false) return { ok: false, error: "bad_request" };
+  let name: string | null | undefined;
+  if (b.name !== undefined) {
+    if (b.name === null) name = null;
+    else if (typeof b.name !== "string") return { ok: false, error: "bad_request" };
+    else {
+      const trimmed = b.name.trim();
+      if (trimmed.length > LINK_NAME_MAX) return { ok: false, error: "invalid_name" };
+      name = trimmed === "" ? null : trimmed;
+    }
+  }
+  let columns: string[] | undefined;
+  if (b.columns !== undefined) {
+    if (!isLinkColumnsShape(b.columns)) return { ok: false, error: "invalid_columns" };
+    columns = b.columns;
+  }
+  return {
+    ok: true,
+    ...(name !== undefined ? { name } : {}),
+    ...(columns !== undefined ? { columns } : {}),
+    ...(b.share_files === false ? { shareFiles: false as const } : {}),
+  };
+}
+
+function parseBody(body: unknown): ParseResult {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return fail("bad_request");
   const b = body as Record<string, unknown>;
   if (b.action === "link_create") {
-    if (!isUuid(b.sheet_id)) return null;
+    if (!isUuid(b.sheet_id)) return fail("bad_request");
+    let expiresOn: string | null = null;
     if (b.expires_on !== undefined && b.expires_on !== null) {
-      if (typeof b.expires_on !== "string" || !isIsoDay(b.expires_on)) return null;
-      return { action: "link_create", sheetId: b.sheet_id, expiresOn: b.expires_on };
+      if (typeof b.expires_on !== "string" || !isIsoDay(b.expires_on)) return fail("bad_request");
+      expiresOn = b.expires_on;
     }
-    return { action: "link_create", sheetId: b.sheet_id, expiresOn: null };
+    const fields = parseLinkFields(b);
+    if (!fields.ok) return fields;
+    return {
+      ok: true,
+      value: {
+        action: "link_create",
+        sheetId: b.sheet_id,
+        expiresOn,
+        name: fields.name ?? null,
+        columns: fields.columns ?? null,
+      },
+    };
+  }
+  if (b.action === "link_update") {
+    if (!isUuid(b.link_id)) return fail("bad_request");
+    const fields = parseLinkFields(b);
+    if (!fields.ok) return fields;
+    if (fields.name === undefined && fields.columns === undefined && fields.shareFiles === undefined) {
+      return fail("bad_request");
+    }
+    const { ok: _ok, ...rest } = fields;
+    return { ok: true, value: { action: "link_update", linkId: b.link_id, ...rest } };
   }
   if (b.action === "link_revoke") {
-    if (!isUuid(b.link_id)) return null;
-    return { action: "link_revoke", linkId: b.link_id };
+    if (!isUuid(b.link_id)) return fail("bad_request");
+    return { ok: true, value: { action: "link_revoke", linkId: b.link_id } };
   }
-  return null;
+  return fail("bad_request");
 }
+
+/**
+ * Link row columns added by 20261216* (name, columns, kind, share_files, token_hash)
+ * are not in the generated types yet: these local shapes are cast once at each
+ * boundary. Delete the casts at the next `supabase gen types` regeneration.
+ */
+interface LinkInsert {
+  sheet_id: string;
+  expires_at: string;
+  created_by: string | null;
+  token_hash: string;
+  name: string | null;
+  columns: string[];
+  kind: "sheet";
+}
+interface LinkUpdate { name?: string | null; columns?: string[]; share_files?: false }
+interface LinkAnswerRow { id: string; name: string | null; columns: string[]; kind: string; expires_at: string }
+const LINK_ANSWER_COLUMNS = "id, name, columns, kind, expires_at";
 
 /** Admin, or producer with the edit capability, of `orgId`. */
 async function gate(deps: Deps, req: Request, orgId: string): Promise<{ ok: true; userId: string | null } | { ok: false; response: Response }> {
@@ -81,6 +191,14 @@ async function gate(deps: Deps, req: Request, orgId: string): Promise<{ ok: true
 }
 
 const writeFailed = () => json({ error: "write_failed" }, 500);
+const errorMessage = (e: unknown) =>
+  e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : String(e);
+
+/** The effective run_of_show_share_links setting; only exactly false switches sharing off. */
+async function sharingOff(deps: Deps, orgId: string): Promise<boolean> {
+  const value = await resolveOrgSetting<unknown>(deps.admin, orgId, "run_of_show_share_links", true);
+  return value === false;
+}
 
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (req.method === "OPTIONS") return preflight();
@@ -92,8 +210,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   } catch {
     return json({ error: "bad_request" }, 400);
   }
-  const parsed = parseBody(raw);
-  if (!parsed) return json({ error: "bad_request" }, 400);
+  const result = parseBody(raw);
+  if (!result.ok) return json({ error: result.error }, 400);
+  const parsed = result.value;
 
   // Authenticate before any row lookup, so an anonymous caller cannot probe which
   // sheet or link ids exist. The org-scoped role check follows once the org is known.
@@ -106,12 +225,15 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
   if (parsed.action === "link_create") {
     const { data: sheetData, error: sheetErr } = await admin
-      .from("run_of_show_sheets").select("org_id, show_date_id").eq("id", parsed.sheetId).maybeSingle();
+      .from("run_of_show_sheets").select("org_id, show_date_id, columns, builtin_columns").eq("id", parsed.sheetId).maybeSingle();
     if (sheetErr) {
       console.error("run-of-show-ops: sheet lookup failed", { error: sheetErr.message });
       return json({ error: "lookup_failed" }, 500);
     }
-    const sheet = sheetData as { org_id: string; show_date_id: string } | null;
+    // `as unknown`: builtin_columns (run of show A1) is not in the generated types yet.
+    const sheet = sheetData as unknown as
+      | { org_id: string; show_date_id: string; columns: unknown; builtin_columns: unknown }
+      | null;
     if (!sheet) return json({ error: "not_found" }, 404);
 
     const auth = await gate(deps, req, sheet.org_id);
@@ -129,8 +251,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         defaultsSetting = await resolveOrgSetting<unknown>(admin, sheet.org_id, "run_of_show_defaults", null);
       }
     } catch (e) {
-      const message = e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : String(e);
-      console.error("run-of-show-ops: settings lookup failed", { error: message });
+      console.error("run-of-show-ops: settings lookup failed", { error: errorMessage(e) });
       return json({ error: "lookup_failed" }, 500);
     }
     if (sharingSetting === false) return json({ error: "share_links_disabled" }, 403);
@@ -164,24 +285,109 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       return json({ error: "too_many_links" }, 409);
     }
 
-    // org_id omitted: trg_derive_org_id derives it from sheet_id. The generated
-    // Insert type cannot know that, hence the Omit and the single cast below.
-    const payload: Omit<TablesInsert<"run_of_show_share_links">, "org_id"> = {
+    // Columns: the caller's choice normalized against the sheet, else every key
+    // visible on the sheet. null only when adding "title" overflows LINK_COLUMNS_MAX.
+    const columns = parsed.columns === null
+      ? visibleLinkKeys(sheet.columns, sheet.builtin_columns)
+      : normalizeLinkColumns(parsed.columns, sheet.columns);
+    if (columns === null) return json({ error: "invalid_columns" }, 400);
+
+    // The raw token is never stored and never logged: only its hash is written.
+    const token = newShareToken();
+    // org_id omitted: trg_derive_org_id derives it from sheet_id. share_files is left
+    // at its default (false) until C5.
+    const payload: LinkInsert = {
       sheet_id: parsed.sheetId,
       expires_at: berlinEndOfDay(day).toISOString(),
       created_by: auth.userId,
+      token_hash: await hashShareToken(token),
+      name: parsed.name,
+      columns,
+      kind: "sheet",
     };
     const { data: inserted, error: insErr } = await admin
       .from("run_of_show_share_links")
-      .insert(payload as TablesInsert<"run_of_show_share_links">)
-      .select("id, token, expires_at")
+      .insert(payload as unknown as TablesInsert<"run_of_show_share_links">)
+      .select(LINK_ANSWER_COLUMNS)
       .single();
     if (insErr || !inserted) {
-      console.error("run-of-show-ops: link insert failed", { error: insErr?.message });
+      console.error("run-of-show-ops: link insert failed", { code: (insErr as { code?: string } | null)?.code ?? null });
       return writeFailed();
     }
-    const link = inserted as { id: string; token: string; expires_at: string };
-    return json({ ok: true, link: { id: link.id, token: link.token, expires_at: link.expires_at } });
+    const link = inserted as unknown as LinkAnswerRow;
+    return json({
+      ok: true,
+      link: { id: link.id, token, name: link.name, columns: link.columns, kind: link.kind, expires_at: link.expires_at },
+    });
+  }
+
+  if (parsed.action === "link_update") {
+    const { data: rowData, error: rowErr } = await admin
+      .from("run_of_show_share_links")
+      .select("org_id, sheet_id, revoked_at, expires_at")
+      .eq("id", parsed.linkId)
+      .maybeSingle();
+    if (rowErr) {
+      console.error("run-of-show-ops: link lookup failed", { error: rowErr.message });
+      return json({ error: "lookup_failed" }, 500);
+    }
+    const row = rowData as { org_id: string; sheet_id: string; revoked_at: string | null; expires_at: string } | null;
+    if (!row) return json({ error: "not_found" }, 404);
+
+    const auth = await gate(deps, req, row.org_id);
+    if (!auth.ok) return auth.response;
+    const denied = await requireFeature(deps, row.org_id, "run_of_show");
+    if (denied) return denied;
+    try {
+      if (await sharingOff(deps, row.org_id)) return json({ error: "share_links_disabled" }, 403);
+    } catch (e) {
+      console.error("run-of-show-ops: settings lookup failed", { error: errorMessage(e) });
+      return json({ error: "lookup_failed" }, 500);
+    }
+
+    const now = deps.now();
+    if (row.revoked_at !== null || new Date(row.expires_at).getTime() <= now.getTime()) {
+      return json({ error: "link_inactive" }, 409);
+    }
+
+    const patch: LinkUpdate = {};
+    if (parsed.name !== undefined) patch.name = parsed.name;
+    if (parsed.columns !== undefined) {
+      const { data: sheetData, error: sheetErr } = await admin
+        .from("run_of_show_sheets").select("columns").eq("id", row.sheet_id).eq("org_id", row.org_id).maybeSingle();
+      if (sheetErr) {
+        console.error("run-of-show-ops: sheet lookup failed", { error: sheetErr.message });
+        return json({ error: "lookup_failed" }, 500);
+      }
+      const sheet = sheetData as { columns: unknown } | null;
+      if (!sheet) return json({ error: "not_found" }, 404);
+      const columns = normalizeLinkColumns(parsed.columns, sheet.columns);
+      if (columns === null) return json({ error: "invalid_columns" }, 400);
+      patch.columns = columns;
+    }
+    if (parsed.shareFiles === false) patch.share_files = false;
+
+    // Scoped to the row's org and to a still-live link, so a revoke or expiry racing
+    // this update wins: no row matches and the answer is 409.
+    const { data: updated, error: updErr } = await admin
+      .from("run_of_show_share_links")
+      .update(patch as unknown as TablesUpdate<"run_of_show_share_links">)
+      .eq("id", parsed.linkId)
+      .eq("org_id", row.org_id)
+      .is("revoked_at", null)
+      .gt("expires_at", now.toISOString())
+      .select(LINK_ANSWER_COLUMNS)
+      .maybeSingle();
+    if (updErr) {
+      console.error("run-of-show-ops: link update failed", { code: (updErr as { code?: string }).code ?? null });
+      return writeFailed();
+    }
+    if (!updated) return json({ error: "link_inactive" }, 409);
+    const link = updated as unknown as LinkAnswerRow;
+    return json({
+      ok: true,
+      link: { id: link.id, name: link.name, columns: link.columns, kind: link.kind, expires_at: link.expires_at },
+    });
   }
 
   // link_revoke

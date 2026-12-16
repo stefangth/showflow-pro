@@ -2,6 +2,15 @@
 
 What's new in ShowFlow, newest first.
 
+## 2.1.0 — December 16, 2026
+
+*Share links that fit each crew*
+
+### Improved
+- **Choose what each share link shows** — When you create a share link for a running order, pick the columns that link gets. The lighting desk can see the light cues without the sound notes. Title is always on, a column hidden in the sheet stays hidden, and artist names never appear. You can change the columns of a live link later, and open pages pick up the change within a minute.
+- **Name your share links** — Give a link a name such as Lighting desk, so you know which crew has which link.
+- **Copy a link when you make it** — A share link can now be copied only right after you create it. Links made before this update keep working but can no longer be copied; make a new one, which keeps the same name and columns.
+
 ## 2.0.0 — December 15, 2026
 
 *The running order for every night*

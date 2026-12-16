@@ -30,6 +30,7 @@ import {
   copyRunOfShow,
   fetchRunOfShowShareLinks,
   createRunOfShowShareLink,
+  updateRunOfShowShareLink,
   revokeRunOfShowShareLink,
   fetchRunOfShowPublicSnapshot,
   type RunOfShowPublicResult,
@@ -193,6 +194,12 @@ export function useRunOfShowShareLinks(sheetId: string | null | undefined) {
 
 export const useCreateRunOfShowShareLink = () =>
   useRunOfShowMutation((a: Args<typeof createRunOfShowShareLink>) => createRunOfShowShareLink(supabase, a));
+/** Changes a live link's columns (or name). Open pages pick it up within PUBLIC_REVOKE_LAG_SECONDS. */
+export const useUpdateRunOfShowShareLink = () =>
+  useRunOfShowMutation((a: Args<typeof updateRunOfShowShareLink>) => updateRunOfShowShareLink(supabase, a), {
+    // The link was revoked or expired meanwhile: refresh the list so its row drops out.
+    invalidateOnError: ["errors.shareLinkInactive"],
+  });
 export const useRevokeRunOfShowShareLink = () =>
   useRunOfShowMutation((a: Args<typeof revokeRunOfShowShareLink>) => revokeRunOfShowShareLink(supabase, a));
 

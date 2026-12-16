@@ -1,12 +1,15 @@
 import { assertEquals } from "../_shared/test-asserts.ts";
 import { bindFakeRpc, makeFakeDeps, makeRequest, type RecordedCall, setFakeRpc } from "../_shared/testing.ts";
 import { handle } from "./index.ts";
+import { hashShareToken } from "../_shared/shareLinks.ts";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const SHEET = "33333333-3333-4333-8333-333333333333";
 const SHOW_DATE = "44444444-4444-4444-8444-444444444444";
 const SHOW = "77777777-7777-4777-8777-777777777777";
 const TOKEN = "ab".repeat(32);
+/** The table holds only this; the fake answers a lookup by token_hash and nothing else. */
+const TOKEN_HASH = await hashShareToken(TOKEN);
 const IP = "203.0.113.9";
 
 // The fake's default clock: 2026-06-01T12:00Z.
@@ -14,7 +17,7 @@ const FUTURE = "2026-06-21T22:00:00+00:00";
 const PAST = "2026-05-01T22:00:00+00:00";
 
 interface Setup {
-  link?: { revoked_at?: string | null; expires_at?: string } | null;
+  link?: { revoked_at?: string | null; expires_at?: string; kind?: string; columns?: unknown } | null;
   runOfShow?: boolean | "error";
   languagePackages?: boolean;
   throttle?: boolean | "error" | "null";
@@ -40,11 +43,14 @@ function setup(o: Setup = {}) {
     sheet_id: SHEET,
     expires_at: o.link?.expires_at ?? FUTURE,
     revoked_at: o.link?.revoked_at ?? null,
+    kind: o.link?.kind ?? "sheet",
+    // Every key visible on the sheet below (plus the hidden crew column, which stays hidden).
+    columns: o.link?.columns ?? ["title", "duration", "cue", "light", "crew"],
   };
   const fake = makeFakeDeps({
     envVars: { SUPABASE_SERVICE_ROLE_KEY: "service-key" },
     tables: {
-      run_of_show_share_links: [{ when: { token: TOKEN }, data: link }],
+      run_of_show_share_links: [{ when: { token_hash: TOKEN_HASH }, data: link }, { data: null }],
       run_of_show_sheets: [{
         when: { id: SHEET },
         data: o.sheet === false ? null : {
@@ -424,4 +430,78 @@ Deno.test("a settings read error gives 500 and no snapshot", async () => {
   assertEquals(res.status, 500);
   assertEquals(res.headers.get("Cache-Control"), "no-store");
   assertEquals(await res.json(), { ok: false, reason: "error" });
+});
+
+// --- hashed lookup, link kind, link columns (A2) ---
+
+Deno.test("looks the link up by token_hash, never by token", async () => {
+  const { deps, calls } = setup();
+  const res = await handle(get(), deps);
+  assertEquals(res.status, 200);
+  await res.body?.cancel();
+  const linkCalls = calls.filter((c) => c.table === "run_of_show_share_links");
+  const eqs = linkCalls.filter((c) => c.method === "eq");
+  assertEquals(eqs.map((c) => c.args), [["token_hash", TOKEN_HASH]]);
+  const sel = linkCalls.find((c) => c.method === "select");
+  assertEquals(sel?.args[0], "org_id, sheet_id, expires_at, revoked_at, kind, columns");
+  // The raw token never reaches a query.
+  assertEquals(JSON.stringify(calls).includes(TOKEN), false);
+});
+
+Deno.test("a token whose hash is not stored gives 404 not_found", async () => {
+  const { deps } = setup();
+  const res = await handle(get("cd".repeat(32)), deps);
+  assertEquals(res.status, 404);
+  assertEquals(await res.json(), { ok: false, reason: "not_found" });
+});
+
+Deno.test("a timer link answers 404 not_found until B2, never 304", async () => {
+  const etag = await liveEtag();
+  const { deps, calls } = setup({ link: { kind: "timer" } });
+  const res = await handle(get(TOKEN, { "If-None-Match": etag }), deps);
+  assertEquals(res.status, 404);
+  assertEquals(await res.json(), { ok: false, reason: "not_found" });
+  assertEquals(tablesRead(calls).has("run_of_show_sheets"), false);
+});
+
+Deno.test("throttle still runs before hashing: a refused caller reads no link", async () => {
+  const { deps, calls } = setup({ throttle: false });
+  const res = await handle(get(), deps);
+  assertEquals(res.status, 429);
+  await res.body?.cancel();
+  assertEquals(calls.findIndex((c) => c.table === "rpc:claim_public_link_slot"), 0);
+  assertEquals(tablesRead(calls).has("run_of_show_share_links"), false);
+});
+
+Deno.test("the link's columns narrow the snapshot and its cells", async () => {
+  const { deps } = setup({ link: { columns: ["title", "cue"] } });
+  const res = await handle(get(), deps);
+  assertEquals(res.status, 200);
+  const { snapshot } = await res.json();
+  assertEquals(snapshot.columns.map((c: { key: string }) => c.key), ["title", "cue"]);
+  assertEquals(snapshot.rows[2].cells, {});
+  assertEquals(snapshot.rows[1].cells, { cue: "Q1" });
+});
+
+Deno.test("the ETag changes when the link's columns change, not when their order does", async () => {
+  const base = await liveEtag({ link: { columns: ["title", "cue", "light"] } });
+  assertEquals(await liveEtag({ link: { columns: ["light", "cue", "title"] } }), base);
+  assertEquals((await liveEtag({ link: { columns: ["title", "cue"] } })) === base, false);
+});
+
+Deno.test("no log line contains the token or its hash", async () => {
+  const lines: string[] = [];
+  const orig = { error: console.error, log: console.log, warn: console.warn, info: console.info };
+  const spy = (...args: unknown[]) => { lines.push(args.map((a) => typeof a === "string" ? a : JSON.stringify(a)).join(" ")); };
+  console.error = spy; console.log = spy; console.warn = spy; console.info = spy;
+  try {
+    for (const o of [{}, { throttle: "error" as const }, { shareLinks: "error" as const }, { link: null }]) {
+      const { deps } = setup(o);
+      await (await handle(get(), deps)).body?.cancel();
+    }
+  } finally {
+    Object.assign(console, orig);
+  }
+  assertEquals(lines.length > 0, true);
+  assertEquals(lines.some((l) => l.includes(TOKEN) || l.includes(TOKEN_HASH)), false);
 });
