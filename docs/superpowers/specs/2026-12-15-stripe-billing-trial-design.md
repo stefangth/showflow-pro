@@ -84,7 +84,10 @@ Stefan picked 1.
 ## The flow, as the prospect meets it
 
 1. **`/signup`** (public, replaces today's redirect to `/login`). Fields: your name, email,
-   workspace name, workspace type (production or staffing, from `ORG_KINDS`), a Turnstile
+   workspace name, workspace type (the existing `OrgKindSelect`, which lists every entry of
+   `ORG_KINDS` with its `ORG_KIND_LABELS` title and description in EN or DE, so a new
+   workspace type added to the registry shows up here with no signup change; Stefan,
+   2026-12-16), a Turnstile
    check, and a checkbox accepting the terms and privacy policy. **No password here.**
    Button: "Start your 14 day trial". Copy under the button: "We ask for a card. You won't
    be charged before {{date}}. Cancel any time before then." The date comes from
