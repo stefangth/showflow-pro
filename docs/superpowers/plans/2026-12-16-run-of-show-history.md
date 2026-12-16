@@ -21,6 +21,7 @@
 - Copy through `t()` in the `runOfShow` namespace, EN and DE key for key, Du-form, vocabulary variables, no em or en dashes, no exclamation marks, no emoji.
 - The UI never says "session": that word already means a show's performance (`editor.session`). Use "edits", "version", "checkpoint".
 - `docs/ui-conventions.md`: primitives first, no raw values, times are `<Metric>`, no `<Token>` anywhere here.
+- Every new function is `security definer set search_path = public, pg_temp`; the internal ones (`run_of_show_snapshot`, `run_of_show_open_session`, `run_of_show_write_point`, the trigger functions) are revoked from public, anon and authenticated. They run inside SECURITY DEFINER triggers, so the editing user never needs execute on them.
 - Retention (spec): sessions 90 days after their last edit; checkpoints and named versions as long as the sheet exists.
 - Only editors see history. Artists and share links never do; `run-of-show-view` is not touched.
 
@@ -35,14 +36,15 @@
 7. Prune runs in the database (pg_cron, like `prune-public-link-throttle`), not as an edge function.
 8. Restore keeps the snapshot's row ids, so a row's identity survives an undo.
 9. `run_of_show_is_live(p_sheet)` ships as a stub returning false; B1 replaces its body. Restore already calls it.
-10. The list shows the newest 200 entries.
+10. The list shows the newest 200 entries, with a "Showing the latest 200" note when it is cut.
+11. The pause switch (`showflow.ros_history_paused`) holds one sheet id and is set only by `run_of_show_write_point`. PostgREST gives clients no way to set it, so history is complete for edits made through the app; a direct database connection could skip it. History is an undo aid, not an audit log.
 
 ## Review Focus
 
 - A first edit that is a plain `UPDATE ... set title` or a row `DELETE` (no RPC): the session snapshot must not contain that edit. Test in Task 1.
 - Two editors in the same 10 minutes: one entry, both listed; one editor 11 minutes later: a new entry, and the earlier entry's summary is filled. Test in Task 1.
 - Restoring a session entry whose successor is the newest state: "after" must be the successor's snapshot, and restoring the newest session must refuse (`run_of_show_version_is_current`), never silently no-op. Test in Task 2.
-- An artist deleted after a version was taken: preview and restore drop the id, snapshots no longer hold it. Test in Task 3.
+- An artist deleted after a version was taken: snapshots no longer hold the id, except after a bulk delete (`delete_org`, `wipe_demo_org`), where preview and restore drop ids that no longer resolve. Both paths tested in Tasks 2 and 3.
 - Preview while someone else keeps editing: the preview must stay on the chosen version (the query is keyed by version id, not by sheet `updated_at`), while the list refreshes. Test in Task 5.
 
 ---
@@ -95,9 +97,9 @@ Expected: FAIL, `relation "run_of_show_versions" does not exist`.
 - Consumes: Task 1 functions.
 - Produces (all security definer, granted to authenticated, each raising `run_of_show_forbidden` 42501 unless `can_edit_run_of_show(org)`):
   - `save_run_of_show_version(p_sheet uuid, p_label text) returns uuid`: trims; empty or over 80 raises `run_of_show_version_label` (22023). Takes the sheet lock (no row writes, so sheet only is safe).
-  - `list_run_of_show_versions(p_sheet uuid) returns table(id uuid, kind text, label text, reason text, meta jsonb, summary jsonb, created_at timestamptz, last_edit_at timestamptz, created_by_name text, editor_names text[], has_after boolean)`: newest first, limit 200. `summary` for the newest session is computed on read against `run_of_show_snapshot(p_sheet)` (not stored). `has_after` is false only for the newest entry when it is a session. Names come from the same source `list_org_members` uses; a missing profile gives null and the UI shows "Someone".
+  - `list_run_of_show_versions(p_sheet uuid) returns table(id uuid, kind text, label text, reason text, meta jsonb, summary jsonb, created_at timestamptz, last_edit_at timestamptz, created_by_name text, editor_names text[], has_after boolean)`: newest first, limit 200. `summary` for the newest session is computed on read against `run_of_show_snapshot(p_sheet)` (not stored). `has_after` is false for the newest entry when it is a session, and for any newest entry whose snapshot equals the current sheet (a named version with nothing after it). Names come from the same source `list_org_members` uses; a missing profile gives null and the UI shows "Someone".
   - `get_run_of_show_version_state(p_version uuid) returns jsonb`: `{snapshot, artist_names: [{id, name}]}` where snapshot is the successor's snapshot for a session and the version's own otherwise; null when `has_after` would be false. Artist ids that no longer resolve to an artist of the org are dropped from the returned snapshot.
-  - `restore_run_of_show_version(p_version uuid) returns void`: target as above, `run_of_show_version_is_current` (P0001) when null, `run_of_show_live` (P0001) when `run_of_show_is_live(sheet)`. Lock every row of the sheet (`order by id for no key update`), then their links, then the sheet; `run_of_show_write_point(sheet, 'checkpoint', 'before_restore', null, jsonb_build_object('version_id', p_version, 'at', <target entry time>))`; delete the rows; set `columns`, `builtin_columns`, `column_order`, `live_notes_column` from the snapshot (a `live_notes_column` key no longer among the columns becomes null); insert the rows with their snapshot ids and positions; insert links only for artist ids of the same org that still exist.
+  - `restore_run_of_show_version(p_version uuid) returns void`: takes the locks first, then resolves the target under them (so a concurrent edit cannot change which entry is newest between the check and the write): `run_of_show_version_is_current` (P0001) when the target is null or equals `run_of_show_snapshot(sheet)`, `run_of_show_live` (P0001) when `run_of_show_is_live(sheet)`. Locks: every row of the sheet (`order by id for no key update`), then their links, then the sheet; `run_of_show_write_point(sheet, 'checkpoint', 'before_restore', null, jsonb_build_object('version_id', p_version, 'at', <target entry time>))`; delete the rows; set `columns`, `builtin_columns`, `column_order`, `live_notes_column` from the snapshot (a `live_notes_column` key no longer among the columns becomes null); insert the rows with their snapshot ids and positions; insert links only for artist ids of the same org that still exist.
   - `copy_run_of_show` and `clear_run_of_show` redefined verbatim from their latest migration plus one `run_of_show_write_point` call after their locks and before the first write: reasons `before_copy` (meta `{source_sheet_id, source_date}`) and `before_clear`; `clear` skips the checkpoint when the sheet has no rows.
 
 - [ ] **Step 1: Write the failing tests:**
@@ -105,8 +107,9 @@ Expected: FAIL, `relation "run_of_show_versions" does not exist`.
   - list order newest first; the newest session has `has_after = false` and a computed summary; older ones `true`.
   - make three entries (session S1, named N, session S2 newest): `get_run_of_show_version_state(S1)` equals N's snapshot; `(N)` equals N's own; `(S2)` is null.
   - restore S1 after changing a title, a length, `timed`, a cell, a column label, the column order and a link: every one of those is back, row ids and positions match the snapshot, a `before_restore` checkpoint exists whose snapshot is the pre-restore state, and no new session was opened in that transaction.
-  - restore S2 raises `run_of_show_version_is_current`; with `run_of_show_is_live` replaced to return true inside the test transaction, restore raises `run_of_show_live`.
+  - restore S2 raises `run_of_show_version_is_current`; so does restoring a named version saved last with no edit after it; with `run_of_show_is_live` replaced to return true inside the test transaction, restore raises `run_of_show_live`.
   - `copy_run_of_show(..., p_replace => true)` and `clear_run_of_show` each leave one checkpoint with the right reason and no session from the same transaction.
+  - a version state whose snapshot links an artist removed with `showflow.bulk_delete = 'on'`: `get_run_of_show_version_state` omits the id and restore inserts no link for it.
   - producer without capability and the booked artist get 42501 from all four RPCs; an admin of the second org gets 42501 for the first org's sheet and version.
 - [ ] **Step 2: Run, expect FAIL** (`function save_run_of_show_version does not exist`).
 - [ ] **Step 3: Implement** the four RPCs and the two redefinitions.
@@ -122,19 +125,20 @@ Expected: FAIL, `relation "run_of_show_versions" does not exist`.
 **Interfaces:**
 - Produces:
   - `scrub_run_of_show_version_artist()` AFTER DELETE trigger on `artists`: skipped when `showflow.bulk_delete = 'on'`; for each version in `run_of_show_version_artists` with `artist_id = old.id`, removes the id from every row's `artist_ids` in `snapshot`, then deletes those side rows.
-  - `_anonymize_user_data(p_user)` redefined verbatim from `20260811103008_org_member_removals.sql` (check no later migration redefines it) plus `update run_of_show_versions set created_by = null where created_by = p_user` and `delete from run_of_show_version_editors where user_id = p_user`.
+  - `_anonymize_user_data(p_user)` redefined verbatim from `20260811103008_org_member_removals.sql` plus `update run_of_show_versions set created_by = null where created_by = p_user` and `delete from run_of_show_version_editors where user_id = p_user`.
+  - For both redefinitions: `grep -l` every migration for the function name and copy the newest one; after the migration runs, diff `pg_get_functiondef` before and after and check the only change is the added lines (note the diff in the PR).
   - `export_my_data()` redefined verbatim from its latest migration plus a `run_of_show_versions` key: `[{id, kind, label, created_at}]` for versions with `created_by = auth.uid()` (no snapshots).
   - pg_cron job `prune-run-of-show-versions`, `23 3 * * *`, body `delete from public.run_of_show_versions where kind = 'session' and last_edit_at < now() - interval '90 days'`, idempotent unschedule first as in `20261215195141_run_of_show_share_links.sql`.
 
 - [ ] **Step 1: Write the failing tests:**
-  - delete an artist linked in two versions' snapshots: neither snapshot contains the id, the side rows are gone; with `showflow.bulk_delete = 'on'` the trigger does nothing.
+  - delete an artist linked in two versions' snapshots: neither snapshot contains the id, the side rows are gone; with `showflow.bulk_delete = 'on'` the trigger does nothing and the stale id stays in the snapshot (filtered on read, Task 2).
   - `_anonymize_user_data(A)`: A's named version has `created_by` null, A has no editor rows.
   - `export_my_data()` as A lists A's named version without a `snapshot` key.
   - prune body on a fixture of sessions at 100, 95 and 10 days plus a 200-day checkpoint and named version: only the two old sessions go, and every remaining session older than the newest entry still has a successor.
   - `cron.job` has `prune-run-of-show-versions` (skip when the stand-in has no cron schema, as other tests do).
 - [ ] **Step 2: Run, expect FAIL.**
 - [ ] **Step 3: Implement** the SQL above.
-- [ ] **Step 4: Docs.** Privacy 3.8 (EN, DE): editors' edit history of a sheet (who edited, when, and the sheet's earlier content) is kept to undo changes. Section 7 retention bullet: edit history 90 days after the last edit; checkpoints and named versions while the sheet exists; deleted with the sheet, date or organisation. Trust `facts.ts`: retention row with the same values and a code comment naming the migration and cron job; visibility row "Run of show history": admins and Production Team with the right read it, artists and link holders never. `docs/system-map.md` cron table row and the in-database exceptions list (now five jobs) plus `src/data/systemMap.ts` node, both naming `prune-run-of-show-versions`.
+- [ ] **Step 4: Docs.** Privacy 3.8 (EN, DE): editors' edit history of a sheet (who edited, when, and the sheet's earlier content) is kept to undo changes, including any name an editor gives a saved version. Section 7 retention bullet: edit history 90 days after the last edit; checkpoints and named versions while the sheet exists; deleted with the sheet, date or organisation. Trust `facts.ts`: retention row with the same values and a code comment naming the migration and cron job; visibility row "Run of show history": admins and Production Team with the right read it, artists and link holders never. `docs/system-map.md` cron table row and the in-database exceptions list (now five jobs) plus `src/data/systemMap.ts` node, both naming `prune-run-of-show-versions`.
 - [ ] **Step 5: Run** pgTAP for this file, `npx vitest run src/lib/trust docs`-adjacent tests (`facts.privacy.test.ts`, `capabilityInventory.test.ts`, systemMap tests), `npm run sync:mirrors:check` (Trust JSON). Expected: PASS.
 - [ ] **Step 6: Commit** `git commit -m "keep run of show history private and pruned"`
 
@@ -178,6 +182,7 @@ Layout and copy follow mockup card 1 exactly:
 - Selecting an entry with `hasAfter` shows the banner "Viewing the {{time}} version. Read only." with "Back to now" and "Restore this version", and swaps the grid for a read-only `RunOfShowReadTable` of that state. The newest edits entry shows "This is the sheet as it is now." and no restore button. Back to now and closing the panel clear the selection.
 - Restore dialog (`AlertDialog`): title "Restore the {{time}} version?", body "The sheet goes back to how it looked then, rows, lengths, columns and {{artist}} links included. What it looks like now is saved as a checkpoint first, so you can undo this from History.", buttons Cancel / Restore. On success: toast "Version restored", selection cleared.
 - Save dialog (`Dialog` + `Input`, label "Name", placeholder "For example Final for dress rehearsal", 80 max, Save disabled when blank). Toast "Version saved".
+- When the list returns 200 entries, a muted line under it: "Showing the latest 200".
 - Loading `Skeleton`, error `Alert variant="destructive"`, empty `EmptyState` "No history yet" / "Edits show up here a moment after you make them."
 - German strings in Du-form, same keys.
 - Help: one producer item at the next free `P4.*` id, surface "Run of show · History", EN + DE, explaining preview, save and restore and that edits are kept 90 days; plus "No mini change" in the PR (the page mini already covers editing).
