@@ -306,6 +306,20 @@ describe("useRunOfShowLive", () => {
     await waitFor(() => expect(result.current.live?.state).toBe("live"));
   });
 
+  it("reports a failed state read as isError with no live state", async () => {
+    const f = makeClient({ run_of_show_live_state: [{ data: null, error: { message: "boom" } }] });
+    const { result } = renderHookWithProviders(() => useRunOfShowLive("s1", true, f.client));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.live).toBeNull();
+    expect(result.current.isLoading).toBe(false);
+  });
+
+  it("is never isError while disabled", () => {
+    const f = makeClient({ run_of_show_live_state: [{ data: null, error: { message: "boom" } }] });
+    const { result } = renderHookWithProviders(() => useRunOfShowLive("s1", false, f.client));
+    expect(result.current.isError).toBe(false);
+  });
+
   it("reads an abandoned run (no activity for 12 hours) as ended", async () => {
     const old = new Date(Date.now() - 13 * 3600 * 1000).toISOString();
     const f = makeClient({

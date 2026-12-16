@@ -69,6 +69,8 @@ export function useRunOfShowLive(
   live: RunOfShowLiveState | null;
   offsetMs: number;
   isLoading: boolean;
+  /** The state read failed: the page shows nothing live and keeps the plan strip. */
+  isError: boolean;
   log: LiveLogEntry[];
   act: (a: LiveAction) => Promise<LiveRpcResult | null>;
   pending: boolean;
@@ -169,6 +171,7 @@ export function useRunOfShowLive(
     live: data?.state ?? null,
     offsetMs: data?.offsetMs ?? 0,
     isLoading: on && stateQuery.isLoading,
+    isError: on && stateQuery.isError,
     log: (on ? logQuery.data : undefined) ?? [],
     act,
     pending: mutation.isPending,

@@ -35,9 +35,11 @@ type Props = {
   note?: string;
   /** Extra header actions, shown beside the session switch. */
   extraActions?: ReactNode;
+  /** While the sheet is live: the live bar, shown in place of the plan strip. */
+  live?: ReactNode;
 };
 
-/** Back link, title block, session switch and the plan strip. */
+/** Back link, title block, session switch and the plan strip (or the live bar while live). */
 export function RunOfShowHeader({
   showTitle,
   dateIso,
@@ -54,6 +56,7 @@ export function RunOfShowHeader({
   copiedFromLabel,
   note,
   extraActions,
+  live,
 }: Props) {
   const { t, i18n } = useTranslation('runOfShow');
   const lang = i18n.language?.startsWith('de') ? 'de' : 'en';
@@ -94,14 +97,16 @@ export function RunOfShowHeader({
           {note && <span>{note}</span>}
         </p>
       )}
-      <PlanStrip
-        anchor={anchor}
-        plannedMinutes={plannedMinutes}
-        rows={rows}
-        totalSeconds={totalSeconds}
-        delta={delta}
-        untimedCount={untimedCount}
-      />
+      {live ?? (
+        <PlanStrip
+          anchor={anchor}
+          plannedMinutes={plannedMinutes}
+          rows={rows}
+          totalSeconds={totalSeconds}
+          delta={delta}
+          untimedCount={untimedCount}
+        />
+      )}
     </div>
   );
 }

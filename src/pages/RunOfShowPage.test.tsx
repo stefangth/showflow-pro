@@ -35,6 +35,17 @@ vi.mock("@/hooks/useRunOfShow", () => ({
   useMoveRunOfShowColumn: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useRemoveRunOfShowColumn: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useSetRowArtists: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
+  useSetRunOfShowLiveNotesColumn: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
+}));
+// Live show calling is covered in RunOfShowPage.live.test.tsx: here the sheet is never live.
+vi.mock("@/hooks/useRunOfShowLive", () => ({
+  useRunOfShowLive: () => ({
+    live: null, offsetMs: 0, isLoading: false, isError: false, log: [], act: vi.fn(), pending: false,
+  }),
+  useServerNow: () => Date.now(),
+}));
+vi.mock("@/hooks/useLiveCallerPresence", () => ({
+  useLiveCallerPresence: () => ({ callerOnline: false, absentSeconds: null }),
 }));
 vi.mock("@/hooks/useRunOfShowRealtime", () => ({ useRunOfShowRealtime: vi.fn() }));
 

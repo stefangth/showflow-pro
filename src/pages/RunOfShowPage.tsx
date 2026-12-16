@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useEffectiveUserId } from '@/features/auth/AuthContext';
 import { useLanguage } from '@/features/i18n/LanguageContext';
+import { useIsMobile } from '@/hooks/use-mobile';
 import type { RunOfShowCopySource } from '@/data/runOfShow';
 import { useRunOfShowCopySources, useRunOfShowSheetDate } from '@/hooks/useRunOfShow';
 import { useMyBookingStatusOnDate } from '@/hooks/useMyBookingStatusOnDate';
@@ -15,9 +17,21 @@ import { useRunOfShowDate } from '@/hooks/useRunOfShowDate';
 import { useRunOfShowRealtime } from '@/hooks/useRunOfShowRealtime';
 import { useRunOfShowSettings } from '@/hooks/useRunOfShowSettings';
 import { useRunOfShowView } from '@/hooks/useRunOfShowView';
+import { useRunOfShowLive, useServerNow, type LiveAction } from '@/hooks/useRunOfShowLive';
+import { useLiveCallerPresence } from '@/hooks/useLiveCallerPresence';
 import { useBuiltinColumnLabels } from '@/hooks/useBuiltinColumnLabels';
 import { resolveColumns } from '@/lib/runOfShow/columns';
 import { anchorForSession } from '@/lib/runOfShow/timing';
+import {
+  actualSeconds,
+  elapsedSeconds,
+  isCallable,
+  rowLiveStatuses,
+  type LiveLogEntry,
+  type LiveRow,
+  type RunOfShowLiveState,
+} from '@/lib/runOfShow/live';
+import type { RunOfShowViewRow } from '@/lib/runOfShow/viewModel';
 import { formatDateWithWeekday } from '@/lib/dates';
 import { showIdentityLabel } from '@/types';
 import { RunOfShowMoreMenu } from '@/components/runOfShow/RunOfShowMoreMenu';
@@ -30,6 +44,11 @@ import { ReplaceFromDateDialog } from '@/components/runOfShow/ReplaceFromDateDia
 import { StartFromPanel } from '@/components/runOfShow/StartFromPanel';
 import { PageMini } from '@/components/minis/PageMini';
 import { RunOfShowReadTable } from '@/components/runOfShow/RunOfShowReadTable';
+import { GoLiveButton } from '@/components/runOfShow/live/GoLiveButton';
+import { LiveBar } from '@/components/runOfShow/live/LiveBar';
+import { CallerBanner } from '@/components/runOfShow/live/CallerBanner';
+import { CallerPhone } from '@/components/runOfShow/live/CallerPhone';
+import { useStaleStepToast } from '@/components/runOfShow/live/useStaleStepToast';
 
 const SESSIONS: RunOfShowSession[] = [1, 2, 3];
 
@@ -43,6 +62,49 @@ function NotFound() {
       action={{ label: t(back.labelKey), onClick: () => navigate(back.to) }}
     />
   );
+}
+
+type GridProps = React.ComponentProps<typeof RunOfShowGrid>;
+
+/**
+ * The editor grid with its live marks. The marks tick with the server clock, so the clock
+ * lives here and only the grid re-renders each second, not the whole page.
+ */
+function EditorGrid({
+  running,
+  liveRows,
+  log,
+  offsetMs,
+  ...grid
+}: Omit<GridProps, 'live'> & {
+  running: RunOfShowLiveState | null;
+  liveRows: LiveRow[];
+  log: LiveLogEntry[];
+  offsetMs: number;
+}) {
+  // Idle sheets need no ticking; a slow interval keeps the hook unconditional.
+  const now = useServerNow(offsetMs, running ? 1000 : 60_000);
+  let live: GridProps['live'];
+  if (running) {
+    const played = new Set(log.flatMap((e) => (e.rowId ? [e.rowId] : [])));
+    const current = liveRows.find((r) => r.id === running.currentRowId);
+    const planned = current?.durationSeconds ?? 0;
+    const actual = new Map<string, number>();
+    for (const id of played) {
+      const seconds = actualSeconds(id, log, now);
+      if (seconds !== null) actual.set(id, seconds);
+    }
+    live = {
+      statuses: rowLiveStatuses(liveRows, running, played),
+      progress: planned > 0 ? Math.min(1, elapsedSeconds(running, now) / planned) : 0,
+      actual,
+    };
+  }
+  return <RunOfShowGrid {...grid} live={live} />;
+}
+
+function toLiveRow(row: RunOfShowViewRow): LiveRow {
+  return { id: row.id, kind: row.kind, timed: row.timed, durationSeconds: row.durationSeconds, title: row.title };
 }
 
 /** The run of show for one date: header, session switch and the sheet. */
@@ -79,6 +141,49 @@ export default function RunOfShowPage() {
   // The visible columns in the sheet's order and names, for the read view and the export.
   const columns = sheet ? resolveColumns(sheet, builtinLabels, showArtists) : [];
 
+  // Live show calling is for editors only: readers neither read the live state nor join presence.
+  const meUserId = useEffectiveUserId() ?? null;
+  const isMobile = useIsMobile();
+  const liveQuery = useRunOfShowLive(sheet?.id ?? null, canEdit);
+  const { act, offsetMs, log, pending: livePending } = liveQuery;
+  // A failed read shows nothing live (the plan strip stays), never a stale live bar.
+  const live = liveQuery.isError ? null : liveQuery.live;
+  const running = live && (live.state === 'live' || live.state === 'paused') ? live : null;
+  const isCaller = !!running && running.callerUserId === meUserId;
+  const presence = useLiveCallerPresence(sheet?.id ?? null, canEdit ? running : null, meUserId);
+
+  // True once this user called during the current run; a new run starts it over.
+  const [callerRunId, setCallerRunId] = useState<string | null>(null);
+  if (running?.runId && isCaller && callerRunId !== running.runId) setCallerRunId(running.runId);
+  const wasCaller = !!running?.runId && callerRunId === running.runId;
+  // "View sheet" on the phone layout, for this run only.
+  const [sheetViewRunId, setSheetViewRunId] = useState<string | null>(null);
+
+  const liveRows = useMemo(() => view.rows.map(toLiveRow), [view.rows]);
+  const cellsByRow = useMemo(() => new Map(view.rows.map((r) => [r.id, r.cells])), [view.rows]);
+  const artistsByRow = useMemo(
+    () => new Map(view.rows.map((r) => [r.id, r.artists.map((a) => a.name).filter(Boolean)])),
+    [view.rows],
+  );
+  const titleFor = useCallback(
+    (rowId: string) => view.rows.find((r) => r.id === rowId)?.title ?? null,
+    [view.rows],
+  );
+  const staleToast = useStaleStepToast(meUserId, titleFor);
+  // A step refused because someone else stepped first may toast, with Back from the adopted state as undo.
+  const callLive = useCallback(
+    async (a: LiveAction) => {
+      const before = live;
+      const result = await act(a);
+      if (a.kind === 'step' && before && result && !result.ok) {
+        staleToast(before, result, () => void act({ kind: 'step', dir: 'back' }));
+      }
+      return result;
+    },
+    [act, live, staleToast],
+  );
+  const takeOver = useCallback(() => void act({ kind: 'takeOver' }), [act]);
+
   if (dateQuery.isLoading || pending || myBooking.isLoading) {
     return (
       <div className="space-y-3 p-6" data-testid="run-of-show-page-loading">
@@ -96,6 +201,54 @@ export default function RunOfShowPage() {
       </div>
     );
   }
+
+  // Hidden means hidden: a picked notes column shows only while it is visible.
+  const notesColumn = sheet?.live_notes_column
+    ? columns.find((c) => c.key === sheet.live_notes_column)
+    : undefined;
+  const showTitle = showIdentityLabel(date.show);
+  const plannedMinutes = date.duration_minutes ?? null;
+  const liveProps = running
+    ? {
+        showTitle,
+        live: running,
+        rows: liveRows,
+        cellsByRow,
+        notesKey: notesColumn?.key ?? null,
+        notesLabel: notesColumn?.label ?? null,
+        plannedMinutes,
+        offsetMs,
+        act: callLive,
+        pending: livePending,
+      }
+    : null;
+
+  if (liveProps && isMobile && isCaller && sheetViewRunId !== running?.runId) {
+    return (
+      <CallerPhone
+        {...liveProps}
+        artistsByRow={artistsByRow}
+        onViewSheet={() => setSheetViewRunId(running?.runId ?? null)}
+      />
+    );
+  }
+
+  const liveBand = liveProps ? (
+    <div className="space-y-3">
+      <LiveBar {...liveProps} isCaller={isCaller} onTakeOver={takeOver} />
+      {meUserId && (
+        <CallerBanner
+          live={liveProps.live}
+          meUserId={meUserId}
+          currentTitle={liveProps.live.currentRowId ? titleFor(liveProps.live.currentRowId) : null}
+          absentSeconds={presence.absentSeconds}
+          wasCaller={wasCaller}
+          onTakeOver={takeOver}
+        />
+      )}
+    </div>
+  ) : undefined;
+  const canGoLive = canEdit && !!sheet && !running && !liveQuery.isLoading && !liveQuery.isError;
 
   const startFrom = (
     <StartFromPanel
@@ -125,13 +278,17 @@ export default function RunOfShowPage() {
     );
   } else {
     const grid = canEdit ? (
-      <RunOfShowGrid
+      <EditorGrid
         sheet={sheet}
         view={view}
         columns={sheet.columns}
         showArtists={showArtists}
         booked={booked}
         defaultItemSeconds={settings.defaults.itemSeconds}
+        running={running}
+        liveRows={liveRows}
+        log={log}
+        offsetMs={offsetMs}
       />
     ) : (
       <RunOfShowReadTable view={view} columns={columns} />
@@ -149,7 +306,7 @@ export default function RunOfShowPage() {
   return (
     <div className="min-w-0 space-y-4 p-6">
       <RunOfShowHeader
-        showTitle={showIdentityLabel(date.show)}
+        showTitle={showTitle}
         dateIso={date.date}
         venue={date.venue}
         sessions={sessions}
@@ -158,8 +315,9 @@ export default function RunOfShowPage() {
         totalSeconds={view.totalSeconds}
         delta={view.delta}
         anchor={anchor}
-        plannedMinutes={date.duration_minutes ?? null}
+        plannedMinutes={plannedMinutes}
         rows={view.rows}
+        live={liveBand}
         untimedCount={view.untimedCount}
         copiedFromLabel={
           canEdit && copiedFrom.data
@@ -178,6 +336,15 @@ export default function RunOfShowPage() {
         extraActions={
           canEdit && sheet ? (
             <>
+              {canGoLive && (
+                <GoLiveButton
+                  dateIso={date.date}
+                  session={anchor ? session : null}
+                  hasCallableRows={liveRows.some(isCallable)}
+                  act={callLive}
+                  pending={livePending}
+                />
+              )}
               {hasRows && (replaceSources.data?.length ?? 0) > 0 && (
                 <CopySourcePicker
                   sources={replaceSources.data ?? []}

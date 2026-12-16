@@ -367,6 +367,11 @@
       "basis": "Applied by the database: a sheet is deleted with its show date, once its running order is cleared, or with the organisation. No scheduled job deletes it."
     },
     {
+      "item": "Run of show live log",
+      "period": "Life of the show date",
+      "basis": "Applied by the database: the times recorded while a show is live are deleted with the sheet, and a rehearsal that does not keep its times is deleted when it ends, or at the next Go live if it was left running. No scheduled job deletes them. Row titles are kept as typed, so a name typed into a title is not removed when that person's record is deleted."
+    },
+    {
       "item": "Public link rate limit",
       "period": "Up to 2 hours",
       "basis": "Applied by the database: a keyed hash of the visitor's IP address, never the address itself, deleted by an hourly job once its one-minute window is 30 minutes old."
