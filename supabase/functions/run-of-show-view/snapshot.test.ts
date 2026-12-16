@@ -415,8 +415,9 @@ Deno.test("title hidden on the sheet blanks item titles even when the link lists
   }));
   assertEquals(keysOf(snap), ["cue"]);
   assertEquals(snap.rows.map((r) => r.title), ["Act one", "", "Doors close"]);
-  // Durations still go out although the link does not list Length: timing uses them.
-  assertEquals(snap.rows[1].durationSeconds, 300);
+  // The link lists neither Time nor Length, so no durations and no session starts go out.
+  assertEquals(snap.rows[1].durationSeconds, null);
+  assertEquals(snap.sessions, []);
 });
 
 Deno.test("12 cell cap applies after the link filter", () => {
