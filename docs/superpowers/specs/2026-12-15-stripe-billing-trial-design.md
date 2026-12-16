@@ -485,11 +485,15 @@ alone if it can't be trusted) in a small `signup_throttle` table (hashed IPs, se
 - **Q1 price:** set in the Stripe dashboard, not in code. One Price with USD and EUR via
   `currency_options`; Checkout picks the currency from the customer's location (IP) and
   falls back to the default currency. Amounts still to be chosen by Stefan in Stripe.
-- **Q2 VAT:** Stefan is a German sole proprietor under the Kleinunternehmerregelung
-  (§ 19 UStG), so no VAT is charged: `automatic_tax` stays **off**, and the Stripe invoice
-  footer carries the § 19 UStG note. Tax id collection stays on (useful for B2B and for a
-  later switch). `automatic_tax` becomes a platform setting so it can be turned on without
-  a code change if the status ends. Details to be confirmed with a tax advisor.
+- **Q2 VAT:** Stefan's German sole proprietorship charges VAT normally (no
+  Kleinunternehmerregelung; corrected 2026-12-16). So Stripe Tax is **on**
+  (`automatic_tax.enabled: true`, `billing_address_collection: 'required'`,
+  `tax_id_collection.enabled: true`, `customer_update: { address: 'auto', name: 'auto' }`):
+  German customers pay 19% VAT, EU businesses with a valid VAT id get reverse charge, and
+  EU consumers are taxed at their country's rate if the OSS threshold applies. Stefan
+  registers Germany (and OSS if needed) in Stripe Tax. Whether prices are VAT-inclusive or
+  exclusive is set per price in Stripe (`tax_behavior`). Details to be confirmed with a tax
+  advisor.
 - **Q3 terms:** existing terms of service exist outside this repo; the signup checkbox
   links to them (URL to be provided).
 
