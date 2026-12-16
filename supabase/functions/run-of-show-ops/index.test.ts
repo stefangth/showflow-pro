@@ -702,15 +702,15 @@ Deno.test("run-of-show-ops: update with only a name does not read the sheet; bla
   assertEquals(tableCalls(calls, "run_of_show_sheets").length, 0);
 });
 
-Deno.test("run-of-show-ops: update never changes expiry or kind", async () => {
+Deno.test("run-of-show-ops: update never changes expiry", async () => {
   const { deps, calls } = setup();
-  const res = await handle(update({ columns: ["cue"], kind: "sheet", expires_on: "2026-07-10" }), deps);
+  const res = await handle(update({ columns: ["cue"], expires_on: "2026-07-10" }), deps);
   assertEquals(res.status, 200);
   assertEquals(updateCall(calls)!.args[0], { columns: ["title", "cue"] });
 });
 
-Deno.test("run-of-show-ops: update with kind timer gives 400 invalid_kind", async () => {
-  for (const kind of ["timer", "bogus"]) {
+Deno.test("run-of-show-ops: update with any kind, even sheet, gives 400 invalid_kind", async () => {
+  for (const kind of ["sheet", "timer", "bogus"]) {
     const { deps, calls } = setup();
     const res = await handle(update({ name: "Desk", kind }), deps);
     assertEquals(res.status, 400);
@@ -720,7 +720,7 @@ Deno.test("run-of-show-ops: update with kind timer gives 400 invalid_kind", asyn
 });
 
 Deno.test("run-of-show-ops: update with no field gives 400 bad_request", async () => {
-  for (const extra of [{}, { kind: "sheet" }, { link_id: "nope", name: "x" }]) {
+  for (const extra of [{}, { link_id: "nope", name: "x" }]) {
     const { deps, calls } = setup();
     const res = await handle(update(extra), deps);
     assertEquals(res.status, 400, JSON.stringify(extra));

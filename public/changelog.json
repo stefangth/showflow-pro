@@ -1,45 +1,5 @@
 [
   {
-    "version": "2.1.0",
-    "date": "2026-12-16",
-    "dateLabel": "December 16, 2026",
-    "title": "Share links that fit each crew",
-    "changes": {
-      "new": [
-        {
-          "title": "Run of show button on the date card",
-          "description": "When run of show is on, each date on the Dates page has a Create run of show or Edit run of show button, with a line that shows how far the running order is."
-        },
-        {
-          "title": "Rename, hide and move every column",
-          "description": "Time, Length, Title and the artist column can now be renamed, hidden and moved like your own columns, so a Notes column can sit right after the title."
-        },
-        {
-          "title": "Leave a row out of timing",
-          "description": "Mark an item as not timed, such as a walk in that runs alongside the show. It keeps its length but no longer moves the start times after it or counts toward the total."
-        },
-        {
-          "title": "Clear all rows",
-          "description": "Start a running order over in one step from the More menu in the editor. Columns, share links and settings stay."
-        }
-      ],
-      "improved": [
-        {
-          "title": "Choose what each share link shows",
-          "description": "When you create a share link for a running order, pick the columns that link gets. The lighting desk can see the light cues without the sound notes. Title is always on, a column hidden in the sheet stays hidden, and artist names never appear. You can change the columns of a live link later, and open pages pick up the change within a minute."
-        },
-        {
-          "title": "Name your share links",
-          "description": "Give a link a name such as Lighting desk, so you know which crew has which link."
-        },
-        {
-          "title": "Copy a link when you make it",
-          "description": "A share link can now be copied only right after you create it. Links made before this update keep working but can no longer be copied; make a new one, which keeps the same name and columns."
-        }
-      ]
-    }
-  },
-  {
     "version": "2.0.0",
     "date": "2026-12-15",
     "dateLabel": "December 15, 2026",
@@ -48,15 +8,19 @@
       "new": [
         {
           "title": "Run of show",
-          "description": "Plan each show night minute by minute, next to the date it belongs to. Open the Run of show tab on a date, then the editor, and build the running order row by row: items with a length, sections to group them, and notes. Columns for sound, light, video or anything else you need hold the cues, and you can rename, hide, reorder and resize them. Run of show is a module your workspace can have turned on."
+          "description": "Plan each show night minute by minute, next to the date it belongs to. Open the Run of show tab on a date, then the editor, and build the running order row by row: items with a length, sections to group them, and notes. Columns for sound, light, video or anything else you need hold the cues. Every column, Time, Length and Title included, can be renamed, hidden, moved and resized, so a Notes column can sit right after the title. Clear all rows in the More menu starts a running order over. Run of show is a module your workspace can have turned on."
         },
         {
           "title": "Times that add up by themselves",
-          "description": "Start times follow from the session start and the length of each item, and update as soon as you change a length. The total shows how far you are over or under the planned length of the show."
+          "description": "Start times follow from the session start and the length of each item, and update as soon as you change a length. The total shows how far you are over or under the planned length of the show. Leave an item out of timing, such as a walk in that runs alongside, and it no longer moves the start times after it or counts toward the total."
         },
         {
           "title": "Name who is on",
           "description": "A row can name the artists booked on that date, and the editor flags anyone who is no longer booked."
+        },
+        {
+          "title": "Run of show on the Dates page",
+          "description": "Each date card has a Create run of show or Edit run of show button, with a line that shows how far the running order is."
         },
         {
           "title": "Start from an earlier date",
@@ -64,7 +28,7 @@
         },
         {
           "title": "Share with crew who have no login",
-          "description": "Create a read-only link that ends on a day you pick, and switch it off any time. The page refreshes by itself and works on a phone. It never shows artist names, but everything typed into the sheet is visible to anyone with the link."
+          "description": "Create a read-only link that ends on a day you pick, and switch it off any time. Give each link a name, such as Lighting desk, and pick the columns it shows, so the lighting desk sees the light cues without the sound notes. You can change a live link's columns later. Copy the link right after you make it. The page refreshes by itself and works on a phone. It never shows artist names, but everything in the columns a link shows is visible to anyone with it."
         },
         {
           "title": "Print it or open it in a spreadsheet",

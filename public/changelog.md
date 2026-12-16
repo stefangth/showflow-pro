@@ -2,31 +2,17 @@
 
 What's new in ShowFlow, newest first.
 
-## 2.1.0 — December 16, 2026
-
-*Share links that fit each crew*
-
-### New
-- **Run of show button on the date card** — When run of show is on, each date on the Dates page has a Create run of show or Edit run of show button, with a line that shows how far the running order is.
-- **Rename, hide and move every column** — Time, Length, Title and the artist column can now be renamed, hidden and moved like your own columns, so a Notes column can sit right after the title.
-- **Leave a row out of timing** — Mark an item as not timed, such as a walk in that runs alongside the show. It keeps its length but no longer moves the start times after it or counts toward the total.
-- **Clear all rows** — Start a running order over in one step from the More menu in the editor. Columns, share links and settings stay.
-
-### Improved
-- **Choose what each share link shows** — When you create a share link for a running order, pick the columns that link gets. The lighting desk can see the light cues without the sound notes. Title is always on, a column hidden in the sheet stays hidden, and artist names never appear. You can change the columns of a live link later, and open pages pick up the change within a minute.
-- **Name your share links** — Give a link a name such as Lighting desk, so you know which crew has which link.
-- **Copy a link when you make it** — A share link can now be copied only right after you create it. Links made before this update keep working but can no longer be copied; make a new one, which keeps the same name and columns.
-
 ## 2.0.0 — December 15, 2026
 
 *The running order for every night*
 
 ### New
-- **Run of show** — Plan each show night minute by minute, next to the date it belongs to. Open the Run of show tab on a date, then the editor, and build the running order row by row: items with a length, sections to group them, and notes. Columns for sound, light, video or anything else you need hold the cues, and you can rename, hide, reorder and resize them. Run of show is a module your workspace can have turned on.
-- **Times that add up by themselves** — Start times follow from the session start and the length of each item, and update as soon as you change a length. The total shows how far you are over or under the planned length of the show.
+- **Run of show** — Plan each show night minute by minute, next to the date it belongs to. Open the Run of show tab on a date, then the editor, and build the running order row by row: items with a length, sections to group them, and notes. Columns for sound, light, video or anything else you need hold the cues. Every column, Time, Length and Title included, can be renamed, hidden, moved and resized, so a Notes column can sit right after the title. Clear all rows in the More menu starts a running order over. Run of show is a module your workspace can have turned on.
+- **Times that add up by themselves** — Start times follow from the session start and the length of each item, and update as soon as you change a length. The total shows how far you are over or under the planned length of the show. Leave an item out of timing, such as a walk in that runs alongside, and it no longer moves the start times after it or counts toward the total.
 - **Name who is on** — A row can name the artists booked on that date, and the editor flags anyone who is no longer booked.
+- **Run of show on the Dates page** — Each date card has a Create run of show or Edit run of show button, with a line that shows how far the running order is.
 - **Start from an earlier date** — A new running order can start as a copy of another date of the same show. When the same show played the same venue before, that date is suggested first.
-- **Share with crew who have no login** — Create a read-only link that ends on a day you pick, and switch it off any time. The page refreshes by itself and works on a phone. It never shows artist names, but everything typed into the sheet is visible to anyone with the link.
+- **Share with crew who have no login** — Create a read-only link that ends on a day you pick, and switch it off any time. Give each link a name, such as Lighting desk, and pick the columns it shows, so the lighting desk sees the light cues without the sound notes. You can change a live link's columns later. Copy the link right after you make it. The page refreshes by itself and works on a phone. It never shows artist names, but everything in the columns a link shows is visible to anyone with it.
 - **Print it or open it in a spreadsheet** — Export the running order as a PDF that fits an A4 landscape page, or as a CSV file.
 - **Artists see when they are on** — A booked artist's dashboard shows the next running order with the time they are on and their later moments. On Availability each booked date with a running order has a link to it, and opening the date goes straight to its running order.
 - **Run of show settings** — Settings has a Run of show tab under Modules. Set the columns every new running order starts with, the length of a new item and the day share links end by default. Admins can switch share links off for the whole workspace, which ends every live link at once, and decide whether booked artists can read the running order.

@@ -14,7 +14,7 @@
 //  - `link_update { link_id, name?, columns?, share_files?, kind? }` changes the name,
 //    the columns or share_files (at least one) of a live link and answers
 //    `{ ok, link: { id, name, columns, kind, expires_at } }`. A revoked or expired link
-//    is 409 link_inactive. Expiry and kind never change here. Same gate as create.
+//    is 409 link_inactive. Expiry never changes here and any kind is 400 invalid_kind. Same gate as create.
 //  - `link_revoke { link_id }` stamps `revoked_at`. Idempotent: an already revoked
 //    link still answers `{ ok: true }`.
 //
@@ -143,6 +143,8 @@ function parseBody(body: unknown): ParseResult {
   }
   if (b.action === "link_update") {
     if (!isUuid(b.link_id)) return fail("bad_request");
+    // A link's kind is fixed at creation: refuse it here rather than ignore it.
+    if (b.kind !== undefined) return fail("invalid_kind");
     const fields = parseLinkFields(b);
     if (!fields.ok) return fields;
     if (fields.name === undefined && fields.columns === undefined && fields.shareFiles === undefined) {

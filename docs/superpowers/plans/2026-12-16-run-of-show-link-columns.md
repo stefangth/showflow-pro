@@ -88,7 +88,7 @@ export function normalizeLinkColumns(raw: unknown, sheetColumns: unknown): strin
   share_files. Same gate as create (role, capability, entitlement, sample refusal, 403
   `share_links_disabled`), org read from the link row. Only a live link (not revoked, not
   expired): else 409 `link_inactive`. Answers `{ ok, link: { id, name, columns, kind, expires_at } }`.
-  Expiry and kind never change through update.
+  Expiry never changes through update; any kind is 400 invalid_kind (fixed at creation).
 - `link_revoke` unchanged.
 - Errors, checked while parsing the body (before auth, no table read): 400 `bad_request` (shape,
   or `share_files: true` until C5), 400 `invalid_kind` (any `kind` present that is not in
@@ -306,4 +306,4 @@ updated; "No mini." change: the run of show mini does not mention links.
 7. Name at most 60 characters; `share_files: true` refused until C5; `link_update` never changes expiry.
 8. Editors can no longer read `token_hash` (column grants), although it is not a credential.
 9. Durations reach the page only when the link shows Time or Length, and session starts only when it shows Time (review fix on PR 432, carried here per link).
-10. Changelog: A2 opens the 2.1.0 block; the release PR (R) bumps the version and sets the theme.
+10. Changelog: Stefan (2026-12-16) chose to fold phase 2 into the 2.0.0 entry; no 2.1.0 block.
