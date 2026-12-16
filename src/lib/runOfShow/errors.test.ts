@@ -76,6 +76,32 @@ describe('runOfShowErrorKey', () => {
     expect(runOfShowErrorKey({ message: code, code: 'P0001' })).toBe(key);
   });
 
+  it.each([
+    ['run_of_show_template_name_taken', 'errors.templateNameTaken'],
+    ['run_of_show_segment_name_taken', 'errors.segmentNameTaken'],
+    ['run_of_show_template_limit', 'errors.templateLimit'],
+    ['run_of_show_segment_limit', 'errors.segmentLimit'],
+    ['run_of_show_segment_too_long', 'errors.segmentTooLong'],
+    ['run_of_show_segment_empty', 'errors.segmentEmpty'],
+    ['run_of_show_template_empty', 'errors.templateEmpty'],
+    ['run_of_show_template_not_found', 'errors.templateNotFound'],
+    ['run_of_show_segment_not_found', 'errors.segmentNotFound'],
+    ['run_of_show_name_invalid', 'errors.nameInvalid'],
+    ['run_of_show_description_too_long', 'errors.descriptionTooLong'],
+    ['run_of_show_show_not_found', 'errors.showNotFound'],
+  ])('maps library code %s to %s', (code, key) => {
+    expect(runOfShowErrorKey({ message: code, code: 'P0001' })).toBe(key);
+  });
+
+  it('matches the name_taken message before its 23505 errcode', () => {
+    expect(runOfShowErrorKey({ message: 'run_of_show_template_name_taken', code: '23505' })).toBe(
+      'errors.templateNameTaken',
+    );
+    expect(runOfShowErrorKey({ message: 'run_of_show_segment_name_taken', code: '23505' })).toBe(
+      'errors.segmentNameTaken',
+    );
+  });
+
   it('one-visible constraint maps to errors.lastVisible', () => {
     expect(
       runOfShowErrorKey({

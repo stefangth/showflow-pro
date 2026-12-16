@@ -27,6 +27,18 @@ export const RUN_OF_SHOW_ERROR_KEYS = [
   'errors.versionLive',
   'errors.versionLabel',
   'errors.versionGone',
+  'errors.templateNameTaken',
+  'errors.segmentNameTaken',
+  'errors.templateLimit',
+  'errors.segmentLimit',
+  'errors.segmentTooLong',
+  'errors.segmentEmpty',
+  'errors.templateEmpty',
+  'errors.templateNotFound',
+  'errors.segmentNotFound',
+  'errors.nameInvalid',
+  'errors.descriptionTooLong',
+  'errors.showNotFound',
   'errors.generic',
 ] as const;
 
@@ -63,6 +75,20 @@ const MESSAGE_MAP: [string, RunOfShowErrorKey][] = [
   ['run_of_show_live', 'errors.versionLive'],
   ['run_of_show_version_label', 'errors.versionLabel'],
   ['run_of_show_version_not_found', 'errors.versionGone'],
+  // Templates and segments (run_of_show_templates_segments migration). The two name_taken
+  // codes carry errcode 23505: matched here by message, before any code-based fallback.
+  ['run_of_show_template_name_taken', 'errors.templateNameTaken'],
+  ['run_of_show_segment_name_taken', 'errors.segmentNameTaken'],
+  ['run_of_show_template_limit', 'errors.templateLimit'],
+  ['run_of_show_segment_limit', 'errors.segmentLimit'],
+  ['run_of_show_segment_too_long', 'errors.segmentTooLong'],
+  ['run_of_show_segment_empty', 'errors.segmentEmpty'],
+  ['run_of_show_template_empty', 'errors.templateEmpty'],
+  ['run_of_show_template_not_found', 'errors.templateNotFound'],
+  ['run_of_show_segment_not_found', 'errors.segmentNotFound'],
+  ['run_of_show_name_invalid', 'errors.nameInvalid'],
+  ['run_of_show_description_too_long', 'errors.descriptionTooLong'],
+  ['run_of_show_show_not_found', 'errors.showNotFound'],
 ];
 
 /** run-of-show-ops answers `{ error: code }`; the data layer rethrows Error(code), matched exactly. */

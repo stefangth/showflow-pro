@@ -321,6 +321,18 @@ describe("RunOfShowSettingsTab", () => {
     expect(screen.getByLabelText("Item length")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Save starting columns" })).toBeDisabled();
     expect(screen.getByText("An admin can change this in Roles and rights.")).toBeInTheDocument();
+    // Templates and segments are editor only: no Library card for a read-only viewer.
+    expect(screen.queryByText("Library")).not.toBeInTheDocument();
+  });
+
+  it("an editor gets the Library card after the other cards", async () => {
+    seedClient({
+      "rpc:list_run_of_show_templates": { data: [], error: null },
+      run_of_show_segments: { data: [], error: null },
+    });
+    renderTab();
+    expect(await screen.findByText("Library")).toBeInTheDocument();
+    expect(await screen.findByText("No templates yet")).toBeInTheDocument();
   });
 
   it("shows an error instead of the cards when the read fails", async () => {

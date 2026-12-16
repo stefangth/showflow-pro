@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MoreHorizontal, Trash2 } from 'lucide-react';
+import { BookmarkPlus, MoreHorizontal, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useClearRunOfShow } from '@/hooks/useRunOfShow';
 import { formatDateWithWeekday } from '@/lib/dates';
+import { SaveTemplateDialog } from './SaveTemplateDialog';
 
 export type RunOfShowMoreMenuProps = {
   sheetId: string;
@@ -30,17 +31,36 @@ export type RunOfShowMoreMenuProps = {
   rowCount: number;
   /** True while the sheet is refetching: the count may be stale, so Clear waits. */
   refreshing?: boolean;
+  /** The active org, for its templates (Save as template). */
+  orgId: string | null;
+  /** The date's show, for "offer it first" in Save as template. Null when unknown. */
+  showId: string | null;
+  showTitle: string;
+  /** The sheet's total length and department column count, for the Save as template summary. */
+  totalSeconds: number;
+  columnCount: number;
 };
 
 /**
- * Editor-only "More" menu at the end of the header actions. Holds Clear all rows, which
- * empties the sheet behind a confirm that names the row count. Columns, share links and
- * settings stay (clear_run_of_show deletes rows only).
+ * Editor-only "More" menu at the end of the header actions. Holds Save as template, and
+ * Clear all rows, which empties the sheet behind a confirm that names the row count.
+ * Columns, share links and settings stay (clear_run_of_show deletes rows only).
  */
-export function RunOfShowMoreMenu({ sheetId, dateIso, rowCount, refreshing = false }: RunOfShowMoreMenuProps) {
+export function RunOfShowMoreMenu({
+  sheetId,
+  dateIso,
+  rowCount,
+  refreshing = false,
+  orgId,
+  showId,
+  showTitle,
+  totalSeconds,
+  columnCount,
+}: RunOfShowMoreMenuProps) {
   const { t } = useTranslation('runOfShow');
   const clear = useClearRunOfShow();
   const [confirming, setConfirming] = useState(false);
+  const [savingTemplate, setSavingTemplate] = useState(false);
 
   return (
     <>
@@ -51,6 +71,11 @@ export function RunOfShowMoreMenu({ sheetId, dateIso, rowCount, refreshing = fal
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-72">
+          <DropdownMenuItem onSelect={() => setSavingTemplate(true)}>
+            <BookmarkPlus className="h-4 w-4" />
+            {t('templates.saveAction')}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem className="text-destructive" onSelect={() => setConfirming(true)}>
             <Trash2 className="h-4 w-4" />
             {t('clear.action')}
@@ -96,6 +121,17 @@ export function RunOfShowMoreMenu({ sheetId, dateIso, rowCount, refreshing = fal
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <SaveTemplateDialog
+        sheetId={sheetId}
+        orgId={orgId}
+        showId={showId}
+        showTitle={showTitle}
+        rowCount={rowCount}
+        totalSeconds={totalSeconds}
+        columnCount={columnCount}
+        open={savingTemplate}
+        onClose={() => setSavingTemplate(false)}
+      />
     </>
   );
 }

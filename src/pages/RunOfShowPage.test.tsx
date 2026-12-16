@@ -25,6 +25,13 @@ vi.mock("@/hooks/useRunOfShow", () => ({
   useRunOfShowCopySources: vi.fn(),
   useRunOfShowSheetDate: vi.fn(),
   useCopyRunOfShow: vi.fn(),
+  useRunOfShowTemplates: vi.fn(),
+  useCopyRunOfShowFromTemplate: vi.fn(),
+  useSaveRunOfShowTemplate: () => ({ mutate: vi.fn(), isPending: false }),
+  // The segment library inside the grid is covered by its own tests.
+  useRunOfShowSegments: () => ({ data: [], isLoading: false, isError: false }),
+  useSaveRunOfShowSegment: () => ({ mutate: vi.fn(), isPending: false }),
+  useInsertRunOfShowSegment: () => ({ mutate: vi.fn(), isPending: false }),
   useClearRunOfShow: () => ({ mutate: vi.fn(), isPending: false }),
   // The grid's own mutations are covered in RunOfShowGrid.test.tsx.
   useInsertRunOfShowRow: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
@@ -60,6 +67,8 @@ import {
   useRunOfShowCopySources,
   useRunOfShowSheetDate,
   useCopyRunOfShow,
+  useRunOfShowTemplates,
+  useCopyRunOfShowFromTemplate,
   useRunOfShowVersions,
   useRunOfShowVersionState,
   useRestoreRunOfShowVersion,
@@ -95,12 +104,14 @@ function setup(opts: {
   sources?: unknown[];
   copiedDate?: string | null;
   copyMutate?: ReturnType<typeof vi.fn>;
+  templates?: unknown[];
+  templateMutate?: ReturnType<typeof vi.fn>;
   versions?: unknown[];
   versionState?: { data?: unknown; isLoading?: boolean; isError?: boolean };
   restoreMutate?: ReturnType<typeof vi.fn>;
 }) {
   const role = opts.role ?? "admin";
-  vi.mocked(useAuth).mockReturnValue({ hasRole: (r: string) => r === role } as never);
+  vi.mocked(useAuth).mockReturnValue({ hasRole: (r: string) => r === role, currentOrg: { id: "org-1" } } as never);
   vi.mocked(useRunOfShowDate).mockReturnValue({
     data: opts.date === undefined ? DATE : opts.date,
     isLoading: false,
@@ -120,6 +131,11 @@ function setup(opts: {
     data: opts.copiedDate ? { date: opts.copiedDate } : null,
   } as never);
   vi.mocked(useCopyRunOfShow).mockReturnValue({ mutate: opts.copyMutate ?? vi.fn(), isPending: false } as never);
+  vi.mocked(useRunOfShowTemplates).mockReturnValue({ data: opts.templates ?? [], isLoading: false, isError: false } as never);
+  vi.mocked(useCopyRunOfShowFromTemplate).mockReturnValue({
+    mutate: opts.templateMutate ?? vi.fn(),
+    isPending: false,
+  } as never);
   vi.mocked(useRunOfShowVersions).mockReturnValue({ data: opts.versions ?? [], isLoading: false, isError: false } as never);
   vi.mocked(useRunOfShowVersionState).mockImplementation(
     (id: string | null) =>
@@ -404,6 +420,30 @@ describe("RunOfShowPage", () => {
       expect(await screen.findByText("Replace this running order?")).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Replace" }));
       expect(copyMutate.mock.calls[1][0]).toEqual({ showDateId: "sd-1", sourceSheetId: "sh-old", replace: true });
+    });
+
+    it("a copyNotEmpty answer for a template opens the template replace confirm", async () => {
+      const TEMPLATE = {
+        id: "t-1", name: "Gala evening", description: null, rowCount: 3, totalSeconds: 600,
+        columnLabels: [], defaultShowId: null, usedOn: 0, updatedAt: "2026-12-01T10:00:00Z",
+      };
+      const templateMutate = vi.fn((_a: unknown, o?: { onError?: (e: unknown) => void }) =>
+        o?.onError?.({ message: "run_of_show_copy_target_not_empty" }),
+      );
+      setup({ sheetData: null, templates: [TEMPLATE], templateMutate });
+      expect(useRunOfShowTemplates).toHaveBeenCalledWith("org-1");
+      fireEvent.click(screen.getByRole("button", { name: "Start from Gala evening" }));
+      expect(templateMutate.mock.calls[0][0]).toEqual({ showDateId: "sd-1", templateId: "t-1", replace: false });
+      expect(await screen.findByText("Replace the rows with Gala evening?")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Replace" }));
+      expect(templateMutate.mock.calls[1][0]).toEqual({ showDateId: "sd-1", templateId: "t-1", replace: true });
+    });
+
+    it("the More menu offers Save as template with the sheet's summary", () => {
+      setup({ sheetData: withRows });
+      fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
+      fireEvent.click(screen.getByRole("menuitem", { name: "Save as template" }));
+      expect(screen.getByTestId("save-template-summary")).toHaveTextContent("2 rows · 10:00 · 0 columns.");
     });
 
     it("shows Copied from for an editor when the source date resolves", () => {

@@ -37,6 +37,18 @@ import {
   updateRunOfShowShareLink,
   revokeRunOfShowShareLink,
   fetchRunOfShowPublicSnapshot,
+  fetchRunOfShowTemplates,
+  saveRunOfShowTemplate,
+  updateRunOfShowTemplate,
+  setRunOfShowTemplateDefault,
+  deleteRunOfShowTemplate,
+  fetchRunOfShowTemplateDates,
+  copyRunOfShowFromTemplate,
+  fetchRunOfShowSegments,
+  saveRunOfShowSegment,
+  renameRunOfShowSegment,
+  deleteRunOfShowSegment,
+  insertRunOfShowSegment,
   type RunOfShowPublicResult,
 } from "@/data/runOfShow";
 
@@ -291,3 +303,73 @@ export const useSaveRunOfShowVersion = () =>
   useRunOfShowMutation((a: Args<typeof saveRunOfShowVersion>) => saveRunOfShowVersion(supabase, a));
 export const useRestoreRunOfShowVersion = () =>
   useRunOfShowMutation((a: Args<typeof restoreRunOfShowVersion>) => restoreRunOfShowVersion(supabase, a));
+
+// ── Templates and segments ───────────────────────────────────────────────────
+
+/** The org's run of show templates (editors only). Pass the active org id. */
+export function useRunOfShowTemplates(orgId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["run-of-show", "templates", orgId],
+    enabled: !!orgId,
+    queryFn: () => fetchRunOfShowTemplates(supabase, { orgId: orgId! }),
+  });
+}
+
+/** Dates whose sheet was made from the template and still has rows ("Used on"). */
+export function useRunOfShowTemplateDates(templateId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["run-of-show", "template-dates", templateId],
+    enabled: !!templateId,
+    queryFn: () => fetchRunOfShowTemplateDates(supabase, { templateId: templateId! }),
+  });
+}
+
+/** The org's run of show segments (editors only). Pass the active org id. */
+export function useRunOfShowSegments(orgId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["run-of-show", "segments", orgId],
+    enabled: !!orgId,
+    queryFn: () => fetchRunOfShowSegments(supabase, { orgId: orgId! }),
+  });
+}
+
+/** A gone template or segment refreshes the library so its entry drops out. */
+const LIBRARY_GONE: RunOfShowErrorKey[] = ["errors.templateNotFound", "errors.segmentNotFound"];
+
+export const useSaveRunOfShowTemplate = () =>
+  useRunOfShowMutation((a: Args<typeof saveRunOfShowTemplate>) => saveRunOfShowTemplate(supabase, a));
+export const useUpdateRunOfShowTemplate = () =>
+  useRunOfShowMutation((a: Args<typeof updateRunOfShowTemplate>) => updateRunOfShowTemplate(supabase, a), {
+    invalidateOnError: LIBRARY_GONE,
+  });
+export const useSetRunOfShowTemplateDefault = () =>
+  useRunOfShowMutation((a: Args<typeof setRunOfShowTemplateDefault>) => setRunOfShowTemplateDefault(supabase, a), {
+    invalidateOnError: LIBRARY_GONE,
+  });
+export const useDeleteRunOfShowTemplate = () =>
+  useRunOfShowMutation((a: Args<typeof deleteRunOfShowTemplate>) => deleteRunOfShowTemplate(supabase, a), {
+    invalidateOnError: LIBRARY_GONE,
+  });
+/**
+ * Like useCopyRunOfShow: copyNotEmpty is not toasted (the caller answers it with a replace
+ * confirm) and refreshes the prefix to drop the stale empty view.
+ */
+export const useCopyRunOfShowFromTemplate = () =>
+  useRunOfShowMutation((a: Args<typeof copyRunOfShowFromTemplate>) => copyRunOfShowFromTemplate(supabase, a), {
+    skipToastFor: ["errors.copyNotEmpty"],
+    invalidateOnError: ["errors.copyNotEmpty", ...LIBRARY_GONE],
+  });
+export const useSaveRunOfShowSegment = () =>
+  useRunOfShowMutation((a: Args<typeof saveRunOfShowSegment>) => saveRunOfShowSegment(supabase, a));
+export const useRenameRunOfShowSegment = () =>
+  useRunOfShowMutation((a: Args<typeof renameRunOfShowSegment>) => renameRunOfShowSegment(supabase, a), {
+    invalidateOnError: LIBRARY_GONE,
+  });
+export const useDeleteRunOfShowSegment = () =>
+  useRunOfShowMutation((a: Args<typeof deleteRunOfShowSegment>) => deleteRunOfShowSegment(supabase, a), {
+    invalidateOnError: LIBRARY_GONE,
+  });
+export const useInsertRunOfShowSegment = () =>
+  useRunOfShowMutation((a: Args<typeof insertRunOfShowSegment>) => insertRunOfShowSegment(supabase, a), {
+    invalidateOnError: LIBRARY_GONE,
+  });

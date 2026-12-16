@@ -2,6 +2,7 @@ import { Reorder, useDragControls } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { GripVertical } from "lucide-react";
 import { Metric } from "@/components/ui/metric";
+import { Checkbox } from "@/components/ui/checkbox";
 import { StatusPill } from "@/components/ui/status-pill";
 import type { RunOfShowRowKind } from "@/data/runOfShow";
 import type { DisplayColumn } from "@/lib/runOfShow/columns";
@@ -25,6 +26,9 @@ export type GridRowHandlers = {
   onDuration: (rowId: string, seconds: number) => Promise<unknown>;
   onCell: (rowId: string, key: string, value: string) => Promise<unknown>;
   onInsert: (rowId: string, kind: RunOfShowRowKind) => void;
+  onOpenLibrary: (rowId: string) => void;
+  /** Checkbox click: toggles the row, or picks the range from the last click with Shift. */
+  onPick: (rowId: string, shift: boolean) => void;
   onChangeKind: (rowId: string, kind: RunOfShowRowKind) => void;
   onSetTimed: (rowId: string, timed: boolean) => void;
   onMove: (rowId: string, direction: -1 | 1) => void;
@@ -45,6 +49,10 @@ type Props = {
   booked: BookedArtist[];
   bookingFlowOn: boolean;
   atLimit: boolean;
+  /** This row is picked for Save as segment. */
+  picked: boolean;
+  /** Any row is picked: checkboxes stay shown and dragging is paused. */
+  selecting: boolean;
 } & GridRowHandlers;
 
 const normalizeDuration = (text: string) => {
@@ -64,10 +72,14 @@ export function GridRow({
   booked,
   bookingFlowOn,
   atLimit,
+  picked,
+  selecting,
   onTitle,
   onDuration,
   onCell,
   onInsert,
+  onOpenLibrary,
+  onPick,
   onChangeKind,
   onSetTimed,
   onMove,
@@ -87,18 +99,28 @@ export function GridRow({
     Object.values(row.cells).some((v) => v !== "");
   const time = row.startClock ?? formatDuration(row.offsetSeconds);
 
+  // Editor only: a row inserted from a library segment, until someone edits it.
+  const libraryTag = row.sourceSegmentId ? (
+    <div className="px-2 pb-2">
+      <StatusPill tone="accent">{t("grid.fromLibrary")}</StatusPill>
+    </div>
+  ) : null;
+
   const titleCell = (label: string, col: number) => (
-    <EditableCell
-      value={row.title}
-      maxLength={RUN_OF_SHOW_LIMITS.titleChars}
-      ariaLabel={t("grid.cellLabel", { column: label, n })}
-      onCommit={(next) => onTitle(row.id, next)}
-      pos={{ row: index, col }}
-      className={cn(
-        row.kind === "section" && "font-semibold",
-        row.kind === "note" && "text-muted-foreground",
-      )}
-    />
+    <>
+      <EditableCell
+        value={row.title}
+        maxLength={RUN_OF_SHOW_LIMITS.titleChars}
+        ariaLabel={t("grid.cellLabel", { column: label, n })}
+        onCommit={(next) => onTitle(row.id, next)}
+        pos={{ row: index, col }}
+        className={cn(
+          row.kind === "section" && "font-semibold",
+          row.kind === "note" && "text-muted-foreground",
+        )}
+      />
+      {libraryTag}
+    </>
   );
 
   const itemCell = (c: DisplayColumn) => {
@@ -198,21 +220,51 @@ export function GridRow({
       dragListener={false}
       dragControls={controls}
       onDragEnd={onDragEnd}
+      aria-selected={selecting ? picked : undefined}
       className={cn(
         rowClass,
-        "relative bg-background",
+        "group relative bg-background",
         row.kind === "section" && "bg-well-tint",
+        picked && "bg-accent-tint",
       )}
     >
       <div
         role="gridcell"
-        className={cn(GRID_WIDTH.handle, "flex shrink-0 justify-center py-2")}
+        className={cn(
+          GRID_WIDTH.handle,
+          "flex shrink-0 items-center justify-end gap-0.5 py-2 pl-1",
+        )}
       >
+        {/* Shown on hover or focus, always once a row is picked, always on touch. */}
+        <Checkbox
+          checked={picked}
+          aria-label={
+            row.title.trim() !== ""
+              ? t("library.pickRow", { title: row.title })
+              : t("library.pickRowNumber", { n })
+          }
+          // onClick, not onCheckedChange: only the click carries Shift for a range.
+          onClick={(e) => {
+            e.preventDefault();
+            onPick(row.id, e.shiftKey);
+          }}
+          className={cn(
+            "opacity-0 transition-opacity focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100",
+            selecting && "opacity-100",
+          )}
+        />
+        {/* While rows are picked a click must never move one: the handle is paused. */}
         <button
           type="button"
           aria-label={t("grid.dragHandle", { n })}
-          onPointerDown={(e) => controls.start(e)}
-          className="cursor-grab touch-none rounded-field p-1 text-muted-foreground hover:bg-hover-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          disabled={selecting}
+          onPointerDown={(e) => {
+            if (!selecting) controls.start(e);
+          }}
+          className={cn(
+            "cursor-grab touch-none rounded-field p-1 text-muted-foreground hover:bg-hover-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            selecting && "invisible",
+          )}
         >
           <GripVertical className="h-4 w-4" />
         </button>
@@ -228,6 +280,7 @@ export function GridRow({
           atLimit={atLimit}
           hasContent={hasContent}
           onInsert={(kind) => onInsert(row.id, kind)}
+          onOpenLibrary={() => onOpenLibrary(row.id)}
           onChangeKind={(kind) => onChangeKind(row.id, kind)}
           onSetTimed={(timed) => onSetTimed(row.id, timed)}
           onMove={(d) => onMove(row.id, d)}
