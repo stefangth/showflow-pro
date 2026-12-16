@@ -1346,7 +1346,7 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
 
                         {canHardDelete && (
                           <AlertDialog>
-                            <IconTooltip label={deletable ? '' : synced ? t('showDateSheet.setup.deleteSyncedTooltip') : t('showDateSheet.setup.deleteHasBookingsTooltip')}>
+                            <IconTooltip label={deletable ? '' : synced ? t('showDateSheet.setup.deleteSyncedTooltip') : bookingCount === 0 && (runOfShowRowCount ?? 0) > 0 ? t('showDateSheet.setup.deleteHasRunOfShowTooltip') : t('showDateSheet.setup.deleteHasBookingsTooltip')}>
                               <AlertDialogTrigger asChild>
                                 <Button variant="destructive" size="sm" disabled={!deletable}>
                                   {t('showDateSheet.setup.delete')}
