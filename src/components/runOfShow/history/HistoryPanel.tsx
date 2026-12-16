@@ -1,4 +1,4 @@
-import { AlertCircle, Bookmark, History } from 'lucide-react';
+import { AlertCircle, Bookmark } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -24,10 +24,20 @@ export type HistoryPanelProps = {
   selectedId: string | null;
   onSelect: (version: RunOfShowVersion) => void;
   onSave: () => void;
+  /** The "History" heading; focusable so focus can land here when a preview ends. */
+  headingRef?: React.Ref<HTMLHeadingElement>;
 };
 
 /** The History column beside the sheet: entries grouped by day, newest first. */
-export function HistoryPanel({ sheetId, columns, refreshKey, selectedId, onSelect, onSave }: HistoryPanelProps) {
+export function HistoryPanel({
+  sheetId,
+  columns,
+  refreshKey,
+  selectedId,
+  onSelect,
+  onSave,
+  headingRef,
+}: HistoryPanelProps) {
   const { t, i18n } = useTranslation('runOfShow');
   const versions = useRunOfShowVersions(sheetId, refreshKey);
 
@@ -51,9 +61,9 @@ export function HistoryPanel({ sheetId, columns, refreshKey, selectedId, onSelec
     );
   } else if ((versions.data ?? []).length === 0) {
     body = (
-      <div className="p-3">
+      <div className="px-3 py-2">
         <EmptyState
-          icon={History}
+          size="inline"
           title={t('history.emptyTitle')}
           body={t('history.emptyBody')}
           reason="History fills in by itself as people edit; there is nothing to start."
@@ -106,7 +116,9 @@ export function HistoryPanel({ sheetId, columns, refreshKey, selectedId, onSelec
       data-testid="history-panel"
     >
       <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
-        <h2 className="m-0 text-body font-semibold">{t('history.title')}</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="m-0 text-body font-semibold focus:outline-none">
+          {t('history.title')}
+        </h2>
         <Button type="button" variant="secondary" size="sm" onClick={onSave}>
           <Bookmark aria-hidden="true" />
           {t('history.save')}

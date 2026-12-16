@@ -7,7 +7,8 @@ import { Button } from './button';
  * a next action impossible unless you say why: pass `action`, or pass `reason` and
  * explain in the string. State the fact, then the next action.
  *
- * `size="block"` is a page or panel. `size="inline"` is a rail, cell or list.
+ * `size="block"` is a page or panel. `size="inline"` is a rail, cell or list; with a
+ * `body` its title reads as a heading and the body as a muted line under it.
  */
 type Base = { title: string; body?: string; size?: 'block' | 'inline'; icon?: LucideIcon; className?: string };
 type WithAction = Base & { action: { label: string; onClick: () => void }; reason?: never };
@@ -19,7 +20,8 @@ export function EmptyState(props: WithAction | WithReason) {
   if (size === 'inline') {
     return (
       <div className={cn('py-2', className)}>
-        <p className="m-0 text-[13px] text-muted-foreground">{title}</p>
+        <p className={cn('m-0 text-[13px]', body ? 'font-medium text-foreground' : 'text-muted-foreground')}>{title}</p>
+        {body && <p className="m-0 mt-0.5 text-caption text-muted-foreground">{body}</p>}
         {action && (
           <button
             type="button"

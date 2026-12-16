@@ -1,10 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
 vi.mock("@/components/minis/PageMini", () => ({
   PageMini: ({ page }: { page: string }) => <div data-testid={`page-mini-${page}`} />,
+}));
+// Export itself is covered in ExportRunOfShowMenu.test.tsx; here only what it is handed.
+vi.mock("@/components/runOfShow/ExportRunOfShowMenu", () => ({
+  ExportRunOfShowMenu: ({ view }: { view: { rows: { title?: string | null }[] } }) => (
+    <button type="button" data-rows={view.rows.map((r) => r.title).join("|")}>Export</button>
+  ),
 }));
 vi.mock("@/hooks/useEntitlements", () => ({ useFeature: () => true }));
 vi.mock("@/features/auth/AuthContext", () => ({ useAuth: vi.fn(), useEffectiveUserId: () => "user-1" }));
@@ -457,14 +463,18 @@ describe("RunOfShowPage", () => {
     const openHistory = () => fireEvent.click(screen.getByRole("button", { name: "History" }));
 
     it("shows History to an editor with a sheet, pressed while open, and to no one else", () => {
-      setup({ sheetData: historySheet });
+      const { unmount } = setup({ sheetData: historySheet });
       const button = screen.getByRole("button", { name: "History" });
       expect(button).toHaveAttribute("aria-pressed", "false");
       openHistory();
       expect(screen.getByRole("button", { name: "History" })).toHaveAttribute("aria-pressed", "true");
       expect(screen.getByTestId("history-panel")).toBeInTheDocument();
-      setup({ sheetData: historySheet, access: { canView: true, canEdit: false }, role: "producer" });
-      expect(screen.queryAllByRole("button", { name: "History" })).toHaveLength(1);
+      unmount();
+      const { unmount: u2 } = setup({ sheetData: historySheet, access: { canView: true, canEdit: false }, role: "producer" });
+      expect(screen.queryByRole("button", { name: "History" })).not.toBeInTheDocument();
+      u2();
+      setup({ sheetData: null });
+      expect(screen.queryByRole("button", { name: "History" })).not.toBeInTheDocument();
     });
 
     it("sits after Export in the header", () => {
@@ -548,6 +558,89 @@ describe("RunOfShowPage", () => {
       expect(restoreMutate.mock.calls[0][0]).toEqual({ versionId: "v-old" });
       expect(screen.queryByTestId("history-preview-banner")).not.toBeInTheDocument();
       expect(screen.getByRole("grid")).toBeInTheDocument();
+    });
+
+    const rerenderPage = (view: ReturnType<typeof setup>) =>
+      view.rerender(
+        <MemoryRouter initialEntries={["/run-of-show/sd-1"]}>
+          <Routes>
+            <Route path="/run-of-show/:showDateId" element={<RunOfShowPage />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+
+    it("the selected entry follows the list: an entry that becomes current loses Restore", () => {
+      const view = setup({ sheetData: historySheet, versions: [older], versionState: { data: snapshotState } });
+      openHistory();
+      fireEvent.click(screen.getByTestId("history-entry-v-old"));
+      expect(screen.getByRole("button", { name: "Restore this version" })).toBeInTheDocument();
+      vi.mocked(useRunOfShowVersions).mockReturnValue({
+        data: [{ ...older, hasAfter: false }], isLoading: false, isError: false,
+      } as never);
+      rerenderPage(view);
+      expect(screen.getByTestId("history-preview-banner")).toHaveTextContent("This is the sheet as it is now.");
+      expect(screen.queryByRole("button", { name: "Restore this version" })).not.toBeInTheDocument();
+      expect(screen.getByRole("grid")).toBeInTheDocument();
+    });
+
+    it("an entry that leaves the list ends the preview", () => {
+      const view = setup({ sheetData: historySheet, versions: [newest, older], versionState: { data: snapshotState } });
+      openHistory();
+      fireEvent.click(screen.getByTestId("history-entry-v-old"));
+      vi.mocked(useRunOfShowVersions).mockReturnValue({ data: [newest], isLoading: false, isError: false } as never);
+      rerenderPage(view);
+      expect(screen.queryByTestId("history-preview-banner")).not.toBeInTheDocument();
+      expect(screen.getByRole("grid")).toBeInTheDocument();
+    });
+
+    it("after a restore, focus moves to the History heading", async () => {
+      const restoreMutate = vi.fn((_a: unknown, o?: { onSuccess?: () => void }) => o?.onSuccess?.());
+      setup({ sheetData: historySheet, versions: [older], versionState: { data: snapshotState }, restoreMutate });
+      openHistory();
+      fireEvent.click(screen.getByTestId("history-entry-v-old"));
+      fireEvent.click(screen.getByRole("button", { name: "Restore this version" }));
+      fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+      await waitFor(() => expect(screen.getByRole("heading", { name: "History" })).toHaveFocus());
+    });
+
+    it("when the version turns out to be current, focus moves to the History heading", async () => {
+      const restoreMutate = vi.fn((_a: unknown, o?: { onError?: (e: unknown) => void }) =>
+        o?.onError?.({ message: "run_of_show_version_is_current" }),
+      );
+      setup({ sheetData: historySheet, versions: [older], versionState: { data: snapshotState }, restoreMutate });
+      openHistory();
+      fireEvent.click(screen.getByTestId("history-entry-v-old"));
+      fireEvent.click(screen.getByRole("button", { name: "Restore this version" }));
+      fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+      expect(screen.queryByTestId("history-preview-banner")).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole("heading", { name: "History" })).toHaveFocus());
+    });
+
+    it("while previewing, the header hides Replace from and More, and Export exports the preview", () => {
+      const sources = [{
+        sheetId: "sh-old", showDateId: "sd-0", date: "2026-01-17", venue: "Main Hall",
+        status: "fully_filled", rowCount: 5, suggested: false,
+      }];
+      setup({ sheetData: historySheet, versions: [newest, older], versionState: { data: snapshotState }, sources });
+      expect(screen.getByRole("button", { name: "More actions" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Replace from/ })).toBeInTheDocument();
+      openHistory();
+      fireEvent.click(screen.getByTestId("history-entry-v-old"));
+      expect(screen.queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Replace from/ })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Export" })).toHaveAttribute("data-rows", "Old opening");
+      fireEvent.click(screen.getByRole("button", { name: "Back to now" }));
+      expect(screen.getByRole("button", { name: "Export" })).toHaveAttribute("data-rows", "Opening|Act one");
+      expect(screen.getByRole("button", { name: "More actions" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Replace from/ })).toBeInTheDocument();
+    });
+
+    it("the newest entry (the sheet as it is now) keeps the header's editing actions", () => {
+      setup({ sheetData: historySheet, versions: [newest, older] });
+      openHistory();
+      fireEvent.click(screen.getByTestId("history-entry-v-new"));
+      expect(screen.getByRole("button", { name: "More actions" })).toBeInTheDocument();
     });
 
     it("closing History clears the selection", () => {

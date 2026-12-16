@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, History } from 'lucide-react';
@@ -12,6 +12,7 @@ import {
   useRunOfShowCopySources,
   useRunOfShowSheetDate,
   useRunOfShowVersionState,
+  useRunOfShowVersions,
 } from '@/hooks/useRunOfShow';
 import { useMyBookingStatusOnDate } from '@/hooks/useMyBookingStatusOnDate';
 import { useRunOfShowAccess } from '@/hooks/useRunOfShowAccess';
@@ -94,8 +95,12 @@ export default function RunOfShowPage() {
   // the entry's id, so it stays on the chosen version while others keep editing.
   const [historyOpenRaw, setHistoryOpen] = useState(false);
   const historyOpen = historyOpenRaw && canEdit && !!sheet;
-  const [selectedRaw, setSelected] = useState<RunOfShowVersion | null>(null);
-  const selected = historyOpen ? selectedRaw : null;
+  // The selection is an id: the entry is read from the current list, so hasAfter follows a
+  // newer edit, and an entry that leaves the list (pruned) ends the preview.
+  const versions = useRunOfShowVersions(historyOpen ? (sheet?.id ?? null) : null, sheet?.updated_at);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = historyOpen && selectedId ? (versions.data?.find((v) => v.id === selectedId) ?? null) : null;
+  const historyHeadingRef = useRef<HTMLHeadingElement>(null);
   const [savingVersion, setSavingVersion] = useState(false);
   const [restoring, setRestoring] = useState<RunOfShowVersion | null>(null);
   const versionState = useRunOfShowVersionState(selected?.hasAfter ? selected.id : null);
@@ -119,7 +124,11 @@ export default function RunOfShowPage() {
   const bannerVersion = selected
     ? { ...selected, hasAfter: selected.hasAfter && previewState !== null }
     : null;
-  const leavePreview = () => setSelected(null);
+  const leavePreview = () => setSelectedId(null);
+  // A previewed state is on screen (or loading): the header's editing actions would act on
+  // the live sheet behind the "Read only" banner, so they step aside and Export follows it.
+  const previewing = !!bannerVersion?.hasAfter;
+  const exportSource = previewing ? preview : { view, columns };
 
   if (dateQuery.isLoading || pending || myBooking.isLoading) {
     return (
@@ -228,7 +237,7 @@ export default function RunOfShowPage() {
         extraActions={
           canEdit && sheet ? (
             <>
-              {hasRows && (replaceSources.data?.length ?? 0) > 0 && (
+              {!previewing && hasRows && (replaceSources.data?.length ?? 0) > 0 && (
                 <CopySourcePicker
                   sources={replaceSources.data ?? []}
                   onPick={setReplaceSource}
@@ -241,7 +250,7 @@ export default function RunOfShowPage() {
                 expiryOption={settings.defaults.shareExpiry}
                 sharingOn={settings.shareLinks}
               />
-              {hasRows && (
+              {exportSource && exportSource.view.rows.length > 0 && (
                 <ExportRunOfShowMenu
                   showTitle={showIdentityLabel(date.show)}
                   dateIso={date.date}
@@ -249,8 +258,8 @@ export default function RunOfShowPage() {
                   session={anchor ? session : null}
                   anchor={anchor}
                   multipleSessions={sessions.length > 1}
-                  view={view}
-                  columns={columns}
+                  view={exportSource.view}
+                  columns={exportSource.columns}
                 />
               )}
               <Button
@@ -259,14 +268,14 @@ export default function RunOfShowPage() {
                 aria-pressed={historyOpen}
                 className={cn(historyOpen && 'border-accent-500 bg-accent-tint text-accent-text hover:bg-accent-tint')}
                 onClick={() => {
-                  if (historyOpen) setSelected(null);
+                  if (historyOpen) setSelectedId(null);
                   setHistoryOpen(!historyOpen);
                 }}
               >
                 <History className="h-4 w-4" aria-hidden="true" />
                 {t('history.button')}
               </Button>
-              {hasRows && (
+              {!previewing && hasRows && (
                 <RunOfShowMoreMenu
                   sheetId={sheet.id}
                   dateIso={date.date}
@@ -303,7 +312,8 @@ export default function RunOfShowPage() {
             columns={sheet.columns}
             refreshKey={sheet.updated_at}
             selectedId={selected?.id ?? null}
-            onSelect={setSelected}
+            onSelect={(v) => setSelectedId(v.id)}
+            headingRef={historyHeadingRef}
             onSave={() => setSavingVersion(true)}
           />
         )}
@@ -314,6 +324,7 @@ export default function RunOfShowPage() {
           <RestoreVersionDialog
             version={restoring}
             onClose={() => setRestoring(null)}
+            returnFocusTo={historyHeadingRef}
             onDone={() => {
               setRestoring(null);
               leavePreview();

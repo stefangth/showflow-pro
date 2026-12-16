@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
@@ -23,20 +24,39 @@ export type RestoreVersionDialogProps = {
   onClose: () => void;
   /** After a restore, or when the entry turns out to be current or gone: leave the preview. */
   onDone: () => void;
+  /**
+   * Where focus goes once the dialog closes after onDone: the preview banner that opened it
+   * is gone by then, so focus would otherwise fall back to the page body.
+   */
+  returnFocusTo?: React.RefObject<HTMLElement>;
 };
 
 /**
  * Confirms a restore. The mutation toasts its own errors; a version that matches the sheet
  * as it is now, or no longer exists, also ends the preview.
  */
-export function RestoreVersionDialog({ version, onClose, onDone }: RestoreVersionDialogProps) {
+export function RestoreVersionDialog({ version, onClose, onDone, returnFocusTo }: RestoreVersionDialogProps) {
   const { t } = useTranslation('runOfShow');
+  const ended = useRef(false);
+  const done = () => {
+    ended.current = true;
+    onDone();
+  };
   const restore = useRestoreRunOfShowVersion();
   const time = version ? formatTimeShort(versionTime(version)) : '';
 
   return (
     <AlertDialog open={!!version} onOpenChange={(open) => !open && !restore.isPending && onClose()}>
-      <AlertDialogContent>
+      <AlertDialogContent
+        onCloseAutoFocus={(e) => {
+          const target = returnFocusTo?.current;
+          if (ended.current && target) {
+            e.preventDefault();
+            target.focus();
+          }
+          ended.current = false;
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>
             <Trans
@@ -61,11 +81,11 @@ export function RestoreVersionDialog({ version, onClose, onDone }: RestoreVersio
                 {
                   onSuccess: () => {
                     toast.success(t('history.restoreDialog.done'));
-                    onDone();
+                    done();
                   },
                   onError: (err) => {
                     const key = runOfShowErrorKey(err);
-                    if (key === 'errors.versionIsCurrent' || key === 'errors.versionGone') onDone();
+                    if (key === 'errors.versionIsCurrent' || key === 'errors.versionGone') done();
                     else onClose();
                   },
                 },

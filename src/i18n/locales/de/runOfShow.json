@@ -311,7 +311,7 @@
     "previewError": "Diese Version konnte nicht geladen werden. Versuch es noch einmal.",
     "viewing": "Du siehst die Version von <m>{{time}}</m>. Nur lesbar.",
     "current": "So sieht der Plan gerade aus.",
-    "backToNow": "Zurück zu jetzt",
+    "backToNow": "Zurück zum aktuellen Stand",
     "restore": "Diese Version wiederherstellen",
     "restoreDialog": {
       "title": "Version von <m>{{time}}</m> wiederherstellen?",
