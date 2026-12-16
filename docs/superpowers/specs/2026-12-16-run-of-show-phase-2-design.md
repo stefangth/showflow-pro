@@ -163,7 +163,14 @@ When live it turns into the live bar.
   highlighted, auto-scroll with a Follow switch that turns off when the viewer scrolls away,
   "Jump to now", paused and ended states. The share page polls every 5 seconds while live and
   every 30 otherwise; the view function returns the live state and includes the live row's
-  `updated_at` in the ETag. Throttle stays at 120 per IP per minute (5 s polling is 12).
+  `updated_at` in the ETag.
+- Throttle for live: a crew on one venue network shares one IP, so 120 per IP per minute
+  would cut off the tenth follower. While the sheet is live the bucket key becomes token plus
+  IP and the limit 600 per minute (50 followers at 5 s on one network); otherwise today's 120
+  per IP. Polls are cheap 304s. On a 429 or a network error the page keeps the last state,
+  shows "Reconnecting", honours `Retry-After`, and keeps counting down from the last known
+  state. Pushing live state to anonymous viewers over Realtime broadcast is the upgrade path
+  if this proves too slow or too heavy.
 
 ### Speaker timer
 
@@ -188,12 +195,22 @@ are recorded only while live, on Next; later edits do not change them.
   `checkpoint`, `named`), `label`, `summary jsonb` (counts per change kind), `snapshot jsonb`
   (columns, builtin columns, rows with position, kind, title, duration, timed, cells, artist
   ids), `created_by`, `created_at`, `last_edit_at`.
-- Sessions: one per user while that user's edits are less than 10 minutes apart; the snapshot
-  is taken when the session closes (next edit by someone else, or a later edit after the
-  gap). Checkpoints before go live, Start from or replace, import, template apply and restore.
+- Sessions: one per user while that user's edits are less than 10 minutes apart. The
+  snapshot is the sheet **before** the session's first edit, taken inside the edit RPCs by a
+  shared step (`run_of_show_open_session`) that runs before the change is applied, so it never
+  includes the edit itself and no session is ever left without one. The state after session N
+  is the snapshot of the next entry, or the current sheet for the newest. The list shows what
+  each session changed (`summary`, updated as the session goes); "Restore" on an entry brings
+  back the state after it. Checkpoints before go live, Start from or replace, import, template apply and restore.
   "Save version" with a name.
 - Retention: sessions 90 days (nightly prune), checkpoints and named versions while the sheet
   exists. Privacy and Trust retention rows updated in the same PR.
+- Personal data: `created_by` (versions, templates, segments, files) and `caller_user_id`
+  (live) reference users with `on delete set null`; `anonymize_user` nulls them, and
+  `export_my_data` lists versions, templates and segments the user created. Snapshots and
+  the live log hold artist ids and copied row titles: an AFTER DELETE trigger on `artists`
+  removes that artist's id from every snapshot in the org, and `delete_org` and date or sheet
+  deletion cascade. Restore drops ids that no longer resolve. pgTAP covers the scrub.
 - `restore_run_of_show_version` writes a checkpoint first, then replaces columns, rows and
   links in the existing lock order (rows first, then sheet). Refused while live. Links to
   artists no longer booked keep the "No longer booked" chip. Only editors see history. No
