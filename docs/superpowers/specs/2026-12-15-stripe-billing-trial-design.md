@@ -375,6 +375,8 @@ No `VITE_` Stripe key is needed: the browser only follows URLs.
 
 ## Frontend
 
+Visual design of every screen below (signup flow, trial pill, payment-failed banner, Settings > Billing, paused workspace for admins and members, login link, Platform console column): https://claude.ai/artifact/4GSWfAQ2SaXkvnwD5NUuQT
+
 - `src/data/billing.ts` (`fetchOrgBilling`, `startCheckout`, `openPortal`, `syncBilling`) +
   `src/hooks/useBilling.ts`; query key domain `['billing', ...]`; add `org_billing` to
   `REALTIME_INVALIDATIONS` so a webhook update unlocks the app live.
