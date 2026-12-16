@@ -12,6 +12,8 @@ import { VOCABULARY } from "@/lib/orgKind";
  * `VOCAB_REPORT=1 npx vitest run src/i18n/vocabularyLint.test.ts` prints every remaining hit.
  */
 const ALLOW: Record<string, string> = {
+  "runOfShow.live.rehearsal.body":
+    "the verb in 'shows the live row to everyone following the sheet', not the show entity",
   "settingsHireOrders.numberingCard.description":
     "documents the {cast} and {cast|seq} numbering placeholders, machine tokens",
   "settingsHireOrders.letterheadFields.legalNamePlaceholder":

@@ -206,5 +206,15 @@
     "timed": "Timed",
     "yes": "yes",
     "no": "no"
+  },
+  "live": {
+    "goLive": "Go live",
+    "cancel": "Cancel",
+    "rehearsal": {
+      "title": "Go live for a rehearsal?",
+      "body": "This {{show}} is on {{date}}. Going live today starts the clock now, records times and shows the live row to everyone following the sheet.",
+      "dontKeep": "Don't keep the times from this run",
+      "confirm": "Go live now"
+    }
   }
 }

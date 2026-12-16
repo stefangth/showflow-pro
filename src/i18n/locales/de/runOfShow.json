@@ -206,5 +206,17 @@
     "timed": "Gezählt",
     "yes": "ja",
     "no": "nein"
+  },
+  "live": {
+    "goLive": "Live gehen",
+    "cancel": "Abbrechen",
+    "rehearsal": {
+      "title": "Live gehen für eine Probe?",
+      "body": "$t(runOfShow:live.rehearsal.body_{{kind}})",
+      "body_production": "Diese {{show}} ist am {{date}}. Wenn Du heute live gehst, startet die Uhr jetzt, Zeiten werden erfasst und alle, die dem Ablauf folgen, sehen die aktuelle Zeile.",
+      "body_staffing": "Dieses {{show}} ist am {{date}}. Wenn Du heute live gehst, startet die Uhr jetzt, Zeiten werden erfasst und alle, die dem Ablauf folgen, sehen die aktuelle Zeile.",
+      "dontKeep": "Zeiten dieses Durchlaufs nicht behalten",
+      "confirm": "Jetzt live gehen"
+    }
   }
 }
