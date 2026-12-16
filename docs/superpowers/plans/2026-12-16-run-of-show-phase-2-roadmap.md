@@ -16,7 +16,7 @@ function; where two lanes touch the same file (`RunOfShowGrid.tsx`, `run-of-show
 Lane A (grid + sharing)   A0 ──> A1 ──> A2
 Lane B (live)             B1 ──> B2 ──> B3
 Lane C (library/content)  C1 ──> C2 ──> C3 ──> C4 ──> C5
-                                       (C5 needs A2 and C1 merged: hashed tokens, snapshot shape)
+                                       (C5 needs A2, C1 and C4 merged: hashed tokens, snapshot shape, cell value shape)
 Release                   R (after all)
 ```
 

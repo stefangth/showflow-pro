@@ -117,7 +117,8 @@ Every "my call" below is a proposal until Stefan approves the matching card.
   The table check allows `kind in ('sheet','timer')`; until B2 ships, `link_create` and
   `link_update` reject anything but `sheet` with `400 invalid_kind`.
 - Token hashing moves here (A2), before any new link type or download exists: no plaintext
-  column is kept, lookup is an indexed equality on the hash, and new links store a SHA-256 of
+  column is kept, the function hashes the incoming token once and looks up the SHA-256
+  digest by indexed equality, the one-time migration hashes in place without logging tokens, and new links store a SHA-256 of
   the token and show the full link only once, at creation, with a clear
   "Copy it now" step. A one-time migration hashes the stored tokens of existing links; they
   keep working (nothing is revoked) but can no longer be copied again. The dialog says so on
@@ -181,7 +182,9 @@ When live it turns into the live bar.
   per IP. Polls are cheap 304s. On a 429 or a network error the page keeps the last state,
   shows "Reconnecting", honours `Retry-After`, and keeps counting down from the last known
   state. Unknown or invalid tokens fall into the default 120 per IP bucket before any
-  sheet lookup, so the lookup cannot be abused; the 600 ceiling is per token plus IP. Pushing live state to anonymous viewers over Realtime broadcast is the upgrade path
+  sheet lookup, so the lookup cannot be abused; the 600 ceiling is per token plus IP, with an extra
+  per-token ceiling of 3,000 per minute across all IPs, so a leaked token cannot be hammered
+  cheaply from many addresses. Pushing live state to anonymous viewers over Realtime broadcast is the upgrade path
   if this proves too slow or too heavy.
 
 ### Speaker timer
@@ -193,7 +196,8 @@ When live it turns into the live bar.
   minute amber, over time red and counting up; paused and before-the-show states. Timer links
   show only titles of timed rows and the countdown: no cells, no artists. Choosing the
   Timer type in the share dialog is the owner's opt-in; the dialog lists exactly what a timer
-  link shows before it is made.
+  link shows before it is made. Rows left out of timing never appear; if the sheet hides
+  Title, a timer link shows only the countdown.
 
 ### Actual vs planned
 
@@ -225,7 +229,9 @@ are recorded only while live, on Next; later edits do not change them.
   `export_my_data` lists versions, templates and segments the user created. Snapshots and
   the live log hold artist ids and copied row titles: a side table
   `run_of_show_version_artists (version_id, artist_id)` with an index records which versions
-  mention an artist, so an AFTER DELETE trigger on `artists` rewrites only those snapshots, and `delete_org` and date or sheet
+  mention an artist, so an AFTER DELETE trigger on `artists` rewrites only those snapshots (bounded: one
+  artist appears in at most the versions of the sheets they were on; restore also drops
+  unresolved ids), and `delete_org` and date or sheet
   deletion cascade. Restore drops ids that no longer resolve. pgTAP covers the scrub.
 - `run_of_show_live_log` lives as long as its sheet (it is the show's record, like
   checkpoints), holds no user ids, and is covered by the artist scrub only through row
@@ -282,7 +288,7 @@ toolbar on selection plus the usual shortcuts.
 - Private bucket `run-of-show-files`, path `{org_id}/{sheet_id}/{file_id}`; storage policies
   read by `is_org_member`, write by the edit right.
 - `run_of_show_files`: `kind` (`cell_image`, `attachment`), `row_id` + `column_key` for cell
-  images (cascade on row), name, mime, size, path, `share_on_links`, uploaded_by. One image
+  images (set null on row delete, see below), name, mime, size, path, `share_on_links`, uploaded_by. One image
   per cell; JPG, PNG, WebP up to 10 MB; attachments PDF, images, Office up to 25 MB, 20 per
   sheet; downloads are short signed URLs only.
 - Share links: a "Share files" switch per link, off by default, plus a per-file switch; cell
@@ -295,7 +301,9 @@ toolbar on selection plus the usual shortcuts.
   `run_of_show_files.row_id` is `on delete set null`, not cascade, so replacing rows never
   deletes an image. Snapshots carry the cell values and therefore the file ids; restore
   brings an image back as long as its file still exists. A nightly job deletes cell images
-  no longer referenced by the sheet or any of its versions (object and row). C5 extends the
+  no longer referenced by the sheet or any of its versions (object and row). It keys on the
+  file id found in cell values and snapshots, never on `row_id`; a null `row_id` alone does
+  not make a file an orphan. C5 extends the
   snapshot shape for this, so C5 depends on C1.
 - Copying a sheet or template copies images, not files. Deleting a file is final. Sheet or
   date deletion removes objects through an ops action. Trust Center subprocessor and
