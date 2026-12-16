@@ -216,7 +216,7 @@ existing personal `export_my_data`; a whole-workspace export for org admins is a
 Grace on `past_due` lasts as long as Stripe's own retry schedule (configured in Stripe,
 recommended: retry for 2 weeks, then mark the subscription **unpaid**). Our own
 ceiling (below) is the one place the app counts days. Because that schedule lives in the Stripe dashboard, the System Health
-tab flags any org that has been `past_due` for more than 21 days (from `org_billing.past_due_since`, since I don't know of an API that exposes the dashboard retry setting), so a
+tab flags any org that has been `past_due` for more than 21 days (from `org_billing.past_due_since`; no Stripe API exposing the dashboard retry setting was found), so a
 misconfigured schedule can't leave `past_due` running silently.
 
 ### Where it is enforced
