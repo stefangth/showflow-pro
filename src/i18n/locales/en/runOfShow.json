@@ -286,6 +286,15 @@
     "endConfirm": {
       "title": "End the {{show}}?",
       "body": "The countdown stops for everyone following the sheet."
+    },
+    "chipNow": "Now",
+    "chipNext": "Up next",
+    "early": "{{duration}} early",
+    "late": "+{{duration}}",
+    "stale": {
+      "message": "{{name}} moved to {{title}} a moment before you. Your press was not counted.",
+      "undo": "Undo that step",
+      "someone": "Someone"
     }
   },
   "more": {

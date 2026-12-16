@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { GripVertical } from "lucide-react";
 import { Metric } from "@/components/ui/metric";
 import { StatusPill } from "@/components/ui/status-pill";
+import { TONES } from "@/components/ui/tones";
 import type { RunOfShowRowKind } from "@/data/runOfShow";
 import type { DisplayColumn } from "@/lib/runOfShow/columns";
 import {
@@ -10,6 +11,7 @@ import {
   parseDurationInput,
 } from "@/lib/runOfShow/durationInput";
 import { RUN_OF_SHOW_LIMITS } from "@/lib/runOfShow/limits";
+import type { RowLiveStatus } from "@/lib/runOfShow/live";
 import { formatDuration } from "@/lib/runOfShow/timing";
 import type { RunOfShowViewRow } from "@/lib/runOfShow/viewModel";
 import { cn } from "@/lib/utils";
@@ -45,7 +47,27 @@ type Props = {
   booked: BookedArtist[];
   bookingFlowOn: boolean;
   atLimit: boolean;
+  /** Set only while the sheet is live or paused. Untimed items, sections and notes ignore it. */
+  liveStatus?: RowLiveStatus;
+  /** 0..1 through the current row's planned length: the width of its fill. */
+  progress?: number;
+  /** Played length of a done row (sum of its plays), shown under the planned length. */
+  actualSeconds?: number | null;
 } & GridRowHandlers;
+
+const MARK = "\u0000";
+
+/** A translated phrase with one figure as a Metric. */
+function WithMetric({ text, value }: { text: string; value: string }) {
+  const [before, after = ""] = text.split(MARK);
+  return (
+    <>
+      {before}
+      <Metric>{value}</Metric>
+      {after}
+    </>
+  );
+}
 
 const normalizeDuration = (text: string) => {
   const seconds = parseDurationInput(text);
@@ -64,6 +86,9 @@ export function GridRow({
   booked,
   bookingFlowOn,
   atLimit,
+  liveStatus,
+  progress = 0,
+  actualSeconds = null,
   onTitle,
   onDuration,
   onCell,
@@ -86,6 +111,21 @@ export function GridRow({
     row.artists.length > 0 ||
     Object.values(row.cells).some((v) => v !== "");
   const time = row.startClock ?? formatDuration(row.offsetSeconds);
+  // Only a timed item takes part in the live show (A0): everything else stays as it is.
+  const live = isItem && !untimed ? liveStatus : undefined;
+  const isDone = live === "done";
+  const chip =
+    live === "current"
+      ? t("live.chipNow")
+      : live === "next"
+        ? t("live.chipNext")
+        : null;
+  const fillPercent =
+    live === "current" ? Math.min(1, Math.max(0, progress)) * 100 : null;
+  const doneDiff =
+    isDone && actualSeconds !== null
+      ? actualSeconds - (row.durationSeconds ?? 0)
+      : null;
 
   const titleCell = (label: string, col: number) => (
     <EditableCell
@@ -133,6 +173,28 @@ export function GridRow({
                 untimed && "text-muted-foreground line-through",
               )}
             />
+            {doneDiff !== null && actualSeconds !== null && (
+              <div className="px-2 pb-2">
+                <Metric>{formatDuration(actualSeconds)}</Metric>
+                {doneDiff !== 0 && " · "}
+                {doneDiff > 0 && (
+                  <span className={TONES.waiting.fg}>
+                    <WithMetric
+                      text={t("live.late", { duration: MARK })}
+                      value={formatDuration(doneDiff)}
+                    />
+                  </span>
+                )}
+                {doneDiff < 0 && (
+                  <span className={TONES.confirmed.fg}>
+                    <WithMetric
+                      text={t("live.early", { duration: MARK })}
+                      value={formatDuration(doneDiff)}
+                    />
+                  </span>
+                )}
+              </div>
+            )}
             {untimed && (
               <div className="px-2 pb-2">
                 <StatusPill tone="neutral">{t("grid.notTimed")}</StatusPill>
@@ -141,7 +203,16 @@ export function GridRow({
           </>
         );
       case "title":
-        return titleCell(c.label, col);
+        return chip ? (
+          <div className="flex items-start">
+            <div className="min-w-0 flex-1">{titleCell(c.label, col)}</div>
+            <div className="shrink-0 py-2 pr-2">
+              <StatusPill tone="accent">{chip}</StatusPill>
+            </div>
+          </div>
+        ) : (
+          titleCell(c.label, col)
+        );
       case "artists":
         return (
           <div className="px-2 py-2 text-control">
@@ -173,7 +244,8 @@ export function GridRow({
       <div
         key={c.key}
         role="gridcell"
-        className="shrink-0"
+        // Positioned so the cell paints above the live fill.
+        className={cn("shrink-0", fillPercent !== null && "relative")}
         style={{ width: c.width }}
       >
         {itemCell(c)}
@@ -198,15 +270,29 @@ export function GridRow({
       dragListener={false}
       dragControls={controls}
       onDragEnd={onDragEnd}
+      data-live={liveStatus && (live ?? "passive")}
       className={cn(
         rowClass,
         "relative bg-background",
         row.kind === "section" && "bg-well-tint",
+        isDone && "text-muted-foreground",
       )}
     >
+      {fillPercent !== null && (
+        <span
+          aria-hidden="true"
+          data-live-fill=""
+          className="pointer-events-none absolute inset-y-0 left-0 bg-accent-tint"
+          style={{ width: `${fillPercent}%` }}
+        />
+      )}
       <div
         role="gridcell"
-        className={cn(GRID_WIDTH.handle, "flex shrink-0 justify-center py-2")}
+        className={cn(
+          GRID_WIDTH.handle,
+          "flex shrink-0 justify-center py-2",
+          fillPercent !== null && "relative",
+        )}
       >
         <button
           type="button"
@@ -218,7 +304,14 @@ export function GridRow({
         </button>
       </div>
       {body}
-      <div role="gridcell" className={cn(GRID_WIDTH.menu, "ml-auto shrink-0")}>
+      <div
+        role="gridcell"
+        className={cn(
+          GRID_WIDTH.menu,
+          "ml-auto shrink-0",
+          fillPercent !== null && "relative",
+        )}
+      >
         <RowMenu
           rowNumber={n}
           kind={row.kind}

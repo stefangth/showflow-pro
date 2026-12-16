@@ -288,6 +288,15 @@
     "endConfirm": {
       "title": "{{Show}} beenden?",
       "body": "Der Countdown stoppt für alle, die dem Ablauf folgen."
+    },
+    "chipNow": "Jetzt",
+    "chipNext": "Als Nächstes",
+    "early": "{{duration}} früher",
+    "late": "+{{duration}}",
+    "stale": {
+      "message": "{{name}} ist kurz vor Dir zu {{title}} gesprungen. Dein Klick wurde nicht gezählt.",
+      "undo": "Diesen Schritt rückgängig machen",
+      "someone": "Jemand"
     }
   },
   "more": {

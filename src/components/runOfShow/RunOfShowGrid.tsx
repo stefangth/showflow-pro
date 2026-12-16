@@ -39,6 +39,7 @@ import {
   moveKey,
   type DisplayColumn,
 } from "@/lib/runOfShow/columns";
+import type { RowLiveStatus } from "@/lib/runOfShow/live";
 import type { RunOfShowViewRow } from "@/lib/runOfShow/viewModel";
 import { cn } from "@/lib/utils";
 import { ColumnMenu, ColumnsMenu } from "./ColumnMenu";
@@ -64,6 +65,16 @@ type Props = {
   booked?: BookedArtist[];
   /** Length of a new item row (Settings > Run of show > New rows). */
   defaultItemSeconds?: number;
+  /**
+   * While the sheet is live or paused: each row's live status (rowLiveStatuses), how far the
+   * current row is through its planned length (0..1), and each played row's actual length in
+   * seconds (actualSeconds). Without it the grid renders no live marks.
+   */
+  live?: {
+    statuses: Map<string, RowLiveStatus>;
+    progress: number;
+    actual: Map<string, number>;
+  };
 };
 
 /**
@@ -81,6 +92,7 @@ export function RunOfShowGrid({
   showArtists = true,
   booked = NO_BOOKED,
   defaultItemSeconds = RUN_OF_SHOW_LIMITS.defaultItemSeconds,
+  live,
 }: Props) {
   const { t } = useTranslation("runOfShow");
   // A column being dragged shows its live width until the saved width arrives (or the save fails).
@@ -369,7 +381,18 @@ export function RunOfShowGrid({
     </div>
   );
 
+  const liveProps = (rowId: string) => {
+    if (!live) return {};
+    const liveStatus = live.statuses.get(rowId);
+    return {
+      liveStatus,
+      progress: liveStatus === "current" ? live.progress : undefined,
+      actualSeconds: live.actual.get(rowId) ?? null,
+    };
+  };
+
   const rowProps = (row: RunOfShowViewRow, index: number) => ({
+    ...liveProps(row.id),
     row,
     index,
     count,

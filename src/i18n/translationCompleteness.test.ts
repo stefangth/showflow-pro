@@ -192,6 +192,7 @@ const IDENTICAL_OK: Record<string, string> = {
   'runOfShow.live.barLabel': '"Live" is the established loanword in German (matches runOfShow.live.goLive "Live gehen")',
   'runOfShow.live.stateLive': '"Live" is the established loanword in German (matches runOfShow.live.goLive "Live gehen")',
   'runOfShow.live.notesLine': 'a label, a colon and a value: the same pattern in both languages',
+  'runOfShow.live.late': 'a plus sign and a duration: no words to translate',
   'runOfShow.columns.artists': 'whole value is one vocabulary variable, so both languages carry the same token and the noun resolves per language at runtime',
   'onboarding.stageChain.org.hireName': 'whole value is one vocabulary variable, so both languages carry the same token and the noun resolves per language at runtime',
 };
