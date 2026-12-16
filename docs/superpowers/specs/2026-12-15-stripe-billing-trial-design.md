@@ -491,8 +491,8 @@ alone if it can't be trusted) in a small `signup_throttle` table (hashed IPs, se
   `tax_id_collection.enabled: true`, `customer_update: { address: 'auto', name: 'auto' }`):
   German customers pay 19% VAT, EU businesses with a valid VAT id get reverse charge, and
   EU consumers are taxed at their country's rate if the OSS threshold applies. Stefan
-  registers Germany (and OSS if needed) in Stripe Tax. Whether prices are VAT-inclusive or
-  exclusive is set per price in Stripe (`tax_behavior`). Details to be confirmed with a tax
+  registers Germany (and OSS if needed) in Stripe Tax. Prices are shown **plus VAT**: each Stripe
+  price uses `tax_behavior: 'exclusive'`, and the signup copy reads "{{price}} plus VAT". Details to be confirmed with a tax
   advisor.
 - **Q3 terms:** existing terms of service exist outside this repo; the signup checkbox
   links to them (URL to be provided).
