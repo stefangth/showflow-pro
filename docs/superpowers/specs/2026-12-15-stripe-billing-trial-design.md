@@ -442,8 +442,8 @@ alone if it can't be trusted) in a small `signup_throttle` table (hashed IPs, se
 
 ## Rollout
 
-1. Ship dark (and do not flip the setting below until Q3 terms and Q5 retention are
-   answered, since the signup checkbox and the privacy policy depend on them): `/signup` route exists but the login page link and the landing page CTA are
+1. Ship dark (and do not flip the setting below until the terms at
+   `https://showflow.pro/terms` are checked to cover subscriptions and the trial): `/signup` route exists but the login page link and the landing page CTA are
    added only when Stefan flips a platform setting `self_serve_signup_enabled` (default
    false; `/signup` shows "Signups open soon" while off).
 2. Stefan, in the Stripe dashboard (test mode first): create the product and price, enable
@@ -494,13 +494,13 @@ alone if it can't be trusted) in a small `signup_throttle` table (hashed IPs, se
   registers Germany (and OSS if needed) in Stripe Tax. Prices are shown **plus VAT**: each Stripe
   price uses `tax_behavior: 'exclusive'`, and the signup copy reads "{{price}} plus VAT". Details to be confirmed with a tax
   advisor.
-- **Q3 terms:** existing terms of service exist outside this repo; the signup checkbox
-  links to them (URL to be provided).
-
-## Still open
-
-Q5. Retention for lapsed workspaces: proposal 12 months with warnings at 30 and 7 days.
-Until decided, lapsed data is kept indefinitely and the signup flag stays off.
+- **Q3 terms:** the existing terms of service live on the landing page at
+  `https://showflow.pro/terms` (the same link `public/trust.json` already publishes). The
+  signup checkbox links there. Not yet read from this environment, so whether they cover
+  a paid subscription, the trial and cancellation is still to be checked.
+- **Q5 retention (Stefan, 2026-12-16):** a canceled or unpaid workspace's data is deleted
+  12 months after it lapses, with warning emails to its admins at 30 and 7 days before.
+  The privacy policy (EN and DE) and `src/lib/trust/facts.ts` state this period.
 
 ## Left to the builder
 
