@@ -33,6 +33,10 @@ export interface ProducerDateEntry {
    *  a stable per-production grouping key should fall back to `id` (the date
    *  id, which never collides) when this is absent — e.g. the Season lens. */
   showId?: string;
+  /** `show_dates.duration_minutes`: the planned length the run of show status line compares
+   *  its total with. Optional (same rationale as `castNotifiedAt`); absent or null omits the
+   *  plan part of the line. */
+  plannedMinutes?: number | null;
 }
 
 export type ArtistStatus = 'confirmed' | 'soft_booked' | 'suggested' | 'blocked' | 'unanswered';

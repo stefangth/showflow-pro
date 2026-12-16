@@ -118,7 +118,7 @@ export function RunOfShowTab({
           </ol>
         </section>
       )}
-      <TotalVsPlan totalSeconds={view.totalSeconds} delta={view.delta} />
+      <TotalVsPlan totalSeconds={view.totalSeconds} delta={view.delta} untimedCount={view.untimedCount} />
       <p className="m-0 text-control text-muted-foreground">
         {anchor ? (
           <>

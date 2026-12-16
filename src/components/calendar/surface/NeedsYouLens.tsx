@@ -11,7 +11,9 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Eyebrow } from '@/components/ui/eyebrow';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import type { RunOfShowCardContext } from '@/lib/calendar/runOfShowAction';
 import { FillMeter } from './FillMeter';
+import { RunOfShowButton } from './RunOfShowCardParts';
 import { QueueRail, type QueueShortlistArtist } from './QueueRail';
 import { anchorProps } from '@/lib/demo/anchors';
 
@@ -74,6 +76,9 @@ interface NeedsYouLensProps {
   queueShortlist?: { dateId: string; dateLabel: string; artists: QueueShortlistArtist[] } | null;
   /** Mirrors `QueueRail`'s `onOffer`. Only read when `layout==='stacked'`. */
   onOfferArtist?: (dateId: string, artistId: string) => void;
+  /** Run of show button after each card's primary. Absent (module off, or not staff)
+   *  renders every card exactly as without it. */
+  runOfShow?: RunOfShowCardContext;
   className?: string;
 }
 
@@ -250,6 +255,7 @@ export function NeedsYouLens({
   layout = 'rail',
   queueShortlist = null,
   onOfferArtist,
+  runOfShow,
   className,
 }: NeedsYouLensProps) {
   const { t } = useTranslation('bookings');
@@ -415,6 +421,14 @@ export function NeedsYouLens({
                       >
                         {primaryLabel(group.key, item, t)}
                       </Button>
+                      {runOfShow && item.entry.status !== 'cancelled' && (
+                        <RunOfShowButton
+                          ctx={runOfShow}
+                          showDateId={item.dateId}
+                          testId={`needs-you-ros-${item.dateId}`}
+                          className="w-full"
+                        />
+                      )}
                       {secondary.length > 0 && (
                         <div className="flex gap-2">
                           {secondary.map((spec) => (

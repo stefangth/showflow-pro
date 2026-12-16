@@ -2,6 +2,8 @@ export type TimedRowInput = {
   id: string;
   kind: 'item' | 'section' | 'note';
   durationSeconds: number | null;
+  /** False when an item is left out of timing. A missing flag means timed. */
+  timed?: boolean;
 };
 
 export type TimedRow = {
@@ -25,8 +27,17 @@ function parseAnchor(anchor: string | null): number | null {
   return hours * 3600 + minutes * 60 + seconds;
 }
 
+/**
+ * The one definition of "not timed": an item row left out of timing. It keeps the clock time
+ * it falls at but adds nothing, so it never pushes later rows and never counts in the total.
+ * Sections and notes have no length, so they are never "not timed".
+ */
+export function isUntimed(row: Pick<TimedRowInput, 'kind' | 'timed'>): boolean {
+  return row.kind === 'item' && row.timed === false;
+}
+
 function rowSeconds(row: TimedRowInput): number {
-  if (row.kind !== 'item') return 0;
+  if (row.kind !== 'item' || isUntimed(row)) return 0;
   const value = row.durationSeconds;
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
@@ -57,6 +68,11 @@ export function computeTimeline(rows: TimedRowInput[], anchor: string | null): T
 
 export function totalSeconds(rows: TimedRowInput[]): number {
   return rows.reduce((sum, row) => sum + rowSeconds(row), 0);
+}
+
+/** How many item rows are left out of timing. */
+export function untimedCount(rows: TimedRowInput[]): number {
+  return rows.filter(isUntimed).length;
 }
 
 export function planDelta(

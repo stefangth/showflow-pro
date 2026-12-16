@@ -105,7 +105,7 @@ vi.mock("@/hooks/useEntitlements", () => ({
   useEntitlements: () => ({ features: new Set(["booking_flow", "hire_orders"]), isLoading: false }),
 }));
 vi.mock("@/hooks/useCapabilities", () => ({
-  useCan: () => true,
+  useCan: () => true, useResolvedCapabilities: () => ({ isLoading: false }),
 }));
 vi.mock("@/hooks/useBookingSetup", () => ({
   useBookingSetupStatus: () => ({

@@ -79,7 +79,7 @@ vi.mock("@/hooks/useEntitlements", () => ({
   useEntitlements: () => ({ features: new Set(["booking_flow"]), isLoading: false }),
 }));
 vi.mock("@/hooks/useCapabilities", () => ({
-  useCan: () => true,
+  useCan: () => true, useResolvedCapabilities: () => ({ isLoading: false }),
 }));
 vi.mock("@/hooks/useBookingSetup", () => ({
   // Full status object: useModuleOnboardingRail composes the banner rail off status.steps

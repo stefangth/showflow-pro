@@ -29,7 +29,9 @@
     "under": "{{duration}} under plan",
     "on": "On plan",
     "noPlan": "No planned length",
-    "label": "Total {{duration}}"
+    "label": "Total {{duration}}",
+    "untimed_one": "<m>{{count}}</m> row not timed",
+    "untimed_other": "<m>{{count}}</m> rows not timed"
   },
   "tab": {
     "empty": "Nothing is planned for this date yet.",
@@ -112,7 +114,10 @@
     "deleteTitle": "Delete this row?",
     "deleteBody": "Its title, linked {{artists}} and text in the columns will be removed. This cannot be undone.",
     "deleteConfirm": "Delete row",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "leaveOutOfTiming": "Leave out of timing",
+    "countInTiming": "Count in timing",
+    "notTimed": "Not timed"
   },
   "copy": {
     "suggestion": "Start from {{showTitle}} at {{venueName}}, {{dateLabel}}",
@@ -184,6 +189,9 @@
     "kind": "Type",
     "sessionAt": "Session {{n}}, starting at {{time}}",
     "exportedAt": "Exported {{when}}",
-    "page": "Page {{page}} of {{total}}"
+    "page": "Page {{page}} of {{total}}",
+    "timed": "Timed",
+    "yes": "yes",
+    "no": "no"
   }
 }

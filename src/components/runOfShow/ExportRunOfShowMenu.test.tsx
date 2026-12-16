@@ -24,6 +24,7 @@ const rows: RunOfShowViewRow[] = [
     durationSeconds: 300,
     startClock: "20:00",
     offsetSeconds: 0,
+    timed: true,
     cells: { audio: "Mic 1", secret: "crew only" },
     artists: [{ artistId: "a1", name: "Ana", stillBooked: true }],
   },
@@ -80,8 +81,8 @@ describe("ExportRunOfShowMenu", () => {
     const [blob, name] = vi.mocked(downloadBlob).mock.calls[0];
     expect(name).toBe("run-of-show-2026-12-15-gala-s2.csv");
     const csv = await readBlob(blob);
-    expect(csv).toContain("Time,Length,Type,Title");
-    expect(csv).toContain("20:00,5:00,Item,Opening,Ana,Mic 1");
+    expect(csv).toContain("Time,Length,Timed,Type,Title");
+    expect(csv).toContain("20:00,5:00,yes,Item,Opening,Ana,Mic 1");
     expect(csv).not.toContain("crew only");
   });
 
@@ -100,6 +101,26 @@ describe("ExportRunOfShowMenu", () => {
     expect(input.totalLine).toBe("Total 5:00 · 5:00 under plan");
     expect(input.pageLabel(1, 3)).toBe("Page 1 of 3");
     expect(input.columns).toBe(props.columns);
+    expect(input.notTimedLabel).toBe("Not timed");
+  });
+
+  it("adds the not timed count to the PDF total line and no to the CSV", async () => {
+    vi.mocked(renderRunOfShowPdf).mockResolvedValue(new Blob(["%PDF-"]));
+    const left = { ...rows[0], id: "r0", title: "Walk in", durationSeconds: 1800, timed: false };
+    const view = { rows: [left, ...rows], totalSeconds: 300, untimedCount: 1, delta: null };
+    renderWithProviders(<ExportRunOfShowMenu {...props} view={view} />);
+    openMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "PDF for printing" }));
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(renderRunOfShowPdf).mock.calls[0][0].totalLine).toBe(
+      "Total 5:00 · No planned length · 1 row not timed",
+    );
+
+    openMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "CSV for spreadsheets" }));
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(2));
+    const csv = await readBlob(vi.mocked(downloadBlob).mock.calls[1][0]);
+    expect(csv).toContain("20:00,30:00,no,Item,Walk in");
   });
 
   it("says times count from the start when the date has no session time", async () => {
@@ -135,7 +156,8 @@ describe("ExportRunOfShowMenu", () => {
       const bytes = await readBytes(blob);
       expect(Array.from(bytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
       const csv = new TextDecoder().decode(bytes);
-      expect(csv).toContain("20:00;5:00;Punkt;Opening;Ana;Mic 1");
+      expect(csv).toContain("Zeit;Länge;Gezählt;Art;Titel");
+      expect(csv).toContain("20:00;5:00;ja;Punkt;Opening;Ana;Mic 1");
     } finally {
       localStorage.removeItem("showflow.lang.v1");
       await i18n.changeLanguage("en");

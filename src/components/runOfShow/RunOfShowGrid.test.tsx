@@ -251,6 +251,70 @@ describe("RunOfShowGrid", () => {
     });
   });
 
+  it("an item row offers Leave out of timing and sends timed false", async () => {
+    renderGrid();
+    openMenu(1);
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Leave out of timing" }),
+    );
+    await waitFor(() =>
+      expect(call("rpc:set_run_of_show_row_timed")).toHaveLength(1),
+    );
+    expect(call("rpc:set_run_of_show_row_timed")[0].args[0]).toEqual({
+      p_row: "r1",
+      p_timed: false,
+    });
+  });
+
+  it("a left out row offers Count in timing and sends timed true", async () => {
+    renderGrid({
+      rows: [row({ id: "r1", title: "Walk in", timed: false }), ROWS[2]],
+    });
+    openMenu(1);
+    expect(
+      await screen.findByRole("menuitem", { name: "Count in timing" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("menuitem", { name: "Leave out of timing" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Count in timing" }));
+    await waitFor(() =>
+      expect(call("rpc:set_run_of_show_row_timed")).toHaveLength(1),
+    );
+    expect(call("rpc:set_run_of_show_row_timed")[0].args[0]).toEqual({
+      p_row: "r1",
+      p_timed: true,
+    });
+  });
+
+  it("sections and notes have no timing item in the row menu", async () => {
+    renderGrid({
+      rows: [
+        ROWS[1],
+        row({ id: "n1", kind: "note", title: "Hold", duration_seconds: null }),
+      ],
+    });
+    openMenu(1);
+    await screen.findByRole("menuitem", { name: "Move down" });
+    expect(
+      screen.queryByRole("menuitem", { name: /timing/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("a left out row shows the Not timed pill and does not push the next row", () => {
+    renderGrid({
+      rows: [
+        row({ id: "r1", title: "Walk in", duration_seconds: 1800, timed: false }),
+        row({ id: "r2", title: "Opening", duration_seconds: 720 }),
+      ],
+    });
+    const rows = screen.getAllByRole("row");
+    // rows[0] is the header.
+    expect(within(rows[1]).getByText("Not timed")).toBeInTheDocument();
+    expect(within(rows[2]).queryByText("Not timed")).not.toBeInTheDocument();
+    expect(within(rows[2]).getByText("0:00")).toBeInTheDocument();
+  });
+
   it("arrow keys move focus between cells in a column", () => {
     renderGrid();
     const first = screen.getByRole("button", { name: "Title, row 1" });

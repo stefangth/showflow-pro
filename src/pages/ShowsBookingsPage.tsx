@@ -32,7 +32,7 @@ import { NewOrderWizard } from '@/components/hireOrders/NewOrderWizard';
 import { HireOrderReadyBanner } from '@/components/hireOrders/HireOrderReadyBanner';
 import { useDatesReadyForHireOrder, useHireOrderAction } from '@/hooks/useHireOrders';
 import { useFeature } from '@/hooks/useEntitlements';
-import { useCan } from '@/hooks/useCapabilities';
+import { useCan, useResolvedCapabilities } from '@/hooks/useCapabilities';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -51,13 +51,15 @@ import { compareCustomValues, customFilterMatches, type CustomFilterState } from
 import { PageMini } from '@/components/minis/PageMini';
 import { FinishSetupLink } from '@/components/getRunning/v3/FinishSetupLink';
 import { stepsForRoute } from '@/lib/getRunning/stepFeature';
-import { ROUTES } from '@/config/app.config';
+import { ROUTES, runOfShowPath } from '@/config/app.config';
 import { CalendarSurface } from '@/components/calendar/surface/CalendarSurface';
 import type { NeedsYouReceipt, NeedsYouReceiptKind } from '@/components/calendar/surface/NeedsYouLens';
 import { toProducerEntries } from '@/lib/calendar/producerData';
 import { buildNeedsYouQueue, needsYouCandidateDateIds } from '@/lib/calendar/needsYou';
 import { COVERING_REFETCH_MS } from '@/lib/calendar/slots';
 import { useBookingsWithArtist } from '@/hooks/useBookingsWithArtist';
+import { useRunOfShowSummaries } from '@/hooks/useRunOfShow';
+import { summariesById, type RunOfShowCardContext } from '@/lib/calendar/runOfShowAction';
 
 type ShowRef = {
   id: string;
@@ -349,6 +351,30 @@ function ProducerShowsBookings() {
     [filtered, bookingCounts, hireOrderReady]
   );
 
+  // ── Run of show button on the date cards ─────────────────────────────────
+  // Only with the module on and for staff; one batched summary read for the listed dates.
+  // Admins always edit; Production Team needs the edit_run_of_show right (else View).
+  const runOfShowOn = useFeature('run_of_show');
+  const canEditRunOfShowRight = useCan('edit_run_of_show');
+  const isAdmin = hasRole('admin');
+  // While capabilities load, useCan answers with the registry default (on), so a producer
+  // without the right would briefly see Create. Wait for them, as useRunOfShowAccess does.
+  const { isLoading: capabilitiesLoading } = useResolvedCapabilities();
+  const runOfShowCards = runOfShowOn && canManage && (isAdmin || !capabilitiesLoading);
+  const runOfShowDateIds = useMemo(() => producerEntries.map((e) => e.id), [producerEntries]);
+  const { data: runOfShowSummaries } = useRunOfShowSummaries(runOfShowDateIds, { enabled: runOfShowCards });
+  const runOfShowContext = useMemo<RunOfShowCardContext | undefined>(
+    () =>
+      runOfShowCards && runOfShowSummaries
+        ? {
+            summaries: summariesById(runOfShowSummaries),
+            canEdit: isAdmin || canEditRunOfShowRight,
+            onOpen: (dateId: string) => navigate(runOfShowPath(dateId)),
+          }
+        : undefined,
+    [runOfShowCards, runOfShowSummaries, isAdmin, canEditRunOfShowRight, navigate]
+  );
+
   // ── "Needs you" queue (calendar surface default lens) ─────────────────────
   // Queue-relevant date ids via the shared `needsYouCandidateDateIds` predicate (also used
   // by the sidebar badge's useNeedsYouCount, so the two cannot drift). Bounded here by the
@@ -624,6 +650,7 @@ function ProducerShowsBookings() {
           seasonReadyIds={new Set(hireOrderReady?.readyIds ?? [])}
           onUndoLastReceipt={onUndoLastReceipt}
           onNewDate={() => setNewDateOpen(true)}
+          runOfShow={runOfShowContext}
           actions={{
             confirmHolds,
             generateHireOrder,

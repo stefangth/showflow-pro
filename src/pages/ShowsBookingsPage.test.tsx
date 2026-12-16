@@ -119,7 +119,7 @@ vi.mock("@/hooks/useEntitlements", () => ({
 }));
 const { canRef } = vi.hoisted(() => ({ canRef: { value: true } }));
 vi.mock("@/hooks/useCapabilities", () => ({
-  useCan: () => canRef.value,
+  useCan: () => canRef.value, useResolvedCapabilities: () => ({ isLoading: false }),
 }));
 vi.mock("@/hooks/useHireOrders", () => ({
   useDatesReadyForHireOrder: () => ({ data: undefined }),

@@ -4,6 +4,7 @@ import type { ActionGates, ArtistDateEntry, ArtistStatus, ProducerDateEntry } fr
 import { dfLocale, toDateKey } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import { Eyebrow } from '@/components/ui/eyebrow';
+import type { RunOfShowCardContext } from '@/lib/calendar/runOfShowAction';
 import { DayDetail } from './DayDetail';
 
 export interface DayRailStat {
@@ -38,6 +39,8 @@ interface DayRailProps {
    *  primary action's kind is gated `disabled`, the primary button renders
    *  `disabled` with `title` as its tooltip instead of firing `onPrimary`. */
   actionGates?: ActionGates;
+  /** Threaded to `DayDetail` (producer role only). */
+  runOfShow?: RunOfShowCardContext;
   className?: string;
 }
 
@@ -61,6 +64,7 @@ export function DayRail({
   secondaryLabel,
   statusLabels,
   actionGates,
+  runOfShow,
   className,
 }: DayRailProps) {
   const { t } = useTranslation(['bookings', 'availability', 'common']);
@@ -82,6 +86,7 @@ export function DayRail({
         secondaryLabel={secondaryLabel}
         statusLabels={statusLabels}
         actionGates={actionGates}
+        runOfShow={runOfShow}
       />
 
       <div className="rounded-card border-[0.5px] border-border bg-well-tint p-3.5">

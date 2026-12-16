@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderRunOfShowPdf, type RunOfShowPdfInput } from './renderRunOfShowPdf';
 import type { RunOfShowViewRow } from '../viewModel';
+import { durationCell } from './pdfLayout';
 
 function item(i: number, over: Partial<RunOfShowViewRow> = {}): RunOfShowViewRow {
   return {
@@ -11,6 +12,7 @@ function item(i: number, over: Partial<RunOfShowViewRow> = {}): RunOfShowViewRow
     durationSeconds: 300,
     startClock: '20:00',
     offsetSeconds: i * 300,
+    timed: true,
     cells: { audio: `Mic ${i}` },
     artists: [{ artistId: 'a', name: 'Ana Lima', stillBooked: true }],
     ...over,
@@ -33,6 +35,7 @@ function input(rows: RunOfShowViewRow[]): RunOfShowPdfInput {
     labels: { time: 'Time', duration: 'Length', title: 'Title', artists: 'Artists' },
     pageLabel: (page, total) => `Page ${page} of ${total}`,
     emptyLine: 'Nothing is planned yet.',
+    notTimedLabel: 'Not timed',
   };
 }
 
@@ -58,5 +61,23 @@ describe('renderRunOfShowPdf', () => {
     expect(await pageCount(await renderRunOfShowPdf(input([])))).toBe(1);
     const huge = item(1, { cells: { audio: 'word '.repeat(400) }, title: 'x'.repeat(200) });
     expect(await pageCount(await renderRunOfShowPdf(input([huge])))).toBeGreaterThanOrEqual(1);
+  }, 30_000);
+});
+
+describe('durationCell', () => {
+  it('prints the length alone for a timed item', () => {
+    expect(durationCell(item(1), 'Not timed')).toEqual({ text: '5:00', marker: null });
+  });
+
+  it('adds the marker under the length of an item left out of timing', () => {
+    expect(durationCell(item(1, { timed: false, durationSeconds: 1800 }), 'Not timed')).toEqual({
+      text: '30:00',
+      marker: 'Not timed',
+    });
+  });
+
+  it('renders a sheet with a left out row', async () => {
+    const blob = await renderRunOfShowPdf(input([item(1, { timed: false }), item(2)]));
+    expect(await pageCount(blob)).toBe(1);
   }, 30_000);
 });
