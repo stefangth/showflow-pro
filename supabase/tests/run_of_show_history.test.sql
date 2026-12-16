@@ -20,7 +20,7 @@
 --   rows 0000000080NN: 11..13 on S1, 21..22 on S2, 31 on S3
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(53);
+SELECT plan(54);
 
 -- ── Fixtures (triggers off) ─────────────────────────────────────────────────
 SET session_replication_role = replica;
@@ -372,6 +372,13 @@ SET LOCAL ROLE anon;
 SELECT throws_ok(
   $$ SELECT count(*) FROM public.run_of_show_versions $$,
   '42501', NULL, 'anon cannot read versions');
+RESET ROLE;
+
+SELECT set_config('request.jwt.claims','{"sub":"c1a00000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(
+  $$ SELECT public.run_of_show_snapshot_diff('{}', '{}') $$,
+  '42501', NULL, 'authenticated cannot call run_of_show_snapshot_diff');
 RESET ROLE;
 
 -- ── 12. Live stub ───────────────────────────────────────────────────────────
