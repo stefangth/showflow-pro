@@ -1,9 +1,11 @@
 -- Run of show live show calling, B1 (plan docs/superpowers/plans/2026-12-16-run-of-show-live.md,
 -- Task 2; spec docs/superpowers/specs/2026-12-16-run-of-show-phase-2-design.md, "Live show").
 -- On top of 20261216170000_run_of_show_timed.sql (A0), 20261216200000 (A1, built-in
--- columns) and 20261216220000/20261216220100 (A2, share link columns); timestamped after
--- them because production applied A1 and A2 first. Existing migrations are never edited,
--- everything below adds or redefines.
+-- columns), 20261216220000/20261216220100 (A2, share link columns), 20261216230000 and
+-- 20261216231500 (C1, version history) and 20261217000000 (C2/C3, templates and segments);
+-- timestamped after them because production applied them first (this file was first
+-- written as 20261216233000 and renamed when C2/C3 shipped ahead of it). Existing
+-- migrations are never edited, everything below adds or redefines.
 --
 --   1. run_of_show_sheets.live_notes_column: the department column shown while calling
 --      ("Show while calling"). A BEFORE trigger nulls it when its key leaves columns, so
@@ -24,6 +26,29 @@
 --      checkpoint) carries live_notes_column.
 --   7. C1's run_of_show_snapshot, restore_run_of_show_version and trg_run_of_show_history
 --      carry live_notes_column.
+--   8. export_my_data (C2/C3's body from 20261217000000) adds the live states the user
+--      is the caller of.
+--
+-- Templates and segments (C2/C3, 20261217000000) run before this file and redefine none
+-- of the functions below; C2/C3 redefines run_of_show_checkpoint (adding
+-- before_template), which copy_run_of_show here calls with the unchanged before_copy
+-- branch, and export_my_data, which section 8 takes as its base. Their new columns:
+--   * run_of_show_sheets.copied_from_template_id is not carried by copy_run_of_show,
+--     snapshot or restore (as in C2/C3, which left those bodies alone): copy sets
+--     copied_from_sheet_id and trg_run_of_show_sheet_provenance clears the template link.
+--   * run_of_show_rows.source_segment_id is not carried either (as in C2/C3): a copied or
+--     restored row is no longer the untouched library copy, so it drops the tag.
+--   * copy_run_of_show_from_template sets columns only; trg_run_of_show_live_notes_column
+--     then keeps the target's live_notes_column when its key is among the template's
+--     columns and nulls it otherwise. Templates do not store a notes column.
+--   * copy_run_of_show_from_template and insert_run_of_show_segment take the editor lock
+--     order (rows, links, sheet; FOR NO KEY UPDATE), and the segment insert's position
+--     shift takes FOR UPDATE on the moved rows, like insert_run_of_show_row. Against the
+--     live calls below they behave as a copy with replace and an insert that moves rows:
+--     a live call waits for them at step 2 or refuses with busy at steps 4 and 5, and
+--     never holds what they wait for. save_run_of_show_template and
+--     save_run_of_show_segment hold the sheet FOR SHARE, which conflicts only with the
+--     start's FOR NO KEY UPDATE SKIP LOCKED (busy), never with KEY SHARE.
 --
 -- Rules (plan decisions):
 --   * Callable row: kind = 'item' and timed (A0). Next and Back skip everything else and
@@ -1183,3 +1208,58 @@ create trigger trg_run_of_show_history
         or old.column_order is distinct from new.column_order
         or old.live_notes_column is distinct from new.live_notes_column)
   execute function public.run_of_show_sheets_history();
+
+-- ── 8. export_my_data: the live states the user is the caller of ─────────────
+-- Copied verbatim from 20261217000000_run_of_show_templates_segments.sql (the newest
+-- definition), plus the run_of_show_live key: one entry per sheet whose live state names
+-- the user as caller (caller_user_id, set null when the account is deleted). The log
+-- holds no user ids, so it is not listed.
+create or replace function public.export_my_data()
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare v_uid uuid := auth.uid(); v_result jsonb;
+begin
+  if v_uid is null then
+    raise exception 'Unauthorized' using errcode = '42501';
+  end if;
+  select jsonb_build_object(
+    'schema_version', 2,
+    'exported_at', now(),
+    'account', (select to_jsonb(p) from public.profiles p where p.user_id = v_uid),
+    'memberships', coalesce((select jsonb_agg(to_jsonb(m)) from public.org_memberships m where m.user_id = v_uid), '[]'::jsonb),
+    'notification_preferences', coalesce((select jsonb_agg(to_jsonb(np)) from public.notification_preferences np where np.user_id = v_uid), '[]'::jsonb),
+    'artists', coalesce((select jsonb_agg(to_jsonb(a)) from public.artists a where a.user_id = v_uid), '[]'::jsonb),
+    'artist_skills', coalesce((select jsonb_agg(to_jsonb(s)) from public.artist_skills s
+                          where s.artist_id in (select id from public.artists where user_id = v_uid)), '[]'::jsonb),
+    'bookings', coalesce((select jsonb_agg(to_jsonb(b)) from public.bookings b
+                          where b.artist_id in (select id from public.artists where user_id = v_uid)), '[]'::jsonb),
+    'availability', coalesce((select jsonb_agg(to_jsonb(bd)) from public.blocked_dates bd
+                          where bd.artist_id in (select id from public.artists where user_id = v_uid)), '[]'::jsonb),
+    'chat_messages', coalesce((select jsonb_agg(to_jsonb(c)) from
+                          (select * from public.chat_messages where user_id = v_uid order by created_at limit 100000) c), '[]'::jsonb),
+    'notifications', coalesce((select jsonb_agg(to_jsonb(n)) from
+                          (select * from public.notifications where user_id = v_uid order by created_at desc limit 100000) n), '[]'::jsonb),
+    'run_of_show_versions', coalesce((select jsonb_agg(jsonb_build_object(
+                          'id', v.id, 'kind', v.kind, 'label', v.label, 'created_at', v.created_at)
+                          order by v.created_at)
+                          from public.run_of_show_versions v where v.created_by = v_uid), '[]'::jsonb),
+    'run_of_show_templates', coalesce((select jsonb_agg(jsonb_build_object(
+                          'id', t.id, 'name', t.name, 'created_at', t.created_at)
+                          order by t.created_at)
+                          from public.run_of_show_templates t where t.created_by = v_uid), '[]'::jsonb),
+    'run_of_show_segments', coalesce((select jsonb_agg(jsonb_build_object(
+                          'id', g.id, 'name', g.name, 'created_at', g.created_at)
+                          order by g.created_at)
+                          from public.run_of_show_segments g where g.created_by = v_uid), '[]'::jsonb),
+    'run_of_show_live', coalesce((select jsonb_agg(jsonb_build_object(
+                          'sheet_id', l.sheet_id, 'state', l.state,
+                          'show_started_at', l.show_started_at, 'ended_at', l.ended_at,
+                          'last_activity_at', l.last_activity_at)
+                          order by l.updated_at)
+                          from public.run_of_show_live l where l.caller_user_id = v_uid), '[]'::jsonb)
+  ) into v_result;
+  return v_result;
+end;
+$$;
+revoke all on function public.export_my_data() from public, anon;
+grant execute on function public.export_my_data() to authenticated;

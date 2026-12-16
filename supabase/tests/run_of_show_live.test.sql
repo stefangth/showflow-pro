@@ -1,4 +1,4 @@
--- Run of show live show calling (20261216233000_run_of_show_live.sql):
+-- Run of show live show calling (20261217010000_run_of_show_live.sql):
 --   * run_of_show_live and run_of_show_live_log: RLS, org_isolation, sample guard, realtime
 --     (the live table only), no DML for authenticated, SELECT for admin and producer only
 --   * who may call: the two reads answer admin and producer (with or without the edit
@@ -12,6 +12,9 @@
 --   * version history (C1): the before_live checkpoint of Go live, live_notes_column in
 --     the snapshot (only when set), restore (brings it back, nulls a key not among the
 --     restored columns, refused while live) and the column trigger
+--   * templates (C2/C3): applying one keeps live_notes_column only when its key is among
+--     the template's columns (the trigger nulls it otherwise)
+--   * export_my_data lists the live states the user is the caller of, and only those
 --
 -- Concurrency: two starts in two sessions would need dblink, and a dblink session cannot
 -- see this file's uncommitted fixtures. The second start is run sequentially instead: it
@@ -38,7 +41,7 @@
 --                      on 04: 41, 42; 51 on B, 61 on C, 71 on D, 91 on the sample
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(217);
+SELECT plan(221);
 
 -- ── Fixtures (triggers off) ─────────────────────────────────────────────────
 SET session_replication_role = replica;
@@ -853,6 +856,46 @@ SELECT ok(
   (SELECT kind = 'session' AND NOT (snapshot ? 'live_notes_column')
      FROM public.run_of_show_versions WHERE sheet_id = 'a0b10000-0000-4000-8000-000000007003'),
   'picking the notes column opens a session holding the sheet before the pick');
+
+-- Templates (C2/C3): copy_run_of_show_from_template sets columns only, so the notes
+-- column survives when its key is among the template's columns and the trigger nulls it
+-- otherwise. Sheet 03 has the notes column picked (above).
+SELECT set_config('request.jwt.claims','{"sub":"a0b10000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
+INSERT INTO ros_res (label, res)
+  SELECT 'tpl', to_jsonb(public.save_run_of_show_template('a0b10000-0000-4000-8000-000000007003', 'Live notes tpl'));
+SELECT public.copy_run_of_show_from_template('a0b10000-0000-4000-8000-000000004003',
+  (SELECT (res#>>'{}')::uuid FROM ros_res WHERE label = 'tpl'), true);
+RESET ROLE;
+SELECT is((SELECT live_notes_column FROM public.run_of_show_sheets WHERE id = 'a0b10000-0000-4000-8000-000000007003'),
+  'notes', 'a template with the notes column keeps live_notes_column');
+UPDATE public.run_of_show_templates SET columns = '[]'::jsonb
+ WHERE id = (SELECT (res#>>'{}')::uuid FROM ros_res WHERE label = 'tpl');
+SET LOCAL ROLE authenticated;
+SELECT public.copy_run_of_show_from_template('a0b10000-0000-4000-8000-000000004003',
+  (SELECT (res#>>'{}')::uuid FROM ros_res WHERE label = 'tpl'), true);
+RESET ROLE;
+SELECT is((SELECT live_notes_column FROM public.run_of_show_sheets WHERE id = 'a0b10000-0000-4000-8000-000000007003'),
+  NULL, 'a template without the notes column nulls live_notes_column');
+
+-- export_my_data: the live states whose caller is the user, and no one else's. Called as
+-- the table owner with the user's claims: export_my_data is SECURITY DEFINER and reads
+-- auth.uid() from them, and this keeps the temp tables readable.
+CREATE TEMP TABLE ros_called ON COMMIT DROP AS
+  SELECT sheet_id FROM public.run_of_show_live
+   WHERE caller_user_id = 'a0b10000-0000-4000-8000-000000000101';
+SELECT set_config('request.jwt.claims','{"sub":"a0b10000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+SELECT ok(
+  (SELECT count(*) FROM ros_called) > 0
+  AND (SELECT array_agg(e->>'sheet_id' ORDER BY e->>'sheet_id')
+         FROM jsonb_array_elements(public.export_my_data()->'run_of_show_live') e)
+      = (SELECT array_agg(sheet_id::text ORDER BY sheet_id::text) FROM ros_called),
+  'export_my_data lists exactly the live states the user is the caller of');
+SELECT set_config('request.jwt.claims','{"sub":"a0b10000-0000-4000-8000-000000000102","role":"authenticated"}',true);
+SELECT is(
+  (SELECT count(*)::int FROM jsonb_array_elements(public.export_my_data()->'run_of_show_live') e
+    WHERE (e->>'sheet_id')::uuid IN (SELECT sheet_id FROM ros_called)),
+  0, 'another user''s export does not list those live states');
 
 SELECT * FROM finish();
 ROLLBACK;
