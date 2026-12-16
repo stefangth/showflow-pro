@@ -67,9 +67,8 @@ Every "my call" below is a proposal until Stefan approves the matching card.
 - Labels and visibility flow everywhere a column shows: read view, date tab, PDF, CSV, share
   page. Copy from an earlier date and templates copy `builtin_columns` too.
 - Settings > Starting columns lists the four built-ins in their own locked group (rename,
-  shown or hidden); the 12 limit counts department columns only. A new key in
-  `run_of_show_columns` setting is not needed: the setting gains a `builtin` object with the
-  same shape, validated by the existing `app_settings` trigger. The copy "Time, length, title
+  shown or hidden); the 12 limit counts department columns only. The existing
+  `run_of_show_columns` setting gains a `builtin` object with the same shape, validated by the existing `app_settings` trigger. The copy "Time, length, title
   and artists are always there" is replaced.
 
 ### Leave out of timing
@@ -100,7 +99,7 @@ Every "my call" below is a proposal until Stefan approves the matching card.
 - Each share link gets its own column choice and an optional name ("Lighting desk").
   New columns on `run_of_show_share_links`: `name text`, `columns jsonb not null` (list of column keys,
   built-in keys included; the A2 migration backfills every existing link with the sheet's
-  visible column keys at that moment, so a column added later never appears on an old link), `kind text` (`sheet` or `timer`, see Live show), `share_files boolean default
+  visible column keys at that moment, never `artists`, so a column added later never appears on an old link), `kind text` (`sheet` or `timer`, see Live show), `share_files boolean default
   false` (see Content).
 - Title is locked on, Artists locked off ("Artist names never appear on links", MVP owner
   decision). A column added later stays off on existing links.
@@ -146,7 +145,8 @@ When live it turns into the live bar.
   `ended_at`). Feeds actual vs planned and export. `run_id` keeps rehearsals apart.
 - RPCs, each checking the edit right and locking the live row: `start_run_of_show_live(p_sheet,
   p_keep_times)`, `step_run_of_show_live(p_sheet, p_expected_seq, p_dir)` (refuses a stale
-  `step_seq`, which is how a double Next is ignored), `pause_...`, `resume_...`, `end_...`,
+  `step_seq`, which is how a double Next is ignored), `pause_...`, `resume_...`, `end_...`
+  (all of them take `p_expected_seq` too, so a stale caller cannot pause or end the show),
   `take_over_run_of_show_live` (bumps `step_seq`, so the previous caller's in-flight Next is
   refused). Each returns the state plus the server's `now()` so clients
   correct their clock offset; countdowns are computed on the client from that.
@@ -178,11 +178,11 @@ When live it turns into the live bar.
   `updated_at` in the ETag.
 - Throttle for live: a crew on one venue network shares one IP, so 120 per IP per minute
   would cut off the tenth follower. While the sheet is live the bucket key becomes token plus
-  IP and the limit 600 per minute (50 followers at 5 s on one network); otherwise today's 120
+  IP and the limit 1,200 per minute (100 followers at 5 s on one network, with headroom); otherwise today's 120
   per IP. Polls are cheap 304s. On a 429 or a network error the page keeps the last state,
   shows "Reconnecting", honours `Retry-After`, and keeps counting down from the last known
   state. Unknown or invalid tokens fall into the default 120 per IP bucket before any
-  sheet lookup, so the lookup cannot be abused; the 600 ceiling is per token hash plus IP (the raw token never reaches a bucket key, table
+  sheet lookup, so the lookup cannot be abused; the 1,200 ceiling is per token hash plus IP (the raw token never reaches a bucket key, table
   or log), with an extra
   per-token ceiling of 3,000 per minute across all IPs, so a leaked token cannot be hammered
   cheaply from many addresses. Pushing live state to anonymous viewers over Realtime broadcast is the upgrade path
@@ -217,7 +217,9 @@ are recorded only while live, on Next; later edits do not change them.
 - Sessions: one per user while that user's edits are less than 10 minutes apart. The
   snapshot is the sheet **before** the session's first edit, taken inside the edit RPCs by a
   shared step (`run_of_show_open_session`) that runs before the change is applied, so it never
-  includes the edit itself and no session is ever left without one. The state after session N
+  includes the edit itself and no session is ever left without one. The common path (an
+  open session for the same user) is one indexed lookup and no snapshot, so cell edits stay
+  fast. The state after session N
   is the snapshot of the next entry, or the current sheet for the newest. The list shows what
   each session changed (`summary`, computed when the session closes or on read, never written
   on every edit); "Restore" on an entry brings
@@ -277,8 +279,10 @@ on the way back out is already handled by export.
 
 ### Rich text
 
-A safe Markdown subset (bold, italic, bulleted list, links whose scheme is http or https,
-checked at render and in the SQL check function, rendered with `rel="noopener noreferrer"`) in cells; titles get bold
+A safe Markdown subset (bold, italic, bulleted list, links whose scheme is http or https;
+the render-time allowlist is the real defence, the SQL check is a coarse backstop that
+rejects any link target not matching `^https?://`, with Vitest and pgTAP cases for
+`JavaScript:`, `java\tscript:` and `data:`; rendered with `rel="noopener noreferrer"`) in cells; titles get bold
 and italic only. Rendered as React text nodes, never as HTML. Shared renderer for editor,
 read views, share page and PDF; a plain-text stripper for CSV. The 2,000 and 200 character
 limits count visible text through an immutable `run_of_show_plain_text()` SQL function. Floating

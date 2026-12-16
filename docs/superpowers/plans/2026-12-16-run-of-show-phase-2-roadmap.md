@@ -14,7 +14,7 @@ function; where two lanes touch the same file (`RunOfShowGrid.tsx`, `run-of-show
 
 ```
 Lane A (grid + sharing)   A0 ──> A1 ──> A2
-Lane B (live)             B1 ──> B2 ──> B3
+Lane B (live)             B1 ──> B2 ──> B3     (B1 needs A0; B2 needs A2)
 Lane C (library/content)  C1 ──> C2 ──> C3 ──> C4 ──> C5
                                        (C5 needs A2, C1 and C4 merged: hashed tokens, snapshot shape, cell value shape)
 Release                   R (after all)
@@ -26,7 +26,7 @@ Release                   R (after all)
 | A1 | A | Built-in columns rename/hide/reset/resize (`builtin_columns`, RPC, settings `builtin`), keyboard fix, labels into read view, date tab, PDF, CSV, share | yes | view fn reads builtin labels | A0 |
 | A2 | A | Share link name + per-link columns + `link_update`; token hashing; `kind` and `share_files` columns added now (ops rejects other kinds until B2; `share_files` unused until C5) | yes | ops + view | A1 |
 | B1 | B | Plan strip; `run_of_show_live` + log tables, RPCs, realtime + presence; live bar, row states, keyboard, take over, rehearsal dialog; phone caller layout | yes | none | A0 (timed rows) |
-| B2 | B | Follow view in date tab, artist full view and share page (5 s polling while live, ETag incl. live row); speaker timer page + timer link kind | small | view fn | B1, A2 |
+| B2 | B | Follow view in date tab, artist full view and share page (5 s polling while live, ETag incl. live row); speaker timer page + timer link kind (removes A2's `invalid_kind` rejection) | small | view fn | B1, A2 |
 | B3 | B | Actual vs planned view + export with actual times | no | none | B1 |
 | C1 | C | Version history: versions table, session trigger, checkpoints, save, preview, restore, prune job, privacy/trust rows | yes | cron | A1 (snapshot shape includes builtin + timed) |
 | C2 | C | Templates (+ Settings > Templates, default per show) and segments | yes | none | C1 (checkpoint on apply) |
@@ -55,4 +55,6 @@ Before starting a PR, list threads to make sure no other thread owns it (lesson 
   durations, `<Token>` only for machine tokens, TONES for status, copy through `t()`.
 - Help center entry or "No help center impact."; page mini or "No mini." with a reason.
 - Migrations generated with a timestamped name; never applied by hand.
+- Public link impact reviewed and the PR template's run of show public link item filled in.
+- A2 adds pgTAP and Deno tests for the `400 invalid_kind` rejection.
 - PR body lists every decision made while building that Stefan has not seen.
