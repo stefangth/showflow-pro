@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-15",
+  "generatedAt": "2026-12-16",
   "roles": [
     {
       "value": "admin",
@@ -217,7 +217,7 @@
       "artist": {
         "value": "Dates you are booked on",
         "tone": "gated",
-        "note": "Only if your organisation turns on run of show. You read the whole sheet and linked artists' names."
+        "note": "Only if your organisation turns on run of show and artist access. You read it all, linked artists' names too."
       }
     },
     {

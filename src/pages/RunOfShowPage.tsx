@@ -13,6 +13,7 @@ import { useRunOfShowAccess } from '@/hooks/useRunOfShowAccess';
 import { useRunOfShowBackLink } from '@/hooks/useRunOfShowBackLink';
 import { useRunOfShowDate } from '@/hooks/useRunOfShowDate';
 import { useRunOfShowRealtime } from '@/hooks/useRunOfShowRealtime';
+import { useRunOfShowSettings } from '@/hooks/useRunOfShowSettings';
 import { useRunOfShowView } from '@/hooks/useRunOfShowView';
 import { anchorForSession } from '@/lib/runOfShow/timing';
 import { formatDateWithWeekday } from '@/lib/dates';
@@ -69,6 +70,8 @@ export default function RunOfShowPage() {
   // Replace needs a non-empty sheet; the source list and provenance are editor-only.
   const replaceSources = useRunOfShowCopySources(canEdit && !!sheet && hasRows ? showDateId : null);
   const copiedFrom = useRunOfShowSheetDate(canEdit ? (sheet?.copied_from_sheet_id ?? null) : null);
+  // Item length, share defaults and the two switches only matter to an editor.
+  const { settings } = useRunOfShowSettings({ enabled: canEdit });
 
   if (dateQuery.isLoading || pending || myBooking.isLoading) {
     return (
@@ -116,7 +119,14 @@ export default function RunOfShowPage() {
     );
   } else {
     const grid = canEdit ? (
-      <RunOfShowGrid sheet={sheet} view={view} columns={sheet.columns} showArtists={showArtists} booked={booked} />
+      <RunOfShowGrid
+        sheet={sheet}
+        view={view}
+        columns={sheet.columns}
+        showArtists={showArtists}
+        booked={booked}
+        defaultItemSeconds={settings.defaults.itemSeconds}
+      />
     ) : (
       <RunOfShowReadTable view={view} columns={sheet.columns} showArtists={showArtists} />
     );
@@ -146,7 +156,15 @@ export default function RunOfShowPage() {
             ? t('copy.copiedFrom', { dateLabel: formatDateWithWeekday(copiedFrom.data.date) })
             : undefined
         }
-        note={sheet ? (canEdit ? t('editor.artistsCanRead') : t('editor.readOnly')) : undefined}
+        note={
+          sheet
+            ? canEdit
+              ? settings.artistAccess
+                ? t('editor.artistsCanRead')
+                : t('editor.artistsCannotRead')
+              : t('editor.readOnly')
+            : undefined
+        }
         extraActions={
           canEdit && sheet ? (
             <>
@@ -157,7 +175,12 @@ export default function RunOfShowPage() {
                   label={t('copy.replaceFrom')}
                 />
               )}
-              <ShareRunOfShowButton sheetId={sheet.id} dateIso={date.date} />
+              <ShareRunOfShowButton
+                sheetId={sheet.id}
+                dateIso={date.date}
+                expiryOption={settings.defaults.shareExpiry}
+                sharingOn={settings.shareLinks}
+              />
               {hasRows && (
                 <ExportRunOfShowMenu
                   showTitle={showIdentityLabel(date.show)}

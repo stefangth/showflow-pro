@@ -27,13 +27,16 @@ import {
   defaultShareExpiryDay,
   PUBLIC_REVOKE_LAG_SECONDS,
   shareExpiryRange,
+  type ShareExpiryOption,
 } from '@/lib/runOfShow/publicView';
 import { termLabel } from '@/i18n/terms';
 
 type Props = {
   sheetId: string;
-  /** The show date (YYYY-MM-DD); the default expiry is the day after it. */
+  /** The show date (YYYY-MM-DD); the default expiry is counted from it. */
   dateIso: string | null;
+  /** The org's default "Links end" choice (Settings > Run of show > Share links). */
+  expiryOption?: ShareExpiryOption;
 };
 
 function linkUrl(token: string): string {
@@ -54,10 +57,25 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-/** The Share button and its dialog. Render it for editors with a sheet only. */
-export function ShareRunOfShowButton({ sheetId, dateIso }: Props) {
+/**
+ * The Share button and its dialog. Render it for editors with a sheet only. While the org has
+ * share links switched off in Settings, a short hint stands where the button would be.
+ */
+export function ShareRunOfShowButton({
+  sheetId,
+  dateIso,
+  expiryOption = 'day_after',
+  sharingOn = true,
+}: Props & { sharingOn?: boolean }) {
   const { t, i18n } = useTranslation('runOfShow');
   const [open, setOpen] = useState(false);
+  if (!sharingOn) {
+    return (
+      <p className="m-0 text-control text-muted-foreground" data-testid="share-links-off">
+        {t('share.offHint')}
+      </p>
+    );
+  }
   return (
     <>
       <Button type="button" variant="secondary" onClick={() => setOpen(true)}>
@@ -68,6 +86,7 @@ export function ShareRunOfShowButton({ sheetId, dateIso }: Props) {
         <ShareRunOfShowDialog
           sheetId={sheetId}
           dateIso={dateIso}
+          expiryOption={expiryOption}
           moduleName={termLabel('runOfShow', i18n.language?.startsWith('de') ? 'de' : 'en')}
           onClose={() => setOpen(false)}
         />
@@ -79,6 +98,7 @@ export function ShareRunOfShowButton({ sheetId, dateIso }: Props) {
 function ShareRunOfShowDialog({
   sheetId,
   dateIso,
+  expiryOption = 'day_after',
   moduleName,
   onClose,
 }: Props & { moduleName: string; onClose: () => void }) {
@@ -90,7 +110,7 @@ function ShareRunOfShowDialog({
   const [now] = useState(() => new Date());
   const range = shareExpiryRange(now);
   const [picked, setPicked] = useState<string | null>(null);
-  const expiresOn = picked ?? defaultShareExpiryDay(dateIso, now);
+  const expiresOn = picked ?? defaultShareExpiryDay(dateIso, now, expiryOption);
 
   const onCreate = () => {
     create.mutate(

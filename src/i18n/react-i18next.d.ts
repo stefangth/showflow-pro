@@ -12,6 +12,7 @@ import type enSettingsTrust from './locales/en/settingsTrust.json';
 import type enSettingsAirtable from './locales/en/settingsAirtable.json';
 import type enSettingsBookingFlow from './locales/en/settingsBookingFlow.json';
 import type enSettingsHireOrders from './locales/en/settingsHireOrders.json';
+import type enSettingsRunOfShow from './locales/en/settingsRunOfShow.json';
 import type enSettingsEmailTemplates from './locales/en/settingsEmailTemplates.json';
 import type enSettingsRolesRights from './locales/en/settingsRolesRights.json';
 import type enSettingsEditor from './locales/en/settingsEditor.json';
@@ -53,6 +54,7 @@ declare module 'react-i18next' {
       settingsAirtable: typeof enSettingsAirtable;
       settingsBookingFlow: typeof enSettingsBookingFlow;
       settingsHireOrders: typeof enSettingsHireOrders;
+      settingsRunOfShow: typeof enSettingsRunOfShow;
       settingsEmailTemplates: typeof enSettingsEmailTemplates;
       settingsRolesRights: typeof enSettingsRolesRights;
       settingsEditor: typeof enSettingsEditor;

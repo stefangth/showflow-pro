@@ -9,6 +9,8 @@ const EXPECTED_APP_SETTING_CAPABILITIES = {
   resend_from_address: "producer_can_edit_booking_settings",
   booking_flow: "producer_can_edit_booking_settings",
   booking_flow_template: "producer_can_edit_booking_settings",
+  run_of_show_columns: "producer_can_edit_run_of_show",
+  run_of_show_defaults: "producer_can_edit_run_of_show",
   hire_order_defaults: "producer_can_edit_hire_order_settings",
   hire_order_letterhead: "producer_can_edit_hire_order_settings",
   hire_order_terms: "producer_can_edit_hire_order_settings",

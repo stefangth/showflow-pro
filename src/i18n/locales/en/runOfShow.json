@@ -16,6 +16,7 @@
     "tooManyLinks": "Only 10 links can be active at once. Revoke one first.",
     "invalidExpiry": "Pick a day from today up to 90 days ahead.",
     "linkFailed": "The link could not be saved. Try again.",
+    "shareLinksDisabled": "Share links are off for your workspace. An admin can turn them on in Settings.",
     "generic": "Something went wrong. Try again."
   },
   "kinds": {
@@ -87,7 +88,8 @@
     "artistsCanRead": "Booked {{artists}} can read this sheet",
     "session": "Session {{n}}",
     "backArtist": "Back to availability",
-    "backHome": "Back to Today"
+    "backHome": "Back to Today",
+    "artistsCannotRead": "Booked {{artists}} cannot read this sheet. An admin can change that in Settings."
   },
   "grid": {
     "label": "Running order",
@@ -153,7 +155,8 @@
     "revoke": "Revoke",
     "revokeLabel": "Revoke the link that expires {{dateLabel}}",
     "revoked": "Link revoked.",
-    "none": "No active links."
+    "none": "No active links.",
+    "offHint": "Share links are off in Settings."
   },
   "public": {
     "notFound": "This link does not exist.",

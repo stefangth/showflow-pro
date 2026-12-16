@@ -7,7 +7,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { provisionOrg } from "@/data/platform";
 import { slugify } from "./platformFormat";
-import { FEATURE_KEYS, FEATURE_REGISTRY, type FeatureKey } from "@/lib/entitlements";
+import { FEATURE_KEYS, LANGUAGE_FEATURE_KEYS, MODULE_FEATURE_KEYS, type FeatureKey } from "@/lib/entitlements";
+import { FeatureSwitchList } from "./FeatureSwitchList";
 import { OrgKindSelect } from "@/components/settings/OrgKindSelect";
 import { ORG_KINDS, type OrgKind } from "@/lib/orgKind";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
@@ -15,7 +16,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 
 /** New orgs start with every module off; ships-dark modules need an explicit opt-in. */
 const ALL_FEATURES_OFF = Object.fromEntries(FEATURE_KEYS.map((k) => [k, false])) as Record<FeatureKey, boolean>;
@@ -103,24 +103,22 @@ export function NewOrgDialog() {
             <OrgKindSelect id="new-org-kind" value={form.watch("orgKind")} onChange={(k) => form.setValue("orgKind", k)} />
           </div>
           <div className="space-y-3 border border-border rounded-control p-4">
-            <p className="text-sm font-medium">Modules</p>
-            {FEATURE_KEYS.map((key) => {
-              const def = FEATURE_REGISTRY[key];
-              return (
-                <div key={key} className="flex items-center justify-between gap-4">
-                  <div>
-                    <Label htmlFor={`module-${key}`} className="font-medium">{def.label}</Label>
-                    <p className="text-xs text-muted-foreground mt-0.5">{def.description}</p>
-                  </div>
-                  <Switch
-                    id={`module-${key}`}
-                    aria-label={def.label}
-                    checked={features[key]}
-                    onCheckedChange={(checked) => form.setValue("features", { ...features, [key]: checked })}
-                  />
-                </div>
-              );
-            })}
+            <FeatureSwitchList
+              title="Modules"
+              keys={MODULE_FEATURE_KEYS}
+              idPrefix="module"
+              isChecked={(key) => features[key]}
+              onChange={(key, checked) => form.setValue("features", { ...features, [key]: checked })}
+            />
+          </div>
+          <div className="space-y-3 border border-border rounded-control p-4">
+            <FeatureSwitchList
+              title="Languages"
+              keys={LANGUAGE_FEATURE_KEYS}
+              idPrefix="language"
+              isChecked={(key) => features[key]}
+              onChange={(key, checked) => form.setValue("features", { ...features, [key]: checked })}
+            />
           </div>
           <DialogFooter>
             <Button type="submit" disabled={mutation.isPending}>{mutation.isPending ? "Creating…" : "Create"}</Button>

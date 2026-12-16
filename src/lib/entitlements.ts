@@ -64,3 +64,15 @@ export function isFeatureEnabled(rows: EntitlementRow[], feature: FeatureKey): b
   return enabledFeatures(rows).has(feature);
 }
 // <<< ENTITLEMENTS REGISTRY MIRROR <<<
+
+/**
+ * Feature keys that switch on a UI language rather than a product module. The platform
+ * console lists them in their own "Languages" section so the module switches stay
+ * together. Outside the mirror block on purpose: only the frontend groups them.
+ */
+export const LANGUAGE_FEATURE_KEYS: readonly FeatureKey[] = ["language_packages"];
+
+/** Every product module, in registry order: FEATURE_KEYS without the language keys. */
+export const MODULE_FEATURE_KEYS: readonly FeatureKey[] = FEATURE_KEYS.filter(
+  (k) => !LANGUAGE_FEATURE_KEYS.includes(k),
+);

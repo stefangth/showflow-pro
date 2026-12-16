@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { FEATURE_KEYS, FEATURE_REGISTRY, enabledFeatures, isFeatureEnabled } from "./entitlements";
+import {
+  FEATURE_KEYS,
+  FEATURE_REGISTRY,
+  LANGUAGE_FEATURE_KEYS,
+  MODULE_FEATURE_KEYS,
+  enabledFeatures,
+  isFeatureEnabled,
+} from "./entitlements";
 
 describe("entitlements registry", () => {
   it("registers booking_flow default-on and hire_orders default-off", () => {
@@ -30,5 +37,16 @@ describe("entitlements registry", () => {
   });
   it("ignores unknown feature rows", () => {
     expect(enabledFeatures([{ feature: "mystery", enabled: true }])).toEqual(new Set(["booking_flow"]));
+  });
+});
+
+describe("module and language grouping", () => {
+  it("lists language packages apart from the modules", () => {
+    expect(LANGUAGE_FEATURE_KEYS).toEqual(["language_packages"]);
+    expect(MODULE_FEATURE_KEYS).not.toContain("language_packages");
+  });
+
+  it("covers every feature key exactly once", () => {
+    expect([...MODULE_FEATURE_KEYS, ...LANGUAGE_FEATURE_KEYS].sort()).toEqual([...FEATURE_KEYS].sort());
   });
 });

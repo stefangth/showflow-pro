@@ -364,6 +364,18 @@ describe("SettingsPage ?tab= deep link", () => {
     expect(await screen.findByRole("tab", { name: /contracts/i })).toHaveAttribute("aria-selected", "true");
   });
 
+  it("deep-links the run-of-show tab in the Modules group, with its module badge", async () => {
+    // Like hire-orders: the trigger is gated by role only; RunOfShowSettingsTab self-gates on
+    // the run_of_show entitlement and shows an explainer when the module is off.
+    vi.mocked(useAuth).mockReturnValue(DEFAULT_AUTH as never);
+    renderWithProviders(
+      <MemoryRouter initialEntries={["/settings?tab=run-of-show"]}><SettingsPage /></MemoryRouter>,
+    );
+    const trigger = await screen.findByRole("tab", { name: /run of show/i });
+    expect(trigger).toHaveAttribute("aria-selected", "true");
+    expect(within(trigger).getByText(/^(On|Off)$/)).toBeInTheDocument();
+  });
+
   it("still lets the user switch tabs after arriving through a deep link", async () => {
     // The param seeds the tab; it must not pin the page there. This is also the guard on
     // the re-seed effect below: an effect that fired on every render (rather than on a

@@ -292,7 +292,10 @@ export const VISIBILITY_MATRIX: MatrixRow[] = [
     // producer_can_edit_run_of_show capability). The artist read policy on
     // row_artists is not narrowed to the reader's own row, so other linked
     // artists' names are readable; the note says so rather than implying
-    // otherwise.
+    // otherwise. The artist read policies and run_of_show_artist_names also
+    // need run_of_show_artists_allowed(org_id), the org's "Artists" switch in
+    // Settings > Run of show (run_of_show_artist_access, default on), from
+    // 20261216014500_run_of_show_settings.sql.
     object: "Run of show sheets",
     // Reads by admins and producers are NOT feature-gated ("Admins and producers read
     // run of show sheets" checks the role only), so a sheet stays readable to them when
@@ -312,7 +315,7 @@ export const VISIBILITY_MATRIX: MatrixRow[] = [
     artist: {
       value: "Dates you are booked on",
       tone: "gated",
-      note: "Only if your organisation turns on run of show. You read the whole sheet and linked artists' names.",
+      note: "Only if your organisation turns on run of show and artist access. You read it all, linked artists' names too.",
     },
   },
   {
@@ -323,7 +326,10 @@ export const VISIBILITY_MATRIX: MatrixRow[] = [
     // and the public read in run-of-show-view, whose snapshot leaves out the
     // artists linked to rows (free text in titles and cells is shown as typed).
     // Links end at 24:00 Europe/Berlin on the chosen day, on revoke, or when
-    // access is switched off (module off or organisation suspended).
+    // access is switched off (module off or organisation suspended). Switching
+    // share links off in Settings > Run of show (run_of_show_share_links)
+    // revokes every live link of the organisation and blocks new ones
+    // (20261216014500_run_of_show_settings.sql, run-of-show-ops, run-of-show-view).
     object: "Run of show share links",
     admin: {
       value: "Create and revoke",
@@ -1050,4 +1056,4 @@ export const DOCUMENTS_NOTE = "Everything below is public. The DPA is a reply by
  *  byte — see the `generatedAt` finding). A hand-bumped value lives in the
  *  tree, survives rebase/amend/squash, and stays stable under repeated
  *  `--check` runs, which is what the drift gate needs. */
-export const FACTS_LAST_REVIEWED = "2026-12-15";
+export const FACTS_LAST_REVIEWED = "2026-12-16";

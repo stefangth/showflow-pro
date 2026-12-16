@@ -421,7 +421,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
       Trigger: "Share dialog in the run of show cockpit tab and editor header (link_create, link_revoke)",
       Auth: "requireOrgRole(admin,producer) on the sheet's org + requireFeature(run_of_show) + a producer needs edit_run_of_show · verify_jwt=true",
       Writes: "run_of_show_share_links (insert, revoked_at) with the service-role client; the org is always derived from the sheet or link row, never the request body",
-      Guard: "expiry at 24:00 Europe/Berlin on the chosen day, at most 90 days ahead; at most 10 active links per sheet; 403 sample_read_only on a sample org",
+      Guard: "expiry at 24:00 Europe/Berlin on the chosen day, at most 90 days ahead (default from run_of_show_defaults.share_expiry); at most 10 active links per sheet; 403 sample_read_only on a sample org; link_create 403 share_links_disabled while the org's share links setting is off",
       Cite: "run-of-show-ops/index.ts",
     },
   },
@@ -434,7 +434,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
     subsystems: ["booking"],
     detail: {
       Trigger: "GET from the public page /run-of-show/share/:token, polled every 30 s",
-      Auth: "link token only · verify_jwt=false · refuses revoked, expired and suspended-org links (410) and an org without the run_of_show entitlement",
+      Auth: "link token only · verify_jwt=false · refuses revoked, expired and suspended-org links (410), an org without the run_of_show entitlement, and an org whose share links setting is off (like a revoked link, never 304)",
       Writes: "public_link_throttle only (120 requests per IP per 60 s, 429 above, fails open; the IP is stored only as an HMAC)",
       Output: "ETag + Cache-Control private, max-age=15; 304 on a matching If-None-Match; snapshot holds no linked artists (names or ids) and no city, only visible columns; titles and cells show as typed",
       Cite: "run-of-show-view/index.ts",
@@ -988,6 +988,20 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
       Guard: "refuses to delete a date whose run-of-show sheet has rows (run_of_show_not_empty); an empty sheet still cascades",
       Switch: "skipped when the transaction-local switch showflow.bulk_delete is on, set only by delete_org and wipe_demo_org",
       Cite: "20261215132624_run_of_show_schema.sql",
+    },
+  },
+  {
+    id: "d_ros_settings",
+    column: "db",
+    kind: "db",
+    label: "run of show settings triggers",
+    sub: "app_settings guard + link revoke",
+    subsystems: ["booking"],
+    detail: {
+      Trigger: "BEFORE and AFTER INSERT/UPDATE on app_settings (validate_run_of_show_setting, revoke_run_of_show_links_on_disable)",
+      Guard: "refuses a run_of_show_columns, run_of_show_defaults, run_of_show_share_links or run_of_show_artist_access value of the wrong shape (run_of_show_setting_invalid)",
+      Writes: "an org's share links switch turning false revokes every live run_of_show_share_links row of that org in the same transaction",
+      Cite: "20261216014500_run_of_show_settings.sql",
     },
   },
   // ---- effects (13)

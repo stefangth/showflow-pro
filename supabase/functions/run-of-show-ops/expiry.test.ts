@@ -1,5 +1,12 @@
 import { assertEquals } from "../_shared/test-asserts.ts";
-import { berlinEndOfDay, defaultExpiryDay, isAllowedExpiryDay, isIsoDay } from "./expiry.ts";
+import {
+  berlinEndOfDay,
+  defaultExpiryDay,
+  isAllowedExpiryDay,
+  isIsoDay,
+  parseShareExpiryOption,
+  SHARE_EXPIRY_OPTIONS,
+} from "./expiry.ts";
 
 // --- berlinEndOfDay: the instant 24:00 Europe/Berlin of that calendar day ---
 
@@ -59,6 +66,61 @@ Deno.test("defaultExpiryDay: a show date far ahead is capped at today + 90", () 
 Deno.test("defaultExpiryDay: the default is always allowed", () => {
   for (const d of ["2020-01-01", "2026-05-31", "2026-06-01", "2026-06-02", "2026-08-29", "2026-08-30", "2030-01-01"]) {
     assertEquals(isAllowedExpiryDay(defaultExpiryDay(d, NOW), NOW), true, d);
+  }
+});
+
+// --- defaultExpiryDay with the org option (run_of_show_defaults.share_expiry) ---
+
+Deno.test("defaultExpiryDay: day_after is the default option", () => {
+  assertEquals(defaultExpiryDay("2026-06-20", NOW, "day_after"), defaultExpiryDay("2026-06-20", NOW));
+});
+
+Deno.test("defaultExpiryDay: week_after gives the show date plus 7", () => {
+  assertEquals(defaultExpiryDay("2026-06-20", NOW, "week_after"), "2026-06-27");
+});
+
+Deno.test("defaultExpiryDay: week_after that is today or past gives tomorrow", () => {
+  // 2026-05-25 + 7 is today (June 1): today becomes tomorrow, as for day_after.
+  assertEquals(defaultExpiryDay("2026-05-25", NOW, "week_after"), "2026-06-02");
+  assertEquals(defaultExpiryDay("2026-05-01", NOW, "week_after"), "2026-06-02");
+});
+
+Deno.test("defaultExpiryDay: show_day gives the show date itself", () => {
+  assertEquals(defaultExpiryDay("2026-06-20", NOW, "show_day"), "2026-06-20");
+});
+
+Deno.test("defaultExpiryDay: show_day today stays today, a past show_day gives tomorrow", () => {
+  assertEquals(defaultExpiryDay("2026-06-01", NOW, "show_day"), "2026-06-01");
+  assertEquals(defaultExpiryDay("2026-05-31", NOW, "show_day"), "2026-06-02");
+});
+
+Deno.test("defaultExpiryDay: every option is capped at today + 90", () => {
+  for (const option of SHARE_EXPIRY_OPTIONS) {
+    assertEquals(defaultExpiryDay("2027-06-01", NOW, option), "2026-08-30", option);
+  }
+  // 2026-08-25 + 7 is past the cap.
+  assertEquals(defaultExpiryDay("2026-08-25", NOW, "week_after"), "2026-08-30");
+});
+
+Deno.test("defaultExpiryDay: every option gives an allowed day", () => {
+  for (const option of SHARE_EXPIRY_OPTIONS) {
+    for (const d of ["2020-01-01", "2026-05-25", "2026-05-31", "2026-06-01", "2026-06-02", "2026-08-29", "2026-08-30", "2030-01-01"]) {
+      assertEquals(isAllowedExpiryDay(defaultExpiryDay(d, NOW, option), NOW), true, `${option} ${d}`);
+    }
+  }
+});
+
+// --- parseShareExpiryOption: the stored run_of_show_defaults value ---
+
+Deno.test("parseShareExpiryOption: reads share_expiry from the stored object", () => {
+  assertEquals(parseShareExpiryOption({ item_seconds: 300, share_expiry: "week_after" }), "week_after");
+  assertEquals(parseShareExpiryOption({ share_expiry: "show_day" }), "show_day");
+  assertEquals(parseShareExpiryOption({ share_expiry: "day_after" }), "day_after");
+});
+
+Deno.test("parseShareExpiryOption: anything else falls back to day_after", () => {
+  for (const v of [null, undefined, "week_after", 7, [], {}, { share_expiry: "month_after" }, { share_expiry: 7 }]) {
+    assertEquals(parseShareExpiryOption(v), "day_after", JSON.stringify(v) ?? "undefined");
   }
 });
 

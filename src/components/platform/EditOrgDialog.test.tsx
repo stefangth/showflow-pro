@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { LanguageProvider } from "@/features/i18n/LanguageContext";
 
@@ -164,5 +164,17 @@ describe("EditOrgDialog workspace type", () => {
 
     await waitFor(() => expect(setOrgKindSpy).toHaveBeenCalled());
     await waitFor(() => expect(refreshOrgsSpy).toHaveBeenCalled());
+  });
+});
+
+describe("EditOrgDialog feature sections", () => {
+  it("keeps the modules together and puts language packages in their own section", async () => {
+    render(wrap(<EditOrgDialog org={org} onClose={() => {}} />));
+    const modules = await screen.findByRole("group", { name: "Modules" });
+    const languages = screen.getByRole("group", { name: "Languages" });
+    expect(within(modules).getByRole("switch", { name: "Run of show" })).toBeInTheDocument();
+    expect(within(modules).getByRole("switch", { name: "Hire orders" })).toBeInTheDocument();
+    expect(within(modules).queryByRole("switch", { name: "Language packages" })).toBeNull();
+    expect(within(languages).getByRole("switch", { name: "Language packages" })).toBeInTheDocument();
   });
 });

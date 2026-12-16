@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { runOfShowPath } from '@/config/app.config';
 import { useRunOfShowView } from '@/hooks/useRunOfShowView';
 import { useRunOfShowRealtime } from '@/hooks/useRunOfShowRealtime';
+import { useRunOfShowSettings } from '@/hooks/useRunOfShowSettings';
 import { anchorForSession } from '@/lib/runOfShow/timing';
 import { myMoments, wholeMinutes } from '@/lib/runOfShow/myMoments';
 import { Eyebrow } from '@/components/ui/eyebrow';
@@ -60,6 +61,8 @@ export function RunOfShowTab({
   });
   // The tab only mounts for someone who can view, so realtime is always wanted here.
   useRunOfShowRealtime(sheet?.id ?? null, true);
+  // Share defaults are editor concerns; readers never fetch the settings here.
+  const { settings } = useRunOfShowSettings({ enabled: canEdit });
 
   if (sheetQuery.isLoading) {
     return (
@@ -130,7 +133,14 @@ export function RunOfShowTab({
         <Button asChild variant={canEdit ? 'default' : 'secondary'}>
           <Link to={href}>{canEdit ? t('tab.openEditor') : t('tab.openFullView')}</Link>
         </Button>
-        {canEdit && <ShareRunOfShowButton sheetId={sheet.id} dateIso={showDate.date ?? null} />}
+        {canEdit && (
+          <ShareRunOfShowButton
+            sheetId={sheet.id}
+            dateIso={showDate.date ?? null}
+            expiryOption={settings.defaults.shareExpiry}
+            sharingOn={settings.shareLinks}
+          />
+        )}
         {canEdit && showDate.date && (
           <ExportRunOfShowMenu
             showTitle={showIdentityLabel(showDate.show)}

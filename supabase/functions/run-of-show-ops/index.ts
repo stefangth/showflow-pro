@@ -2,9 +2,11 @@
 //
 // Actions (POST, user JWT):
 //  - `link_create { sheet_id, expires_on? }` mints a `run_of_show_share_links` row
-//    that expires at the end of `expires_on` (Europe/Berlin; default: the day after
-//    the show date, see expiry.ts) and answers `{ ok, link: { id, token, expires_at } }`.
-//    At most MAX_ACTIVE_LINKS unrevoked, unexpired links per sheet.
+//    that expires at the end of `expires_on` (Europe/Berlin; default: the org's
+//    run_of_show_defaults.share_expiry option, else the day after the show date, see
+//    expiry.ts) and answers `{ ok, link: { id, token, expires_at } }`.
+//    At most MAX_ACTIVE_LINKS unrevoked, unexpired links per sheet. When the effective
+//    run_of_show_share_links setting is false it answers 403 share_links_disabled.
 //  - `link_revoke { link_id }` stamps `revoked_at`. Idempotent: an already revoked
 //    link still answers `{ ok: true }`.
 //
@@ -23,16 +25,18 @@
 // JWT (401) before any row lookup, resolve the org (404), then
 // requireOrgRole(admin); if that is the sample read-only refusal return it as is;
 // else requireOrgRole(producer) plus the producer_can_edit_run_of_show capability.
-// Super-admins pass the admin branch. Then the run_of_show entitlement. Nothing is
-// written until every gate has passed.
+// Super-admins pass the admin branch. Then the run_of_show entitlement, then (create
+// only) the org's run_of_show_share_links setting. Nothing is written until every gate
+// has passed. Revoking stays possible while sharing is off.
 import { json, preflight } from "../_shared/http.ts";
 import { requireOrgRole } from "../_shared/auth.ts";
 import { requireCapability } from "../_shared/capabilities.ts";
 import { requireFeature } from "../_shared/entitlements.ts";
 import { isSampleRefusal } from "../_shared/sample.ts";
 import { realDeps, type Deps } from "../_shared/deps.ts";
+import { resolveOrgSetting } from "../_shared/settings.ts";
 import type { TablesInsert } from "../_shared/database.types.ts";
-import { berlinEndOfDay, defaultExpiryDay, isAllowedExpiryDay, isIsoDay } from "./expiry.ts";
+import { berlinEndOfDay, defaultExpiryDay, isAllowedExpiryDay, isIsoDay, parseShareExpiryOption } from "./expiry.ts";
 
 /** Most unrevoked, unexpired links one sheet may have at once. */
 export const MAX_ACTIVE_LINKS = 10;
@@ -115,6 +119,22 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     const denied = await requireFeature(deps, sheet.org_id, "run_of_show");
     if (denied) return denied;
 
+    // Org settings (org row, else platform default). Only exactly false switches
+    // sharing off, the same rule as run_of_show_share_links_allowed in SQL.
+    let sharingSetting: unknown;
+    let defaultsSetting: unknown = null;
+    try {
+      sharingSetting = await resolveOrgSetting<unknown>(admin, sheet.org_id, "run_of_show_share_links", true);
+      if (sharingSetting !== false && parsed.expiresOn === null) {
+        defaultsSetting = await resolveOrgSetting<unknown>(admin, sheet.org_id, "run_of_show_defaults", null);
+      }
+    } catch (e) {
+      const message = e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : String(e);
+      console.error("run-of-show-ops: settings lookup failed", { error: message });
+      return json({ error: "lookup_failed" }, 500);
+    }
+    if (sharingSetting === false) return json({ error: "share_links_disabled" }, 403);
+
     const now = deps.now();
     let day = parsed.expiresOn;
     if (day === null) {
@@ -126,7 +146,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       }
       const showDate = sdData as { date: string } | null;
       if (!showDate) return json({ error: "not_found" }, 404);
-      day = defaultExpiryDay(showDate.date, now);
+      day = defaultExpiryDay(showDate.date, now, parseShareExpiryOption(defaultsSetting));
     }
     if (!isAllowedExpiryDay(day, now)) return json({ error: "invalid_expiry" }, 400);
 

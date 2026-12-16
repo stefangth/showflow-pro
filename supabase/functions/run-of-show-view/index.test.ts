@@ -24,6 +24,8 @@ interface Setup {
   showUpdatedAt?: string;
   sheet?: boolean;
   showDate?: boolean;
+  /** Effective run_of_show_share_links: an org row, a platform default row, or a read error. */
+  shareLinks?: { org?: unknown; platform?: unknown } | "error";
 }
 
 const ROWS = [
@@ -73,6 +75,15 @@ function setup(o: Setup = {}) {
       }],
       organizations: [{ when: { id: ORG }, data: o.org === "missing" ? null : { org_kind: "staffing", status: o.org ?? "active" } }],
       run_of_show_rows: [{ when: { sheet_id: SHEET }, data: ROWS }],
+      app_settings: o.shareLinks === "error"
+        ? { data: null, error: { message: "boom" } }
+        : [{
+          when: { key: "run_of_show_share_links" },
+          data: [
+            ...(o.shareLinks?.platform !== undefined ? [{ org_id: null, value: o.shareLinks.platform }] : []),
+            ...(o.shareLinks?.org !== undefined ? [{ org_id: ORG, value: o.shareLinks.org }] : []),
+          ],
+        }],
     },
   });
   const original = bindFakeRpc(fake.client);
@@ -187,6 +198,7 @@ Deno.test("revoked, expired and entitlement-off links never answer 304", async (
     { link: { revoked_at: "2026-06-01T11:00:00+00:00" } },
     { link: { expires_at: PAST } },
     { runOfShow: false },
+    { shareLinks: { org: false } },
     { link: null },
   ];
   for (const c of cases) {
@@ -243,7 +255,7 @@ Deno.test("live link reads only allowed tables, scoped to the link's org, rows c
     assertEquals(read.has(forbidden), false);
   }
   assertEquals([...read].sort(), [
-    "organizations", "run_of_show_rows", "run_of_show_share_links", "run_of_show_sheets", "show_dates", "shows",
+    "app_settings", "organizations", "run_of_show_rows", "run_of_show_share_links", "run_of_show_sheets", "show_dates", "shows",
   ]);
   for (const table of ["run_of_show_sheets", "show_dates", "shows", "run_of_show_rows"]) {
     const scoped = calls.some((c) => c.table === table && c.method === "eq" && c.args[0] === "org_id" && c.args[1] === ORG);
@@ -356,4 +368,53 @@ Deno.test("missing org answers 404 not_found", async () => {
   const res = await handle(get(), deps);
   assertEquals(res.status, 404);
   assertEquals(await res.json(), { ok: false, reason: "not_found" });
+});
+
+// --- run_of_show_share_links switched off ---
+
+Deno.test("share links off for the org answers exactly like a revoked link", async () => {
+  const { deps, calls } = setup({ shareLinks: { org: false } });
+  const res = await handle(get(), deps);
+  assertEquals(res.status, 410);
+  assertEquals(res.headers.get("Cache-Control"), "no-store");
+  assertEquals(await res.json(), { ok: false, reason: "revoked" });
+  assertEquals(tablesRead(calls).has("run_of_show_sheets"), false);
+  assertEquals(tablesRead(calls).has("run_of_show_rows"), false);
+});
+
+Deno.test("a platform default false also answers like a revoked link", async () => {
+  const { deps } = setup({ shareLinks: { platform: false } });
+  const res = await handle(get(), deps);
+  assertEquals(res.status, 410);
+  assertEquals(await res.json(), { ok: false, reason: "revoked" });
+});
+
+Deno.test("an org row true wins over a platform default false", async () => {
+  const { deps } = setup({ shareLinks: { platform: false, org: true } });
+  const res = await handle(get(), deps);
+  assertEquals(res.status, 200);
+  await res.body?.cancel();
+});
+
+Deno.test("the share links setting is read for the link's org, after the entitlement", async () => {
+  const { deps, calls } = setup({ shareLinks: { org: true } });
+  const res = await handle(get(), deps);
+  assertEquals(res.status, 200);
+  await res.body?.cancel();
+  const keyFilter = calls.find((c) => c.table === "app_settings" && c.method === "eq");
+  assertEquals(keyFilter?.args, ["key", "run_of_show_share_links"]);
+  const orgFilter = calls.find((c) => c.table === "app_settings" && c.method === "or");
+  assertEquals(orgFilter?.args[0], `org_id.eq.${ORG},org_id.is.null`);
+  // Entitlement off: the setting is never read.
+  const off = setup({ runOfShow: false, shareLinks: { org: true } });
+  await (await handle(get(), off.deps)).body?.cancel();
+  assertEquals(tablesRead(off.calls).has("app_settings"), false);
+});
+
+Deno.test("a settings read error gives 500 and no snapshot", async () => {
+  const { deps } = setup({ shareLinks: "error" });
+  const res = await handle(get(), deps);
+  assertEquals(res.status, 500);
+  assertEquals(res.headers.get("Cache-Control"), "no-store");
+  assertEquals(await res.json(), { ok: false, reason: "error" });
 });

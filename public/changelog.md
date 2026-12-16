@@ -14,6 +14,7 @@ What's new in ShowFlow, newest first.
 - **Share with crew who have no login** — Create a read-only link that ends on a day you pick, and switch it off any time. The page refreshes by itself and works on a phone. It never shows artist names, but everything typed into the sheet is visible to anyone with the link.
 - **Print it or open it in a spreadsheet** — Export the running order as a PDF that fits an A4 landscape page, or as a CSV file.
 - **Artists see when they are on** — A booked artist's dashboard shows the next running order with the time they are on and their later moments. On Availability each booked date with a running order has a link to it, and opening the date goes straight to its running order.
+- **Run of show settings** — Settings has a Run of show tab under Modules. Set the columns every new running order starts with, the length of a new item and the day share links end by default. Admins can switch share links off for the whole workspace, which ends every live link at once, and decide whether booked artists can read the running order.
 
 ## 1.21.0 — December 4, 2026
 

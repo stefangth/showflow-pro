@@ -28,7 +28,7 @@ describe('catalog key parity', () => {
   for (const ns of [
     'common', 'help', 'dashboard', 'bookings', 'availability',
     'settings', 'settingsDocs', 'settingsCastsCoverage', 'settingsSkills', 'settingsTrust',
-    'settingsAirtable', 'settingsBookingFlow', 'settingsHireOrders', 'settingsEmailTemplates',
+    'settingsAirtable', 'settingsBookingFlow', 'settingsHireOrders', 'settingsRunOfShow', 'settingsEmailTemplates',
     'settingsRolesRights', 'settingsEditor',
     'auth', 'admin', 'artists', 'productions', 'hireOrdersPages', 'showsDetail', 'chats', 'profile',
     'onboarding', 'flowCopy', 'bookingCopy', 'getRunning', 'getRunningV3', 'quickStart', 'seasonImport', 'today', 'demo', 'runOfShow',
