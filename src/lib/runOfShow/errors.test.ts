@@ -36,6 +36,7 @@ describe('runOfShowErrorKey', () => {
   it.each([
     ['too_many_links', 'errors.tooManyLinks'],
     ['invalid_expiry', 'errors.invalidExpiry'],
+    ['share_links_disabled', 'errors.shareLinksDisabled'],
     ['Forbidden', 'errors.forbidden'],
     ['Unauthorized', 'errors.forbidden'],
     ['bad_request', 'errors.linkFailed'],

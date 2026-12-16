@@ -16,6 +16,7 @@
     "tooManyLinks": "Es können höchstens 10 Links gleichzeitig aktiv sein. Widerrufe zuerst einen.",
     "invalidExpiry": "Wähle einen Tag ab heute, höchstens 90 Tage im Voraus.",
     "linkFailed": "Der Link konnte nicht gespeichert werden. Versuche es erneut.",
+    "shareLinksDisabled": "Freigabelinks sind für deinen Arbeitsbereich ausgeschaltet. Ein Admin kann sie in den Einstellungen einschalten.",
     "generic": "Etwas ist schiefgelaufen. Versuche es erneut."
   },
   "kinds": {
@@ -87,7 +88,8 @@
     "artistsCanRead": "Gebuchte {{Artists}} können diesen Plan lesen",
     "session": "Session {{n}}",
     "backArtist": "Zurück zur Verfügbarkeit",
-    "backHome": "Zurück zu Heute"
+    "backHome": "Zurück zu Heute",
+    "artistsCannotRead": "Gebuchte {{Artists}} können diesen Plan nicht lesen. Ein Admin kann das in den Einstellungen ändern."
   },
   "grid": {
     "label": "Ablauf",
@@ -153,7 +155,8 @@
     "revoke": "Widerrufen",
     "revokeLabel": "Link widerrufen, der am {{dateLabel}} abläuft",
     "revoked": "Link widerrufen.",
-    "none": "Keine aktiven Links."
+    "none": "Keine aktiven Links.",
+    "offHint": "Freigabelinks sind in den Einstellungen ausgeschaltet."
   },
   "public": {
     "notFound": "Diesen Link gibt es nicht.",

@@ -1,0 +1,117 @@
+{
+  "tab": {
+    "keyLabels": {
+      "columns": "Starting columns",
+      "defaults": "New row and link defaults",
+      "shareLinks": "Share links",
+      "artistAccess": "{{Artist}} access"
+    },
+    "entryUpdated": "{{label}} updated",
+    "rail": {
+      "aboutTitle": "About this tab",
+      "aboutBody": "Each card saves on its own. Starting columns and defaults apply to sheets created after you save. Sheets that already exist keep what they have.",
+      "historyTitle": "Change history",
+      "historyError": "Could not load change history.",
+      "historyEmpty": "No changes recorded yet.",
+      "systemActor": "System"
+    },
+    "loadError": "Could not load the run of show settings.",
+    "readOnly": "You can see these settings. Changing them needs the Edit run of show right.",
+    "adminOnly": "Only admins can change this."
+  },
+  "off": {
+    "title": "Run of show is off for your workspace",
+    "body": "Run of show gives every {{showDate}} a running order: items with a length, sections and notes, start times that add up by themselves and a column for each department. Crew without a login can read it through a link, and booked {{artists}} see when they are on.",
+    "ask": "Ask your ShowFlow administrator to switch it on.",
+    "platformLink": "Open the Platform console"
+  },
+  "columns": {
+    "title": "Starting columns",
+    "description": "The department columns every new run of show starts with. Sheets that exist keep their columns, and starting from an earlier {{showDate}} copies that sheet's columns.",
+    "notSet": "Not set yet. New sheets get these standard columns.",
+    "countLabel": "{{count}} of {{max}} columns",
+    "nameLabel": "Name of column {{n}}",
+    "dragLabel": "Move column {{n}}. Drag, or use the arrow keys.",
+    "shown": "Shown",
+    "hidden": "Hidden",
+    "visibilityLabel": "Column {{n}} is {{state}} in new sheets. Switch it.",
+    "remove": "Remove column {{n}}",
+    "add": "Add column",
+    "newColumn": "New column",
+    "empty": "No department columns. New sheets start with title and length only.",
+    "save": "Save starting columns",
+    "saved": "Starting columns saved.",
+    "errors": {
+      "blank": "Every column needs a name.",
+      "tooLong": "Use 100 characters or fewer for a column name.",
+      "tooMany": "You can have up to 12 columns."
+    }
+  },
+  "newRows": {
+    "title": "New rows",
+    "description": "What a new item row starts with in the editor. An editor can still change it on the row.",
+    "itemLength": "Item length",
+    "itemLengthHint": "Minutes and seconds, such as 5:00, or whole minutes.",
+    "itemLengthInvalid": "Enter a length such as 5:00 or 90, up to 24 hours.",
+    "save": "Save new rows",
+    "saved": "New row defaults saved."
+  },
+  "shareLinks": {
+    "title": "Share links",
+    "description": "Read-only links for crew without a login. They never include {{artist}} names, but everything typed into the sheet is visible to anyone with the link.",
+    "switchLabel": "Allow share links",
+    "onHint": "Editors can create links from the run of show.",
+    "offHint": "Nobody can create a link, and links that exist stop working.",
+    "linksEnd": "Links end",
+    "linksEndHint": "The day the share dialog suggests. An editor can still pick another day.",
+    "expiry": {
+      "day_after": "The day after the {{showDate}}",
+      "week_after": "A week after the {{showDate}}",
+      "show_day": "On the day of the {{showDate}}"
+    },
+    "liveLinks_one": "live link",
+    "liveLinks_other": "live links",
+    "liveLinksLoading": "Counting live links",
+    "turnOffAll": "Turn off all links",
+    "turnOffAllTitle": "Turn off all links?",
+    "turnOffAllBody": "Every live link stops working now. Pages that are already open stop within a minute. This cannot be undone, but editors can create new links.",
+    "turnOffAllConfirm": "Turn off all links",
+    "turnedOff_one": "{{count}} link turned off.",
+    "turnedOff_other": "{{count}} links turned off.",
+    "switchOffTitle": "Switch share links off?",
+    "switchOffBody": "Links that exist stop working now, and nobody can create new ones until you switch this back on.",
+    "switchOffConfirm": "Switch off",
+    "cancel": "Cancel",
+    "savedOn": "Share links are on.",
+    "savedOff": "Share links are off.",
+    "expirySaved": "Link default saved."
+  },
+  "artists": {
+    "title": "{{Artists}}",
+    "description": "Booked {{artists}} can read the run of show of the {{showDates}} they are on: on their dashboard, on Availability and in the {{showDate}}.",
+    "switchLabel": "Booked {{artists}} can read the run of show",
+    "offHint": "{{Artists}} see no run of show anywhere in the app. Editors still see who is on each row.",
+    "savedOn": "Booked {{artists}} can read the run of show.",
+    "savedOff": "{{Artists}} no longer see the run of show."
+  },
+  "whoCanEdit": {
+    "title": "Who can edit",
+    "description": "Who can build, copy and share run of show sheets.",
+    "admins": "Admins",
+    "adminsValue": "Always",
+    "producers": "{{roleProducer}}",
+    "producersOn": "Can edit",
+    "producersOff": "Can read only",
+    "artists": "Booked {{artists}}",
+    "artistsOn": "Read their {{showDates}}",
+    "artistsOff": "No access",
+    "rolesLink": "Change this in Roles and rights",
+    "rolesNote": "An admin can change this in Roles and rights."
+  },
+  "errors": {
+    "invalid": "That value cannot be saved. Check it and try again.",
+    "forbidden": "You do not have the right to change this setting.",
+    "sampleReadOnly": "Sample workspaces are read only.",
+    "generic": "Something went wrong. Try again."
+  }
+}

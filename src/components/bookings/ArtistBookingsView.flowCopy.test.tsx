@@ -76,6 +76,14 @@ Object.assign(
   }),
 );
 
+// useMyRunOfShowDates reads the org's run of show settings through useAuth; this suite renders
+// without an AuthProvider, so the settings hook answers its defaults.
+vi.mock("@/hooks/useRunOfShowSettings", () => ({
+  useRunOfShowSettings: () => ({
+    settings: { columns: null, defaults: { itemSeconds: 300, shareExpiry: "day_after" }, shareLinks: true, artistAccess: true },
+    isLoading: false,
+  }),
+}));
 vi.mock("@/hooks/useMyArtist", () => ({
   useMyArtist: () => ({ data: { id: "artist-1" } }),
 }));

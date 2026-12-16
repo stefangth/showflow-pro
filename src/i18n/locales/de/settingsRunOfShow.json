@@ -1,0 +1,117 @@
+{
+  "tab": {
+    "keyLabels": {
+      "columns": "Startspalten",
+      "defaults": "Vorgaben für Zeilen und Links",
+      "shareLinks": "Freigabelinks",
+      "artistAccess": "Zugriff für {{Artists}}"
+    },
+    "entryUpdated": "{{label}} geändert",
+    "rail": {
+      "aboutTitle": "Über diesen Tab",
+      "aboutBody": "Jede Karte speichert für sich. Startspalten und Vorgaben gelten für Pläne, die du nach dem Speichern anlegst. Bestehende Pläne behalten, was sie haben.",
+      "historyTitle": "Änderungsverlauf",
+      "historyError": "Der Änderungsverlauf konnte nicht geladen werden.",
+      "historyEmpty": "Noch keine Änderungen erfasst.",
+      "systemActor": "System"
+    },
+    "loadError": "Die Einstellungen zum Ablaufplan konnten nicht geladen werden.",
+    "readOnly": "Du kannst diese Einstellungen sehen. Zum Ändern brauchst du das Recht Ablaufplan bearbeiten.",
+    "adminOnly": "Nur Admins können das ändern."
+  },
+  "off": {
+    "title": "Der Ablaufplan ist für deinen Arbeitsbereich ausgeschaltet",
+    "body": "Mit dem Ablaufplan bekommen deine {{showDates}} eine Reihenfolge: Punkte mit Länge, Abschnitte und Notizen, Startzeiten, die sich von selbst ergeben, und eine Spalte für jede Abteilung. Crew ohne Login liest ihn über einen Link, und gebuchte {{Artists}} sehen, wann sie dran sind.",
+    "ask": "Wende dich an deine ShowFlow-Administration, damit sie ihn einschaltet.",
+    "platformLink": "Plattformkonsole öffnen"
+  },
+  "columns": {
+    "title": "Startspalten",
+    "description": "Die Abteilungsspalten, mit denen jeder neue Ablaufplan beginnt. Bestehende Pläne behalten ihre Spalten, und ein Plan, der von einem früheren kopiert wird, übernimmt dessen Spalten.",
+    "notSet": "Noch nicht festgelegt. Neue Pläne bekommen diese Standardspalten.",
+    "countLabel": "{{count}} von {{max}} Spalten",
+    "nameLabel": "Name der Spalte {{n}}",
+    "dragLabel": "Spalte {{n}} verschieben. Ziehen oder Pfeiltasten nutzen.",
+    "shown": "Sichtbar",
+    "hidden": "Ausgeblendet",
+    "visibilityLabel": "Spalte {{n}} ist in neuen Plänen {{state}}. Umschalten.",
+    "remove": "Spalte {{n}} entfernen",
+    "add": "Spalte hinzufügen",
+    "newColumn": "Neue Spalte",
+    "empty": "Keine Abteilungsspalten. Neue Pläne beginnen nur mit Titel und Länge.",
+    "save": "Startspalten speichern",
+    "saved": "Startspalten gespeichert.",
+    "errors": {
+      "blank": "Jede Spalte braucht einen Namen.",
+      "tooLong": "Nutze höchstens 100 Zeichen für einen Spaltennamen.",
+      "tooMany": "Du kannst bis zu 12 Spalten haben."
+    }
+  },
+  "newRows": {
+    "title": "Neue Zeilen",
+    "description": "Womit eine neue Punktzeile im Editor beginnt. In der Zeile lässt sich das weiter ändern.",
+    "itemLength": "Länge eines Punkts",
+    "itemLengthHint": "Minuten und Sekunden, etwa 5:00, oder ganze Minuten.",
+    "itemLengthInvalid": "Gib eine Länge wie 5:00 oder 90 ein, höchstens 24 Stunden.",
+    "save": "Neue Zeilen speichern",
+    "saved": "Vorgaben für neue Zeilen gespeichert."
+  },
+  "shareLinks": {
+    "title": "Freigabelinks",
+    "description": "Links zum Lesen für Crew ohne Login. Sie zeigen nie Namen von {{Artists}}, aber alles, was in den Plan getippt wurde, ist für jeden mit dem Link sichtbar.",
+    "switchLabel": "Freigabelinks erlauben",
+    "onHint": "Wer bearbeiten darf, kann Links im Ablaufplan erstellen.",
+    "offHint": "Niemand kann einen Link erstellen, und bestehende Links funktionieren nicht mehr.",
+    "linksEnd": "Links enden",
+    "linksEndHint": "Der Tag, den der Teilen-Dialog vorschlägt. Beim Erstellen lässt sich ein anderer Tag wählen.",
+    "expiry": {
+      "day_after": "Einen Tag danach",
+      "week_after": "Eine Woche danach",
+      "show_day": "Am Tag selbst"
+    },
+    "liveLinks_one": "aktiver Link",
+    "liveLinks_other": "aktive Links",
+    "liveLinksLoading": "Aktive Links werden gezählt",
+    "turnOffAll": "Alle Links ausschalten",
+    "turnOffAllTitle": "Alle Links ausschalten?",
+    "turnOffAllBody": "Jeder aktive Link funktioniert ab sofort nicht mehr. Bereits geöffnete Seiten hören innerhalb einer Minute auf. Das lässt sich nicht rückgängig machen, neue Links können aber erstellt werden.",
+    "turnOffAllConfirm": "Alle Links ausschalten",
+    "turnedOff_one": "{{count}} Link ausgeschaltet.",
+    "turnedOff_other": "{{count}} Links ausgeschaltet.",
+    "switchOffTitle": "Freigabelinks ausschalten?",
+    "switchOffBody": "Bestehende Links funktionieren ab sofort nicht mehr, und niemand kann neue erstellen, bis du das wieder einschaltest.",
+    "switchOffConfirm": "Ausschalten",
+    "cancel": "Abbrechen",
+    "savedOn": "Freigabelinks sind eingeschaltet.",
+    "savedOff": "Freigabelinks sind ausgeschaltet.",
+    "expirySaved": "Vorgabe für Links gespeichert."
+  },
+  "artists": {
+    "title": "{{Artists}}",
+    "description": "Gebuchte {{Artists}} lesen den Ablaufplan dort, wo sie gebucht sind: im Dashboard, unter Verfügbarkeit und in der Detailansicht.",
+    "switchLabel": "Gebuchte {{Artists}} können den Ablaufplan lesen",
+    "offHint": "{{Artists}} sehen nirgends in der App einen Ablaufplan. Wer bearbeiten darf, sieht weiter, wer in welcher Zeile steht.",
+    "savedOn": "Gebuchte {{Artists}} können den Ablaufplan lesen.",
+    "savedOff": "{{Artists}} sehen den Ablaufplan nicht mehr."
+  },
+  "whoCanEdit": {
+    "title": "Wer bearbeiten kann",
+    "description": "Wer Ablaufpläne erstellen, kopieren und teilen kann.",
+    "admins": "Admins",
+    "adminsValue": "Immer",
+    "producers": "{{roleProducer}}",
+    "producersOn": "Kann bearbeiten",
+    "producersOff": "Kann nur lesen",
+    "artists": "Gebuchte {{Artists}}",
+    "artistsOn": "Lesen ihre {{showDates}}",
+    "artistsOff": "Kein Zugriff",
+    "rolesLink": "Unter Rollen und Rechte ändern",
+    "rolesNote": "Ein Admin kann das unter Rollen und Rechte ändern."
+  },
+  "errors": {
+    "invalid": "Dieser Wert kann nicht gespeichert werden. Prüfe ihn und versuche es erneut.",
+    "forbidden": "Du hast nicht das Recht, diese Einstellung zu ändern.",
+    "sampleReadOnly": "Beispiel-Arbeitsbereiche sind nur lesbar.",
+    "generic": "Etwas ist schiefgelaufen. Versuche es erneut."
+  }
+}

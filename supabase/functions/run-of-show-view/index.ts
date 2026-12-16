@@ -17,6 +17,10 @@
 //   3. Token shape (missing 400, malformed 404 with no table read).
 //   4. Link: unknown 404, revoked 410, expired 410.
 //   5. run_of_show entitlement (fails closed): off answers exactly like a revoked link.
+//      Then the effective run_of_show_share_links setting (org row, else platform
+//      default): exactly false answers like a revoked link too. Switching an org's
+//      row to false already revokes its links in the database; this also covers a
+//      platform default, which revokes nothing. A read error is a 500.
 //   6. Org (missing 404, suspended 410), then sheet, show date, show, org kind,
 //      language_packages, all scoped to the link's org.
 //   7. ETag over those rows' updated_at; If-None-Match hit answers 304.
@@ -31,6 +35,7 @@ import { corsHeaders, preflight } from "../_shared/http.ts";
 import { checkFeature } from "../_shared/entitlements.ts";
 import { coerceOrgKind } from "../_shared/orgKind.ts";
 import { realDeps, type Deps } from "../_shared/deps.ts";
+import { resolveOrgSetting } from "../_shared/settings.ts";
 import {
   buildPublicSnapshot,
   clientIp,
@@ -154,6 +159,15 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
   // checkFeature fails closed for every feature but booking_flow.
   if (!(await checkFeature(admin, link.org_id, "run_of_show"))) return refuse("revoked", 410);
+
+  let sharing: unknown;
+  try {
+    sharing = await resolveOrgSetting<unknown>(admin, link.org_id, "run_of_show_share_links", true);
+  } catch (e) {
+    const message = e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : String(e);
+    return readFailed("share links setting", message);
+  }
+  if (sharing === false) return refuse("revoked", 410);
 
   const org = link.org_id;
   const { data: orgData, error: orgErr } = await admin

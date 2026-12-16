@@ -192,6 +192,19 @@ Built in PR 7 (migration `demo_seed_run_of_show`). Decisions made for this phase
 - `link_create` and `link_revoke` live in a small `run-of-show-ops` function guarded by `requireOrgRole(org_id, ['admin','producer'])`, `requireFeature`, and, for a producer, `requireCapability` (`_shared/capabilities.ts`) on `producer_can_edit_run_of_show`, because the service-role client skips RLS. Deno tests cover a producer with the capability off getting 403 on both actions.
 - SELECT on `run_of_show_share_links` (which holds the live tokens) follows the same rule: admin, or producer with the capability.
 
+### Settings tab
+
+Added 2026-12-16 (plan `docs/superpowers/plans/2026-12-16-run-of-show-settings.md`). **Settings > Modules > Run of show** sits next to Booking engine and the hire-orders tab, with the same On/Off badge (`useFeature('run_of_show')`), for admins and the Production Team. It is `RunOfShowSettingsTab` in `src/components/settings/runOfShow/`, copy in the `settingsRunOfShow` namespace, deep link `/settings?tab=run-of-show`.
+
+- Five cards, each saving on its own (the hire-orders tab idiom), and a rail with "About this tab" and the change history of the four keys (`useSettingsAudit`).
+- **Starting columns** (`run_of_show_columns`, jsonb array, 0 to 12, every label non-blank): drag handle (arrow keys move too), rename, Shown/Hidden, remove, Add column with an "n of 12" counter. New keys follow the editor's rule (`col_` plus eight random characters). Until an org saves a list, the card shows the standard columns in the current language, which is what `ensure_run_of_show_sheet` creates. The setting applies to sheets created afterwards; copying from an earlier date still copies that sheet's columns. Labels are stored as typed.
+- **New rows** (`run_of_show_defaults.item_seconds`): the length a new item row, or a row switched to an item, gets in the editor (`RunOfShowGrid`'s `defaultItemSeconds`; `RUN_OF_SHOW_LIMITS.defaultItemSeconds` stays the fallback).
+- **Share links**: the org switch (`run_of_show_share_links`, admin only, confirm before off). Off revokes every live link in the same transaction, `run-of-show-ops link_create` answers `403 share_links_disabled` (mapped to `errors.shareLinksDisabled`), `run-of-show-view` answers like a revoked link, and the editor and date tab show "Share links are off in Settings" where the Share button was. "Links end" (`run_of_show_defaults.share_expiry`: `day_after`, `week_after`, `show_day`) is the share dialog's default day, computed by `defaultShareExpiryDay` with the same rule as the edge. While sharing is on, the card shows the live link count and "Turn off all links" (`revoke_run_of_show_share_links`).
+- **Artists** (`run_of_show_artist_access`, admin only): off removes the booked-artist read at RLS, and the app hides the dashboard "Up next" card, the Availability link and the date sheet tab for artists (`useMyRunOfShowDates`, `useRunOfShowAccess`). The editor note then says booked artists cannot read the sheet.
+- **Who can edit**: read-only summary (admins always, the Production Team by `producer_can_edit_run_of_show`, booked artists by the switch) with a link to Roles and rights for admins.
+- Read only: a producer without the edit right sees the first cards read only; any producer sees the two switches read only with "Only admins can change this."
+- Off state (module not entitled): an explainer card and, for a super-admin, a link to the Platform console.
+
 ## Phases
 
 **Phase 0: rename the demo sales script.** Its own small PR first, so "Run of show" is free. New name: "Demo script" (`DemoScriptRail`, `DemoScriptPage`, route `/demo/script`, with a redirect from `/demo/run-of-show` so open pop-out windows don't break). Covers components, tests, e2e and docs. A search on 2026-12-15 found no i18n or help strings that say "Run of show"; the plan re-runs it.

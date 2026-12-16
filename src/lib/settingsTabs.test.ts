@@ -70,6 +70,12 @@ describe("resolveInitialTab", () => {
     expect(SETTINGS_TAB_PARAMS).toContain("hire-orders");
   });
 
+  it("deep-links the run-of-show tab for admins and producers", () => {
+    // Same reasoning as hire-orders: RunOfShowSettingsTab self-gates on the entitlement.
+    expect(resolveInitialTab("run-of-show", true)).toBe("run-of-show");
+    expect(resolveInitialTab("run-of-show", false, false, true)).toBe("run-of-show");
+  });
+
   it("deep-links the get-running tab (the Phase 5 Settings mirror of the v3 board)", () => {
     // Whitelisting here just lets a deep link resolve to the value; SettingsPage renders
     // its "get-running" trigger/content for every admin/producer unconditionally.

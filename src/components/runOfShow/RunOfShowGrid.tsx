@@ -52,6 +52,8 @@ type Props = {
   showArtists?: boolean;
   /** Booked artists of the date, for the row artist picker. */
   booked?: BookedArtist[];
+  /** Length of a new item row (Settings > Run of show > New rows). */
+  defaultItemSeconds?: number;
 };
 
 /**
@@ -67,6 +69,7 @@ export function RunOfShowGrid({
   columns,
   showArtists = true,
   booked = NO_BOOKED,
+  defaultItemSeconds = RUN_OF_SHOW_LIMITS.defaultItemSeconds,
 }: Props) {
   const { t } = useTranslation("runOfShow");
   // A column being dragged shows its live width until the saved width arrives (or the save fails).
@@ -139,7 +142,7 @@ export function RunOfShowGrid({
         sheetId: sheet.id,
         afterRowId,
         kind,
-        durationSeconds: RUN_OF_SHOW_LIMITS.defaultItemSeconds,
+        durationSeconds: defaultItemSeconds,
       });
     } else {
       insert.mutate({ sheetId: sheet.id, afterRowId, kind });
@@ -175,8 +178,7 @@ export function RunOfShowGrid({
           rowId,
           kind,
           durationSeconds:
-            lastItemSeconds.current.get(rowId) ??
-            RUN_OF_SHOW_LIMITS.defaultItemSeconds,
+            lastItemSeconds.current.get(rowId) ?? defaultItemSeconds,
         });
       } else {
         if (current?.kind === "item" && current.durationSeconds != null) {

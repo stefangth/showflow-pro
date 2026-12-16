@@ -28,14 +28,31 @@ export function shareExpiryRange(now: Date): { min: string; max: string } {
   return { min, max: addDaysToDay(min, SHARE_MAX_EXPIRY_DAYS) };
 }
 
+/** The `share_expiry` choices of the `run_of_show_defaults` setting. Mirrors run-of-show-ops/expiry.ts. */
+export type ShareExpiryOption = 'day_after' | 'week_after' | 'show_day';
+
 /**
- * Default expiry day, same rule as the edge (`defaultExpiryDay`): the day after the show date;
- * tomorrow if that is not after today (Berlin); capped at today + 90.
+ * Default expiry day, same rule as the edge (`defaultExpiryDay`). `day_after` (the default) is
+ * the day after the show date, `week_after` the show date + 7, `show_day` the show date itself.
+ * A day already past becomes tomorrow; for `day_after` and `week_after` a day equal to today
+ * also becomes tomorrow (Berlin). No show date means tomorrow. Capped at today + 90.
  */
-export function defaultShareExpiryDay(showDate: string | null | undefined, now: Date): string {
+export function defaultShareExpiryDay(
+  showDate: string | null | undefined,
+  now: Date,
+  option: ShareExpiryOption = 'day_after',
+): string {
   const { min: today, max: latest } = shareExpiryRange(now);
-  let day = showDate ? addDaysToDay(showDate.slice(0, 10), 1) : addDaysToDay(today, 1);
-  if (day <= today) day = addDaysToDay(today, 1);
+  const tomorrow = addDaysToDay(today, 1);
+  if (!showDate) return tomorrow > latest ? latest : tomorrow;
+  const show = showDate.slice(0, 10);
+  let day: string;
+  if (option === 'show_day') {
+    day = show < today ? tomorrow : show;
+  } else {
+    day = addDaysToDay(show, option === 'week_after' ? 7 : 1);
+    if (day <= today) day = tomorrow;
+  }
   return day > latest ? latest : day;
 }
 

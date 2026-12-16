@@ -58,6 +58,23 @@ describe("ShareRunOfShowDialog", () => {
     expect(createMutate).toHaveBeenCalledWith({ sheetId: "sh-1", expiresOn: "2026-12-21" }, expect.anything());
   });
 
+  it("uses the org's default expiry option", () => {
+    vi.mocked(useRunOfShowShareLinks).mockReturnValue({ data: [] } as never);
+    vi.mocked(useCreateRunOfShowShareLink).mockReturnValue({ mutate: createMutate, isPending: false } as never);
+    vi.mocked(useRevokeRunOfShowShareLink).mockReturnValue({ mutate: revokeMutate, isPending: false } as never);
+    renderWithProviders(<ShareRunOfShowButton sheetId="sh-1" dateIso="2026-12-20" expiryOption="week_after" />);
+    fireEvent.click(screen.getByRole("button", { name: "Share" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create link" }));
+    expect(createMutate).toHaveBeenCalledWith({ sheetId: "sh-1", expiresOn: "2026-12-27" }, expect.anything());
+  });
+
+  it("shows a hint instead of the button while share links are off", () => {
+    vi.mocked(useRunOfShowShareLinks).mockReturnValue({ data: [] } as never);
+    renderWithProviders(<ShareRunOfShowButton sheetId="sh-1" dateIso="2026-12-20" sharingOn={false} />);
+    expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("share-links-off")).toHaveTextContent("Share links are off in Settings.");
+  });
+
   it("caps the default at today + 90 for a show far out", () => {
     setup([], "2027-04-14");
     fireEvent.click(screen.getByRole("button", { name: "Create link" }));

@@ -42,6 +42,8 @@ function setup(opts: {
   memberships?: TableSeed;
   authUser?: { id: string } | null;
   superAdmin?: boolean;
+  /** app_settings seed (run_of_show_share_links, run_of_show_defaults). Absent: no rows. */
+  settings?: TableSeed;
 } = {}) {
   const role = opts.role === undefined ? "admin" : opts.role;
   const rpcs: FakeDepsOptions["rpcs"] = {
@@ -57,9 +59,18 @@ function setup(opts: {
       platform_admins: { data: opts.superAdmin ? { user_id: USER } : null, error: null },
       organizations: { data: { sample_kind: opts.sampleKind ?? null }, error: null },
       run_of_show_share_links: opts.links ?? linkSeed(),
+      ...(opts.settings ? { app_settings: opts.settings } : {}),
     },
     rpcs,
   });
+}
+
+/** app_settings rows by key, the shape resolveOrgSetting reads ({ org_id, value }[]). */
+function settingsSeed(byKey: Record<string, Array<{ org_id: string | null; value: unknown }>>, error: unknown = null): TableSeed {
+  return [
+    ...Object.entries(byKey).map(([key, rows]) => ({ when: { key }, data: error ? null : rows, error })),
+    { data: error ? null : [], error },
+  ];
 }
 
 const create = (extra: Record<string, unknown> = {}, headers: Record<string, string> = AUTH) =>
@@ -389,5 +400,105 @@ Deno.test("run-of-show-ops: a body org_id cannot unlock a row in an org the call
   });
   const res = await handle(create({ org_id: OTHER_ORG }), deps);
   assertEquals(res.status, 403);
+  assertEquals(wrote(calls), false);
+});
+
+// --- org settings: run_of_show_share_links and run_of_show_defaults ---
+
+Deno.test("run-of-show-ops: share links off for the org gives 403 share_links_disabled, nothing written", async () => {
+  const { deps, calls } = setup({
+    settings: settingsSeed({ run_of_show_share_links: [{ org_id: ORG, value: false }] }),
+  });
+  const res = await handle(create(), deps);
+  assertEquals(res.status, 403);
+  assertEquals(await res.json(), { error: "share_links_disabled" });
+  assertEquals(wrote(calls), false);
+  // The setting is read for the sheet's org, after the role and entitlement gates.
+  assertEquals(calls.some((c) => c.table === "app_settings" && c.method === "eq" && c.args[1] === "run_of_show_share_links"), true);
+  assertEquals(calls.some((c) => c.table === "rpc:is_feature_enabled"), true);
+});
+
+Deno.test("run-of-show-ops: a platform default false also disables share links", async () => {
+  const { deps, calls } = setup({
+    settings: settingsSeed({ run_of_show_share_links: [{ org_id: null, value: false }] }),
+  });
+  const res = await handle(create({ expires_on: "2026-07-10" }), deps);
+  assertEquals(res.status, 403);
+  assertEquals(await res.json(), { error: "share_links_disabled" });
+  assertEquals(wrote(calls), false);
+});
+
+Deno.test("run-of-show-ops: an org row true wins over a platform default false", async () => {
+  const { deps } = setup({
+    settings: settingsSeed({
+      run_of_show_share_links: [{ org_id: null, value: false }, { org_id: ORG, value: true }],
+    }),
+  });
+  const res = await handle(create(), deps);
+  assertEquals(res.status, 200);
+});
+
+Deno.test("run-of-show-ops: share links off is not checked before the role gate", async () => {
+  const { deps, calls } = setup({
+    role: "artist",
+    settings: settingsSeed({ run_of_show_share_links: [{ org_id: ORG, value: false }] }),
+  });
+  const res = await handle(create(), deps);
+  assertEquals(res.status, 403);
+  assertEquals((await res.json()).error === "share_links_disabled", false);
+  assertEquals(tableCalls(calls, "app_settings").length, 0);
+});
+
+Deno.test("run-of-show-ops: link_revoke still works while share links are off", async () => {
+  const { deps, calls } = setup({
+    settings: settingsSeed({ run_of_show_share_links: [{ org_id: ORG, value: false }] }),
+  });
+  const res = await handle(revoke(), deps);
+  assertEquals(res.status, 200);
+  assertEquals(updateCall(calls) !== undefined, true);
+});
+
+Deno.test("run-of-show-ops: the org's week_after default ends the link 7 days after the show date", async () => {
+  const { deps, calls } = setup({
+    settings: settingsSeed({ run_of_show_defaults: [{ org_id: ORG, value: { item_seconds: 300, share_expiry: "week_after" } }] }),
+  });
+  const res = await handle(create(), deps);
+  assertEquals(res.status, 200);
+  // Show date 2026-06-20 + 7 = 2026-06-27, 24:00 CEST = 22:00Z.
+  assertEquals(insertPayload(calls).expires_at, "2026-06-27T22:00:00.000Z");
+});
+
+Deno.test("run-of-show-ops: the org's show_day default ends the link on the show date", async () => {
+  const { deps, calls } = setup({
+    settings: settingsSeed({ run_of_show_defaults: [{ org_id: null, value: { share_expiry: "show_day" } }] }),
+  });
+  const res = await handle(create(), deps);
+  assertEquals(res.status, 200);
+  assertEquals(insertPayload(calls).expires_at, "2026-06-20T22:00:00.000Z");
+});
+
+Deno.test("run-of-show-ops: a bad stored default falls back to the day after the show date", async () => {
+  const { deps, calls } = setup({
+    settings: settingsSeed({ run_of_show_defaults: [{ org_id: ORG, value: { share_expiry: "month_after" } }] }),
+  });
+  const res = await handle(create(), deps);
+  assertEquals(res.status, 200);
+  assertEquals(insertPayload(calls).expires_at, "2026-06-21T22:00:00.000Z");
+});
+
+Deno.test("run-of-show-ops: an explicit expires_on wins over the org default", async () => {
+  const { deps, calls } = setup({
+    settings: settingsSeed({ run_of_show_defaults: [{ org_id: ORG, value: { share_expiry: "week_after" } }] }),
+  });
+  const res = await handle(create({ expires_on: "2026-07-10" }), deps);
+  assertEquals(res.status, 200);
+  assertEquals(insertPayload(calls).expires_at, "2026-07-10T22:00:00.000Z");
+});
+
+Deno.test("run-of-show-ops: a settings read error gives 500 lookup_failed, nothing written", async () => {
+  const { deps, calls } = setup({ settings: settingsSeed({}, { message: "boom" }) });
+  const res = await handle(create(), deps);
+  assertEquals(res.status, 500);
+  assertEquals(await res.json(), { error: "lookup_failed" });
   assertEquals(wrote(calls), false);
 });

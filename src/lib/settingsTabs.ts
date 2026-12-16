@@ -5,7 +5,8 @@
 // entitlement) but is still a safe deep-link target: SettingsPage renders its trigger and
 // content for any admin/producer regardless of entitlement (with a module-off indicator),
 // so a `?tab=hire-orders` link is no worse than the tab an admin can already click by hand,
-// and HireOrdersTab self-gates on `useFeature`. Admin-only "permissions" IS listed, but gated below on the caller's role, and
+// and HireOrdersTab self-gates on `useFeature`. "run-of-show" works the same way
+// (RunOfShowSettingsTab self-gates on the run_of_show entitlement). Admin-only "permissions" IS listed, but gated below on the caller's role, and
 // "docs" (Documentation) is likewise listed but gated below to super-admins only — it is no
 // longer a reachable deep-link target for an admin or producer. The concept explainers that
 // used to deep-link here now point at the Help center instead (see ROUTES.HELP). "people"
@@ -32,6 +33,7 @@ export const SETTINGS_TAB_PARAMS = [
   "airtable",
   "booking",
   "hire-orders",
+  "run-of-show",
   "email-templates",
   "notifications",
   "docs",

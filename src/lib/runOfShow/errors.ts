@@ -16,6 +16,7 @@ export const RUN_OF_SHOW_ERROR_KEYS = [
   'errors.tooManyLinks',
   'errors.invalidExpiry',
   'errors.linkFailed',
+  'errors.shareLinksDisabled',
   'errors.generic',
 ] as const;
 
@@ -47,6 +48,8 @@ const OPS_CODES: Record<string, RunOfShowErrorKey> = {
   Unauthorized: 'errors.forbidden',
   too_many_links: 'errors.tooManyLinks',
   invalid_expiry: 'errors.invalidExpiry',
+  // The org switched share links off in Settings (run-of-show-ops link_create, 403).
+  share_links_disabled: 'errors.shareLinksDisabled',
   bad_request: 'errors.linkFailed',
   not_found: 'errors.linkFailed',
   write_failed: 'errors.linkFailed',

@@ -33,6 +33,10 @@
         {
           "title": "Artists see when they are on",
           "description": "A booked artist's dashboard shows the next running order with the time they are on and their later moments. On Availability each booked date with a running order has a link to it, and opening the date goes straight to its running order."
+        },
+        {
+          "title": "Run of show settings",
+          "description": "Settings has a Run of show tab under Modules. Set the columns every new running order starts with, the length of a new item and the day share links end by default. Admins can switch share links off for the whole workspace, which ends every live link at once, and decide whether booked artists can read the running order."
         }
       ]
     }

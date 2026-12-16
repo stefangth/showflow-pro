@@ -18,7 +18,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
-import { Settings as SettingsIcon, Database, Bell, Wand2, Save, MapPin, BookOpen, Building2, FileSignature, ShieldCheck, Lock, Sparkles, Users, Activity, Rocket, Compass } from 'lucide-react';
+import { Settings as SettingsIcon, Database, Bell, Wand2, Save, MapPin, BookOpen, Building2, FileSignature, ShieldCheck, Lock, Sparkles, Users, Activity, Rocket, Compass, ListOrdered } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { upsertOrgSetting, mergeOrgRows } from '@/data/settings';
 import { computeSettingsDirtyKeys } from '@/lib/settings';
@@ -32,6 +32,8 @@ import { DocumentationTab } from '@/components/settings/DocumentationTab';
 import { BookingFlowTab } from '@/components/settings/bookingFlow/BookingFlowTab';
 import { BOOKING_AUDIT_KEYS } from '@/components/settings/bookingFlow/auditKeys';
 import { HireOrdersTab } from '@/components/settings/hireOrders/HireOrdersTab';
+import { RunOfShowSettingsTab } from '@/components/settings/runOfShow/RunOfShowSettingsTab';
+import { termLabel } from '@/i18n/terms';
 import { RolesRightsTab } from '@/components/settings/rolesRights/RolesRightsTab';
 import { EmailTemplatesTab } from '@/components/settings/emailTemplates/EmailTemplatesTab';
 import { PeopleTab } from '@/components/admin/people/PeopleTab';
@@ -73,12 +75,13 @@ type SettingRow = {
 // ─── SettingsPage ────────────────────────────────────────────────────────────
 
 export default function SettingsPage() {
-  const { t } = useTranslation('settings');
+  const { t, i18n } = useTranslation('settings');
   const { hasRole, currentOrg, isSuperAdmin } = useAuth();
   const orgId = currentOrg?.id ?? null;
   const qc = useQueryClient();
   const bookingFlowEntitled = useFeature('booking_flow');
   const hireOrdersEntitled = useFeature('hire_orders');
+  const runOfShowEntitled = useFeature('run_of_show');
 
   const { data: settings, isLoading } = useQuery({
     queryKey: ['app-settings', 'all', orgId],
@@ -152,6 +155,7 @@ export default function SettingsPage() {
   const canConfigureAirtable = useCan('configure_airtable');
   const canTriggerSync = useCan('trigger_sync');
   const canEditHireOrderSettings = useCan('edit_hire_order_settings');
+  const canEditRunOfShow = useCan('edit_run_of_show');
   const canEditFilterSettings = useCan('edit_filter_settings');
   const canRenameOrg = useCan('rename_org');
   const canEditEmailTemplates = useCan('edit_email_templates');
@@ -302,6 +306,8 @@ export default function SettingsPage() {
     { heading: t('nav.groups.modules'), items: [
       { value: "booking", label: t('nav.items.booking'), icon: Wand2, show: isAdmin || isProducer, moduleState: bookingFlowEntitled },
       { value: "hire-orders", label: t('nav.items.hireOrders'), icon: FileSignature, show: isAdmin || isProducer, moduleState: hireOrdersEntitled },
+      // The module's name comes from the glossary (src/i18n/terms.ts), like everywhere else.
+      { value: "run-of-show", label: termLabel('runOfShow', i18n.language?.startsWith('de') ? 'de' : 'en'), icon: ListOrdered, show: isAdmin || isProducer, moduleState: runOfShowEntitled },
     ] },
     { heading: t('nav.groups.preferences'), items: [
       { value: "organization", label: t('nav.items.organization'), icon: Building2, show: isAdmin || isProducer },
@@ -510,6 +516,12 @@ export default function SettingsPage() {
         {(isAdmin || isProducer) && (
           <TabsContent value="hire-orders" className="mt-4">
             <HireOrdersTab readOnly={!canEditHireOrderSettings} />
+          </TabsContent>
+        )}
+
+        {(isAdmin || isProducer) && (
+          <TabsContent value="run-of-show" className="mt-4">
+            <RunOfShowSettingsTab readOnly={!canEditRunOfShow} />
           </TabsContent>
         )}
 

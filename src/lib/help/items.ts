@@ -766,11 +766,19 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     },
   },
   {
-    id: 'A3.25', role: 'admin', stage: 3, status: 'new', surface: 'Settings · Roles & rights', updated: '2026-12-15',
+    id: 'A3.25', role: 'admin', stage: 3, status: 'new', surface: 'Settings · Roles & rights', updated: '2026-12-16',
     q: { en: 'Who can edit the run of show, and who can read it?', de: 'Wer kann den Ablaufplan bearbeiten, und wer kann ihn lesen?' },
     a: {
-      en: 'This applies only if run of show is turned on for your workspace. Admins can always edit. The {{roleProducer}} can edit with the Edit run of show right, which you can switch in Settings, Roles & rights. Without it they can still read. Booked {{artists}} read the sheet of their own {{showDate}}, including {{artists}} who said yes but are not confirmed yet. Nobody else in your organization can open it in the app.',
-      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist. Admins können immer bearbeiten. Das {{roleProducer}} kann mit dem Recht „Ablaufplan bearbeiten“ bearbeiten, das du unter Einstellungen, Rollen & Rechte schaltest. Ohne dieses Recht kann es trotzdem lesen. Gebuchte {{artists}} lesen das Blatt dort, wo sie gebucht sind, auch {{artists}}, die zugesagt haben, aber noch nicht bestätigt sind. Sonst kann es in deiner Organisation niemand in der App öffnen.',
+      en: 'This applies only if run of show is turned on for your workspace. Admins can always edit. The {{roleProducer}} can edit with the Edit run of show right, which you can switch in Settings, Roles & rights. Without it they can still read. Booked {{artists}} read the sheet of their own {{showDate}}, including {{artists}} who said yes but are not confirmed yet, unless an admin switched that off in Settings, Run of show. Nobody else in your organization can open it in the app.',
+      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist. Admins können immer bearbeiten. Das {{roleProducer}} kann mit dem Recht „Ablaufplan bearbeiten“ bearbeiten, das du unter Einstellungen, Rollen & Rechte schaltest. Ohne dieses Recht kann es trotzdem lesen. Gebuchte {{artists}} lesen das Blatt dort, wo sie gebucht sind, auch {{artists}}, die zugesagt haben, aber noch nicht bestätigt sind, außer ein Admin hat das unter Einstellungen, Ablaufplan ausgeschaltet. Sonst kann es in deiner Organisation niemand in der App öffnen.',
+    },
+  },
+  {
+    id: 'A3.26', role: 'admin', stage: 3, status: 'new', surface: 'Settings · Run of show', updated: '2026-12-16',
+    q: { en: 'Where do I set run of show defaults?', de: 'Wo stelle ich die Vorgaben für den Ablaufplan ein?' },
+    a: {
+      en: 'This applies only if run of show is turned on for your workspace. Open Settings, then Run of show under Modules. There you set the starting columns for new sheets, the length of a new item row and the day share links end by default. Sheets that already exist keep their columns. Admins also decide whether share links are allowed at all and whether booked {{artists}} can read the run of show. Switching share links off ends every live link at once. The {{roleProducer}} can change columns and defaults with the Edit run of show right.',
+      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist. Öffne die Einstellungen und dort unter Module den Ablaufplan. Hier legst du die Startspalten für neue Pläne fest, die Länge einer neuen Punktzeile und den Tag, an dem Freigabelinks standardmäßig enden. Bestehende Pläne behalten ihre Spalten. Admins entscheiden außerdem, ob Freigabelinks überhaupt erlaubt sind und ob gebuchte {{Artists}} den Ablaufplan lesen können. Wenn du Freigabelinks ausschaltest, enden alle aktiven Links sofort. Das {{roleProducer}} kann Spalten und Vorgaben mit dem Recht „Ablaufplan bearbeiten“ ändern.',
     },
   },
   {
@@ -790,11 +798,11 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     },
   },
   {
-    id: 'P4.11', role: 'producer', stage: 4, status: 'new', surface: 'Run of show · Share', updated: '2026-12-15',
+    id: 'P4.11', role: 'producer', stage: 4, status: 'new', surface: 'Run of show · Share', updated: '2026-12-16',
     q: { en: 'How do I share the run of show with crew who have no login?', de: 'Wie teile ich den Ablaufplan mit Crew ohne Login?' },
     a: {
-      en: 'This applies only if run of show is turned on for your workspace, and you need the right to edit it. Choose Share, pick an expiry day up to 90 days ahead, and copy the link. It ends at midnight Berlin time, and you can revoke it any time. An already open page can keep showing it for up to about 45 seconds. Up to 10 links can be active. The link displays no {{artist}} names, but everything typed into a cell is visible, so keep private details out.',
-      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist und du das Recht zum Bearbeiten hast. Wähle Teilen, ein Ablaufdatum bis zu 90 Tage im Voraus und kopiere den Link. Er endet um Mitternacht Berliner Zeit, und du kannst ihn jederzeit widerrufen. Eine bereits geöffnete Seite kann ihn noch bis zu etwa 45 Sekunden weiter zeigen. Bis zu 10 Links können gleichzeitig aktiv sein. Der Link zeigt keine Namen von {{artists}}, aber alles, was in eine Zelle getippt wurde, ist sichtbar, lass private Angaben also weg.',
+      en: 'This applies only if run of show is turned on for your workspace and share links are allowed in Settings, and you need the right to edit it. Choose Share, pick an expiry day up to 90 days ahead, and copy the link. It ends at midnight Berlin time, and you can revoke it any time. An already open page can keep showing it for up to about 45 seconds. Up to 10 links can be active. The link displays no {{artist}} names, but everything typed into a cell is visible, so keep private details out.',
+      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist, Freigabelinks in den Einstellungen erlaubt sind und du das Recht zum Bearbeiten hast. Wähle Teilen, ein Ablaufdatum bis zu 90 Tage im Voraus und kopiere den Link. Er endet um Mitternacht Berliner Zeit, und du kannst ihn jederzeit widerrufen. Eine bereits geöffnete Seite kann ihn noch bis zu etwa 45 Sekunden weiter zeigen. Bis zu 10 Links können gleichzeitig aktiv sein. Der Link zeigt keine Namen von {{artists}}, aber alles, was in eine Zelle getippt wurde, ist sichtbar, lass private Angaben also weg.',
     },
   },
   {
@@ -806,11 +814,11 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     },
   },
   {
-    id: 'R3.7', role: 'artist', stage: 3, status: 'new', surface: 'Dashboard · Up next, Availability · Run of show link, date sheet', updated: '2026-12-15',
+    id: 'R3.7', role: 'artist', stage: 3, status: 'new', surface: 'Dashboard · Up next, Availability · Run of show link, date sheet', updated: '2026-12-16',
     q: { en: 'Can I see the running order of a {{showDate}} I am booked on?', de: 'Kann ich den Ablaufplan sehen, wenn ich gebucht bin?' },
     a: {
-      en: 'This applies only if run of show is turned on for your workspace. Once you are booked on a {{showDate}}, including after you said yes but before it is confirmed, you can read its running order: each item with its start time and length, and the rows that name you. It is read only. Your dashboard puts the next one under Up next, with the time you are on and Open run of show. On Availability, a booked {{showDate}} with a running order has a Run of show link in its status, and tapping the {{showDate}} opens straight on the Run of show tab, which lists your moments first.',
-      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist. Sobald du gebucht bist, auch nachdem du zugesagt hast und bevor die Buchung bestätigt ist, kannst du den Ablaufplan lesen: jeden Punkt mit Startzeit und Länge und die Zeilen, in denen du genannt wirst. Er ist nur lesbar. Den nächsten zeigt dir dein Dashboard unter Als Nächstes, mit der Zeit, zu der du dran bist, und Ablaufplan öffnen. Unter Verfügbarkeit hat jeder gebuchte Eintrag mit Ablaufplan einen Link Ablaufplan im Status, und wenn du auf den Eintrag tippst, öffnet er direkt den Tab Ablaufplan mit deinen Einsätzen oben.',
+      en: 'This applies only if run of show is turned on for your workspace and your organization lets booked {{artists}} read it. Once you are booked on a {{showDate}}, including after you said yes but before it is confirmed, you can read its running order: each item with its start time and length, and the rows that name you. It is read only. Your dashboard puts the next one under Up next, with the time you are on and Open run of show. On Availability, a booked {{showDate}} with a running order has a Run of show link in its status, and tapping the {{showDate}} opens straight on the Run of show tab, which lists your moments first.',
+      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist und deine Organisation gebuchten {{artists}} das Lesen erlaubt. Sobald du gebucht bist, auch nachdem du zugesagt hast und bevor die Buchung bestätigt ist, kannst du den Ablaufplan lesen: jeden Punkt mit Startzeit und Länge und die Zeilen, in denen du genannt wirst. Er ist nur lesbar. Den nächsten zeigt dir dein Dashboard unter Als Nächstes, mit der Zeit, zu der du dran bist, und Ablaufplan öffnen. Unter Verfügbarkeit hat jeder gebuchte Eintrag mit Ablaufplan einen Link Ablaufplan im Status, und wenn du auf den Eintrag tippst, öffnet er direkt den Tab Ablaufplan mit deinen Einsätzen oben.',
     },
   },
 ] as const;

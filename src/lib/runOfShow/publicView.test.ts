@@ -88,6 +88,34 @@ describe('share expiry helpers', () => {
     expect(defaultShareExpiryDay('2027-04-14', now)).toBe('2027-03-15');
   });
 
+  it('week_after defaults to a week after the show date', () => {
+    expect(defaultShareExpiryDay('2026-12-20', now, 'week_after')).toBe('2026-12-27');
+  });
+
+  it('week_after falls back to tomorrow when that day is today or past', () => {
+    expect(defaultShareExpiryDay('2026-12-08', now, 'week_after')).toBe('2026-12-16');
+    expect(defaultShareExpiryDay('2026-12-01', now, 'week_after')).toBe('2026-12-16');
+  });
+
+  it('show_day defaults to the show date and keeps a show today', () => {
+    expect(defaultShareExpiryDay('2026-12-20', now, 'show_day')).toBe('2026-12-20');
+    expect(defaultShareExpiryDay('2026-12-15', now, 'show_day')).toBe('2026-12-15');
+  });
+
+  it('show_day falls back to tomorrow for a past show date', () => {
+    expect(defaultShareExpiryDay('2026-12-14', now, 'show_day')).toBe('2026-12-16');
+  });
+
+  it('caps every option at today + 90', () => {
+    expect(defaultShareExpiryDay('2027-04-14', now, 'week_after')).toBe('2027-03-15');
+    expect(defaultShareExpiryDay('2027-04-14', now, 'show_day')).toBe('2027-03-15');
+  });
+
+  it('defaults to tomorrow without a show date for every option', () => {
+    expect(defaultShareExpiryDay(null, now, 'show_day')).toBe('2026-12-16');
+    expect(defaultShareExpiryDay(undefined, now, 'week_after')).toBe('2026-12-16');
+  });
+
   it('states the revoke lag as poll plus cache', () => {
     expect(PUBLIC_REVOKE_LAG_SECONDS).toBe(45);
   });

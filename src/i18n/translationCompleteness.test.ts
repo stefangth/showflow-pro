@@ -83,6 +83,11 @@ const IDENTICAL_OK: Record<string, string> = {
   // bookingCopy
   'bookingCopy.slotsStep.understudySlotName': 'whole value is one vocabulary variable, resolved per language by the vocabulary table',
 
+  // settingsRunOfShow
+  'settingsRunOfShow.tab.rail.systemActor': '"System" is identical in German',
+  'settingsRunOfShow.artists.title': 'whole value is one vocabulary variable, so both languages carry the same token and the noun resolves per language at runtime',
+  'settingsRunOfShow.whoCanEdit.admins': '"Admins" is the role name used in German too',
+  'settingsRunOfShow.whoCanEdit.producers': 'whole value is one vocabulary variable, so both languages carry the same token and the noun resolves per language at runtime',
   // settingsHireOrders
   'settingsHireOrders.hireOrdersTab.rail.systemActor': '"System" is identical in German',
   'settingsHireOrders.letterheadFields.legalNamePlaceholder': 'example company name (proper noun)',
@@ -192,7 +197,7 @@ describe('German catalog is translated (not English left in place)', () => {
   for (const ns of [
     'bookings', 'availability',
     'settings', 'settingsDocs', 'settingsCastsCoverage', 'settingsSkills', 'settingsTrust',
-    'settingsAirtable', 'settingsBookingFlow', 'settingsHireOrders', 'settingsEmailTemplates',
+    'settingsAirtable', 'settingsBookingFlow', 'settingsHireOrders', 'settingsRunOfShow', 'settingsEmailTemplates',
     'settingsRolesRights', 'settingsEditor',
     'auth', 'admin', 'artists', 'productions', 'hireOrdersPages', 'showsDetail', 'chats', 'profile',
     'onboarding', 'flowCopy', 'bookingCopy', 'today', 'demo', 'runOfShow',

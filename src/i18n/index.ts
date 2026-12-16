@@ -28,6 +28,8 @@ import enSettingsBookingFlow from './locales/en/settingsBookingFlow.json';
 import deSettingsBookingFlow from './locales/de/settingsBookingFlow.json';
 import enSettingsHireOrders from './locales/en/settingsHireOrders.json';
 import deSettingsHireOrders from './locales/de/settingsHireOrders.json';
+import enSettingsRunOfShow from './locales/en/settingsRunOfShow.json';
+import deSettingsRunOfShow from './locales/de/settingsRunOfShow.json';
 import enSettingsEmailTemplates from './locales/en/settingsEmailTemplates.json';
 import deSettingsEmailTemplates from './locales/de/settingsEmailTemplates.json';
 import enSettingsRolesRights from './locales/en/settingsRolesRights.json';
@@ -78,7 +80,7 @@ export const resources = {
     common: enCommon, help: enHelp, dashboard: enDashboard, bookings: enBookings, availability: enAvailability,
     settings: enSettings, settingsDocs: enSettingsDocs, settingsCastsCoverage: enSettingsCastsCoverage,
     settingsSkills: enSettingsSkills, settingsTrust: enSettingsTrust, settingsAirtable: enSettingsAirtable,
-    settingsBookingFlow: enSettingsBookingFlow, settingsHireOrders: enSettingsHireOrders,
+    settingsBookingFlow: enSettingsBookingFlow, settingsHireOrders: enSettingsHireOrders, settingsRunOfShow: enSettingsRunOfShow,
     settingsEmailTemplates: enSettingsEmailTemplates, settingsRolesRights: enSettingsRolesRights,
     settingsEditor: enSettingsEditor,
     auth: enAuth, admin: enAdmin, artists: enArtists, productions: enProductions,
@@ -90,7 +92,7 @@ export const resources = {
     common: deCommon, help: deHelp, dashboard: deDashboard, bookings: deBookings, availability: deAvailability,
     settings: deSettings, settingsDocs: deSettingsDocs, settingsCastsCoverage: deSettingsCastsCoverage,
     settingsSkills: deSettingsSkills, settingsTrust: deSettingsTrust, settingsAirtable: deSettingsAirtable,
-    settingsBookingFlow: deSettingsBookingFlow, settingsHireOrders: deSettingsHireOrders,
+    settingsBookingFlow: deSettingsBookingFlow, settingsHireOrders: deSettingsHireOrders, settingsRunOfShow: deSettingsRunOfShow,
     settingsEmailTemplates: deSettingsEmailTemplates, settingsRolesRights: deSettingsRolesRights,
     settingsEditor: deSettingsEditor,
     auth: deAuth, admin: deAdmin, artists: deArtists, productions: deProductions,
@@ -110,7 +112,7 @@ i18n.use(initReactI18next).init({
   ns: [
     'common', 'help', 'dashboard', 'bookings', 'availability',
     'settings', 'settingsDocs', 'settingsCastsCoverage', 'settingsSkills', 'settingsTrust',
-    'settingsAirtable', 'settingsBookingFlow', 'settingsHireOrders', 'settingsEmailTemplates',
+    'settingsAirtable', 'settingsBookingFlow', 'settingsHireOrders', 'settingsRunOfShow', 'settingsEmailTemplates',
     'settingsRolesRights', 'settingsEditor',
     'auth', 'admin', 'artists', 'productions', 'hireOrdersPages', 'showsDetail', 'chats', 'profile',
     'onboarding', 'flowCopy', 'bookingCopy', 'getRunning', 'getRunningV3', 'quickStart', 'seasonImport', 'today', 'demo', 'sample', 'runOfShow',

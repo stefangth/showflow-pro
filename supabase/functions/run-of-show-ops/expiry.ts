@@ -55,14 +55,37 @@ export function berlinEndOfDay(day: string): Date {
 }
 
 /**
- * Default expiry day: the day after the show date. If that is not after today
- * (Berlin), tomorrow. Capped at today + 90 so the default is always allowed.
+ * The org's default for when a new share link ends (`run_of_show_defaults.share_expiry`):
+ * the day after the show date, the show date plus 7, or the show date itself.
  */
-export function defaultExpiryDay(showDate: string, now: Date): string {
+export const SHARE_EXPIRY_OPTIONS = ["day_after", "week_after", "show_day"] as const;
+export type ShareExpiryOption = typeof SHARE_EXPIRY_OPTIONS[number];
+
+/**
+ * The share_expiry option of a stored `run_of_show_defaults` value. Anything that is
+ * not an object with a known option (absent setting, bad shape) gives `day_after`.
+ */
+export function parseShareExpiryOption(value: unknown): ShareExpiryOption {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return "day_after";
+  const option = (value as Record<string, unknown>).share_expiry;
+  return (SHARE_EXPIRY_OPTIONS as readonly unknown[]).includes(option) ? option as ShareExpiryOption : "day_after";
+}
+
+/**
+ * Default expiry day for `option` (default `day_after`):
+ *  - `day_after`: the day after the show date; `week_after`: the show date plus 7;
+ *    for both, a day that is not after today (Berlin) becomes tomorrow.
+ *  - `show_day`: the show date; a day before today becomes tomorrow (today stays).
+ * Capped at today + 90 so the default is always allowed. The same rule runs in the
+ * share dialog (`defaultShareExpiryDay` in src/lib/runOfShow/publicView.ts).
+ */
+export function defaultExpiryDay(showDate: string, now: Date, option: ShareExpiryOption = "day_after"): string {
   const today = berlinDateKey(now);
   const latest = addDays(today, MAX_EXPIRY_DAYS);
-  let day = addDays(showDate.slice(0, 10), 1);
-  if (day <= today) day = addDays(today, 1);
+  const offset = option === "week_after" ? 7 : option === "show_day" ? 0 : 1;
+  let day = addDays(showDate.slice(0, 10), offset);
+  const tooEarly = option === "show_day" ? day < today : day <= today;
+  if (tooEarly) day = addDays(today, 1);
   return day > latest ? latest : day;
 }
 
