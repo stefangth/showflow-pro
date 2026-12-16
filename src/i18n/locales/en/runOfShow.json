@@ -220,6 +220,7 @@
     "stateLive": "Live",
     "statePaused": "Paused",
     "calledBy": "called by {{name}}",
+    "notesLine": "{{label}}: {{notes}}",
     "projectedEnd": "Projected end {{time}}",
     "plannedEnd": "Planned end {{time}}",
     "now": "Now {{time}}",

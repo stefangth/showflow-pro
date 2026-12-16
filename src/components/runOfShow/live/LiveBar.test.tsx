@@ -191,10 +191,51 @@ describe("LiveBar", () => {
     expect(screen.getByRole("button", { name: "Next" })).toBeEnabled();
   });
 
-  it("disables the controls while a call is pending", () => {
-    setup({ pending: true });
-    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Pause" })).toBeDisabled();
+  it("marks the controls aria-disabled and inert while a call is pending", () => {
+    const { act } = setup({ pending: true });
+    const next = screen.getByRole("button", { name: "Next" });
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    expect(next).toBeEnabled();
+    fireEvent.click(next);
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(act).not.toHaveBeenCalled();
+  });
+
+  it("keeps focus on Next across a pending step and keeps the keys working afterwards", () => {
+    const act = vi.fn().mockResolvedValue({ ok: true } as unknown as LiveRpcResult);
+    const props = {
+      showTitle: "Moonlight Revue",
+      live: baseLive,
+      rows,
+      cellsByRow: cells,
+      notesKey: "dept_notes",
+      plannedMinutes: 120,
+      offsetMs: 0,
+      isCaller: true,
+      act,
+      onTakeOver: vi.fn(),
+    };
+    const { rerender } = renderWithProviders(<LiveBar {...props} pending={false} />);
+    const next = screen.getByRole("button", { name: "Next" });
+    next.focus();
+    fireEvent.click(next);
+    expect(act).toHaveBeenCalledTimes(1);
+    rerender(<LiveBar {...props} pending />);
+    expect(next).toHaveFocus();
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(next);
+    fireEvent.keyDown(next, { key: "ArrowRight" });
+    expect(act).toHaveBeenCalledTimes(1);
+    rerender(<LiveBar {...props} pending={false} />);
+    expect(next).toHaveFocus();
+    fireEvent.keyDown(next, { key: "ArrowRight" });
+    expect(act).toHaveBeenLastCalledWith({ kind: "step", dir: "next" });
+    expect(act).toHaveBeenCalledTimes(2);
+  });
+
+  it("prefixes the notes with the column label when one is given", () => {
+    setup({ notesLabel: "Notes" });
+    expect(screen.getByText("Notes: Rig check done, haze low")).toBeInTheDocument();
   });
 
   describe("keys", () => {

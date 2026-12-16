@@ -37,6 +37,8 @@ type Props = {
   cellsByRow: Map<string, Record<string, string>>;
   /** The "Show while calling" column key, or null for no notes line. */
   notesKey: string | null;
+  /** The notes column's label; shown as "Label: value" when present. */
+  notesLabel?: string | null;
   plannedMinutes: number | null;
   offsetMs: number;
   isCaller: boolean;
@@ -49,14 +51,16 @@ const MARK = '\u0000';
 const NO_PLAYED: ReadonlySet<string> = new Set();
 
 /** Wall-clock time in Europe/Berlin as HH:mm:ss (Decision 10). */
+const BERLIN_CLOCK = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Berlin',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
+
 function berlinClock(ms: number): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Europe/Berlin',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23',
-  }).format(new Date(ms));
+  return BERLIN_CLOCK.format(new Date(ms));
 }
 
 /** A translated sentence with one figure as a Metric. */
@@ -88,6 +92,7 @@ export function LiveBar({
   rows,
   cellsByRow,
   notesKey,
+  notesLabel,
   plannedMinutes,
   offsetMs,
   isCaller,
@@ -121,7 +126,10 @@ export function LiveBar({
     .filter(Boolean)
     .join(' · ');
 
-  const run = (a: LiveAction) => void act(a);
+  // Pending keeps the buttons focusable (aria-disabled, not disabled) so focus survives a step.
+  const run = (a: LiveAction) => {
+    if (!pending) void act(a);
+  };
   const step = (dir: 'next' | 'back') => run({ kind: 'step', dir });
   const togglePause = () => run(paused ? { kind: 'resume' } : { kind: 'pause' });
 
@@ -145,6 +153,7 @@ export function LiveBar({
     setConfirmEnd(false);
   };
 
+  const pendingStyle = 'aria-disabled:pointer-events-none aria-disabled:opacity-50';
   const bandButton = 'h-12 border-accent-700 bg-transparent text-accent-50 hover:bg-accent-800 hover:text-accent-50';
   const over = remaining !== null && remaining < 0;
   const kbd = { kbd: <kbd className="rounded-chip border border-accent-700 px-1 font-sans text-accent-50" /> };
@@ -214,7 +223,11 @@ export function LiveBar({
               <p aria-live="polite" className="m-0 truncate text-title font-semibold">
                 {current ? current.title : t('live.noCurrent')}
               </p>
-              {notes && <p className="m-0 mt-0.5 text-control text-accent-100">{notes}</p>}
+              {notes && (
+                <p className="m-0 mt-0.5 text-control text-accent-100">
+                  {notesLabel ? t('live.notesLine', { label: notesLabel, notes }) : notes}
+                </p>
+              )}
               <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
                 {pace && (
                   <StatusPill tone={RUNNING_TONE[pace.state]} dot>
@@ -245,23 +258,35 @@ export function LiveBar({
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="outline"
-                className={cn(bandButton, 'w-12 px-0')}
+                className={cn(bandButton, pendingStyle, 'w-12 px-0')}
                 aria-label={t('live.back')}
-                disabled={!canBack || pending}
+                disabled={!canBack}
+                aria-disabled={pending || undefined}
                 onClick={() => step('back')}
               >
                 <ChevronLeft aria-hidden="true" />
               </Button>
-              <Button variant="outline" className={bandButton} disabled={pending} onClick={togglePause}>
+              <Button
+                variant="outline"
+                className={cn(bandButton, pendingStyle)}
+                aria-disabled={pending || undefined}
+                onClick={togglePause}
+              >
                 {paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
                 {paused ? t('live.resume') : t('live.pause')}
               </Button>
-              <Button variant="outline" className={bandButton} disabled={pending} onClick={() => setConfirmEnd(true)}>
+              <Button
+                variant="outline"
+                className={cn(bandButton, pendingStyle)}
+                aria-disabled={pending || undefined}
+                onClick={() => !pending && setConfirmEnd(true)}
+              >
                 {t('live.end')}
               </Button>
               <Button
-                className="h-14 px-7 text-title-sm font-semibold"
-                disabled={!canNext || pending}
+                className={cn('h-14 px-7 text-title-sm font-semibold', pendingStyle)}
+                disabled={!canNext}
+                aria-disabled={pending || undefined}
                 onClick={() => step('next')}
               >
                 {t('live.next')}
