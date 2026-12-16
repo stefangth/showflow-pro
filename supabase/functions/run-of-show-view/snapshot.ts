@@ -34,7 +34,7 @@ export interface RunOfShowPublicSnapshot {
   /** YYYY-MM-DD */
   date: string;
   venue: string | null;
-  /** Only set sessions, in order. `start` is the Postgres time, e.g. "19:30:00". */
+  /** Only set sessions, in order; empty when Time is hidden. `start` is the Postgres time, e.g. "19:30:00". Row durations are null when Time and Length are both hidden. */
   sessions: { number: 1 | 2 | 3; start: string }[];
   /**
    * Visible display columns only, in the sheet's display order, built-ins included.
@@ -151,6 +151,11 @@ export function buildPublicSnapshot(input: SnapshotInput): RunOfShowPublicSnapsh
   const visibleKeys = columns.filter((c) => c.kind === "cell").map((c) => c.key);
   // Hidden Title: item titles stay off the link. Sections and notes are bands and keep theirs.
   const titleShown = columns.some((c) => c.kind === "title");
+  // Hidden Time: no session starts. Time and Length both hidden: no durations either.
+  // Length hidden while Time shows keeps durations, since the start times are built from
+  // them (and any two neighbouring start times give a duration away anyway).
+  const timeShown = columns.some((c) => c.kind === "time");
+  const durationsShown = timeShown || columns.some((c) => c.kind === "duration");
 
   const rows: RunOfShowPublicSnapshot["rows"] = [];
   for (const r of input.rows) {
@@ -166,7 +171,7 @@ export function buildPublicSnapshot(input: SnapshotInput): RunOfShowPublicSnapsh
       position: r.position,
       kind: r.kind,
       title: typeof r.title === "string" && (titleShown || r.kind !== "item") ? r.title : "",
-      durationSeconds: typeof r.duration_seconds === "number" ? r.duration_seconds : null,
+      durationSeconds: durationsShown && typeof r.duration_seconds === "number" ? r.duration_seconds : null,
       timed: r.kind !== "item" || r.timed !== false,
       cells,
     });
@@ -175,7 +180,7 @@ export function buildPublicSnapshot(input: SnapshotInput): RunOfShowPublicSnapsh
   const sessions: RunOfShowPublicSnapshot["sessions"] = [];
   const sd = input.showDate;
   ([[1, sd.session_1], [2, sd.session_2], [3, sd.session_3]] as const).forEach(([number, start]) => {
-    if (typeof start === "string" && start !== "") sessions.push({ number, start });
+    if (timeShown && typeof start === "string" && start !== "") sessions.push({ number, start });
   });
 
   return {

@@ -75,6 +75,10 @@ export default function RunOfShowSharePage() {
     const timedRows = rows.map((r) => ({ id: r.id, kind: r.kind, durationSeconds: r.durationSeconds, timed: r.timed }));
     const total = totalSeconds(timedRows);
     const untimed = untimedCount(timedRows);
+    // A link with Time hidden carries no session starts; with Time and Length both hidden it
+    // carries no durations either, so the total and the timing captions go too.
+    const timeShown = snapshot.columns.some((c) => c.kind === "time");
+    const timingShown = timeShown || snapshot.columns.some((c) => c.kind === "duration");
     const title = [snapshot.show.program, snapshot.show.subProgram].filter(Boolean).join(" · ") || t("public.untitled");
     body = (
       <div className="space-y-4">
@@ -93,15 +97,17 @@ export default function RunOfShowSharePage() {
               components={{ m: <Metric size="body">{null}</Metric> }}
             />
           </span>
-          <span>
-            <Trans
-              i18nKey="public.total"
-              ns="runOfShow"
-              values={{ duration: formatDuration(total) }}
-              components={{ m: <Metric size="body">{null}</Metric> }}
-            />
-          </span>
-          {untimed > 0 && <UntimedText count={untimed} />}
+          {timingShown && (
+            <span>
+              <Trans
+                i18nKey="public.total"
+                ns="runOfShow"
+                values={{ duration: formatDuration(total) }}
+                components={{ m: <Metric size="body">{null}</Metric> }}
+              />
+            </span>
+          )}
+          {timingShown && untimed > 0 && <UntimedText count={untimed} />}
         </div>
         {sessions.length > 1 && (
           <SegmentedControl
@@ -116,7 +122,7 @@ export default function RunOfShowSharePage() {
             {t("tab.sessionCaption", { session })} <Metric size="body">{formatClockTime(anchor)}</Metric>
           </p>
         )}
-        {sessions.length === 0 && <p className="m-0 text-control text-muted-foreground">{t("tab.relativeCaption")}</p>}
+        {timeShown && sessions.length === 0 && <p className="m-0 text-control text-muted-foreground">{t("tab.relativeCaption")}</p>}
         {rows.length === 0 ? (
           <EmptyState title={t("public.empty")} body={t("public.emptyReason")} reason={t("public.emptyReason")} />
         ) : phone ? (

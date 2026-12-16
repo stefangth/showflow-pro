@@ -164,6 +164,34 @@ Deno.test("title hidden blanks item titles but not section and note titles", () 
   assertEquals(snap.rows[1].durationSeconds, 300);
 });
 
+Deno.test("length hidden, time shown: durations still go out, since start times are built from them", () => {
+  const snap = buildPublicSnapshot(input({
+    sheet: { ...input().sheet, builtin_columns: { duration: { visible: false } } },
+  }));
+  assertEquals(keysOf(snap), ["time", "title", "cue", "light"]);
+  assertEquals(snap.rows[1].durationSeconds, 300);
+  assertEquals(snap.sessions.map((x) => x.number), [1, 3]);
+});
+
+Deno.test("time hidden, length shown: durations go out, session starts do not", () => {
+  const snap = buildPublicSnapshot(input({
+    sheet: { ...input().sheet, builtin_columns: { time: { visible: false } } },
+  }));
+  assertEquals(keysOf(snap), ["duration", "title", "cue", "light"]);
+  assertEquals(snap.rows[1].durationSeconds, 300);
+  assertEquals(snap.sessions, []);
+});
+
+Deno.test("time and length both hidden: no durations and no session starts leave the server", () => {
+  const snap = buildPublicSnapshot(input({
+    sheet: { ...input().sheet, builtin_columns: { time: { visible: false }, duration: { visible: false } } },
+  }));
+  assertEquals(keysOf(snap), ["title", "cue", "light"]);
+  assertEquals(snap.rows.map((r) => r.durationSeconds), [null, null, null]);
+  assertEquals(snap.sessions, []);
+  assertEquals(JSON.stringify(snap).includes("19:30"), false);
+});
+
 Deno.test("unknown and missing keys in column_order fall back to the default order", () => {
   const bad = buildPublicSnapshot(input({ sheet: { ...input().sheet, column_order: "nope" } }));
   assertEquals(keysOf(bad), ["time", "duration", "title", "cue", "light"]);

@@ -240,6 +240,24 @@ describe("RunOfShowSharePage", () => {
     expect(screen.getByText(/row not timed/).textContent).toBe("1 row not timed");
   });
 
+  it("a link with Time and Length hidden shows no total and no timing caption", async () => {
+    answer({
+      data: {
+        ok: true,
+        snapshot: snapshot({
+          sessions: [],
+          columns: [{ key: "title", kind: "title", label: null, width: 288 }],
+          rows: [{ position: 0, kind: "item", title: "Opening", durationSeconds: null, cells: {}, timed: true }],
+        }),
+      },
+      error: null,
+    });
+    renderPage();
+    await screen.findByRole("table");
+    expect(screen.queryByText(/^Total/)).not.toBeInTheDocument();
+    expect(screen.queryByText("No session time is set, so times count from the start.")).not.toBeInTheDocument();
+  });
+
   it("renders the show date as a tabular figure on its own line", async () => {
     answer({ data: { ok: true, snapshot: snapshot() }, error: null });
     renderPage();

@@ -230,7 +230,8 @@ Deno.test("live link answers 200 with the curated snapshot and cache headers", a
       show: { program: "Gala", subProgram: null },
       date: "2026-06-20",
       venue: "Main hall",
-      sessions: [{ number: 1, start: "19:30:00" }],
+      // Time is hidden on this sheet, so its session starts stay on the server.
+      sessions: [],
       columns: [
         { key: "light", kind: "cell", label: "Light", width: 140 },
         { key: "duration", kind: "duration", label: null, width: 96 },

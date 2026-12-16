@@ -546,7 +546,7 @@ export interface RunOfShowPublicSnapshot {
   /** YYYY-MM-DD */
   date: string;
   venue: string | null;
-  /** Only set sessions, in order. `start` is the Postgres time, e.g. "19:30:00". */
+  /** Only set sessions, in order; empty when Time is hidden. `start` is the Postgres time, e.g. "19:30:00". Row durations are null when Time and Length are both hidden. */
   sessions: { number: 1 | 2 | 3; start: string }[];
   /**
    * Snapshot v3: visible display columns only, in the sheet's display order, built-ins
