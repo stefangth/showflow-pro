@@ -295,12 +295,40 @@ describe("RunOfShowPage live show calling", () => {
     const [stateBefore, result, undo] = staleSpy.mock.calls[0];
     expect(stateBefore).toBe(before);
     expect(result).toBe(refused);
-    undo();
-    expect(actSpy).toHaveBeenLastCalledWith({ kind: "step", dir: "back" });
+    actSpy.mockClear();
+    actSpy.mockResolvedValueOnce({ ok: true, state: liveState(), serverNow: new Date(NOW).toISOString() });
+    await rtlAct(async () => {
+      await undo();
+    });
+    expect(actSpy.mock.calls.map((c) => c[0])).toEqual([
+      { kind: "takeOver" },
+      { kind: "step", dir: "back" },
+    ]);
     // The toast names rows by title through a stable lookup.
     const titleFor = vi.mocked(useStaleStepToast).mock.calls.at(-1)![1];
     expect(titleFor("r2")).toBe("Act one");
     expect(titleFor("gone")).toBeNull();
+  });
+
+  it("the undo sends no Back when the take over is refused", async () => {
+    const refused = {
+      ok: false,
+      reason: "stale",
+      state: liveState({ callerUserId: "other", stepSeq: 3 }),
+      serverNow: new Date(NOW).toISOString(),
+    };
+    actSpy.mockResolvedValueOnce(refused);
+    setup({ live: liveState() });
+    await rtlAct(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Next/ }));
+    });
+    const undo = staleSpy.mock.calls[0][2];
+    actSpy.mockClear();
+    actSpy.mockResolvedValueOnce(refused);
+    await rtlAct(async () => {
+      await undo();
+    });
+    expect(actSpy.mock.calls.map((c) => c[0])).toEqual([{ kind: "takeOver" }]);
   });
 
   it("an accepted step does not toast", async () => {

@@ -176,7 +176,11 @@ export default function RunOfShowPage() {
       const before = live;
       const result = await act(a);
       if (a.kind === 'step' && before && result && !result.ok) {
-        staleToast(before, result, () => void act({ kind: 'step', dir: 'back' }));
+        // The toast only fires once another editor is the caller, so Back is refused until we take over.
+        staleToast(before, result, async () => {
+          const taken = await act({ kind: 'takeOver' });
+          if (taken?.ok) await act({ kind: 'step', dir: 'back' });
+        });
       }
       return result;
     },
