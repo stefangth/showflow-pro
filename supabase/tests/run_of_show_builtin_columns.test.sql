@@ -292,7 +292,7 @@ SELECT throws_ok(
   '22023', 'run_of_show_bad_columns', 'move: a bad direction gives run_of_show_bad_columns');
 RESET ROLE;
 
--- Without booking_flow the editor never shows Artists, so a move skips it.
+-- Without booking_flow the editor still shows Artists to staff, so a move swaps with it.
 INSERT INTO public.org_entitlements (org_id, feature, enabled)
 VALUES ('a1c00000-0000-4000-8000-000000002001','booking_flow',false)
 ON CONFLICT (org_id, feature) DO UPDATE SET enabled = false;
@@ -301,8 +301,8 @@ SET LOCAL ROLE authenticated;
 SELECT public.move_run_of_show_column('a1c00000-0000-4000-8000-000000007001', 'notes', -1);
 SELECT is(
   (SELECT column_order FROM public.run_of_show_sheets WHERE id = 'a1c00000-0000-4000-8000-000000007001'),
-  '["title","duration","time","audio","notes","light","artists","video"]'::jsonb,
-  'move: without booking_flow Artists is skipped like a hidden column');
+  '["title","duration","time","audio","video","light","notes","artists"]'::jsonb,
+  'move: without booking_flow Artists still counts as a visible neighbour');
 RESET ROLE;
 UPDATE public.org_entitlements SET enabled = true
  WHERE org_id = 'a1c00000-0000-4000-8000-000000002001' AND feature = 'booking_flow';
@@ -329,7 +329,7 @@ SELECT lives_ok(
   'remove: Video removed');
 SELECT is(
   (SELECT column_order FROM public.run_of_show_sheets WHERE id = 'a1c00000-0000-4000-8000-000000007001'),
-  '["title","duration","time","audio","notes","light","artists"]'::jsonb,
+  '["title","duration","time","audio","light","notes","artists"]'::jsonb,
   'remove prunes the key from column_order');
 SELECT is(
   (SELECT cells FROM public.run_of_show_rows WHERE id = 'a1c00000-0000-4000-8000-000000008012'),
