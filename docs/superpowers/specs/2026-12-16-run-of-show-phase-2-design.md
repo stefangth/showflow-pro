@@ -346,7 +346,8 @@ toolbar on selection plus the usual shortcuts.
   date deletion removes objects through an ops action. Deletions that bypass it (`delete_org`,
   cascades from `delete_my_account` or `anonymize_user`) leave storage objects whose row is
   gone: the same nightly job deletes any object under the bucket whose file row no longer
-  exists. Trust Center subprocessor and
+  exists and that is older than 24 hours, so an upload in flight (object written before its
+  row) is never pruned. Trust Center subprocessor and
   retention lines updated.
 
 ## Gating, help, docs
