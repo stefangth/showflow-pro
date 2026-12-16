@@ -157,7 +157,7 @@
       "nameRequired": "Gib der Vorlage einen Namen.",
       "saved": "Vorlage gespeichert.",
       "deleteTitle": "{{name}} löschen?",
-      "deleteBody": "{{ShowDates}}, die schon daraus entstanden sind, behalten ihre Zeilen. Sie erscheint nur nicht mehr unter Start von.",
+      "deleteBody": "{{ShowDates}}, die schon daraus entstanden sind, behalten ihre Zeilen. Sie wird beim Start eines Ablaufplans nur nicht mehr angeboten.",
       "deleteConfirm": "Vorlage löschen",
       "deleted": "Vorlage gelöscht."
     },

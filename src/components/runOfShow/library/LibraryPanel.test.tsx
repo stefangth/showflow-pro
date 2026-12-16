@@ -128,7 +128,7 @@ describe("LibraryPanel", () => {
     renderPanel();
     expect(screen.getByText("No segments yet")).toBeInTheDocument();
     expect(
-      screen.getByText(/Pick rows in the grid and choose Save as segment/),
+      screen.getByText(/Pick rows and choose Save as segment/),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText("Search segments")).not.toBeInTheDocument();
   });

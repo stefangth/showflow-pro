@@ -830,6 +830,22 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     },
   },
   {
+    id: 'P4.15', role: 'producer', stage: 4, status: 'new', surface: 'Run of show · Templates', updated: '2026-12-16',
+    q: { en: 'Can I reuse a running order for other dates or another {{show}}?', de: 'Kann ich einen Ablaufplan für andere Termine wiederverwenden?' },
+    a: {
+      en: 'This applies only if run of show is turned on for your workspace, and only people who can edit it see templates. In the editor, open More and choose Save as template, give it a name and, if you like, tick Offer it first on new dates of this {{show}}. On any date without rows, Start from then offers A template next to An earlier date and Blank. Starting from a template copies its rows, lengths, columns and cell text, never {{artist}} links. Changing the template later does not touch dates already made from it. If the date already has rows, you are asked first, and the rows from before are saved in History. Settings, Run of show, Library lists every template with the dates made from it, where you can edit, delete or choose which {{show}} offers it first. Your workspace keeps up to 50.',
+      de: 'Das gilt nur, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist, und nur Personen, die ihn bearbeiten können, sehen Vorlagen. Öffne im Editor Weitere Aktionen und wähle Als Vorlage speichern, gib einen Namen ein und setze auf Wunsch den Haken, damit neue Termine sie zuerst anbieten. Auf jedem Termin ohne Zeilen bietet der Start dann Eine Vorlage neben Ein früherer Termin und Leer an. Eine Vorlage kopiert Zeilen, Längen, Spalten und Text in den Zellen, nie Verknüpfungen zu {{artists}}. Änderst Du die Vorlage später, bleiben Termine, die daraus entstanden sind, unverändert. Hat der Termin schon Zeilen, fragen wir vorher, und der alte Stand wird im Verlauf gesichert. Unter Einstellungen, Ablaufplan, Bibliothek siehst Du alle Vorlagen mit den Terminen, die daraus entstanden sind, und kannst sie bearbeiten, löschen oder festlegen, wo sie zuerst angeboten werden. Dein Arbeitsbereich hält bis zu 50.',
+    },
+  },
+  {
+    id: 'P4.16', role: 'producer', stage: 4, status: 'new', surface: 'Run of show · Segments', updated: '2026-12-16',
+    q: { en: 'Can I save a few rows and drop them into other running orders?', de: 'Kann ich einige Zeilen speichern und in andere Ablaufpläne einfügen?' },
+    a: {
+      en: 'Yes, as a segment, if run of show is turned on for your workspace and you can edit it. Hover a row and tick the box at its left, or hold Shift to pick a range, then choose Save as segment in the bar below the grid and give it a name. A segment holds up to 30 rows and never {{artist}} links. To use one, open the menu of the row it should follow and choose From the library, pick the segment and choose Insert. The rows are a copy: they carry a From library tag until someone edits them, and changing or deleting the segment later never touches them. Settings, Run of show, Library lists your segments to rename or delete.',
+      de: 'Ja, als Baustein, wenn der Ablaufplan für deinen Arbeitsbereich eingeschaltet ist und Du ihn bearbeiten kannst. Fahre über eine Zeile und setze links den Haken, oder halte Umschalt für einen Bereich, wähle dann Als Baustein speichern in der Leiste unter dem Plan und gib einen Namen ein. Ein Baustein fasst bis zu 30 Zeilen und nie Verknüpfungen zu {{artists}}. Zum Einfügen öffnest Du das Menü der Zeile, nach der er stehen soll, wählst Aus der Bibliothek, dann den Baustein und Einfügen. Die Zeilen sind eine Kopie: Sie tragen die Markierung Aus der Bibliothek, bis jemand sie bearbeitet, und spätere Änderungen am Baustein oder sein Löschen ändern sie nie. Unter Einstellungen, Ablaufplan, Bibliothek kannst Du Bausteine umbenennen oder löschen.',
+    },
+  },
+  {
     id: 'R3.7', role: 'artist', stage: 3, status: 'new', surface: 'Dashboard · Up next, Availability · Run of show link, date sheet', updated: '2026-12-16',
     q: { en: 'Can I see the running order of a {{showDate}} I am booked on?', de: 'Kann ich den Ablaufplan sehen, wenn ich gebucht bin?' },
     a: {

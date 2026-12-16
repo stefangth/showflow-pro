@@ -134,7 +134,7 @@
     "inserted_one": "{{count}} row added from {{name}}.",
     "inserted_other": "{{count}} rows added from {{name}}.",
     "emptyTitle": "No segments yet",
-    "emptyBody": "Pick rows in the grid and choose Save as segment. They show up here for every {{showDate}}.",
+    "emptyBody": "Pick rows and choose Save as segment. You can then add them to any run of show from here.",
     "noMatch": "No segment matches",
     "clearSearch": "Clear search",
     "wouldPassLimit": "This would pass {{max}} rows.",
