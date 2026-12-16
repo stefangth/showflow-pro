@@ -1,6 +1,6 @@
 # Stripe payment gate with a 14 day trial: design
 
-**Status:** Draft for review
+**Status:** Approved 2026-12-16; flow updated to the landing-page-style design the same day
 **Date:** 2026-12-15
 **Requested by:** Stefan
 
@@ -39,8 +39,10 @@ it) and no public signup (ADR 0005, invite-only). This design adds both.
   (Coupons and annual prices can still be configured in Stripe and offered in
   Checkout via `allow_promotion_codes`; no app UI for them.)
 - Our own card form (Stripe Elements). Checkout and Portal are hosted by Stripe.
-- Our own invoice PDFs, dunning emails or trial reminder emails: Stripe sends those
-  (enable in the Stripe dashboard; see Rollout).
+- Our own invoice PDFs or dunning emails: Stripe sends those (enable in the Stripe
+  dashboard; see Rollout). The one trial email we send ourselves is `trial-ending` on day
+  12 (see `stripe-webhook`), because the design promises "We'll email you three days
+  before it ends".
 - Changing how team members join. Producers and artists still join by invite.
 
 ## Anti-goals (would be a failure even if it works)
@@ -83,51 +85,119 @@ Stefan picked 1.
 
 ## The flow, as the prospect meets it
 
-1. **`/signup`** (public, replaces today's redirect to `/login`). Fields: your name, email,
-   workspace name, workspace type (the existing `OrgKindSelect`, which lists every entry of
-   `ORG_KINDS` with its `ORG_KIND_LABELS` title and description in EN or DE, so a new
-   workspace type added to the registry shows up here with no signup change; Stefan,
-   2026-12-16), a Turnstile
-   check, and a checkbox accepting the terms and privacy policy. **No password here.**
-   Button: "Start your 14 day trial". Copy under the button: "We ask for a card. You won't
-   be charged before {{date}}. Cancel any time before then." The date comes from
-   `billing-plan` (server trial length), and the line is replaced by the plain price for
-   flows without a trial (reactivation, a user's second workspace).
-2. The form posts to a new public edge function **`self-serve-signup`** (`verify_jwt = false`),
-   not a client `auth.signUp`, so Supabase's project-wide "Allow new users to sign up" stays
-   **off**. It refuses with 403 unless the platform setting `self_serve_signup_enabled` is
-   true. It validates input and the Turnstile token, claims the per-email
-   `claim_login_link_slot` cooldown (a tripped cooldown returns the same 200 and sends
-   nothing), responds 200, and does the rest **after** responding (`EdgeRuntime.waitUntil`),
-   so response timing and body are identical for every branch after validation (a
-   failed Turnstile check or a tripped cooldown answers faster; neither reveals whether the
-   account exists):
+The flow follows the landing-page-style design Stefan asked the build to adopt
+(2026-12-16): https://claude.ai/artifact/XmSfwaxFxs5AATMfJGzUL5, code at
+`/design/checkout` in stefangth/showflow-pro.landingpage PR 65. Step 1 lives on the
+landing page; steps 2 and the return screens live in the app but wear the same look.
+"Step N of 3" in each header counts: 1 the form, 2 password and workspace, 3 Stripe.
+
+0. **Both ways in (landing page).** The floating header, the hero and the closing
+   section each show "Start free trial" (solid pill) next to "Book a demo" (outline
+   pill). The demo path never goes away: landing `/signup` stays the Cal demo page.
+   The trial pill goes to `/start`. While `signup_enabled` is false (from `billing-plan`)
+   the trial pills are not rendered and the pricing card shows "Book a demo" only.
+1. **Pricing (landing `#pricing`, replaces "Let's talk").** Eyebrow "Pricing", "One plan.
+   Everything in it." A Monthly / Yearly pill toggle (`role="radiogroup"`); the Yearly
+   option carries a badge "N months free" where N is `display.year.months_free` from
+   `billing-plan` (computed from the two Stripe prices, never typed in copy; no badge when
+   N is below 1). The plan card shows the net price, "per workspace, per month" (or "per
+   year"), and "Plus VAT ({{gross}} including 19% German VAT). Billed monthly." or, yearly,
+   "Plus VAT ({{gross}} including 19% German VAT). That's {{monthly_equivalent}} a month,
+   billed once a year." Button "Start free trial" links to `/start` (`/start?interval=year`
+   when Yearly is picked); under it "Card needed. No charge for 14 days. Cancel any time."
+   Beside it the "Included" list and "Rather see it first? Book a demo". The "Every plan
+   includes" tiles below stay. All numbers come from `billing-plan`; if it returns no
+   display price the card shows no price line, never a placeholder.
+2. **`/start` (landing page, public).** Left: eyebrow "Start your trial", "Run your season.
+   Free for 14 days.", and a three-row timeline: Today "Your trial starts", Day 12 "We
+   remind you" (the `trial-ending` email, below), Day 15 "First charge: {{net}} plus VAT"
+   with the gross line. Right, a card with: your name, work email (hint "We send a sign in
+   link here. No password yet."), workspace name, workspace type as radio cards (one card
+   per entry of `ORG_KINDS`, title and description from `ORG_KIND_LABELS`, served by
+   `billing-plan` as `org_kinds` so the landing page never hard-codes them; Stefan,
+   2026-12-16), a Cloudflare Turnstile widget, two required checkboxes (terms and privacy
+   policy; "I want ShowFlow to start right away, before the 14 day withdrawal period ends.")
+   with "Signing up as a consumer? Read your right of withdrawal." linking to
+   `/terms#withdrawal`, the button "Start your 14 day trial", the line "We ask for a card.
+   You won't be charged before {{trial_end_date}}. Cancel any time before then." (date
+   from `billing-plan`'s `trial_days`), and "Already on ShowFlow? Sign in" (app `/login`).
+   The `interval` from the query string rides along hidden. App `/signup` redirects to
+   `APP_META.MARKETING_URL + '/start'`, keeping `?interval`.
+3. The form posts cross-origin to a new public edge function **`self-serve-signup`**
+   (`verify_jwt = false`; `_shared/http.ts` already answers CORS with `*`), not a client
+   `auth.signUp`, so Supabase's project-wide "Allow new users to sign up" stays **off**.
+   Body `{ name, email, org_name, org_kind, interval, terms_accepted, start_now,
+   turnstile_token, lang }`. It refuses with 403 unless the platform setting
+   `self_serve_signup_enabled` is true and with 400 unless both checkboxes are true. It
+   validates input and the Turnstile token (siteverify `hostname` must be the landing
+   host, env `SIGNUP_TURNSTILE_HOSTNAME`), claims the per-email `claim_login_link_slot`
+   cooldown (a tripped cooldown returns the same 200 and sends nothing), responds 200, and
+   does the rest **after** responding (`EdgeRuntime.waitUntil`), so response timing and
+   body are identical for every branch after validation (a failed Turnstile check or a
+   tripped cooldown answers faster; neither reveals whether the account exists):
    - an unconfirmed account that has a pending `org_invitations` row is an invitee, not a
      squatter: it is handled like a confirmed account (magic link only, metadata untouched);
    - no account, or an unconfirmed one: create the user if missing **without a password**,
-     store `signup_org_name` / `signup_org_kind` in `user_metadata`, and send a confirmation
-     magic link through a new branded Resend template `signup-confirm` (registry + EN/DE),
-     same pattern as `send-login-link`;
+     store `full_name`, `signup_org_name`, `signup_org_kind`, `signup_interval`,
+     `signup_start_now_at` (the consent timestamp for section 356 (4) BGB) in
+     `user_metadata`, and send a confirmation magic link through a new branded Resend
+     template `signup-confirm` (registry + EN/DE), same pattern as `send-login-link`;
    - a confirmed account: send a magic link to `/signup/workspace` (that user takes the
      "Start your own workspace" path).
+   The magic link always points at the **app** origin (`appUrl(deps.env)`), never at the
+   request's origin, since the request comes from the landing page.
    Because no password exists until the email owner has clicked the link, an attacker who
    submits someone else's address gains nothing: there is no credential to pre-seed, which
-   rules out account pre-hijacking. Screen: "Check your inbox."
-3. The link lands on `/auth/callback?redirect=/signup/workspace`; clicking it is what
+   rules out account pre-hijacking.
+4. **`/start`, sent (landing page).** "Check your inbox. One click to confirm it's you. We
+   sent a link to {{email}}. Open it on this device to set a password and continue."
+   Buttons "Open Gmail" and "Open Outlook", then "Nothing after a minute? Check spam, or
+   send it again." (resend posts the same body again; the cooldown applies). The same
+   screen shows whether or not the email has an account.
+5. The link lands on `/auth/callback?redirect=/signup/workspace`; clicking it is what
    confirms the email.
-4. **`/signup/workspace`** (authenticated, outside the org gate). A user without a password
-   sets one here first (`updateUser`, the existing password schema), holding the confirmed
-   session. Then it shows the workspace name and type prefilled from metadata (editable),
-   and "Continue to payment". It calls
-   `billing-checkout`, which creates the org (if this user has no self-serve org yet) and
-   returns a Stripe Checkout URL. The browser goes to Stripe.
-5. Stripe Checkout: card, billing address, tax id (optional). Shows "14 days free, then
-   {{price}}". Success returns to `/billing/return?session_id=…`.
-6. **`/billing/return`** polls the org's billing row (React Query, short interval, max ~30 s)
-   until status is `trialing` or `active`, then sends the user to the dashboard. If the
-   webhook is slow it calls `billing-sync` once (see below) to pull state from Stripe.
-   Cancel in Checkout returns to `/signup/workspace` with the org still `incomplete`.
-7. From then on: the dashboard's first-run onboarding as today; the admin invites the team.
+6. **`/signup/workspace`** (app, authenticated, outside the org gate, landing look, "Step 2
+   of 3"). Left: eyebrow "Email confirmed", "Almost there. Secure your account.", and three
+   reassurances: "Card details never touch ShowFlow. Stripe handles payment, 3D Secure and
+   invoices." / "No charge today. Your first payment is on {{date}}." / "Everything is on.
+   All modules, unlimited {{shows}} and {{artists}}." Right, a card: email (read only),
+   password (only for a user without one; `updateUser` with the existing password schema),
+   a divider, workspace name and workspace type (the same `ORG_KINDS` radio cards,
+   prefilled from metadata, editable), a plan summary row "ShowFlow, monthly" (or yearly)
+   with "14 days free, then {{net}} plus VAT" and "{{gross}} including 19% German VAT"
+   (no trial words for a user who has used theirs), "Continue to payment", and "Secure
+   checkout by Stripe". The interval comes from `signup_interval` (default month); there is
+   no toggle on this page, switching later happens in the Customer Portal. A signed-in user
+   who arrives from `NoOrgScreen` or the org switcher sees no password field and the
+   monthly summary, and must tick the "start right away" checkbox here (shown only when
+   `signup_start_now_at` is missing). The button calls `billing-checkout`, which creates the
+   org (if this user has no self-serve org yet) and returns a Stripe Checkout URL.
+7. **Stripe Checkout ("Step 3 of 3")**: card, billing address, tax id (optional). Shows "14
+   days free, then {{price}}". It is Stripe's hosted page, so the look comes from Stripe's
+   branding settings (Rollout step 2): background #050507, brand colour #6E5CF6, accent
+   #A88EFF, rounded shapes, the ShowFlow glyph and light wordmark, product name "ShowFlow",
+   description "Booking for live productions. 14 days free." Success returns to
+   `/billing/return?session_id=…`; cancel returns to `/signup/workspace` with the org still
+   `incomplete`.
+8. **`/billing/return`** (app, landing look) has three states:
+   - waiting: spinner, eyebrow "Payment details saved", "Setting up your workspace. This
+     takes a few seconds. Keep this tab open." It polls the org's billing row (React Query,
+     2 s interval) until status is `trialing` or `active`, and calls `billing-sync` once
+     after 10 s;
+   - ready: check mark, eyebrow "Your trial is on", "Welcome to ShowFlow. {{org}} is ready.
+     Your trial runs until {{date}}. We'll email you three days before it ends." and one
+     button "Open your workspace" (no automatic redirect);
+   - slow (no confirmation after 30 s): "Still waiting on Stripe. This is taking longer than
+     usual. Your card is saved with Stripe and nothing is charged twice." Buttons "Check
+     again" (`billing-sync`, then poll again) and "Contact support" (mailto the support
+     address in `APP_META`).
+9. From then on: the dashboard's first-run onboarding as today; the admin invites the team.
+
+The app pages in steps 6 and 8 use the landing look within the app's UI conventions: a new
+`SignupShell` layout in `src/components/signup/` (mini header with the wordmark and the step
+label, centered or split layout) built from existing primitives, with any new colour (the
+dark ground and violet glow) added as tokens in `src/index.css` and `tailwind.config.ts`,
+never as raw values in feature code. The pages render dark regardless of the app theme.
 
 An existing Showflow user (already a member of an invited org) can also start a new
 workspace: `NoOrgScreen` gets a secondary "Start your own workspace" link to
@@ -150,6 +220,7 @@ New migration, new table **`org_billing`** (one row per *billed* org):
 | `current_period_end` | timestamptz null | |
 | `cancel_at_period_end` | boolean default false | |
 | `had_subscription` | boolean default false | set once any subscription links; never cleared; blocks a second trial on the same org |
+| `trial_ending_sent_at` | timestamptz null | set when the day 12 `trial-ending` email went out; one per subscription, cleared when a new subscription links |
 | `price_id` | text null | for tiers later |
 | `past_due_since` | timestamptz null | set when the status changes into `past_due` (our own transition, not a payload timestamp), cleared when it leaves. All writes go through one SECURITY DEFINER RPC `apply_subscription_state(p_org, …)` that reads the old row `for update` and writes the new one in a single transaction, so concurrent events can't lose the transition |
 | `last_sync_at` | timestamptz null | throttle for `billing-sync` (refuses with 429 if under 10 s ago) |
@@ -334,8 +405,13 @@ All use `realDeps()`; Stripe client constructed in a new `_shared/stripe.ts` via
     "Confirm your payment" linking to it; cleared on the next `invoice.paid`.
   - `invoice.paid` → clears `action_url`.
   - `price.updated` → refreshes the `billing_plan_display` setting.
-  - `customer.subscription.trial_will_end` → in-app notification to admins (Stripe sends the
-    email).
+  - `customer.subscription.trial_will_end` → in-app notification to admins and the
+    `trial-ending` transactional email (new template, EN and DE) to every org admin: trial
+    end date, the first charge (net and gross), and a "Manage billing" link to Settings >
+    Billing for card changes or canceling. Stripe fires this event three days before the
+    trial ends (general knowledge, not checked against Stripe's docs from here; the builder
+    confirms it), which is day 12 of 14. Sent once per subscription, recorded in
+    `org_billing.trial_ending_sent_at`. Stripe's own 7 day reminder stays on as well.
   Reactivation writes the new `stripe_subscription_id` over the old one. An event for a
   subscription other than the org's current one is ignored **only when the current one is
   live** (`trialing`, `active`, `past_due`); otherwise the event's subscription becomes the
@@ -374,12 +450,21 @@ is live (a webhook outage hid it), it runs `billing-sync` instead of deleting. `
     the status is still lapsed, and both warnings were sent. pgTAP covers each refusal.
   - Any other org deletion (super-admin `delete_org`) of a `stripe` org with a live
     subscription cancels that subscription first, through `billing-admin`.
-- **`billing-plan`** (`verify_jwt = false`): returns the display price for the signup page.
-  It reads a `billing_plan_display` platform setting that `billing-admin` refreshes from
-  Stripe (and the webhook refreshes on `price.updated`), so a public request never calls
-  Stripe. The price is never hardcoded in copy. Rollout step 2 seeds the setting by running
-  `billing-admin` "Refresh plan" once after the secrets are set; if it is still empty the
-  signup page shows no price line rather than a made-up one.
+- **`billing-plan`** (`verify_jwt = false`, called from the landing page and the app):
+  `GET ?lang=en|de` returns
+  `{ signup_enabled, trial_days, org_kinds: [{ kind, title, desc }], display: { month, year } }`.
+  Each of `display.month` and `display.year` is `{ net, gross, currency,
+  monthly_equivalent_net }` (formatted strings for the requested language; `gross` adds 19%
+  German VAT; `monthly_equivalent_net` is the yearly net divided by 12) or null, and
+  `display.year` also carries `months_free` = round((12 × monthly net − yearly net) ÷
+  monthly net), which feeds the "N months free" badge. `org_kinds` comes from the mirrored
+  `ORG_KINDS` / `ORG_KIND_LABELS` in `_shared/orgKind.ts`, so a new workspace type shows up
+  on `/start` with no landing page change. Prices are read from a `billing_plan_display`
+  platform setting that `billing-admin` refreshes from Stripe (and the webhook refreshes on
+  `price.updated`), so a public request never calls Stripe. Response cached 5 minutes
+  (`Cache-Control: public, max-age=300`). Rollout step 2 seeds the setting by running
+  `billing-admin` "Refresh plan" once after the secrets are set; while it is empty both
+  pages show no price line rather than a made-up one.
 - **`billing-admin`** (`verify_jwt = true`, `requireSuperAdmin`): set billing mode (refuses
   `stripe` for demo and sample orgs; a DB check constraint enforces the same), cancel at
   period end, and re-sync. Writes `platform_audit_log`.
@@ -387,23 +472,35 @@ is live (a webhook outage hid it), it runs `billing-sync` instead of deleting. `
 Every new function (`self-serve-signup`, `billing-plan`, `billing-checkout`, `billing-portal`,
 `billing-sync`, `billing-admin`, `stripe-webhook`, `billing-cleanup`) gets a `config.toml` block.
 
-Secrets: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID`. Test-mode keys first.
+Secrets: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID`, `STRIPE_PRICE_ID_YEARLY`,
+`TURNSTILE_SECRET_KEY`, `SIGNUP_TURNSTILE_HOSTNAME`. Test-mode keys first.
 No `VITE_` Stripe key is needed: the browser only follows URLs.
 
 ## Frontend
 
-Visual design of every screen below (signup flow, trial pill, payment-failed banner, Settings > Billing, paused workspace for admins and members, login link, Platform console column): https://claude.ai/artifact/4GSWfAQ2SaXkvnwD5NUuQT
+Visual design:
+- Signup flow (pricing, `/start`, inbox, `/signup/workspace`, Stripe branding, return
+  screens), in the landing page's look, which the build follows (Stefan, 2026-12-16):
+  https://claude.ai/artifact/XmSfwaxFxs5AATMfJGzUL5 (code: landing PR 65, `/design/checkout`).
+- In-app screens (trial pill, payment-failed banner, Settings > Billing, paused workspace
+  for admins and members, login link, Platform console column), drawn from the app code:
+  https://claude.ai/artifact/4GSWfAQ2SaXkvnwD5NUuQT. Its signup boards are marked as
+  replaced by the landing-style flow.
 
 - `src/data/billing.ts` (`fetchOrgBilling`, `startCheckout`, `openPortal`, `syncBilling`) +
   `src/hooks/useBilling.ts`; query key domain `['billing', ...]`; add `org_billing` to
   `REALTIME_INVALIDATIONS` so a webhook update unlocks the app live.
-- Pages: `SignupPage` (`ROUTES.SIGNUP`, public), `SignupWorkspacePage`
+- Pages: `ROUTES.SIGNUP` becomes a redirect to `APP_META.MARKETING_URL + '/start'`
+  (query string kept), replacing today's redirect to `/login`; `SignupWorkspacePage`
   (`ROUTES.SIGNUP_WORKSPACE`, authenticated, outside the org gate), `BillingReturnPage`
-  (`ROUTES.BILLING_RETURN`), `BillingLockedScreen`.
+  (`ROUTES.BILLING_RETURN`, three states), both inside the new `SignupShell` (landing look,
+  see the flow); `BillingLockedScreen`; `OrgKindCards` (radio cards over `ORG_KINDS`,
+  shared by the signup page and reusable where `OrgKindSelect` is too small).
 - **Settings > Billing** tab (admins of `stripe` orgs only): status, trial end or next
   charge date, "Manage billing" (Portal). Exempt orgs don't see the tab.
 - Login page offers both paths (Stefan, 2026-12-16): "New here? Start a free trial or book a demo".
-  "Start a free trial" links to the app's `/signup`; "Book a demo" keeps today's link to the
+  "Start a free trial" links to the landing page's `/start` (`APP_META.MARKETING_URL` +
+  `/start`); "Book a demo" keeps today's link to the
   landing page demo form (`APP_META.MARKETING_URL` + `/signup`). While signups are off, only
   "Book a demo" shows, as today.
 - Platform console > Organizations: a billing column (Exempt, Trial until …, Active,
@@ -418,6 +515,21 @@ Visual design of every screen below (signup flow, trial pill, payment-failed ban
 - Help center: add EN + DE items "How does the trial work", "How do I change my card or
   cancel", "What happens if a payment fails".
 
+## Landing page (stefangth/showflow-pro.landingpage)
+
+Step 0 to 4 of the flow are landing page work, built in that repo in the same release,
+reading everything variable from `billing-plan`:
+- `#pricing` section replacing "Let's talk", with the interval toggle and both buttons;
+  header, hero and closing call to action get the trial and demo pair.
+- `/start` page (form, Turnstile widget, sent state, "Signups open soon" with "Book a demo"
+  while `signup_enabled` is false), `noindex` until launch.
+- Remove `/design/checkout` (`CheckoutDesign.tsx`) once the real pages exist.
+- Follows that repo's CLAUDE.md: showcase kit, `--sc-*` colours, no dashes or exclamation
+  marks, `sections.test.tsx` passes.
+- The landing page has no Supabase client; it calls the two public functions with `fetch`
+  and the public anon key (`apikey` header), configured as `VITE_SUPABASE_URL` and
+  `VITE_SUPABASE_PUBLISHABLE_KEY` in its environment.
+
 ## Abuse and safety
 
 - Email confirmation is required before an org can be created (`self_serve_create_org`
@@ -425,7 +537,8 @@ Visual design of every screen below (signup flow, trial pill, payment-failed ban
 - `self-serve-signup` is public and sends email, and `generateLink` goes through the admin
   API, so Supabase's auth rate limits do not cover it. It therefore requires a Cloudflare
   Turnstile token (verified server-side; new secret `TURNSTILE_SECRET_KEY`, public site key
-  `VITE_TURNSTILE_SITE_KEY`; Cloudflare added as a subprocessor) and applies a per-IP limit
+  `VITE_TURNSTILE_SITE_KEY` in the landing page's environment, where the widget renders;
+  the site key's allowed hostnames list only the landing host; Cloudflare added as a subprocessor) and applies a per-IP limit
   (5 per hour, keyed on the **first** address in `x-forwarded-for`, assumed to be the
 connecting client as set by the Supabase edge gateway; **unverified, the builder must
 confirm which hop the gateway appends before relying on it**, and fall back to Turnstile
@@ -453,7 +566,9 @@ alone if it can't be trusted) in a small `signup_throttle` table (hashed IPs, se
 
 - New ADR `0014-self-serve-signup-and-billing.md`; ADR 0005 marked "amended by 0014".
 - `docs/adr/README.md` key decisions; CLAUDE.md edge function list, architecture tree, the
-  "Test accounts" onboarding paragraph and the "/signup redirects to /login" line.
+  "Test accounts" onboarding paragraph and the "/signup redirects to /login" line (now
+  "/signup redirects to the landing page's /start"); the landing repo's CLAUDE.md gets the
+  `/start` page and the `billing-plan` dependency, like `changelog.json`.
 - Stripe and Cloudflare (Turnstile) added to `SUBPROCESSORS` in `src/lib/trust/facts.ts` and
   to the privacy policy EN + DE (payment data, retention per Stripe's legal obligations;
   Turnstile bot check). `signup_throttle` stores hashed IP addresses (SHA-256 with a server
@@ -465,16 +580,24 @@ alone if it can't be trusted) in a small `signup_throttle` table (hashed IPs, se
 ## Rollout
 
 1. Ship dark (and do not flip the setting below until the terms at
-   `https://showflow.pro/terms` are updated for the five gaps listed under Q3): `/signup` route exists but the login page trial link and the landing page trial CTA
-   (shown next to the existing demo CTA, never instead of it) are added only when Stefan flips a platform setting `self_serve_signup_enabled` (default
-   false; `/signup` shows "Signups open soon" while off).
+   `https://showflow.pro/terms` are updated for the five gaps listed under Q3 and the
+   withdrawal section of Q6): landing `/start` exists but shows "Signups open soon" with
+   "Book a demo", and the trial pills on the landing page and the login page trial link
+   (always next to the demo link, never instead of it) appear only when Stefan flips the
+   platform setting `self_serve_signup_enabled` (default false), read through
+   `billing-plan`'s `signup_enabled`.
 2. Stefan, in the Stripe dashboard (test mode first): create the product and price, enable
    Customer Portal (cancel, update card, invoices), enable trial reminder and failed payment
    emails (the card networks require a reminder before a trial converts; Stripe sends it 7
    days before with a cancel link), enable the "confirm payment" emails for 3D Secure,
    turn on Radar's free trial abuse protection, set Smart Retries (default up to 8 retries
    within 2 weeks) to end in **unpaid**, register the webhook endpoint with
-   the events above (including `invoice.paid`, `invoice.payment_action_required` and `price.updated`), then set the secrets in Supabase.
+   the events above (including `invoice.paid`, `invoice.payment_action_required` and `price.updated`),
+   set Checkout branding (Settings > Branding: background #050507, brand #6E5CF6, accent
+   #A88EFF, rounded shapes, the ShowFlow glyph and light wordmark, the sans font closest to
+   Geist), name the product "ShowFlow" with the description "Booking for live productions.
+   14 days free.", create the Turnstile site with the landing host, then set the secrets
+   in Supabase and the landing page environment.
 3. Test the whole flow in test mode with Stripe test cards (including 3D Secure and a
    declined card at trial end via a test clock).
 4. Switch to live keys, flip the setting.
@@ -496,8 +619,13 @@ alone if it can't be trusted) in a small `signup_throttle` table (hashed IPs, se
 - pgTAP: `org_billing` RLS (member read, no client write, cross-org isolation),
   `self_serve_create_org` (unconfirmed email refused, flag off refused, returns existing
   incomplete org), sample guard.
-- e2e: signup → workspace → (Checkout stubbed at the edge) → return → dashboard; locked
-  screen for a `canceled` org.
+- e2e (app): `self-serve-signup` called directly (the form lives on the landing page) →
+  magic link from the local mail catcher → `/signup/workspace` → (Checkout stubbed at the
+  edge) → `/billing/return` waiting, ready, then "Open your workspace" → dashboard; the
+  slow state with the webhook held back; locked screen for a `canceled` org.
+- Landing repo: `/start` renders the `org_kinds` it is given (two and three kinds), hides
+  the trial pills when `signup_enabled` is false, and builds `/start?interval=year` from the
+  toggle; the months-free badge is hidden when `months_free` is below 1.
 
 ## Decisions on the open questions (Stefan, 2026-12-15)
 
@@ -536,7 +664,7 @@ alone if it can't be trusted) in a small `signup_throttle` table (hashed IPs, se
   adds three things, all to be confirmed with Stefan's tax advisor or lawyer (this section is
   based on general knowledge of German consumer law, not legal advice):
   1. **Price display (PAngV).** Consumers must see the full price including VAT. Every place
-     that shows a price (signup page, signup step 3, website pricing) shows both:
+     that shows a price (landing pricing, `/start`, `/signup/workspace`) shows both:
      "{{net}} per month plus VAT ({{gross}} including 19% German VAT)". Stripe keeps
      `tax_behavior: 'exclusive'`, so businesses with a VAT id still get reverse charge and
      Checkout shows each buyer their own tax line and total (EU consumers outside Germany
@@ -547,11 +675,12 @@ alone if it can't be trusted) in a small `signup_throttle` table (hashed IPs, se
      withdraws inside the period normally pays nothing: canceling in the Customer Portal
      during the trial ends the subscription before the first charge. Still required:
      - the withdrawal notice (Widerrufsbelehrung) and model withdrawal form in the terms on
-       the landing page, linked from the signup page;
+       the landing page, linked from `/start`;
      - the notice sent on a durable medium after the contract: a new transactional email
        `trial-started` (sent by `stripe-webhook` when the subscription first reaches
        `trialing`) with the trial end date, the price, the notice and the model form;
-     - a second checkbox on `/signup`, required: "I want ShowFlow to start right away,
+     - a second checkbox on `/start` (and on `/signup/workspace` for a signed-in user who
+       never ticked it), required, its time stored as `signup_start_now_at`: "I want ShowFlow to start right away,
        before the 14 day withdrawal period ends." (express request to begin the service
        early, section 356 (4) BGB);
      - a withdrawal that arrives by email after a charge (edge case: first charge on the
@@ -562,10 +691,22 @@ alone if it can't be trusted) in a small `signup_throttle` table (hashed IPs, se
 - **Q7 yearly price (Stefan, 2026-12-16, in the pricing page thread):** the website pricing
   shows a monthly / yearly toggle. So there are two Stripe Prices: `STRIPE_PRICE_ID` (monthly)
   and `STRIPE_PRICE_ID_YEARLY`, each with EUR and USD `currency_options`. The signup carries
-  the chosen `interval` ('month' default, or 'year') through `/signup/workspace` to
+  the chosen `interval` ('month' default, or 'year') from `/start?interval=year`, through
+  `self-serve-signup` (stored as `signup_interval`) and `/signup/workspace`, to
   `billing-checkout`, which picks the Price. The trial is the same 14 days for both.
   `billing_plan_display` holds both intervals. Switching interval later happens in the
   Customer Portal (enable "switch plans" there); no in-app switcher.
+- **Q8 landing-page-style flow (Stefan, 2026-12-16):** "I want our build thread to adapt
+  the thread on Design pricing checkout in landing page style." So the build follows that
+  design (https://claude.ai/artifact/XmSfwaxFxs5AATMfJGzUL5, landing PR 65): the first
+  signup step is the landing page's `/start` (the demo stays at landing `/signup`); the
+  pricing section has the monthly / yearly toggle with a "N months free" badge computed
+  from the Stripe prices; prices show net plus VAT and the gross figure; both checkboxes sit
+  on `/start`; `/signup/workspace` and `/billing/return` take the landing look; the return
+  page ends on a "Your trial is on" screen with a button instead of an automatic redirect;
+  and we send our own `trial-ending` email on day 12, as the design's timeline promises.
+  The design's hard-coded "Shows / Shifts" cards are replaced by `org_kinds` from
+  `billing-plan` (the registry rule above).
 - **Q5 retention (Stefan, 2026-12-16):** a canceled or unpaid workspace's data is deleted
   12 months after it lapses, with warning emails to its admins at 30 and 7 days before.
   The privacy policy (EN and DE) and `src/lib/trust/facts.ts` state this period.

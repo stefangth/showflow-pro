@@ -2,17 +2,17 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A stranger can sign up, create a workspace, put a card into Stripe Checkout and use ShowFlow free for 14 days. After that Stripe charges automatically, and a workspace without a valid subscription is locked rather than deleted.
+**Goal:** A stranger can start a trial from the landing page, create a workspace, put a card into Stripe Checkout and use ShowFlow free for 14 days. After that Stripe charges automatically, and a workspace without a valid subscription is locked rather than deleted.
 
 **Architecture:** First the account and org are created. Then Stripe hosted Checkout collects the card, and a signature-verified webhook writes the subscription state into `org_billing` through one SECURITY DEFINER RPC. A denormalized `organizations.billing_locked` flag and the inlinable `billing_allows(org_id)` SQL function enforce the lock in RLS. The pure function `billingAccess()` drives the UI and is mirrored to the edge runtime. Existing orgs are `billing_mode = 'exempt'` and are never touched.
 
 **Tech Stack:** React 18 + Vite + TS, Tailwind + shadcn primitives, React Query v5, react-i18next (EN + DE), Supabase Postgres (RLS, pgTAP), Deno edge functions (`handle(req, deps)`), `npm:stripe` with `Stripe.createFetchHttpClient()`, Cloudflare Turnstile, Resend via `send-transactional-email`.
 
-**Spec:** `docs/superpowers/specs/2026-12-15-stripe-billing-trial-design.md` (approved by Stefan 2026-12-16). Visual design: https://claude.ai/artifact/4GSWfAQ2SaXkvnwD5NUuQT. Read both. Where this plan names a value, it is copied from the spec. Where the two differ, the plan's "Review backlog" decisions win: they are later review fixes.
+**Spec:** `docs/superpowers/specs/2026-12-15-stripe-billing-trial-design.md` (approved by Stefan 2026-12-16; the flow section was updated the same day to the landing-page-style design, spec Q8). Visual design: the signup flow follows https://claude.ai/artifact/XmSfwaxFxs5AATMfJGzUL5 (code: landing PR 65, `src/pages/CheckoutDesign.tsx` on branch `claude/project-thread-eg21wk`); the in-app screens (pill, banners, Settings > Billing, lock screen, login link, Platform console) follow https://claude.ai/artifact/4GSWfAQ2SaXkvnwD5NUuQT. Read the spec and both designs. Where this plan names a value, it is copied from the spec. Where the two differ, the plan's "Review backlog" decisions win: they are later review fixes.
 
 ## Global Constraints
 
-- Branch: `claude/project-thread-5h0wv0` (PR 414). Commits: imperative, lowercase, at most 72 characters.
+- Branch: `claude/project-thread-5h0wv0` (PR 414) for Tasks 1 to 23. Phase F (Tasks 24 and 25) is in stefangth/showflow-pro.landingpage on a new `claude/` branch off `main`, with its own PR. Commits: imperative, lowercase, at most 72 characters.
 - Never hand-edit `supabase/migrations/` files that already exist, or `src/integrations/supabase/types.ts`. New migrations are new files named `YYYYMMDDHHMMSS_<name>.sql`. Regenerate the types, then run `npm run sync:mirrors`.
 - Every new edge function exports `handle(req, deps)`, uses `_shared/http.ts`, `_shared/auth.ts` and `realDeps()`, and gets a `[functions.<name>]` block in `supabase/config.toml`. Public endpoints use `verify_jwt = false`: `self-serve-signup`, `billing-plan`, `stripe-webhook` and `billing-cleanup` (cron, `X-Cron-Secret`).
 - UI: the rules in `docs/ui-conventions.md` and the CLAUDE.md hard rules apply. Use primitives from `src/components/ui`, tokens only, 13px controls, `<Eyebrow>`, `TONES` (amber means waiting, red means risk), `<Metric>` for numbers. Copy goes through `t()` in EN and DE with German in Du-form, uses `{{vocabulary}}` nouns, and has no dashes, no exclamation marks and no emoji.
@@ -24,7 +24,9 @@
 - The per-IP signup limit is 5 per hour. `billing-sync` is throttled to once per 10 seconds per org. The `stripe_events` lease is 2 minutes.
 - Prices are never hard-coded. Display text comes from the `billing_plan_display` app setting (`org_id` null). Prices show both values: "{{net}} per month plus VAT ({{gross}} including 19% German VAT)" (spec Q6).
 - Platform settings are `app_settings` rows with `org_id = null`: `self_serve_signup_enabled` (default false), `billing_autocancel_enabled` (default false) and `billing_plan_display`.
-- Secrets: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` (monthly), `STRIPE_PRICE_ID_YEARLY` (spec Q7), `TURNSTILE_SECRET_KEY`, `BILLING_HASH_SALT`. Public: `VITE_TURNSTILE_SITE_KEY`. There is no `VITE_` Stripe key.
+- Secrets: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` (monthly), `STRIPE_PRICE_ID_YEARLY` (spec Q7), `TURNSTILE_SECRET_KEY`, `SIGNUP_TURNSTILE_HOSTNAME`, `BILLING_HASH_SALT`. Public, in the **landing page** environment: `VITE_TURNSTILE_SITE_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_APP_URL`. There is no `VITE_` Stripe key and the app needs no Turnstile key.
+- The signup form is on the landing page (`/start`). App `/signup` only redirects there. The magic link always points at the app origin (`appUrl(deps.env)`), never at the request's origin.
+- Signup copy (EN) is taken verbatim from `CheckoutDesign.tsx`, except the hard-coded "Shows / Shifts" cards, which come from `org_kinds` (`ORG_KINDS` / `ORG_KIND_LABELS`) instead.
 - Tests import the real module. Use `src/test/supabaseFake.ts` and `makeFakeDeps()`, never `vi.mock` of the client and never `as any`.
 
 ## Review Focus
@@ -72,14 +74,19 @@ These come from `/mnt/project-files/billing/spec-review-backlog.md`. They refine
 
 **Edge functions** (`supabase/functions/<name>/index.ts` and `index.test.ts`)
 - `billing-plan`, `billing-admin`, `self-serve-signup`, `billing-checkout`, `billing-portal`, `billing-sync`, `stripe-webhook`, `billing-cleanup`.
-- Email templates in `_shared/transactional-email-templates/`: `signup-confirm.tsx`, `trial-started.tsx`, `workspace-deletion-warning.tsx` and `trial-already-used.tsx`, all registered in `registry.ts`.
+- Email templates in `_shared/transactional-email-templates/`: `signup-confirm.tsx`, `trial-started.tsx`, `trial-ending.tsx`, `workspace-deletion-warning.tsx` and `trial-already-used.tsx`, all registered in `registry.ts`.
 
 **Frontend**
 - `src/data/billing.ts` and `src/hooks/useBilling.ts`.
-- Pages: `SignupPage.tsx`, `SignupWorkspacePage.tsx`, `BillingReturnPage.tsx` and `BillingLockedScreen.tsx`.
+- Pages: `SignupRedirect.tsx` (app `/signup` to landing `/start`), `SignupWorkspacePage.tsx`, `BillingReturnPage.tsx` and `BillingLockedScreen.tsx`.
+- `src/components/signup/`: `SignupShell.tsx` (the landing look: mini header with wordmark and step label, split or centered body) and `OrgKindCards.tsx` (radio cards over `ORG_KINDS`).
 - `src/components/billing/`: `TrialPill.tsx`, `BillingBanner.tsx` and `PriceLine.tsx`.
 - `src/components/settings/billing/BillingTab.tsx`.
-- Modified: `ProtectedRoute.tsx`, `AppLayout.tsx`, `SettingsPage.tsx`, `LoginPage.tsx`, `NoOrgScreen.tsx`, `OrgSwitcher.tsx`, `OrganizationsTab.tsx`, `EditOrgDialog.tsx`, `App.tsx`, `app.config.ts`, `realtimeInvalidations.ts`, `src/i18n/locales/{en,de}/billing.json` and `src/i18n/terms.ts`.
+- Modified: `ProtectedRoute.tsx`, `AppLayout.tsx`, `SettingsPage.tsx`, `LoginPage.tsx`, `NoOrgScreen.tsx`, `OrgSwitcher.tsx`, `OrganizationsTab.tsx`, `EditOrgDialog.tsx`, `App.tsx`, `app.config.ts`, `realtimeInvalidations.ts`, `src/index.css` and `tailwind.config.ts` (signup ground and glow tokens), `src/i18n/locales/{en,de}/billing.json` and `src/i18n/terms.ts`.
+
+**Landing page** (stefangth/showflow-pro.landingpage, Phase F)
+- `src/lib/billingPlan.ts` (fetch and types), `src/sections/showcase/Pricing.tsx`, `src/components/IntervalToggle.tsx`, `src/pages/Start.tsx`, and the trial and demo pair in the header, hero and `FinalCTAShowcase`.
+- Removed: `src/pages/CheckoutDesign.tsx` and its `/design/checkout` route.
 
 ---
 
@@ -102,6 +109,7 @@ These come from `/mnt/project-files/billing/spec-review-backlog.md`. They refine
     - `lapsed_at timestamptz`
     - `deletion_warned_30_at timestamptz`
     - `deletion_warned_7_at timestamptz`
+    - `trial_ending_sent_at timestamptz` (day 12 email, one per subscription; `apply_subscription_state` clears it when a new subscription id links)
     - unique partial index `org_billing_one_incomplete_per_user on (created_by) where status = 'incomplete'`
   - The RPC `org_billing_status(p_org uuid) returns table(status text, trial_end timestamptz, cancel_at_period_end boolean, past_due_since timestamptz, action_needed boolean)`, SECURITY DEFINER, callable by any member (`is_org_member`).
 
@@ -340,7 +348,7 @@ Each function task follows the same five steps: write the failing `index.test.ts
 **Files:** `supabase/functions/billing-plan/{index,index.test}.ts`, `supabase/functions/billing-admin/{index,index.test}.ts` and `supabase/config.toml`.
 
 **Interfaces:**
-- `billing-plan` (GET, public) returns `{ display: { month: PriceDisplay; year: PriceDisplay | null } | null, trial_days: 14, trial_end_if_today: string, signup_enabled: boolean }` where `PriceDisplay = { net: string; gross: string; currency: string; monthly_equivalent_net: string }` (yearly shows its per-month equivalent for the pricing toggle). The `display` comes from the `billing_plan_display` app setting, and Stripe is never called.
+- `billing-plan` (GET `?lang=en|de`, public, called by the landing page and the app) returns `{ display: { month: PriceDisplay; year: YearDisplay | null } | null, trial_days: 14, trial_end_if_today: string, signup_enabled: boolean, org_kinds: { kind: OrgKind; title: string; desc: string }[] }` where `PriceDisplay = { net: string; gross: string; currency: string; monthly_equivalent_net: string }` and `YearDisplay = PriceDisplay & { months_free: number }`. `months_free = round((12 × monthly net − yearly net) ÷ monthly net)` feeds the landing badge "N months free". `org_kinds` maps `ORG_KINDS` through `ORG_KIND_LABELS[kind][lang]` from `_shared/orgKind.ts`. Strings are formatted for `lang`. The `display` comes from the `billing_plan_display` app setting, and Stripe is never called. Responses carry `Cache-Control: public, max-age=300`.
 - `billing-admin` (POST, `requireSuperAdmin`) takes a body `{ action: 'refresh_plan' } | { action: 'set_mode'; org_id: string; mode: 'exempt'|'stripe' } | { action: 'cancel_at_period_end'; org_id: string } | { action: 'resync'; org_id: string } | { action: 'cancel_now'; org_id: string }`.
   - `refresh_plan` reads `STRIPE_PRICE_ID` and `STRIPE_PRICE_ID_YEARLY` (if set) with `currency_options` and writes `billing_plan_display` for both intervals. Gross is net × 1.19, rounded to cents; it is a display figure only, labelled "including 19% German VAT".
   - `set_mode` to `exempt` on an org with a live subscription also sets `cancel_at_period_end`.
@@ -349,6 +357,9 @@ Each function task follows the same five steps: write the failing `index.test.ts
 
 **Tests:**
 - `billing-plan` returns `display: null` when the setting is absent. It never touches `deps.stripe`: the fake throws if it is called.
+- `org_kinds` has one entry per `ORG_KINDS` entry, with the German title for `lang=de`.
+- Monthly 29.00 and yearly 290.00 give `months_free: 2`; yearly 348.00 gives `months_free: 0`.
+- An OPTIONS request from origin `https://showflow.pro` gets the CORS preflight.
 - `refresh_plan` writes `month: { net: '29.00', gross: '34.51', currency: 'eur' }` for a fake price of 2900 EUR cents, and `year: null` when `STRIPE_PRICE_ID_YEARLY` is unset.
 - `set_mode` refuses `stripe` for a demo org with 400 `exempt_required`.
 - `exempt` on a live org calls `subscriptions.update(…, { cancel_at_period_end: true })` and writes the audit row.
@@ -365,13 +376,13 @@ Each function task follows the same five steps: write the failing `index.test.ts
 - `config.toml`
 
 **Interfaces:**
-- POST takes `{ name: string; email: string; org_name: string; org_kind: OrgKind; interval?: 'month'|'year'; turnstile_token: string; accept_terms: true; start_now: true; lang: 'en'|'de'; redirect_origin: string }`.
+- POST (cross-origin from the landing page's `/start`) takes `{ name: string; email: string; org_name: string; org_kind: OrgKind; interval?: 'month'|'year'; turnstile_token: string; accept_terms: true; start_now: true; lang: 'en'|'de' }`. There is no origin field: links always use `appUrl(deps.env)`.
 - Responses:
   - 400 `invalid_input`: names outside 1 to 80 characters, a bad email, an unknown kind, or `accept_terms`/`start_now` not true.
   - 400 `bot_check_failed`.
   - 403 `signup_disabled`.
   - Otherwise always 200 `{ ok: true }`.
-- `verifyTurnstile(deps, token, ip): Promise<boolean>` posts to `https://challenges.cloudflare.com/turnstile/v0/siteverify` through `deps.fetch`.
+- `verifyTurnstile(deps, token, ip): Promise<boolean>` posts to `https://challenges.cloudflare.com/turnstile/v0/siteverify` through `deps.fetch`, and returns true only when `success` is true and `hostname` equals `SIGNUP_TURNSTILE_HOSTNAME`.
 - `clientIp(req): string | null` (exported for tests) returns the **last** entry of `x-forwarded-for` only when `deps.env('SIGNUP_TRUST_XFF') === 'last'`, and `null` otherwise. When it is `null`, the per-IP limit is skipped and Turnstile alone gates (Review Focus 5). The builder confirms the gateway's hop order on a deployed preview and documents it in `docs/runbooks/billing.md`.
 - Work after the response runs in `EdgeRuntime.waitUntil`, injected as `deps.waitUntil` (add it to `Deps`; the fake runs the promise inline and exposes it).
 - `signup-confirm` template data is `{ confirm_url: string }` only. It contains no org name (backlog 66).
@@ -380,7 +391,8 @@ Each function task follows the same five steps: write the failing `index.test.ts
 - A flag that is off gives 403.
 - A bad Turnstile result gives 400 `bot_check_failed`.
 - A tripped `claim_login_link_slot` gives 200 and sends no email.
-- A new email creates the user with no password. Its metadata is `{ signup_org_name, signup_org_kind, signup_lang, signup_interval }`, and it sends `signup-confirm` with a `confirm_url` that contains `/auth/callback?redirect=%2Fsignup%2Fworkspace`.
+- A new email creates the user with no password. Its metadata is `{ full_name, signup_org_name, signup_org_kind, signup_lang, signup_interval, signup_start_now_at }`, and it sends `signup-confirm` with a `confirm_url` that starts with the `APP_URL` origin and contains `/auth/callback?redirect=%2Fsignup%2Fworkspace`, even when the request's `Origin` is `https://showflow.pro`.
+- A Turnstile result for another hostname gives 400 `bot_check_failed`.
 - An unconfirmed existing user that already has metadata keeps the old metadata (backlog 66).
 - An unconfirmed user with a pending `org_invitations` row gets the magic link only, and the metadata is unchanged.
 - A confirmed user gets a magic link to `/signup/workspace`.
@@ -450,7 +462,7 @@ Each function task follows the same five steps: write the failing `index.test.ts
 
 **Files:**
 - `supabase/functions/stripe-webhook/{index,index.test}.ts`
-- The templates `trial-started.tsx` and `trial-already-used.tsx`, plus their registry entries
+- The templates `trial-started.tsx`, `trial-ending.tsx` and `trial-already-used.tsx`, plus their registry entries
 - `config.toml`
 - The `docs/system-map.md` and `src/data/systemMap.ts` entries
 
@@ -461,6 +473,7 @@ Each function task follows the same five steps: write the failing `index.test.ts
   2. Insert the ledger row with `user_id` (`org_billing.created_by`), `email_hash` and `card_fingerprint_hash`.
   3. On a unique violation, call `subscriptions.cancel`. Then call `apply_subscription_state` with status `canceled` for that subscription only if it is the org's current subscription and no other live one exists. Notify the user in-app and with the `trial-already-used` email. Return.
   4. Otherwise call `apply_subscription_state` and send `trial-started`. Its template data is `{ trial_end, net, gross, withdrawal_url: 'https://showflow.pro/terms#withdrawal' }`.
+- `customer.subscription.trial_will_end` sends the `trial-ending` email to every org admin (data `{ trial_end, net, gross, manage_url }`, `manage_url` = app Settings > Billing) and the in-app `billing_trial_ending` notice, once per subscription: it skips when `trial_ending_sent_at` is set and stamps it after sending. This is the "Day 12, We remind you" row of the design (Stripe fires the event three days before trial end; the builder confirms that in Stripe's docs and writes the finding in the runbook).
 - Notifications go into `notifications` for the org's admins, with these `type` values: `billing_payment_failed`, `billing_trial_ending`, `billing_trial_used` and `billing_workspace_locked`. Members get `billing_workspace_paused`. One notice is sent per person for each lock transition.
 
 **Tests** (each with a fake Stripe and a fake event):
@@ -475,6 +488,7 @@ Each function task follows the same five steps: write the failing `index.test.ts
 - A repeated card fingerprint also cancels.
 - `invoice.payment_action_required` stores `action_url`, and `invoice.paid` clears it.
 - `invoice.payment_failed` notifies admins only.
+- `trial_will_end` sends `trial-ending` once; a second delivery of the same event type for the same subscription sends nothing.
 - `price.updated` calls the `refresh_plan` path.
 - An event for a deleted org cancels the orphan subscription and returns 200.
 - An event for a non-current subscription while the current one is live is ignored.
@@ -524,19 +538,18 @@ Each frontend task writes its component or hook tests first with `renderWithProv
 
 **Interfaces:**
 - `fetchOrgBillingStatus(client, orgId): Promise<BillingRow|null>` (from the `org_billing_status` RPC)
-- `fetchBillingPlan(client): Promise<PlanDisplay>` (from `billing-plan`)
+- `fetchBillingPlan(client, lang): Promise<PlanDisplay>` (from `billing-plan`)
 - `startCheckout(client, args: { org_id?; org_name?; org_kind?; lang }): Promise<string>`
 - `openPortal(client, orgId): Promise<string>`
 - `syncBilling(client, orgId): Promise<BillingStatus>`
-- `submitSignup(client, args): Promise<void>`
 - Hooks:
   - `useOrgBilling(orgId)` uses the key `['billing','status',orgId]` with `refetchInterval: 5 * 60_000` and `refetchOnWindowFocus: true`, so the time ceiling is noticed (Review Focus 2).
   - `useBillingAccess()` returns `billingAccess(currentOrg, row, new Date())`.
   - `useBillingPlan()`, `useStartCheckout()`, `useOpenPortal()` and `useSyncBilling()`.
 - `REALTIME_INVALIDATIONS` gains `{ table: 'org_billing', keys: [['billing']] }` and `{ table: 'organizations', keys: [['billing']] }`.
-- `ROUTES` gains `SIGNUP_WORKSPACE: '/signup/workspace'` and `BILLING_RETURN: '/billing/return'`. `SIGNUP` already exists.
+- `ROUTES` gains `SIGNUP_WORKSPACE: '/signup/workspace'` and `BILLING_RETURN: '/billing/return'`. `SIGNUP` already exists and becomes a redirect (Task 17). `APP_META` gains `TRIAL_START_URL` (`${MARKETING_URL}/start`).
 - `TERMS` gains `trial`, `subscription`, `billing` and `workspacePaused`, in EN and DE.
-- The `billing.json` keys cover every string in the design artifact, under the groups `signup.*`, `inbox.*`, `workspace.*`, `return.*`, `locked.*`, `banner.*`, `pill.*`, `settings.*`, `platform.*` and `price.*`. EN copy is taken verbatim from the design. DE copy is in Du-form.
+- The `billing.json` keys cover every in-app string, under the groups `workspace.*`, `return.*`, `locked.*`, `banner.*`, `pill.*`, `settings.*`, `platform.*` and `price.*`. `workspace.*` and `return.*` copy is taken verbatim from `CheckoutDesign.tsx` (screens 4 and 6a to 6c), with "shows and artists" written as `{{shows}}` and `{{artists}}`; the rest from the in-app design. DE copy is in Du-form. The `/start` and inbox copy lives in the landing repo (Task 25), not here.
 
 **Tests:**
 - Each data function goes through `supabaseFake`, checking the RPC or function name and its args.
@@ -545,44 +558,57 @@ Each frontend task writes its component or hook tests first with `renderWithProv
 
 - [ ] Steps 1 to 5. Commit with `"add billing data layer, hooks and copy"`.
 
-### Task 17: Signup and workspace pages
+### Task 17: Signup shell, redirect and workspace page
 
 **Files:**
-- `src/pages/SignupPage.tsx` and its test
+- `src/components/signup/SignupShell.tsx` and its test
+- `src/components/signup/OrgKindCards.tsx` and its test
+- `src/pages/SignupRedirect.tsx` and its test
 - `src/pages/SignupWorkspacePage.tsx` and its test
 - `src/components/billing/PriceLine.tsx` and its test
+- `src/index.css` and `tailwind.config.ts` (tokens `--signup-ground` #050507 and `--signup-glow` for the violet radial glow, exposed as `bg-signup-ground` and a `bg-signup-glow` utility)
 - `src/App.tsx`
 - `src/pages/AuthCallbackPage.tsx`, which gets the "Continue" button gate for `redirect=/signup/workspace` (backlog 38)
 
 **Interfaces:**
-- `<PriceLine plan={PlanDisplay|null} interval="month"|"year" variant="trial"|"plain" />` renders "{{net}} per month plus VAT ({{gross}} including 19% German VAT)". It renders nothing when `plan` is null.
-- `SignupPage` is public. Its layout follows `ResetPasswordPage`: a centered `Card`, `StageMark tile 52`, then the fields in the order of the design. It uses `OrgKindSelect` for the workspace type. Turnstile is loaded via a script tag with `VITE_TURNSTILE_SITE_KEY`. The two checkboxes are required. It reads `?interval=year` from the URL (the website toggle links with it) and passes it through `user_metadata.signup_interval` to `SignupWorkspacePage`, which shows a Monthly / Yearly segmented control (yearly hidden when `display.year` is null). When `self_serve_signup_enabled` is off, it shows "Signups open soon" with a link to book a demo. After a successful submit it shows the inbox state.
-- `SignupWorkspacePage` is authenticated, outside the org gate. It shows a password step when the user has no password, then the prefilled name and kind, the notice "This replaces your unfinished workspace {{name}}", and "Continue to payment", which calls `startCheckout` and does `window.location.assign(url)`. It maps the 409 `checkout_in_progress` error to the toast "Your card page is already open in another tab."
+- `<SignupShell step?: string; layout: 'split'|'center'; children />` renders the landing look of `CheckoutDesign.tsx`: a 64px mini header with the `StageMark` wordmark on the left and the step label ("Step 2 of 3") on the right, a dark ground with the violet glow, and either a two column body (intro left, card right, one column under 900px) or a centered column. It uses only primitives and the new tokens, and forces the dark palette for its subtree.
+- `<OrgKindCards value onChange lang />` renders one radio card per `ORG_KINDS` entry with `ORG_KIND_LABELS[kind][lang].title` and `.desc`, in a two column grid.
+- `<PriceLine plan={PlanDisplay|null} interval="month"|"year" variant="trial"|"plain" />` renders, as two lines, "14 days free, then {{net}} plus VAT" (`trial`) or "{{net}} plus VAT" (`plain`), then "{{gross}} including 19% German VAT". It renders nothing when `plan` is null.
+- `SignupRedirect` (on `ROUTES.SIGNUP`) does `window.location.replace(APP_META.TRIAL_START_URL + location.search)`.
+- `SignupWorkspacePage` (authenticated, outside the org gate) is screen 4 of `CheckoutDesign.tsx` inside `SignupShell step="Step 2 of 3" layout="split"`:
+  - left: eyebrow "Email confirmed", "Almost there. Secure your account.", and the three reassurance rows (lock, card, sparkles icons) with the first charge date from `trial_end_if_today`;
+  - right, a card: email (read only); password with hint "At least 10 characters." only when the user has no password; a divider; workspace name and `OrgKindCards`, prefilled from metadata; the plan summary row "ShowFlow, monthly" (or yearly, from `signup_interval`, default month) with `PriceLine` (`plain` when `trialEligible` is false); the "start right away" checkbox only when `signup_start_now_at` is missing (a user arriving from `NoOrgScreen`), which then writes it to metadata; "Continue to payment"; "Secure checkout by Stripe".
+  - The button calls `startCheckout({ org_name, org_kind, interval, lang })` and does `window.location.assign(url)`. It shows "This replaces your unfinished workspace {{name}}" when an `incomplete` org exists, and maps 409 `checkout_in_progress` to the toast "Your card page is already open in another tab."
+  - There is no interval toggle on this page (the design has none); switching later is in the Customer Portal.
 
 **Tests:**
-- Submit is disabled until both checkboxes and Turnstile are done.
-- The submit payload has `start_now: true`.
-- The flag off renders "Signups open soon".
-- The kind options equal `ORG_KINDS.length`.
-- The workspace page with an existing `incomplete` org shows the replace notice.
-- A 409 shows the tab toast.
-- `PriceLine` with null renders nothing.
+- `SignupRedirect` sends `/signup?interval=year` to `https://showflow.pro/start?interval=year`.
+- `OrgKindCards` renders `ORG_KINDS.length` cards and the German titles for `de`.
+- The workspace page shows the password field only for a user without a password.
+- It shows "ShowFlow, yearly" when `signup_interval` is `year`, and passes `interval: 'year'` to `startCheckout`.
+- It shows the "start right away" checkbox only when `signup_start_now_at` is missing, and keeps the button disabled until it is ticked.
+- With an existing `incomplete` org it shows the replace notice; a 409 shows the tab toast.
+- `PriceLine` with null renders nothing; `plain` has no "14 days free".
+- `eslint/ui-conventions.js` reports nothing for `src/components/signup/` (no raw colours).
 
-- [ ] Steps 1 to 5. Commit with `"add signup and workspace setup pages"`.
+- [ ] Steps 1 to 5. Commit with `"add signup shell and workspace setup page"`.
 
 ### Task 18: Return page, lock screen, route gate
 
 **Files:** `src/pages/BillingReturnPage.tsx`, `src/pages/BillingLockedScreen.tsx`, `src/features/auth/ProtectedRoute.tsx`, and the tests for all three.
 
 **Interfaces:**
-- `BillingReturnPage` polls `useOrgBilling` every 2 seconds for up to 30 seconds. It calls `syncBilling` once at 10 seconds, then navigates to `ROUTES.DASHBOARD` on `trialing` or `active`. After 30 seconds it shows the fallback link from the design.
+- `BillingReturnPage` is screens 6a to 6c of `CheckoutDesign.tsx` in `SignupShell layout="center"`, with state `'waiting'|'ready'|'slow'`. It polls `useOrgBilling` every 2 seconds and calls `syncBilling` once at 10 seconds.
+  - `waiting`: spinner, "Payment details saved", "Setting up your workspace.", "This takes a few seconds. Keep this tab open."
+  - `ready` on `trialing` or `active`: check mark, "Your trial is on", "Welcome to ShowFlow.", "{{org}} is ready. Your trial runs until {{date}}. We'll email you three days before it ends." (for `active` without a trial: "{{org}} is ready." only), and the button "Open your workspace" to `ROUTES.DASHBOARD`. No automatic redirect.
+  - `slow` after 30 seconds: "Still waiting on Stripe", "This is taking longer than usual.", "Your card is saved with Stripe and nothing is charged twice. Check again in a moment, or tell us if it doesn't clear." Buttons "Check again" (calls `syncBilling`, back to `waiting` for another 30 seconds) and "Contact support" (`mailto:` the support address in `APP_META`).
 - `BillingLockedScreen` uses the layout of `SuspendedOrgScreen`. It takes the props `{ reason: 'incomplete'|'ended'|'past_due_ceiling'; isAdmin: boolean }`.
   - For an admin, "Restart subscription" calls `startCheckout({ org_id })`, or "Finish adding your card" for `incomplete`. It also shows "Export your data" and "Sign out".
   - For a member, it shows "Switch to {{org}}" (when other orgs exist), "Export my own data" and "Sign out".
 - `ProtectedRoute`: right after the suspended check, if `useBillingAccess().access === 'locked'` and the user is not a super-admin, and the path is not in `[SIGNUP_WORKSPACE, BILLING_RETURN]` and is not the Settings billing tab, it renders `BillingLockedScreen`.
 
 **Tests:**
-- The return page navigates on `trialing`, calls sync once, and shows the fallback after 30 seconds (with fake timers).
+- The return page shows `ready` with the trial end date on `trialing` and does not navigate by itself; "Open your workspace" goes to the dashboard. It calls sync once at 10 seconds and shows `slow` after 30 seconds (fake timers); "Check again" calls sync and returns to `waiting`.
 - The locked screen shows the admin variant and the member variant.
 - `ProtectedRoute` renders the lock for `canceled`, renders children for an exempt org with no row, renders children for a super-admin, renders children on `/billing/return`, and renders the lock when `past_due_since` is 31 days old (Review Focus 2).
 
@@ -628,7 +654,7 @@ Each frontend task writes its component or hook tests first with `renderWithProv
 **Files:** `src/pages/LoginPage.tsx`, `src/pages/NoOrgScreen.tsx`, `src/components/layout/OrgSwitcher.tsx`, and their tests.
 
 **Interfaces:**
-- On `LoginPage`, when `self_serve_signup_enabled` is on, the line reads "New here? Start a free trial or book a demo". "Start a free trial" goes to `ROUTES.SIGNUP`. "book a demo" keeps the `${APP_META.MARKETING_URL}/signup` link. When the setting is off, the line is unchanged. The flag is read through a public `billing-plan` field `signup_enabled: boolean`, added to Task 10's response.
+- On `LoginPage`, when `self_serve_signup_enabled` is on, the line reads "New here? Start a free trial or book a demo". "Start a free trial" goes to `APP_META.TRIAL_START_URL` (landing `/start`). "book a demo" keeps the `${APP_META.MARKETING_URL}/signup` link. When the setting is off, the line is unchanged. The flag is read through a public `billing-plan` field `signup_enabled: boolean`, added to Task 10's response.
 - `NoOrgScreen` gets a secondary link "Start your own workspace" that goes to `ROUTES.SIGNUP_WORKSPACE`. `OrgSwitcher` gets a "New workspace" item. Both show only when the flag is on.
 
 **Tests:**
@@ -660,7 +686,7 @@ Each frontend task writes its component or hook tests first with `renderWithProv
 
 **Files:**
 - `docs/adr/0014-self-serve-signup-and-billing.md`, plus the "amended by 0014" line in ADR 0005 and the `docs/adr/README.md` key decisions
-- `CLAUDE.md` (the edge function list, the architecture tree, the "Test accounts" paragraph and the `/signup` line)
+- `CLAUDE.md` (the edge function list, the architecture tree, the "Test accounts" paragraph and the `/signup` line, now "/signup redirects to the landing page's /start", plus a Versioning-style note that `billing-plan` is consumed by the landing page like `changelog.json`)
 - `docs/runbooks/billing.md`: the Stripe dashboard setup from rollout step 2, the secrets, where `BILLING_HASH_SALT` is backed up, the `SIGNUP_TRUST_XFF` finding, and how to flip `self_serve_signup_enabled`
 - `src/lib/trust/facts.ts` (Stripe and Cloudflare subprocessors, plus the retention rows for workspaces, the ledger, `signup_throttle` and `stripe_events`), then `npm run sync:mirrors` for `public/trust.json`
 - `docs/legal/privacy-policy.{en,de}.md`
@@ -671,17 +697,60 @@ Each frontend task writes its component or hook tests first with `renderWithProv
 **Tests:**
 - `facts.privacy.test.ts` passes with Stripe and Cloudflare listed in both places.
 - The help copy lint passes.
-- The e2e test covers: `/signup` (flag on, Turnstile in test mode with the always-pass sitekey) → the inbox state → the magic link read from the local Inbucket → `/signup/workspace` → `billing-checkout` stubbed at the edge to return `/billing/return?session_id=cs_test` and to write `trialing` → the dashboard with the trial pill. A second test opens a `canceled` org and expects the lock screen.
+- The e2e test covers: a POST to `self-serve-signup` (flag on, Turnstile secret in test mode with the always-pass key and `SIGNUP_TURNSTILE_HOSTNAME` matching it; the form itself is tested in the landing repo) → the magic link read from the local Inbucket → `/signup/workspace` → `billing-checkout` stubbed at the edge to return `/billing/return?session_id=cs_test` and to write `trialing` → the "Your trial is on" screen → "Open your workspace" → the dashboard with the trial pill. A second test opens a `canceled` org and expects the lock screen.
 
 - [ ] **Step 1: Write the e2e spec and confirm it fails.** Run `npx playwright test --config=e2e/playwright.config.ts e2e/billing.spec.ts --trace off`.
 - [ ] **Step 2: Write the docs and the legal and help changes.**
 - [ ] **Step 3: Run `npm run verify:full`. Expect a PASS.**
 - [ ] **Step 4: Update the PR description:**
-  - "No mini." for the signup and return pages, with the reason given in the spec.
+  - "No mini." for the workspace and return pages, with the reason given in the spec.
+  - A link to the landing PR from Phase F, and the merge order (landing Phase F after this PR is deployed, since it calls `billing-plan`).
   - Help center items added.
   - A changelog entry added.
   - The EXPLAIN numbers from Task 4.
 - [ ] **Step 5: Commit** with `"document billing, update trust facts and add e2e"`.
+
+## Phase F: Landing page (stefangth/showflow-pro.landingpage)
+
+Follow that repo's CLAUDE.md: showcase kit (`ShowcaseSection`, `ShowcaseIntro`, `Stage`), `--sc-*` colours, `.container` gutter, every section owns its 120/120 padding, ids never change, no dashes or exclamation marks (`sections.test.tsx`). Start from the components in `src/pages/CheckoutDesign.tsx` (PR 65 branch) and move them into real sections; the copy there is the copy. Run `npm run build`, `npm run lint` and `npx vitest run` before pushing.
+
+### Task 24: Plan data, pricing section, trial and demo everywhere
+
+**Files:** `src/lib/billingPlan.ts` and its test, `src/components/IntervalToggle.tsx`, `src/sections/showcase/Pricing.tsx` (replaces the "Let's talk" pricing section, keeps `id="pricing"`), the floating header, the hero and `FinalCTAShowcase`, plus their tests.
+
+**Interfaces:**
+- `fetchBillingPlan(lang): Promise<BillingPlan | null>` calls `${VITE_SUPABASE_URL}/functions/v1/billing-plan?lang=` with the `apikey` header; `null` on any error. `useBillingPlan()` caches it for the page view. `BillingPlan` mirrors Task 10's response type.
+- `IntervalToggle` is the pill-in-a-track radiogroup from the design. The Yearly badge reads "{{n}} months free" from `display.year.months_free` and is hidden when it is below 1 or `display.year` is null (then the toggle is hidden too).
+- `Pricing` renders screens 1a and 1b: the plan `Stage` with net price, "per workspace, per month|per year", the VAT line with gross (and "That's {{monthly_equivalent_net}} a month, billed once a year." for yearly), "Start free trial" to `/start` or `/start?interval=year`, "Card needed. No charge for 14 days. Cancel any time.", and the Included card with "Rather see it first? Book a demo". No price line when `display` is null.
+- When `signup_enabled` is false or the plan fetch fails, every "Start free trial" pill is hidden and "Book a demo" stays exactly as today.
+
+**Tests:**
+- With `signup_enabled: false` no element links to `/start`.
+- Picking Yearly changes the button href to `/start?interval=year` and shows the yearly lines.
+- `months_free: 0` hides the badge.
+- `display: null` renders no price and no placeholder text.
+- `sections.test.tsx` passes (no dashes).
+
+- [ ] Steps 1 to 5. Commit with `"add pricing section with trial and demo paths"`.
+
+### Task 25: `/start` and the sent state, remove the mockup route
+
+**Files:** `src/pages/Start.tsx` and its test, `src/App.tsx` (route `/start`; delete `/design/checkout` and `CheckoutDesign.tsx`), `index.html` or the head helper for `noindex` while signups are off, and the landing `CLAUDE.md` (the `/start` page and its dependency on `billing-plan` and `self-serve-signup`, like `changelog.json`).
+
+**Interfaces:**
+- `Start` renders screen 2 (form) and screen 3 (sent) of the design. Header "Step 1 of 3". Left: the intro and the Today / Day 12 / Day 15 timeline, with prices from `billing-plan` for the interval in `?interval`. Right: the form with your name, work email, workspace name, workspace type cards from `org_kinds` (never a hard-coded list), the Turnstile widget (`VITE_TURNSTILE_SITE_KEY`), both required checkboxes, the withdrawal link to `/terms#withdrawal`, "Start your 14 day trial", "We ask for a card. You won't be charged before {{date}}. Cancel any time before then." (date from `trial_end_if_today`), and "Already on ShowFlow? Sign in" to `https://app.showflow.pro/login` (the app origin as configured, `VITE_APP_URL`).
+- Submit POSTs `{ name, email, org_name, org_kind, interval, turnstile_token, accept_terms: true, start_now: true, lang }` to `self-serve-signup`. Any 200 shows the sent state ("Check your inbox", the email, "Open Gmail", "Open Outlook", "send it again", which resubmits with a fresh Turnstile token). 400 `bot_check_failed` resets the widget with an inline error; 403 shows the signups-off state.
+- With `signup_enabled` false the page shows "Signups open soon" and "Book a demo" (to `/signup`) instead of the form.
+
+**Tests:**
+- Submit stays disabled until name, email, workspace name, kind, both checkboxes and the Turnstile token are present.
+- The posted body carries `interval: 'year'` when the page was opened with `?interval=year`, and `start_now: true`.
+- Three `org_kinds` render three cards.
+- A 200 renders the sent state with the email shown.
+- `signup_enabled: false` renders no form.
+- `/design/checkout` is gone (route test or build check).
+
+- [ ] Steps 1 to 5. Commit with `"add start trial page and remove checkout mockup"`. Open the landing PR, ready for review, linking PR 414.
 
 ---
 
@@ -691,5 +760,5 @@ Follow `docs/runbooks/billing.md`.
 1. Set up Stripe in test mode, register the webhook and set the secrets.
 2. Run `billing-admin refresh_plan`.
 3. Test with test cards, a 3D Secure card and a test clock for the end of the trial.
-4. Merge landing PR 64 (terms) once the lawyer has reviewed it.
+4. Merge landing PR 64 (terms) once the lawyer has reviewed it, and the Phase F landing PR once PR 414 is deployed. In Stripe, set the Checkout branding from the design (background #050507, brand #6E5CF6, accent #A88EFF, rounded, ShowFlow glyph and wordmark, product name and description).
 5. Switch to live keys and flip `self_serve_signup_enabled`.
