@@ -357,6 +357,20 @@ is live (a webhook outage hid it), it runs `billing-sync` instead of deleting. `
   `delete_abandoned_signup_org(p_org)`, granted to `service_role` only, deletes an org only
   if `billing_mode='stripe'`, billing status `incomplete`, older than 7 days, exactly one
   member and no shows. pgTAP covers each refusal.
+- **Retention of lapsed workspaces (Q5):** `org_billing.lapsed_at` is set by
+  `apply_subscription_state` when the status enters `canceled`, `unpaid` or
+  `incomplete_expired`, and cleared when it returns to `trialing` or `active` (a restart
+  cancels the pending deletion). The same nightly `billing-cleanup` run, which reads
+  locked orgs too (`getActiveOrgs` with `includeLocked`):
+  - at `lapsed_at + 11 months` and at `lapsed_at + 12 months - 7 days`, emails every org
+    admin through a new transactional template `workspace-deletion-warning` (EN and DE),
+    once each, recorded in `org_billing.deletion_warned_30_at` / `deletion_warned_7_at`;
+  - at `lapsed_at + 12 months`, first cancels any Stripe subscription still live for the
+    customer, then calls a new RPC `delete_lapsed_org(p_org)` (service_role only) that
+    deletes the org only if `billing_mode='stripe'`, `lapsed_at` is at least 12 months old,
+    the status is still lapsed, and both warnings were sent. pgTAP covers each refusal.
+  - Any other org deletion (super-admin `delete_org`) of a `stripe` org with a live
+    subscription cancels that subscription first, through `billing-admin`.
 - **`billing-plan`** (`verify_jwt = false`): returns the display price for the signup page.
   It reads a `billing_plan_display` platform setting that `billing-admin` refreshes from
   Stripe (and the webhook refreshes on `price.updated`), so a public request never calls
