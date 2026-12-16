@@ -94,7 +94,10 @@ Every "my call" below is a proposal until Stefan approves the matching card.
 - "Create" with an earlier date of the same show available opens the editor on the Start from
   panel; otherwise it opens a blank sheet.
 - Data: a batched `run_of_show_sheet_summaries(p_show_date_ids uuid[])` read returning row
-  count and total per date, so a list does not fetch every sheet. Gated by the entitlement.
+  count and total per date, so a list does not fetch every sheet. Gated by the entitlement and,
+  per id, by the same predicate as reading the sheet (editors, plus booked artists when artist
+  access is on), never `is_org_member` alone. Ids from another org or ones the caller cannot
+  read return no row. pgTAP covers another org, an unbooked artist and anon.
 
 ## Sharing
 
@@ -195,9 +198,13 @@ When live it turns into the live bar.
      5 s (960 a minute) with a quarter left for reloads, retries and second tabs.
   6. **Per token across all IPs: 3,000 per minute** (about 200 followers with the same
      headroom), so a leaked token cannot be hammered cheaply from many addresses.
-  The raw token never reaches a bucket key, table or log. Deno tests cover each step,
-  including that an unknown token and a valid not-live token never get the live limit.
-  Polls are cheap 304s. On a 429 or a network error the page keeps the last state, shows
+  Bucket 6 sits above bucket 5 on purpose: one address cannot reach it, it only bounds many
+  addresses together. The raw token never reaches a bucket key, table or log. Deno tests cover
+  each step, including that an unknown token and a valid not-live token never get the live
+  limit, and that 80 followers on one IP polling a live sheet get no 429.
+  Polls are cheap 304s between steps. A step changes the ETag for every follower, so it causes
+  one burst of up to one full response per follower; the body is small and the buckets already
+  count those requests. On a 429 or a network error the page keeps the last state, shows
   "Reconnecting", honours `Retry-After`, and keeps counting down from the last known state.
   Pushing live state to anonymous viewers over Realtime broadcast is the upgrade path if
   this proves too slow or too heavy.
@@ -233,7 +240,7 @@ are recorded only while live, on Next; later edits do not change them.
   snapshot is the sheet **before** the session's first edit, taken inside the edit RPCs by a
   shared step (`run_of_show_open_session`) that runs before the change is applied, so it never
   includes the edit itself and no session is ever left without one. The common path (an
-  open session for the same user) is one indexed lookup and no snapshot, so cell edits stay
+  open session for this sheet) is one indexed lookup and no snapshot, so cell edits stay
   fast. The state after session N
   is the snapshot of the next entry, or the current sheet for the newest. The list shows what
   each session changed (`summary`, computed when the session closes or on read, never written
@@ -325,7 +332,8 @@ toolbar on selection plus the usual shortcuts.
   signed URLs only for allowed files. Tokens are already hashed since A2, which satisfies
   the MVP rule "hash tokens before a link gains a download". Signed URLs live 5 minutes,
   longer than the 15 second share cache, and the ETag includes a 1 minute time bucket, so a 304 never
-  leaves a client with a URL that has less than 4 minutes to live.
+  leaves a client with a URL that has less than 4 minutes to live. A Deno test in C5 checks
+  that a 304 is only served for a body issued in the current bucket.
 - Restore and images: a cell image's file id is stored in the cell value, and
   `run_of_show_files.row_id` is `on delete set null`, not cascade, so replacing rows never
   deletes an image. Snapshots carry the cell values and therefore the file ids; restore
@@ -335,12 +343,18 @@ toolbar on selection plus the usual shortcuts.
   not make a file an orphan. C5 extends the
   snapshot shape for this, so C5 depends on C1.
 - Copying a sheet or template copies images, not files. Deleting a file is final. Sheet or
-  date deletion removes objects through an ops action. Trust Center subprocessor and
+  date deletion removes objects through an ops action. Deletions that bypass it (`delete_org`,
+  cascades from `delete_my_account` or `anonymize_user`) leave storage objects whose row is
+  gone: the same nightly job deletes any object under the bucket whose file row no longer
+  exists. Trust Center subprocessor and
   retention lines updated.
 
 ## Gating, help, docs
 
 - Everything stays behind the `run_of_show` entitlement and the existing capabilities.
+- Every new table scoped to an org carries its own `org_id` (not only a parent foreign key),
+  RLS with explicit policies, the RESTRICTIVE `org_isolation` policy and the
+  `zz_sample_readonly_guard` trigger, in the same migration that creates it.
 - Each PR updates help (`src/lib/help/items.ts`, EN and DE), the page mini if the page changes,
   `docs/system-map.md` + `src/data/systemMap.ts` for new automation, and the changelog in the
   release PR.
