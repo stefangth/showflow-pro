@@ -67,6 +67,15 @@ describe('runOfShowErrorKey', () => {
     expect(runOfShowErrorKey(new Error(code))).toBe(key);
   });
 
+  it.each([
+    ['run_of_show_version_is_current', 'errors.versionIsCurrent'],
+    ['run_of_show_live', 'errors.versionLive'],
+    ['run_of_show_version_label', 'errors.versionLabel'],
+    ['run_of_show_version_not_found', 'errors.versionGone'],
+  ])('maps history code %s to %s', (code, key) => {
+    expect(runOfShowErrorKey({ message: code, code: 'P0001' })).toBe(key);
+  });
+
   it('one-visible constraint maps to errors.lastVisible', () => {
     expect(
       runOfShowErrorKey({
