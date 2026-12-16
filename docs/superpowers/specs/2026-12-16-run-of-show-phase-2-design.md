@@ -117,6 +117,8 @@ Every "my call" below is a proposal until Stefan approves the matching card.
 - `run-of-show-ops` gains `link_update` (name, columns, share_files), same guards as create.
   The table check allows `kind in ('sheet','timer')`; until B2 ships, `link_create` and
   `link_update` reject anything but `sheet` with `400 invalid_kind`.
+- MVP tokens are 64 hex characters from two `gen_random_uuid()` values (244 random bits
+  from the CSPRNG), so a plain SHA-256 digest with indexed equality is safe.
 - Token hashing moves here (A2), before any new link type or download exists: no plaintext
   column is kept, the function hashes the incoming token once and looks up the SHA-256
   digest by indexed equality, the one-time migration hashes in place without logging tokens, and new links store a SHA-256 of
@@ -186,7 +188,8 @@ When live it turns into the live bar.
   state. Unknown or invalid tokens fall into the default 120 per IP bucket before any
   sheet lookup, so the lookup cannot be abused; the 1,200 ceiling is per token hash plus IP (the raw token never reaches a bucket key, table
   or log), with an extra
-  per-token ceiling of 3,000 per minute across all IPs, so a leaked token cannot be hammered
+  per-token ceiling of 3,000 per minute across all IPs (intentional: about 250 followers of
+  one link at 5 s), so a leaked token cannot be hammered
   cheaply from many addresses. Pushing live state to anonymous viewers over Realtime broadcast is the upgrade path
   if this proves too slow or too heavy.
 
@@ -287,8 +290,9 @@ on the way back out is already handled by export.
 
 A safe Markdown subset (bold, italic, bulleted list, links whose scheme is http or https;
 the render-time allowlist is the real defence, the SQL check is a coarse backstop that
-rejects any link target not matching `^https?://`, with Vitest and pgTAP cases for
-`JavaScript:`, `java\tscript:` and `data:`; rendered with `rel="noopener noreferrer"`) in cells; titles get bold
+rejects any link target not matching `^https?://`, with one shared list of test
+vectors (`JavaScript:`, `java\tscript:`, `data:`, leading spaces, control characters) run
+against both the SQL function and the TypeScript renderer; rendered with `rel="noopener noreferrer"`) in cells; titles get bold
 and italic only. Rendered as React text nodes, never as HTML. Shared renderer for editor,
 read views, share page and PDF; a plain-text stripper for CSV. The 2,000 and 200 character
 limits count visible text through an immutable `run_of_show_plain_text()` SQL function. Floating
