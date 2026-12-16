@@ -56,7 +56,11 @@ Every "my call" below is a proposal until Stefan approves the matching card.
   `run_of_show_sheets.column_order jsonb`, an array of keys (`time`, `duration`, `title`,
   `artists` and department column keys). Keys missing from it fall back to the default order
   (the four built-ins, then department columns in their array order); unknown keys are
-  ignored, so adding or removing a column never breaks it. `move_run_of_show_column` accepts
+  ignored, so adding or removing a column never breaks it. Department keys can never be a
+  built-in key: the add RPC already generates `col_` keys, and `run_of_show_columns_valid`
+  gains a check rejecting `time`, `duration`, `title` and `artists`, so settings, import and
+  templates cannot introduce one either. `remove_run_of_show_column` also prunes the key from
+  `column_order`; renaming keeps the key, so the order and `live_notes_column` are unaffected. `move_run_of_show_column` accepts
   built-in keys and writes `column_order` under the same lock. The row drag handle stays at
   the far left whatever the order. Hiding a column keeps its slot, so showing it again puts it
   back where it was. The order applies everywhere a column shows: editor, read view, date
