@@ -189,7 +189,7 @@ When live it turns into the live bar.
   shows "Reconnecting", honours `Retry-After`, and keeps counting down from the last known
   state. Order: every request first passes the default 120 per IP bucket; only then is the
   token hashed and looked up; only a token that resolves to a sheet that is live moves to
-  the larger bucket. A test covers that a valid but not-live token never reaches it; the 1,200 ceiling is per token hash plus IP (the raw token never reaches a bucket key, table
+  the larger bucket. Deno tests cover that an unknown token and a valid but not-live token never reach it; the 1,200 ceiling is per token hash plus IP (the raw token never reaches a bucket key, table
   or log), with an extra
   per-token ceiling of 3,000 per minute across all IPs (intentional: about 250 followers of
   one link at 5 s), so a leaked token cannot be hammered
@@ -294,7 +294,8 @@ on the way back out is already handled by export.
 
 A safe Markdown subset (bold, italic, bulleted list, links whose scheme is http or https;
 the render-time allowlist is the real defence, the SQL check is a coarse backstop that
-rejects any link target not matching `^https?://`, with one shared list of test
+rejects any link target not matching `^https?://` case-insensitively (`~*`), and the
+render allowlist is case-insensitive too, with one shared list of test
 vectors (`JavaScript:`, `java\tscript:`, `data:`, leading spaces, control characters) run
 against both the SQL function and the TypeScript renderer; rendered with `rel="noopener noreferrer"`) in cells; titles get bold
 and italic only. Rendered as React text nodes, never as HTML. Shared renderer for editor,
@@ -304,8 +305,11 @@ toolbar on selection plus the usual shortcuts.
 
 ### Images and files
 
-- Private bucket `run-of-show-files`, path `{org_id}/{sheet_id}/{file_id}`; storage policies
-  read by `is_org_member`, write by the edit right.
+- Private bucket `run-of-show-files`, path `{org_id}/{sheet_id}/{file_id}`; storage policies,
+  `run_of_show_files` RLS and signed-URL minting all use the same predicate as reading the
+  sheet (editors, plus booked artists when artist access is on), never plain
+  `is_org_member`; writes need the edit right. pgTAP covers an unbooked artist reading
+  neither the rows nor the objects.
 - `run_of_show_files`: `kind` (`cell_image`, `attachment`), `row_id` + `column_key` for cell
   images (set null on row delete, see below), name, mime, size, path, `share_on_links`, uploaded_by. One image
   per cell; JPG, PNG, WebP up to 10 MB; attachments PDF, images, Office up to 25 MB, 20 per
@@ -314,8 +318,8 @@ toolbar on selection plus the usual shortcuts.
   images show only when their column is shared. `run-of-show-view` returns short-lived
   signed URLs only for allowed files. Tokens are already hashed since A2, which satisfies
   the MVP rule "hash tokens before a link gains a download". Signed URLs live 5 minutes,
-  longer than the 15 second share cache, and the ETag includes a time bucket so a 304 never
-  hands back an expired URL.
+  longer than the 15 second share cache, and the ETag includes a 1 minute time bucket, so a 304 never
+  leaves a client with a URL that has less than 4 minutes to live.
 - Restore and images: a cell image's file id is stored in the cell value, and
   `run_of_show_files.row_id` is `on delete set null`, not cascade, so replacing rows never
   deletes an image. Snapshots carry the cell values and therefore the file ids; restore
