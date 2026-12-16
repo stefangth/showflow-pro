@@ -42,12 +42,25 @@
 --   * The caller's name is never stored: the state joins profiles.display_name at read
 --     time (Decision 8). caller_user_id is set null when the account is deleted.
 --
--- Lock order: a call locks the live row first (FOR UPDATE). Its only other locks are the
--- FOR KEY SHARE row locks the foreign keys of run_of_show_live and run_of_show_live_log
--- take on the sheet and the rows; the editor RPCs take FOR NO KEY UPDATE, which does not
--- conflict with KEY SHARE, and never wait on the live row. A row or sheet delete
--- (FOR UPDATE) can wait on a call in flight, and a call's FK check can wait on a delete in
--- flight; neither holds the live row while it waits on the other, so they serialize.
+-- Lock order. A delete takes its row (or sheet) FOR UPDATE first and only then, in its
+-- FK actions, the live row and the log rows. So every call (run_of_show_live_lock) takes
+-- what a delete takes first BEFORE the live row, and never waits on a row while holding
+-- the live row:
+--   1. the sheet FOR KEY SHARE (a sheet or date delete waits here, or the call waits for
+--      it and then finds no sheet: 42501);
+--   2. the current row FOR KEY SHARE (a delete of it, a clear or a copy with replace
+--      waits here, or the call waits for it to finish and set current_row_id null). The
+--      open log row belongs to the current row, so no delete touches it while we hold it;
+--   3. the live row FOR UPDATE;
+--   4. the target row (start, step) FOR KEY SHARE SKIP LOCKED: a row being deleted is
+--      skipped (no_next, no_back), never waited on. Reorders and edits take FOR NO KEY
+--      UPDATE, which does not conflict with KEY SHARE, so they are never skipped.
+-- The FK checks of the writes that follow need only KEY SHARE locks on the sheet and the
+-- current and target rows, which the call already holds. The editor RPCs take FOR NO KEY
+-- UPDATE on rows and the sheet, which never conflicts with KEY SHARE, and never touch the
+-- live row. Step 2 reads current_row_id before step 3 locks the live row; it can change
+-- in between only to null (a delete) or through start or step, and both bump step_seq,
+-- so the call is then refused (stale, already_live) and writes nothing.
 --
 -- Lane C (version history, C1) is not merged: run_of_show_is_live is defined here with
 -- C1's agreed signature. When C1 merges after this, it calls run_of_show_write_point from
@@ -167,8 +180,8 @@ create policy "Admins and producers read run of show live log"
 -- No write for anyone but the RPCs below (and the service role).
 revoke all on public.run_of_show_live from anon, authenticated;
 revoke all on public.run_of_show_live_log from anon, authenticated;
-grant select on public.run_of_show_live to anon, authenticated;
-grant select on public.run_of_show_live_log to anon, authenticated;
+grant select on public.run_of_show_live to authenticated;
+grant select on public.run_of_show_live_log to authenticated;
 grant all on public.run_of_show_live to service_role;
 grant all on public.run_of_show_live_log to service_role;
 
@@ -264,8 +277,8 @@ as $$
      and p_live.last_activity_at > now() - interval '12 hours';
 $$;
 
--- The write gate, then the live row, created idle if missing and locked. Every call
--- below starts here.
+-- The write gate, then the locks in the header's order: the sheet, the current row,
+-- then the live row (created idle if missing). Every call below starts here.
 create or replace function public.run_of_show_live_lock(p_sheet uuid)
 returns public.run_of_show_live
 language plpgsql
@@ -274,15 +287,23 @@ set search_path = public
 as $$
 declare
   v_org uuid;
+  v_current uuid;
   v_live public.run_of_show_live;
 begin
-  select s.org_id into v_org from public.run_of_show_sheets s where s.id = p_sheet;
+  select s.org_id into v_org
+    from public.run_of_show_sheets s
+   where s.id = p_sheet
+     for key share;
   if v_org is null or not public.can_edit_run_of_show(v_org) then
     raise exception 'run_of_show_forbidden' using errcode = '42501';
   end if;
   insert into public.run_of_show_live (sheet_id, org_id)
   values (p_sheet, v_org)
   on conflict (sheet_id) do nothing;
+  select l.current_row_id into v_current from public.run_of_show_live l where l.sheet_id = p_sheet;
+  if v_current is not null then
+    perform 1 from public.run_of_show_rows r where r.id = v_current for key share;
+  end if;
   select * into v_live from public.run_of_show_live l where l.sheet_id = p_sheet for update;
   return v_live;
 end;
@@ -335,18 +356,21 @@ as $$
    where r.id = p_row and r.sheet_id = p_sheet;
 $$;
 
--- The next or previous callable row in today's position order (see the header).
+-- The next or previous callable row in today's position order (see the header), locked
+-- FOR KEY SHARE. SKIP LOCKED passes over a row being deleted instead of waiting on it
+-- while the caller holds the live row (see Lock order). Volatile because it locks.
 create or replace function public.run_of_show_live_neighbour(
   p_sheet uuid, p_current uuid, p_dir text, p_run uuid
 )
 returns uuid
 language plpgsql
-stable
+volatile
 security definer
 set search_path = public
 as $$
 declare
   v_pos int;
+  v_id uuid;
 begin
   if p_current is not null then
     select r.position into v_pos
@@ -356,35 +380,40 @@ begin
 
   if v_pos is null then
     if p_dir = 'next' then
-      return (select r.id
-                from public.run_of_show_rows r
-               where r.sheet_id = p_sheet and r.kind = 'item' and r.timed
-                 and not exists (select 1 from public.run_of_show_live_log g
-                                  where g.sheet_id = p_sheet and g.run_id = p_run and g.row_id = r.id)
-               order by r.position
-               limit 1);
+      select r.id into v_id
+        from public.run_of_show_rows r
+       where r.sheet_id = p_sheet and r.kind = 'item' and r.timed
+         and not exists (select 1 from public.run_of_show_live_log g
+                          where g.sheet_id = p_sheet and g.run_id = p_run and g.row_id = r.id)
+       order by r.position
+       limit 1
+         for key share skip locked;
+    else
+      select r.id into v_id
+        from public.run_of_show_rows r
+       where r.sheet_id = p_sheet and r.kind = 'item' and r.timed
+         and exists (select 1 from public.run_of_show_live_log g
+                      where g.sheet_id = p_sheet and g.run_id = p_run and g.row_id = r.id)
+       order by r.position desc
+       limit 1
+         for key share skip locked;
     end if;
-    return (select r.id
-              from public.run_of_show_rows r
-             where r.sheet_id = p_sheet and r.kind = 'item' and r.timed
-               and exists (select 1 from public.run_of_show_live_log g
-                            where g.sheet_id = p_sheet and g.run_id = p_run and g.row_id = r.id)
-             order by r.position desc
-             limit 1);
+  elsif p_dir = 'next' then
+    select r.id into v_id
+      from public.run_of_show_rows r
+     where r.sheet_id = p_sheet and r.kind = 'item' and r.timed and r.position > v_pos
+     order by r.position
+     limit 1
+       for key share skip locked;
+  else
+    select r.id into v_id
+      from public.run_of_show_rows r
+     where r.sheet_id = p_sheet and r.kind = 'item' and r.timed and r.position < v_pos
+     order by r.position desc
+     limit 1
+       for key share skip locked;
   end if;
-
-  if p_dir = 'next' then
-    return (select r.id
-              from public.run_of_show_rows r
-             where r.sheet_id = p_sheet and r.kind = 'item' and r.timed and r.position > v_pos
-             order by r.position
-             limit 1);
-  end if;
-  return (select r.id
-            from public.run_of_show_rows r
-           where r.sheet_id = p_sheet and r.kind = 'item' and r.timed and r.position < v_pos
-           order by r.position desc
-           limit 1);
+  return v_id;
 end;
 $$;
 
@@ -421,7 +450,9 @@ $$;
 
 -- True while live or paused and not abandoned. Same gate as run_of_show_live_state for a
 -- signed-in caller; with no JWT subject (another SECURITY DEFINER function, the service
--- role) it answers without the gate, so C1's restore can ask it.
+-- role) it answers without the gate, so C1's restore can ask it. That ungated path is
+-- safe only because anon has no execute grant on this function (revoked below): keep it
+-- that way, or an anonymous caller could probe any sheet.
 create or replace function public.run_of_show_is_live(p_sheet uuid)
 returns boolean
 language plpgsql
@@ -474,11 +505,13 @@ begin
     return public.run_of_show_live_result(p_sheet, false, 'already_live');
   end if;
 
+  -- FOR KEY SHARE SKIP LOCKED, as in run_of_show_live_neighbour (see Lock order).
   select r.id into v_first
     from public.run_of_show_rows r
    where r.sheet_id = p_sheet and r.kind = 'item' and r.timed
    order by r.position
-   limit 1;
+   limit 1
+     for key share skip locked;
   if v_first is null then
     return public.run_of_show_live_result(p_sheet, false, 'no_rows');
   end if;

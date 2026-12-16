@@ -376,8 +376,10 @@ SELECT is((SELECT count(*)::int FROM public.run_of_show_live_log), 0, 'another o
 RESET ROLE;
 SELECT set_config('request.jwt.claims','{"role":"anon"}',true);
 SET LOCAL ROLE anon;
-SELECT is((SELECT count(*)::int FROM public.run_of_show_live), 0, 'anon selects no live row');
-SELECT is((SELECT count(*)::int FROM public.run_of_show_live_log), 0, 'anon selects no log row');
+SELECT throws_ok('SELECT count(*) FROM public.run_of_show_live', '42501', NULL,
+  'anon has no SELECT on run_of_show_live');
+SELECT throws_ok('SELECT count(*) FROM public.run_of_show_live_log', '42501', NULL,
+  'anon has no SELECT on run_of_show_live_log');
 RESET ROLE;
 
 -- ── 4. Next and back ────────────────────────────────────────────────────────
