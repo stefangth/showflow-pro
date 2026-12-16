@@ -93,7 +93,10 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
    12 hours old counts as abandoned:
    `run_of_show_is_live` returns false for it, `start_run_of_show_live` treats it as ended (closing
    its open log row at its `last_activity_at`, and deleting its log if it did not keep times), and the
-   page shows the plan strip. No cron job. 12 hours outlasts any show plus interval.
+   page shows the plan strip. No cron job. 12 hours outlasts any show plus interval. Accepted
+   consequence: an abandoned rehearsal that did not keep its times keeps its log rows until the
+   next Go live on that sheet or until the sheet is deleted; the privacy bullet and Trust row say
+   "deleted when it ends, or at the next Go live if it was left running".
 12. **(decision)** Presence is advisory only. The server never reads it; it only decides when the
    UI shows the amber "stopped answering" banner, and "Take over calling" is always offered to
    non-callers anyway (Decision 3). A client that fakes the caller's presence can at most hide that
@@ -257,7 +260,8 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
     `state` is built by one private helper `run_of_show_live_json(p_sheet)` that adds `caller_name`.
 
 - Access rule: `run_of_show_live_state` and `run_of_show_is_live` are reads: admin or producer of
-  the org (same as the SELECT policy), with or without the edit right. Every other RPC needs
+  the org (same as the SELECT policy), with or without the edit right, and only while the
+  `run_of_show` entitlement is on (`42501` otherwise; pgTAP case for both reads). Every other RPC needs
   `can_edit_run_of_show`.
 
 - [ ] **Step 1: Write the failing pgTAP file** following `supabase/tests/run_of_show_settings.test.sql`
@@ -319,8 +323,10 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
   covers removal without editing `remove_run_of_show_column`), then the RPCs. Each mutating RPC:
   1. read the sheet's `org_id`, check `can_edit_run_of_show`, raise `42501` otherwise;
   2. `insert into run_of_show_live (sheet_id, org_id) ... on conflict do nothing`, then
-     `select ... for update` the live row (lock order: live row, then nothing else; never lock rows
-     or the sheet, so it cannot deadlock with editor RPCs);
+     `select ... for update` the live row (lock order: the live row first; the only other locks are the
+     `FOR KEY SHARE` row locks Postgres takes for the log row's foreign key, which editor RPCs never
+     wait on in the other direction while holding a row lock; add a pgTAP case that a reorder and a
+     step in sequence both succeed);
   3. return `ok false` with the reason and the current state for a stale seq, a non-caller (except
      start and take over) or a wrong state; otherwise apply, `step_seq := step_seq + 1`, return
      `ok true`.
@@ -639,7 +645,8 @@ link (B2), actual vs planned view and export (B3), prompter (skipped).
 - [ ] **Step 4: Trust and privacy.** Add a retention row after "Run of show sheets":
   `item: "Run of show live log"`, `period: "Life of the show date"`, basis "Applied by the database:
   the times recorded while a show is live are deleted with the sheet, and a rehearsal that does not
-  keep its times is deleted when it ends. No scheduled job deletes them. Row titles are kept as
+  keep its times is deleted when it ends (or at the next Go live if it was left running, Decision
+  11). No scheduled job deletes them. Row titles are kept as
   typed, so a name typed into a title is not removed when that person's record is deleted." with a code comment naming
   the migration. Add the matching bullet to both privacy policies (section 7 run of show bullet) so
   `facts.privacy.test.ts` passes.
