@@ -29,6 +29,9 @@ const MESSAGE_MAP: [string, RunOfShowErrorKey][] = [
   ['run_of_show_unknown_column', 'errors.unknownColumn'],
   ['run_of_show_duration_not_item', 'errors.duration'],
   ['run_of_show_duration_required', 'errors.duration'],
+  // The menu offers it on items only, so this means another editor changed the row's kind.
+  ['run_of_show_timed_not_item', 'errors.stale'],
+  ['run_of_show_timed_required', 'errors.stale'],
   ['run_of_show_reorder_mismatch', 'errors.stale'],
   ['run_of_show_row_not_on_sheet', 'errors.stale'],
   ['sample_read_only', 'errors.sampleReadOnly'],

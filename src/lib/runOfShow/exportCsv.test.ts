@@ -6,6 +6,9 @@ import { buildRunOfShowCsv, csvCell, csvDelimiterFor, DOWNLOAD_URL_REVOKE_MS, do
 const labels: RunOfShowExportLabels = {
   time: 'Time',
   duration: 'Length',
+  timed: 'Timed',
+  yes: 'yes',
+  no: 'no',
   kind: 'Type',
   title: 'Title',
   artists: 'Artists',
@@ -20,6 +23,7 @@ function row(over: Partial<RunOfShowViewRow>): RunOfShowViewRow {
     durationSeconds: 300,
     startClock: '20:00',
     offsetSeconds: 0,
+    timed: true,
     cells: {},
     artists: [],
     ...over,
@@ -68,12 +72,12 @@ describe('buildRunOfShowCsv', () => {
   it('starts with a byte order mark and a header of fixed then visible columns', () => {
     const csv = buildRunOfShowCsv({ rows: [], columns, showArtists: true, labels, delimiter: ',' });
     expect(csv.startsWith('﻿')).toBe(true);
-    expect(csv.slice(1)).toBe('Time,Length,Type,Title,Artists,Audio,Light\r\n');
+    expect(csv.slice(1)).toBe('Time,Length,Timed,Type,Title,Artists,Audio,Light\r\n');
   });
 
   it('leaves out the artists column when artists are not shown', () => {
     const csv = buildRunOfShowCsv({ rows: [], columns, showArtists: false, labels, delimiter: ',' });
-    expect(csv.slice(1)).toBe('Time,Length,Type,Title,Audio,Light\r\n');
+    expect(csv.slice(1)).toBe('Time,Length,Timed,Type,Title,Audio,Light\r\n');
   });
 
   it('writes one line per row with the calculated start, length, kind and cells of visible columns only', () => {
@@ -90,11 +94,11 @@ describe('buildRunOfShowCsv', () => {
       .slice(1)
       .split('\r\n');
     expect(lines).toEqual([
-      'Time,Length,Type,Title,Artists,Audio,Light',
-      '20:00,5:00,Item,Welcome,"Ana, Ben",Mic 1,Spot',
-      '20:05,,Section,Act 1,,,',
-      '20:05,,Note,Doors close,,,',
-      '20:05,1:02:05,Item,Long set,,,',
+      'Time,Length,Timed,Type,Title,Artists,Audio,Light',
+      '20:00,5:00,yes,Item,Welcome,"Ana, Ben",Mic 1,Spot',
+      '20:05,,,Section,Act 1,,,',
+      '20:05,,,Note,Doors close,,,',
+      '20:05,1:02:05,yes,Item,Long set,,,',
       '',
     ]);
     expect(lines.join('\n')).not.toContain('never');
@@ -108,8 +112,23 @@ describe('buildRunOfShowCsv', () => {
     const lines = buildRunOfShowCsv({ rows, columns: [], showArtists: false, labels, delimiter: ';' })
       .slice(1)
       .split('\r\n');
-    expect(lines[1]).toBe('0:00;5:00;Item;Opening');
-    expect(lines[2]).toBe('5:00;5:00;Item;Opening');
+    expect(lines[1]).toBe('0:00;5:00;yes;Item;Opening');
+    expect(lines[2]).toBe('5:00;5:00;yes;Item;Opening');
+  });
+
+  it('marks an item left out of timing with the translated no', () => {
+    const rows = [row({ id: 'a', title: 'Walk in', durationSeconds: 1800, timed: false })];
+    const lines = buildRunOfShowCsv({
+      rows,
+      columns: [],
+      showArtists: false,
+      labels: { ...labels, timed: 'Gezählt', yes: 'ja', no: 'nein' },
+      delimiter: ';',
+    })
+      .slice(1)
+      .split('\r\n');
+    expect(lines[0]).toBe('Time;Length;Gezählt;Type;Title');
+    expect(lines[1]).toBe('20:00;30:00;nein;Item;Walk in');
   });
 
   it('skips artist links whose name is unknown', () => {
@@ -117,7 +136,7 @@ describe('buildRunOfShowCsv', () => {
     const lines = buildRunOfShowCsv({ rows, columns: [], showArtists: true, labels, delimiter: ',' })
       .slice(1)
       .split('\r\n');
-    expect(lines[1]).toBe('20:00,5:00,Item,Opening,');
+    expect(lines[1]).toBe('20:00,5:00,yes,Item,Opening,');
   });
 });
 

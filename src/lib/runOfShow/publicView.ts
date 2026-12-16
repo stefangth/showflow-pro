@@ -1,7 +1,7 @@
 import type { RunOfShowPublicSnapshot } from '@/data/runOfShow';
 import type { RunOfShowViewRow } from './viewModel';
 import { berlinDateKey } from '@/lib/dates';
-import { computeTimeline } from './timing';
+import { computeTimeline, isUntimed } from './timing';
 
 /** The public page polls this often (ms). */
 export const PUBLIC_POLL_SECONDS = 30;
@@ -69,6 +69,8 @@ export function publicViewRows(
     id: `p${r.position}`,
     kind: r.kind,
     durationSeconds: r.durationSeconds,
+    // A snapshot from before the flag existed has no `timed`: read it as timed.
+    timed: r.timed !== false,
   }));
   const timeline = computeTimeline(timed, anchor);
   return snapshot.rows.map((row, i) => ({
@@ -78,6 +80,7 @@ export function publicViewRows(
     durationSeconds: row.durationSeconds,
     startClock: timeline[i].startClock,
     offsetSeconds: timeline[i].offsetSeconds,
+    timed: !isUntimed(timed[i]),
     cells: row.cells,
     artists: [],
   }));

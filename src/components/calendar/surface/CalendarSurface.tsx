@@ -42,6 +42,7 @@ import { SelectionBar, type SelectionBarAction } from './SelectionBar';
 import { CalendarDaySheet } from './CalendarDaySheet';
 import { SurfaceFab } from './SurfaceFab';
 import { SeasonStripMobile } from './SeasonStripMobile';
+import type { RunOfShowCardContext } from '@/lib/calendar/runOfShowAction';
 import type { NeedsYouGroupKey, NeedsYouItem, NeedsYouQueue, NeedsYouScopeKey } from '@/lib/calendar/needsYou';
 
 /** Bound to the surface's three copy namespaces: producer chrome/status/stats
@@ -191,6 +192,11 @@ interface CalendarSurfaceProps {
    *  the FAB still renders without it (its click becomes a no-op) so callers
    *  can wire it up in a later task. Ignored entirely on desktop. */
   onNewDate?: () => void;
+  /** Run of show button on the date cards (Day detail, Agenda row, Waiting on you card).
+   *  The caller passes it only when the `run_of_show` module is on and the viewer is an
+   *  admin or Production Team member; omitted, every lens renders as without the module.
+   *  Ignored for `role="artist"`. */
+  runOfShow?: RunOfShowCardContext;
   className?: string;
 }
 
@@ -285,8 +291,10 @@ export function CalendarSurface({
   onBulkGenerate,
   bulkGates,
   onNewDate,
+  runOfShow,
   className,
 }: CalendarSurfaceProps) {
+  const producerRunOfShow = role === 'producer' ? runOfShow : undefined;
   const isMobile = useIsMobile();
   const now = useMemo(() => today ?? new Date(), [today]);
   const [anchor, setAnchor] = useState<Date>(now);
@@ -662,6 +670,7 @@ export function CalendarSurface({
               receipts={clearedToday}
               onUndoLast={onUndoLastReceipt}
               actionGates={actionGates}
+              runOfShow={producerRunOfShow}
             />
           </div>
           <QueueRail
@@ -725,6 +734,7 @@ export function CalendarSurface({
             onSecondary={handleRailSecondary}
             statusLabels={resolvedArtistStatusLabels}
             actionGates={actionGates}
+            runOfShow={producerRunOfShow}
             className="w-[280px] shrink-0"
           />
         </div>
@@ -756,6 +766,7 @@ export function CalendarSurface({
               onOpenEntry={(entry) => actions.openDate?.(entry.id)}
               onAction={handleAgendaAction}
               actionGates={actionGates}
+              runOfShow={producerRunOfShow}
             />
           )}
           {activeLens === 'offers' && (
@@ -850,6 +861,7 @@ export function CalendarSurface({
           receipts={clearedToday}
           onUndoLast={onUndoLastReceipt}
           actionGates={actionGates}
+          runOfShow={producerRunOfShow}
           layout="stacked"
           queueShortlist={queueShortlist}
           onOfferArtist={(dateId, artistId) => actions.offerArtist?.(dateId, artistId)}
@@ -879,6 +891,7 @@ export function CalendarSurface({
               onOpenEntry={(entry) => handleMobileDayTap(entry.date)}
               onAction={handleAgendaAction}
               actionGates={actionGates}
+              runOfShow={producerRunOfShow}
             />
           )}
           {activeLens === 'season' && (
@@ -902,6 +915,7 @@ export function CalendarSurface({
               onOpenEntry={(entry) => handleMobileDayTap(entry.date)}
               onAction={handleAgendaAction}
               actionGates={actionGates}
+              runOfShow={producerRunOfShow}
             />
           )}
           {activeLens === 'offers' && (
@@ -942,6 +956,7 @@ export function CalendarSurface({
         // sheet's button simply no-ops on click until one exists.
         statusLabels={resolvedArtistStatusLabels}
         actionGates={actionGates}
+        runOfShow={producerRunOfShow}
       />
 
       {role === 'producer' && activeLens === 'needs-you' && (

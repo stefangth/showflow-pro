@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal, Timer, TimerOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -30,6 +30,8 @@ type Props = {
   /** 1-based, for labels. */
   rowNumber: number;
   kind: RunOfShowRowKind;
+  /** False when the item is left out of timing. Ignored for sections and notes. */
+  timed: boolean;
   isFirst: boolean;
   isLast: boolean;
   atLimit: boolean;
@@ -37,6 +39,8 @@ type Props = {
   hasContent: boolean;
   onInsert: (kind: RunOfShowRowKind) => void;
   onChangeKind: (kind: RunOfShowRowKind) => void;
+  /** Leave the item out of timing (false) or count it again (true). */
+  onSetTimed: (timed: boolean) => void;
   onMove: (direction: -1 | 1) => void;
   onDelete: () => void;
 };
@@ -44,12 +48,14 @@ type Props = {
 export function RowMenu({
   rowNumber,
   kind,
+  timed,
   isFirst,
   isLast,
   atLimit,
   hasContent,
   onInsert,
   onChangeKind,
+  onSetTimed,
   onMove,
   onDelete,
 }: Props) {
@@ -100,6 +106,17 @@ export function RowMenu({
               ))}
             </DropdownMenuSubContent>
           </DropdownMenuSub>
+          {/* Only items have a length, so only items can be left out of timing. */}
+          {kind === "item" && (
+            <DropdownMenuItem onSelect={() => onSetTimed(!timed)}>
+              {timed ? (
+                <TimerOff className="h-4 w-4" />
+              ) : (
+                <Timer className="h-4 w-4" />
+              )}
+              {timed ? t("grid.leaveOutOfTiming") : t("grid.countInTiming")}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem disabled={isFirst} onSelect={() => onMove(-1)}>
             {t("grid.moveUp")}
           </DropdownMenuItem>

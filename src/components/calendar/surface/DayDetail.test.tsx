@@ -47,6 +47,16 @@ function artistEntry(overrides: Partial<ArtistDateEntry> = {}): ArtistDateEntry 
   };
 }
 
+function rosCtx(rows: Record<string, number>, canEdit = true, onOpen = vi.fn()) {
+  return {
+    summaries: new Map(
+      Object.entries(rows).map(([id, rowCount]) => [id, { showDateId: id, rowCount, totalSeconds: 6120, untimedCount: 0 }])
+    ),
+    canEdit,
+    onOpen,
+  };
+}
+
 describe('DayDetail', () => {
   it('producer: shows "Confirm holds" as primary when acceptedMain>0 and fires onPrimary', () => {
     const onPrimary = vi.fn();
@@ -217,5 +227,77 @@ describe('DayDetail', () => {
       <DayDetail role="producer" day={new Date(2026, 7, 20)} producerEntries={[]} className="mobile-sheet" />
     );
     expect(container.firstElementChild).toHaveClass('mobile-sheet');
+  });
+
+  describe('run of show status line', () => {
+    const day = new Date(2026, 7, 20);
+
+    it('renders no status line and the side-by-side footer without the context', () => {
+      render(<DayDetail role="producer" day={day} producerEntries={[producerEntry({ acceptedMain: 2 })]} />);
+      expect(screen.queryByTestId('day-rail-ros-pd-1')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('day-rail-ros-button')).not.toBeInTheDocument();
+    });
+
+    it('single date, no sheet: Not started, then primary, Create run of show and Open date stacked', () => {
+      const onOpen = vi.fn();
+      render(<DayDetail role="producer" day={day} producerEntries={[producerEntry({ acceptedMain: 2 })]} runOfShow={rosCtx({}, true, onOpen)} />);
+      expect(screen.getByTestId('day-rail-ros-status-pd-1')).toHaveTextContent('Not started');
+      // No per-line button for a single date: the footer carries it.
+      expect(screen.queryByTestId('day-rail-ros-button-pd-1')).not.toBeInTheDocument();
+      const primary = screen.getByTestId('day-rail-primary');
+      const ros = screen.getByTestId('day-rail-ros-button');
+      const secondary = screen.getByTestId('day-rail-secondary');
+      expect(ros).toHaveTextContent('Create run of show');
+      expect(primary.compareDocumentPosition(ros) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(ros.compareDocumentPosition(secondary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(primary.parentElement).toHaveClass('flex-col');
+      fireEvent.click(ros);
+      expect(onOpen).toHaveBeenCalledWith('pd-1');
+    });
+
+    it('with rows: rows, total and the plan against the planned length', () => {
+      const ctx = rosCtx({ 'pd-1': 14 });
+      const { rerender } = render(
+        <DayDetail role="producer" day={day} producerEntries={[producerEntry({ acceptedMain: 2, plannedMinutes: 102 })]} runOfShow={ctx} />
+      );
+      expect(screen.getByTestId('day-rail-ros-status-pd-1')).toHaveTextContent('14 rows · 1:42:00 · on plan');
+      expect(screen.getByTestId('day-rail-ros-button')).toHaveTextContent('Edit run of show');
+      rerender(<DayDetail role="producer" day={day} producerEntries={[producerEntry({ acceptedMain: 2, plannedMinutes: 99 })]} runOfShow={ctx} />);
+      expect(screen.getByTestId('day-rail-ros-status-pd-1')).toHaveTextContent('14 rows · 1:42:00 · 3:00 over plan');
+      rerender(<DayDetail role="producer" day={day} producerEntries={[producerEntry({ acceptedMain: 2, plannedMinutes: 105 })]} runOfShow={ctx} />);
+      expect(screen.getByTestId('day-rail-ros-status-pd-1')).toHaveTextContent('14 rows · 1:42:00 · 3:00 under plan');
+      rerender(<DayDetail role="producer" day={day} producerEntries={[producerEntry({ acceptedMain: 2 })]} runOfShow={ctx} />);
+      expect(screen.getByTestId('day-rail-ros-status-pd-1')).toHaveTextContent(/^14 rows · 1:42:00$/);
+    });
+
+    it('a reader before any rows sees the status line but no button, and the footer stays as it is', () => {
+      render(<DayDetail role="producer" day={day} producerEntries={[producerEntry({ acceptedMain: 2 })]} runOfShow={rosCtx({}, false)} />);
+      expect(screen.getByTestId('day-rail-ros-status-pd-1')).toHaveTextContent('Not started');
+      expect(screen.queryByTestId('day-rail-ros-button')).not.toBeInTheDocument();
+      expect(screen.getByTestId('day-rail-primary').parentElement).not.toHaveClass('flex-col');
+    });
+
+    it('several dates on one day: each status line carries its own button, footer unchanged', () => {
+      const onOpen = vi.fn();
+      render(
+        <DayDetail
+          role="producer"
+          day={day}
+          producerEntries={[producerEntry({ acceptedMain: 2 }), producerEntry({ id: 'pd-2', acceptedMain: 2 })]}
+          runOfShow={rosCtx({ 'pd-2': 3 }, true, onOpen)}
+        />
+      );
+      expect(screen.getByTestId('day-rail-ros-button-pd-1')).toHaveTextContent('Create run of show');
+      expect(screen.getByTestId('day-rail-ros-button-pd-2')).toHaveTextContent('Edit run of show');
+      expect(screen.queryByTestId('day-rail-ros-button')).not.toBeInTheDocument();
+      expect(screen.getByTestId('day-rail-primary').parentElement).not.toHaveClass('flex-col');
+      fireEvent.click(screen.getByTestId('day-rail-ros-button-pd-2'));
+      expect(onOpen).toHaveBeenCalledWith('pd-2');
+    });
+
+    it('artist role ignores the context', () => {
+      render(<DayDetail role="artist" day={day} artistEntries={[artistEntry()]} runOfShow={rosCtx({})} />);
+      expect(screen.queryByTestId('day-rail-ros-ad-1')).not.toBeInTheDocument();
+    });
   });
 });

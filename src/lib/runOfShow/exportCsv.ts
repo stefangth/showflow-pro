@@ -6,6 +6,10 @@ import { visibleColumns, type RunOfShowViewRow } from './viewModel';
 export type RunOfShowExportLabels = {
   time: string;
   duration: string;
+  /** Header of the yes or no column that says whether an item counts in the timing. */
+  timed: string;
+  yes: string;
+  no: string;
   kind: string;
   title: string;
   artists: string;
@@ -50,7 +54,8 @@ export function rowArtistNames(row: RunOfShowViewRow): string {
 }
 
 /**
- * The sheet as CSV: one line per row with the calculated start time, length, kind, title,
+ * The sheet as CSV: one line per row with the calculated start time, length, whether the item
+ * counts in the timing (blank for sections and notes), kind, title,
  * artists (when shown) and the visible department columns. Hidden columns never leave the app.
  * Starts with a byte order mark so spreadsheet apps read umlauts as UTF-8.
  */
@@ -67,6 +72,7 @@ export function buildRunOfShowCsv(args: {
   const header = [
     labels.time,
     labels.duration,
+    labels.timed,
     labels.kind,
     labels.title,
     ...(showArtists ? [labels.artists] : []),
@@ -76,6 +82,7 @@ export function buildRunOfShowCsv(args: {
   const lines = rows.map((row) => [
     rowStartLabel(row),
     row.kind === 'item' && row.durationSeconds !== null ? formatDuration(row.durationSeconds) : '',
+    row.kind === 'item' ? (row.timed ? labels.yes : labels.no) : '',
     labels.kinds[row.kind],
     row.title,
     ...(showArtists ? [rowArtistNames(row)] : []),

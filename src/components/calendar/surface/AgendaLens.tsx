@@ -11,7 +11,9 @@ import { Button } from '@/components/ui/button';
 import { Eyebrow } from '@/components/ui/eyebrow';
 import { HireOrderStatusBadge } from '@/components/hireOrders/HireOrderStatusBadge';
 import { buildAgendaRows, type AgendaGrouping } from '@/lib/calendar/agendaRows';
+import type { RunOfShowCardContext } from '@/lib/calendar/runOfShowAction';
 import { FillMeter } from './FillMeter';
+import { RunOfShowButton } from './RunOfShowCardParts';
 
 const AGENDA_GROUPING_STORAGE_KEY = 'showflow.calendar.agendaGrouping';
 
@@ -87,6 +89,9 @@ interface AgendaLensProps {
    *  `disabled`, its button renders `disabled` with `title` as its tooltip
    *  instead of firing `onAction`. */
   actionGates?: ActionGates;
+  /** Run of show button per row, before the row action. Absent (module off, or not
+   *  staff) renders every row exactly as without it. */
+  runOfShow?: RunOfShowCardContext;
   className?: string;
 }
 
@@ -104,7 +109,7 @@ interface AgendaLensProps {
  * through the day sheet instead of navigating straight to the date; see
  * `CalendarSurface`'s mobile branch), this component just renders.
  */
-export function AgendaLens({ entries, onOpenEntry, onAction, actionGates, className }: AgendaLensProps) {
+export function AgendaLens({ entries, onOpenEntry, onAction, actionGates, runOfShow, className }: AgendaLensProps) {
   const { t } = useTranslation('bookings');
   const weeks = groupByWeek(entries);
   const [grouping, setGrouping] = useState<AgendaGrouping>(readStoredGrouping);
@@ -175,6 +180,7 @@ export function AgendaLens({ entries, onOpenEntry, onAction, actionGates, classN
               const actionDef = actionForEntry(row.entry);
               const actionGate = actionDef ? actionGates?.[GATE_KEY_BY_ACTION[actionDef.action]] : undefined;
               const actionDisabled = actionGate?.disabled ?? false;
+              const showRunOfShow = !!runOfShow && row.showAction && row.entry.status !== 'cancelled';
 
               return (
                 <div
@@ -229,7 +235,16 @@ export function AgendaLens({ entries, onOpenEntry, onAction, actionGates, classN
                   >
                     {t(`calendar.producerStatus.${row.entry.status}`)}
                   </span>
-                  <div className="flex w-full justify-start md:w-[132px] md:shrink-0 md:justify-end">
+                  <div
+                    className={cn(
+                      'flex w-full justify-start md:w-[132px] md:shrink-0 md:justify-end',
+                      // Room for the run of show button beside the row action.
+                      showRunOfShow && 'items-center gap-2 md:w-auto'
+                    )}
+                  >
+                    {runOfShow && showRunOfShow && (
+                      <RunOfShowButton ctx={runOfShow} showDateId={row.entry.id} testId={`agenda-ros-${row.entry.id}`} />
+                    )}
                     {row.showAction &&
                       (actionDef ? (
                         <Button

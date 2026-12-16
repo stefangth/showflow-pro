@@ -2,6 +2,7 @@ import { Reorder, useDragControls } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { GripVertical } from "lucide-react";
 import { Metric } from "@/components/ui/metric";
+import { StatusPill } from "@/components/ui/status-pill";
 import type { RunOfShowColumn, RunOfShowRowKind } from "@/data/runOfShow";
 import {
   formatDurationInput,
@@ -23,6 +24,7 @@ export type GridRowHandlers = {
   onCell: (rowId: string, key: string, value: string) => Promise<unknown>;
   onInsert: (rowId: string, kind: RunOfShowRowKind) => void;
   onChangeKind: (rowId: string, kind: RunOfShowRowKind) => void;
+  onSetTimed: (rowId: string, timed: boolean) => void;
   onMove: (rowId: string, direction: -1 | 1) => void;
   onDelete: (rowId: string) => void;
   onDragEnd: () => void;
@@ -60,6 +62,7 @@ export function GridRow({
   onCell,
   onInsert,
   onChangeKind,
+  onSetTimed,
   onMove,
   onDelete,
   onDragEnd,
@@ -68,6 +71,8 @@ export function GridRow({
   const controls = useDragControls();
   const n = index + 1;
   const isItem = row.kind === "item";
+  // Left out of timing: the length stays for reference, dimmed and struck through.
+  const untimed = isItem && !row.timed;
   // Linked artists count as content: deleting the row drops those links too.
   const hasContent =
     row.title !== "" ||
@@ -97,7 +102,12 @@ export function GridRow({
             role="gridcell"
             className={cn(GRID_WIDTH.time, "shrink-0 px-2 py-2")}
           >
-            <Metric size="body">{time}</Metric>
+            <Metric
+              size="body"
+              className={cn(untimed && "text-muted-foreground")}
+            >
+              {time}
+            </Metric>
           </div>
           <div role="gridcell" className={cn(GRID_WIDTH.duration, "shrink-0")}>
             <EditableCell
@@ -111,7 +121,15 @@ export function GridRow({
               }
               pos={{ row: index, col: 0 }}
               className="tabular-nums"
+              displayClassName={cn(
+                untimed && "text-muted-foreground line-through",
+              )}
             />
+            {untimed && (
+              <div className="px-2 pb-2">
+                <StatusPill tone="neutral">{t("grid.notTimed")}</StatusPill>
+              </div>
+            )}
           </div>
         </>
       )}
@@ -194,12 +212,14 @@ export function GridRow({
         <RowMenu
           rowNumber={n}
           kind={row.kind}
+          timed={row.timed}
           isFirst={index === 0}
           isLast={index === count - 1}
           atLimit={atLimit}
           hasContent={hasContent}
           onInsert={(kind) => onInsert(row.id, kind)}
           onChangeKind={(kind) => onChangeKind(row.id, kind)}
+          onSetTimed={(timed) => onSetTimed(row.id, timed)}
           onMove={(d) => onMove(row.id, d)}
           onDelete={() => onDelete(row.id)}
         />

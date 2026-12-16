@@ -16,7 +16,8 @@ import { usePublicVocabulary } from "@/features/i18n/usePublicVocabulary";
 import { useRunOfShowPublicSnapshot } from "@/hooks/useRunOfShow";
 import { formatClockTime, formatDateWithWeekday, formatTimestampLocal } from "@/lib/dates";
 import { publicAnchor, publicViewRows } from "@/lib/runOfShow/publicView";
-import { formatDuration, totalSeconds } from "@/lib/runOfShow/timing";
+import { formatDuration, totalSeconds, untimedCount } from "@/lib/runOfShow/timing";
+import { UntimedText } from "@/components/runOfShow/TotalVsPlan";
 
 function TopBar() {
   return (
@@ -65,7 +66,9 @@ export default function RunOfShowSharePage() {
     const session = sessions.find((s) => s.number === picked)?.number ?? sessions[0]?.number ?? 1;
     const anchor = publicAnchor(snapshot, session);
     const rows = publicViewRows(snapshot, anchor);
-    const total = totalSeconds(rows.map((r) => ({ id: r.id, kind: r.kind, durationSeconds: r.durationSeconds })));
+    const timedRows = rows.map((r) => ({ id: r.id, kind: r.kind, durationSeconds: r.durationSeconds, timed: r.timed }));
+    const total = totalSeconds(timedRows);
+    const untimed = untimedCount(timedRows);
     const title = [snapshot.show.program, snapshot.show.subProgram].filter(Boolean).join(" · ") || t("public.untitled");
     body = (
       <div className="space-y-4">
@@ -92,6 +95,7 @@ export default function RunOfShowSharePage() {
               components={{ m: <Metric size="body">{null}</Metric> }}
             />
           </span>
+          {untimed > 0 && <UntimedText count={untimed} />}
         </div>
         {sessions.length > 1 && (
           <SegmentedControl

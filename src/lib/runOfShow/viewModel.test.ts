@@ -41,6 +41,24 @@ describe('buildRunOfShowView', () => {
     expect(view.delta).toBeNull();
   });
 
+  it('carries timed, leaves untimed rows out of the total and counts them', () => {
+    const view = buildRunOfShowView({
+      ...base,
+      rows: [
+        row('w', 'item', 1800, { timed: false }),
+        row('s', 'section', null, { timed: false }),
+        row('o', 'item', 720),
+      ],
+      anchor: '19:30',
+      plannedMinutes: 12,
+    });
+    expect(view.rows.map((r) => r.timed)).toEqual([false, true, true]);
+    expect(view.rows.map((r) => r.startClock)).toEqual(['19:30', '19:30', '19:30']);
+    expect(view.totalSeconds).toBe(720);
+    expect(view.untimedCount).toBe(1);
+    expect(view.delta).toEqual({ deltaSeconds: 0, state: 'on' });
+  });
+
   it('passes planDelta through', () => {
     const view = buildRunOfShowView({ ...base, rows, plannedMinutes: 10 });
     expect(view.delta).toEqual({ deltaSeconds: -180, state: 'under' });

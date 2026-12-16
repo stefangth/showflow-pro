@@ -21,6 +21,8 @@ type Props = {
   onSessionChange: (session: RunOfShowSession) => void;
   totalSeconds: number;
   delta: React.ComponentProps<typeof TotalVsPlan>['delta'];
+  /** Item rows left out of timing. */
+  untimedCount?: number;
   /** "Copied from ...", already formatted. Editors only: the page passes nothing for readers. */
   copiedFromLabel?: string;
   /** A muted note under the title, e.g. who can read the sheet. Shares one line with copiedFromLabel. */
@@ -39,6 +41,7 @@ export function RunOfShowHeader({
   onSessionChange,
   totalSeconds,
   delta,
+  untimedCount = 0,
   copiedFromLabel,
   note,
   extraActions,
@@ -82,7 +85,7 @@ export function RunOfShowHeader({
           {note && <span>{note}</span>}
         </p>
       )}
-      <TotalVsPlan totalSeconds={totalSeconds} delta={delta} />
+      <TotalVsPlan totalSeconds={totalSeconds} delta={delta} untimedCount={untimedCount} />
     </div>
   );
 }

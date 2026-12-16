@@ -25,6 +25,11 @@ const render = (extra: Partial<React.ComponentProps<typeof RunOfShowHeader>> = {
   );
 
 describe("RunOfShowHeader", () => {
+  it("names the rows left out of timing next to the total", () => {
+    render({ totalSeconds: 1230, untimedCount: 2 });
+    expect(screen.getByText(/rows not timed/).textContent).toBe("2 rows not timed");
+  });
+
   it("shows the copied from line when given a label", () => {
     render({ copiedFromLabel: "Copied from Sat, 17 Jan 2026" });
     expect(screen.getByText("Copied from Sat, 17 Jan 2026")).toBeInTheDocument();

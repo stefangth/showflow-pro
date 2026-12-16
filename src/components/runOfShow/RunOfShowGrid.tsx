@@ -27,6 +27,7 @@ import {
   useSetRunOfShowCell,
   useSetRunOfShowRowDuration,
   useSetRunOfShowRowKind,
+  useSetRunOfShowRowTimed,
   useUpdateRunOfShowRow,
 } from "@/hooks/useRunOfShow";
 import { RUN_OF_SHOW_LIMITS } from "@/lib/runOfShow/limits";
@@ -104,6 +105,7 @@ export function RunOfShowGrid({
   const update = useUpdateRunOfShowRow();
   const setDuration = useSetRunOfShowRowDuration(sheet.show_date_id);
   const setKind = useSetRunOfShowRowKind(sheet.show_date_id);
+  const setTimed = useSetRunOfShowRowTimed(sheet.show_date_id);
   const setCell = useSetRunOfShowCell(sheet.show_date_id);
   const remove = useDeleteRunOfShowRow();
   const reorder = useReorderRunOfShowRows();
@@ -187,6 +189,8 @@ export function RunOfShowGrid({
         setKind.mutate({ rowId, kind });
       }
     },
+    onSetTimed: (rowId: string, timed: boolean) =>
+      setTimed.mutate({ rowId, timed }),
     onMove: (rowId: string, direction: -1 | 1) => {
       const i = serverIds.indexOf(rowId);
       const j = i + direction;

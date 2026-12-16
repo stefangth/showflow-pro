@@ -31,6 +31,16 @@ function entry(overrides: Partial<ProducerDateEntry> = {}): ProducerDateEntry {
   return { ...e, covering: overrides.covering ?? e.confirmedMain + e.acceptedMain + e.pendingMain };
 }
 
+function rosCtx(rows: Record<string, number>, canEdit = true, onOpen = vi.fn()) {
+  return {
+    summaries: new Map(
+      Object.entries(rows).map(([id, rowCount]) => [id, { showDateId: id, rowCount, totalSeconds: 6120, untimedCount: 0 }])
+    ),
+    canEdit,
+    onOpen,
+  };
+}
+
 describe('AgendaLens', () => {
   it('groups entries into 2 ISO (Monday-first) weeks across 3 entries', () => {
     // 2026-08-10 = Monday (week A); 2026-08-12 = Wednesday, same week A;
@@ -288,5 +298,47 @@ describe('AgendaLens', () => {
     const btn = screen.getByTestId('agenda-action-pd-1');
     expect(btn).not.toBeDisabled();
     expect(btn).not.toHaveAttribute('title');
+  });
+
+  describe('run of show button', () => {
+    it('renders no run of show button without the context', () => {
+      render(<AgendaLens entries={[entry()]} onOpenEntry={vi.fn()} onAction={vi.fn()} />);
+      expect(screen.queryByTestId('agenda-ros-pd-1')).not.toBeInTheDocument();
+    });
+
+    it('offers Create for an editor on a date without rows, before the row action, and opens without opening the row', () => {
+      const onOpen = vi.fn();
+      const onOpenEntry = vi.fn();
+      render(<AgendaLens entries={[entry()]} onOpenEntry={onOpenEntry} onAction={vi.fn()} runOfShow={rosCtx({}, true, onOpen)} />);
+      const btn = screen.getByTestId('agenda-ros-pd-1');
+      expect(btn).toHaveTextContent('Create run of show');
+      const action = screen.getByTestId('agenda-action-pd-1');
+      expect(btn.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      fireEvent.click(btn);
+      expect(onOpen).toHaveBeenCalledWith('pd-1');
+      expect(onOpenEntry).not.toHaveBeenCalled();
+    });
+
+    it('offers Edit with rows, View for a reader, and nothing for a reader before rows', () => {
+      const { unmount } = render(
+        <AgendaLens entries={[entry()]} onOpenEntry={vi.fn()} onAction={vi.fn()} runOfShow={rosCtx({ 'pd-1': 4 })} />
+      );
+      expect(screen.getByTestId('agenda-ros-pd-1')).toHaveTextContent('Edit run of show');
+      unmount();
+      const r2 = render(
+        <AgendaLens entries={[entry()]} onOpenEntry={vi.fn()} onAction={vi.fn()} runOfShow={rosCtx({ 'pd-1': 4 }, false)} />
+      );
+      expect(screen.getByTestId('agenda-ros-pd-1')).toHaveTextContent('View run of show');
+      r2.unmount();
+      render(<AgendaLens entries={[entry()]} onOpenEntry={vi.fn()} onAction={vi.fn()} runOfShow={rosCtx({}, false)} />);
+      expect(screen.queryByTestId('agenda-ros-pd-1')).not.toBeInTheDocument();
+    });
+
+    it('shows no run of show button on a cancelled date', () => {
+      render(
+        <AgendaLens entries={[entry({ status: 'cancelled' })]} onOpenEntry={vi.fn()} onAction={vi.fn()} runOfShow={rosCtx({})} />
+      );
+      expect(screen.queryByTestId('agenda-ros-pd-1')).not.toBeInTheDocument();
+    });
   });
 });

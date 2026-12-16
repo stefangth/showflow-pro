@@ -111,6 +111,13 @@ describe('producerData', () => {
       expect(sd2.hireOrderId).toBeNull();
       expect(sd2.hireOrderStatus).toBeNull();
     });
+
+    it('maps duration_minutes to plannedMinutes, and null when the row lacks it', () => {
+      const [withPlan] = toProducerEntries([{ ...rows[0], duration_minutes: 95 }], counts);
+      expect(withPlan.plannedMinutes).toBe(95);
+      const [withoutPlan] = toProducerEntries([rows[0]], counts);
+      expect(withoutPlan.plannedMinutes).toBeNull();
+    });
   });
 
   describe('monthCellsProducer', () => {

@@ -31,7 +31,13 @@ export type ExportRunOfShowProps = {
   anchor: string | null;
   /** Adds the session to the file name, so exports of different sessions do not overwrite each other. */
   multipleSessions: boolean;
-  view: { rows: RunOfShowViewRow[]; totalSeconds: number; delta: ReturnType<typeof planDelta> };
+  view: {
+    rows: RunOfShowViewRow[];
+    totalSeconds: number;
+    /** Item rows left out of timing; the PDF total line names them when above zero. */
+    untimedCount?: number;
+    delta: ReturnType<typeof planDelta>;
+  };
   columns: RunOfShowColumn[];
   showArtists: boolean;
 };
@@ -72,6 +78,9 @@ export function ExportRunOfShowMenu(props: ExportRunOfShowProps) {
         delimiter: csvDelimiterFor(lang),
         labels: {
           ...labels,
+          timed: t('export.timed'),
+          yes: t('export.yes'),
+          no: t('export.no'),
           kind: t('export.kind'),
           kinds: { item: t('kinds.item'), section: t('kinds.section'), note: t('kinds.note') },
         },
@@ -87,7 +96,7 @@ export function ExportRunOfShowMenu(props: ExportRunOfShowProps) {
     setBusy(true);
     try {
       const { renderRunOfShowPdf } = await import('@/lib/runOfShow/pdf/renderRunOfShowPdf');
-      const { delta, totalSeconds } = props.view;
+      const { delta, totalSeconds, untimedCount = 0 } = props.view;
       const totalLine = [
         t('total.label', { duration: formatDuration(totalSeconds) }),
         delta === null
@@ -95,6 +104,8 @@ export function ExportRunOfShowMenu(props: ExportRunOfShowProps) {
           : delta.state === 'on'
             ? t('total.on')
             : t(`total.${delta.state}`, { duration: formatDuration(delta.deltaSeconds) }),
+        // The on-screen line wraps the count in <m> for a Metric; the PDF wants plain text.
+        ...(untimedCount > 0 ? [t('total.untimed', { count: untimedCount }).replace(/<\/?m>/g, '')] : []),
       ].join(' · ');
       const timing =
         props.anchor && props.session
@@ -112,6 +123,7 @@ export function ExportRunOfShowMenu(props: ExportRunOfShowProps) {
         labels,
         pageLabel: (page, total) => t('export.page', { page, total }),
         emptyLine: t('tab.empty'),
+        notTimedLabel: t('grid.notTimed'),
       });
       downloadBlob(blob, fileName('pdf'));
     } catch {

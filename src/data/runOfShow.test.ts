@@ -31,6 +31,9 @@ import {
   revokeRunOfShowShareLink,
   fetchRunOfShowPublicSnapshot,
   fetchMyRunOfShowDates,
+  setRunOfShowRowTimed,
+  fetchRunOfShowSheetSummaries,
+  RUN_OF_SHOW_SUMMARY_BATCH,
 } from "./runOfShow";
 
 const asClient = (f: unknown) => f as never;
@@ -559,5 +562,59 @@ describe("fetchMyRunOfShowDates", () => {
   it("throws the booking read error", async () => {
     const fake = createFakeSupabase({ bookings: { data: null, error: new Error("boom") } });
     await expect(fetchMyRunOfShowDates(asClient(fake), { artistId: "me", fromDate: "2026-12-15" })).rejects.toThrow("boom");
+  });
+});
+
+describe("setRunOfShowRowTimed", () => {
+  it("sends the flag through set_run_of_show_row_timed", async () => {
+    const fake = createFakeSupabase();
+    await setRunOfShowRowTimed(asClient(fake), { rowId: "r1", timed: false });
+    expect(fake.calls).toContainEqual({
+      table: "rpc:set_run_of_show_row_timed", method: "rpc", args: [{ p_row: "r1", p_timed: false }],
+    });
+  });
+
+  it("throws the RPC error", async () => {
+    const fake = createFakeSupabase({
+      "rpc:set_run_of_show_row_timed": { data: null, error: new Error("run_of_show_timed_not_item") },
+    });
+    await expect(setRunOfShowRowTimed(asClient(fake), { rowId: "r1", timed: false })).rejects.toThrow(
+      "run_of_show_timed_not_item",
+    );
+  });
+});
+
+describe("fetchRunOfShowSheetSummaries", () => {
+  it("makes no call for an empty list", async () => {
+    const fake = createFakeSupabase();
+    expect(await fetchRunOfShowSheetSummaries(asClient(fake), [])).toEqual([]);
+    expect(fake.calls).toEqual([]);
+  });
+
+  it("maps rows and dedupes ids", async () => {
+    const fake = createFakeSupabase({
+      "rpc:run_of_show_sheet_summaries": {
+        data: [{ show_date_id: "d1", row_count: 14, total_seconds: 6120, untimed_count: 1 }],
+      },
+    });
+    const out = await fetchRunOfShowSheetSummaries(asClient(fake), ["d1", "d2", "d1"]);
+    expect(out).toEqual([{ showDateId: "d1", rowCount: 14, totalSeconds: 6120, untimedCount: 1 }]);
+    expect(fake.calls).toContainEqual({
+      table: "rpc:run_of_show_sheet_summaries", method: "rpc", args: [{ p_show_date_ids: ["d1", "d2"] }],
+    });
+  });
+
+  it("splits long lists into batches", async () => {
+    const fake = createFakeSupabase({ "rpc:run_of_show_sheet_summaries": { data: [] } });
+    const ids = Array.from({ length: RUN_OF_SHOW_SUMMARY_BATCH + 1 }, (_, i) => `d${i}`);
+    await fetchRunOfShowSheetSummaries(asClient(fake), ids);
+    expect(fake.calls.filter((c) => c.table === "rpc:run_of_show_sheet_summaries")).toHaveLength(2);
+  });
+
+  it("throws the RPC error", async () => {
+    const fake = createFakeSupabase({
+      "rpc:run_of_show_sheet_summaries": { data: null, error: new Error("boom") },
+    });
+    await expect(fetchRunOfShowSheetSummaries(asClient(fake), ["d1"])).rejects.toThrow("boom");
   });
 });

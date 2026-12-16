@@ -4,7 +4,7 @@ import type {
   RunOfShowRowKind,
   RunOfShowRowWithArtists,
 } from '@/data/runOfShow';
-import { computeTimeline, planDelta, totalSeconds } from './timing';
+import { computeTimeline, isUntimed, planDelta, totalSeconds, untimedCount } from './timing';
 
 export type { BookedArtist };
 
@@ -15,6 +15,8 @@ export type RunOfShowViewRow = {
   durationSeconds: number | null;
   startClock: string | null;
   offsetSeconds: number;
+  /** False only for an item left out of timing: its length is shown but not counted. */
+  timed: boolean;
   cells: Record<string, string>;
   artists: { artistId: string; name: string; stillBooked: boolean }[];
 };
@@ -43,6 +45,8 @@ function stringCells(raw: unknown): Record<string, string> {
 export function buildRunOfShowView(input: RunOfShowViewInput): {
   rows: RunOfShowViewRow[];
   totalSeconds: number;
+  /** Item rows left out of timing. */
+  untimedCount: number;
   delta: ReturnType<typeof planDelta>;
 } {
   const names = new Map(input.artistNames.map((a) => [a.artist_id, a.name]));
@@ -50,6 +54,7 @@ export function buildRunOfShowView(input: RunOfShowViewInput): {
     id: r.id,
     kind: r.kind,
     durationSeconds: r.duration_seconds,
+    timed: r.timed !== false,
   }));
   const timeline = computeTimeline(timed, input.anchor);
   const total = totalSeconds(timed);
@@ -73,12 +78,18 @@ export function buildRunOfShowView(input: RunOfShowViewInput): {
       durationSeconds: row.duration_seconds,
       startClock: timeline[i].startClock,
       offsetSeconds: timeline[i].offsetSeconds,
+      timed: !isUntimed(timed[i]),
       cells: stringCells(row.cells),
       artists,
     };
   });
 
-  return { rows, totalSeconds: total, delta: planDelta(total, input.plannedMinutes) };
+  return {
+    rows,
+    totalSeconds: total,
+    untimedCount: untimedCount(timed),
+    delta: planDelta(total, input.plannedMinutes),
+  };
 }
 
 export function visibleColumns(columns: RunOfShowColumn[]): RunOfShowColumn[] {

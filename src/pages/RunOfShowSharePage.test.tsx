@@ -23,8 +23,8 @@ const snapshot = (over: Partial<RunOfShowPublicSnapshot> = {}): RunOfShowPublicS
     { key: "sound", label: "Sound", width: 200 },
   ],
   rows: [
-    { position: 0, kind: "item", title: "Opening", durationSeconds: 600, cells: { lights: "Warm wash", sound: "Playback" } },
-    { position: 1, kind: "item", title: INJECTION, durationSeconds: 300, cells: { lights: MARKDOWN, sound: INJECTION } },
+    { position: 0, kind: "item", title: "Opening", durationSeconds: 600, cells: { lights: "Warm wash", sound: "Playback" }, timed: true },
+    { position: 1, kind: "item", title: INJECTION, durationSeconds: 300, cells: { lights: MARKDOWN, sound: INJECTION }, timed: true },
   ],
   updatedAt: "2026-12-15T10:00:00Z",
   orgKind: "production",
@@ -124,6 +124,29 @@ describe("RunOfShowSharePage", () => {
     expect(caption()).toHaveTextContent("Times follow session 2, starting at 21:30");
     expect(nonTimeCells()).toEqual(before);
     expect(screen.getAllByRole("columnheader")).toHaveLength(5);
+  });
+
+  it("marks a row left out of timing and leaves it out of the total", async () => {
+    answer({
+      data: {
+        ok: true,
+        snapshot: snapshot({
+          rows: [
+            { position: 0, kind: "item", title: "Walk in", durationSeconds: 1800, cells: {}, timed: false },
+            { position: 1, kind: "item", title: "Opening", durationSeconds: 720, cells: {}, timed: true },
+          ],
+        }),
+      },
+      error: null,
+    });
+    renderPage();
+    const table = await screen.findByRole("table");
+    const [, walk, open] = within(table).getAllByRole("row");
+    expect(within(walk).getByText("Not timed")).toBeInTheDocument();
+    expect(within(walk).getByText("30:00").className).toMatch(/line-through/);
+    expect(within(open).getByText("19:00")).toBeInTheDocument();
+    expect(screen.getByText("12:00", { selector: "span:not(td span)" })).toBeInTheDocument();
+    expect(screen.getByText(/row not timed/).textContent).toBe("1 row not timed");
   });
 
   it("renders the show date as a tabular figure on its own line", async () => {
