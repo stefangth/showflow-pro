@@ -184,15 +184,16 @@ When live it turns into the live bar.
   `updated_at` in the ETag.
 - Throttle for live: a crew on one venue network shares one IP, so 120 per IP per minute
   would cut off the tenth follower. While the sheet is live the bucket key becomes token plus
-  IP and the limit 1,200 per minute (100 followers at 5 s on one network, with headroom); otherwise today's 120
+  IP and the limit 1,200 per minute (sized for 80 followers at 5 s on one network, which is 960,
+  leaving a quarter for reloads, retries and second tabs); otherwise today's 120
   per IP. Polls are cheap 304s. On a 429 or a network error the page keeps the last state,
   shows "Reconnecting", honours `Retry-After`, and keeps counting down from the last known
   state. Order: every request first passes the default 120 per IP bucket; only then is the
   token hashed and looked up; only a token that resolves to a sheet that is live moves to
   the larger bucket. Deno tests cover that an unknown token and a valid but not-live token never reach it; the 1,200 ceiling is per token hash plus IP (the raw token never reaches a bucket key, table
   or log), with an extra
-  per-token ceiling of 3,000 per minute across all IPs (intentional: about 250 followers of
-  one link at 5 s), so a leaked token cannot be hammered
+  per-token ceiling of 3,000 per minute across all IPs (intentional: about 200 followers of
+  one link at 5 s with the same quarter of headroom, across up to three venue networks), so a leaked token cannot be hammered
   cheaply from many addresses. Pushing live state to anonymous viewers over Realtime broadcast is the upgrade path
   if this proves too slow or too heavy.
 
