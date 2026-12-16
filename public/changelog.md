@@ -6,6 +6,12 @@ What's new in ShowFlow, newest first.
 
 *Share links that fit each crew*
 
+### New
+- **Run of show button on the date card** — When run of show is on, each date on the Dates page has a Create run of show or Edit run of show button, with a line that shows how far the running order is.
+- **Rename, hide and move every column** — Time, Length, Title and the artist column can now be renamed, hidden and moved like your own columns, so a Notes column can sit right after the title.
+- **Leave a row out of timing** — Mark an item as not timed, such as a walk in that runs alongside the show. It keeps its length but no longer moves the start times after it or counts toward the total.
+- **Clear all rows** — Start a running order over in one step from the More menu in the editor. Columns, share links and settings stay.
+
 ### Improved
 - **Choose what each share link shows** — When you create a share link for a running order, pick the columns that link gets. The lighting desk can see the light cues without the sound notes. Title is always on, a column hidden in the sheet stays hidden, and artist names never appear. You can change the columns of a live link later, and open pages pick up the change within a minute.
 - **Name your share links** — Give a link a name such as Lighting desk, so you know which crew has which link.

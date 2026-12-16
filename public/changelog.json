@@ -5,6 +5,24 @@
     "dateLabel": "December 16, 2026",
     "title": "Share links that fit each crew",
     "changes": {
+      "new": [
+        {
+          "title": "Run of show button on the date card",
+          "description": "When run of show is on, each date on the Dates page has a Create run of show or Edit run of show button, with a line that shows how far the running order is."
+        },
+        {
+          "title": "Rename, hide and move every column",
+          "description": "Time, Length, Title and the artist column can now be renamed, hidden and moved like your own columns, so a Notes column can sit right after the title."
+        },
+        {
+          "title": "Leave a row out of timing",
+          "description": "Mark an item as not timed, such as a walk in that runs alongside the show. It keeps its length but no longer moves the start times after it or counts toward the total."
+        },
+        {
+          "title": "Clear all rows",
+          "description": "Start a running order over in one step from the More menu in the editor. Columns, share links and settings stay."
+        }
+      ],
       "improved": [
         {
           "title": "Choose what each share link shows",

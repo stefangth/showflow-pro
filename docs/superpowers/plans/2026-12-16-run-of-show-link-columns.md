@@ -305,5 +305,5 @@ updated; "No mini." change: the run of show mini does not mention links.
 6. No rename in the Columns dialog (`link_update` accepts a name, the UI does not offer it yet).
 7. Name at most 60 characters; `share_files: true` refused until C5; `link_update` never changes expiry.
 8. Editors can no longer read `token_hash` (column grants), although it is not a credential.
-9. Durations still reach the page when Length is off on the link (timing needs them), as in A1.
+9. Durations reach the page only when the link shows Time or Length, and session starts only when it shows Time (review fix on PR 432, carried here per link).
 10. Changelog: A2 opens the 2.1.0 block; the release PR (R) bumps the version and sets the theme.
