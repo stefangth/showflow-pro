@@ -103,6 +103,13 @@ Every "my call" below is a proposal until Stefan approves the matching card.
   false` (see Content).
 - Title is locked on, Artists locked off ("Artist names never appear on links", MVP owner
   decision). A column added later stays off on existing links.
+- One rule for what a link shows: a column appears only if it is visible on the sheet **and**
+  chosen on the link. The sheet always wins; a link can only narrow it. "Title locked on"
+  means the link cannot switch Title off; if the sheet hides Title, the link hides it too,
+  and section and note rows still show as bands. A column hidden on the sheet shows in the
+  dialog as "Hidden on the sheet", unavailable, and comes back on the link if the sheet shows
+  it again and the link had it chosen.
+- Links always use the sheet's current labels, renamed built-ins included.
 - `run-of-show-view` filters cells and built-ins by the link's choice server-side. Changes
   reach open pages within the existing ~45 second lag (state it in the dialog).
 - `run-of-show-ops` gains `link_update` (name, columns, share_files), same guards as create.
