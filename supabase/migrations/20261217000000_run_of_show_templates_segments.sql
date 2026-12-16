@@ -691,6 +691,7 @@ declare
   v_rows jsonb;
   v_n int;
   v_pos int;
+  v_cols jsonb;
 begin
   select s.org_id into v_org from public.run_of_show_sheets s where s.id = p_sheet;
   if v_org is null or not public.can_edit_run_of_show(v_org) then
@@ -714,6 +715,7 @@ begin
   if not found then
     raise exception 'run_of_show_forbidden' using errcode = '42501';
   end if;
+  select s.columns into v_cols from public.run_of_show_sheets s where s.id = p_sheet;
 
   if (select count(*) from public.run_of_show_rows r where r.sheet_id = p_sheet) + v_n > 300 then
     raise exception 'run_of_show_row_limit' using errcode = '23514',
@@ -736,8 +738,15 @@ begin
 
   insert into public.run_of_show_rows
     (sheet_id, position, kind, title, duration_seconds, timed, cells, source_segment_id)
+  -- Cells keep only the keys of the target's own columns: a segment saved on a sheet with
+  -- other department columns brings no orphan text (as remove_run_of_show_column drops it).
   select p_sheet, v_pos + x.n - 1, x.kind, coalesce(x.title, ''), x.duration_seconds,
-         coalesce(x.timed, true), coalesce(x.cells, '{}'::jsonb), p_segment
+         coalesce(x.timed, true),
+         coalesce((select jsonb_object_agg(c.key, c.value)
+                     from jsonb_each(coalesce(x.cells, '{}'::jsonb)) c
+                    where c.key in (select col->>'key' from jsonb_array_elements(v_cols) col)),
+                  '{}'::jsonb),
+         p_segment
     from (
       select r.*, row_number() over (order by r.position) as n
         from jsonb_to_recordset(v_rows)

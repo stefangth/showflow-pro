@@ -14,7 +14,7 @@
 --   sheets 0000000070NN (= date), rows 0000000080NN
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(49);
+SELECT plan(52);
 
 SET session_replication_role = replica;
 INSERT INTO auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at) VALUES
@@ -41,7 +41,8 @@ INSERT INTO public.show_dates (id, show_id, date, venue, status, org_id) VALUES
   ('a0c20000-0000-4000-8000-000000004001','a0c20000-0000-4000-8000-000000003001','2026-03-01','Hall','open','a0c20000-0000-4000-8000-000000002001'),
   ('a0c20000-0000-4000-8000-000000004002','a0c20000-0000-4000-8000-000000003002','2026-03-02','Hall','open','a0c20000-0000-4000-8000-000000002001'),
   ('a0c20000-0000-4000-8000-000000004003','a0c20000-0000-4000-8000-000000003001','2026-03-03','Hall','open','a0c20000-0000-4000-8000-000000002001'),
-  ('a0c20000-0000-4000-8000-000000004004','a0c20000-0000-4000-8000-000000003001','2026-03-04','Hall','open','a0c20000-0000-4000-8000-000000002001');
+  ('a0c20000-0000-4000-8000-000000004004','a0c20000-0000-4000-8000-000000003001','2026-03-04','Hall','open','a0c20000-0000-4000-8000-000000002001'),
+  ('a0c20000-0000-4000-8000-000000004006','a0c20000-0000-4000-8000-000000003001','2026-03-06','Hall','open','a0c20000-0000-4000-8000-000000002001');
 INSERT INTO public.artists (id, name, org_id) VALUES
   ('a0c20000-0000-4000-8000-000000005001','Linked Artist','a0c20000-0000-4000-8000-000000002001');
 SET session_replication_role = DEFAULT;
@@ -53,6 +54,8 @@ INSERT INTO public.run_of_show_sheets (id, show_date_id, columns) VALUES
   ('a0c20000-0000-4000-8000-000000007003','a0c20000-0000-4000-8000-000000004003',
    '[{"key":"audio","label":"Audio","width":160,"visible":true}]'),
   ('a0c20000-0000-4000-8000-000000007004','a0c20000-0000-4000-8000-000000004004',
+   '[{"key":"audio","label":"Audio","width":160,"visible":true}]'),
+  ('a0c20000-0000-4000-8000-000000007006','a0c20000-0000-4000-8000-000000004006',
    '[{"key":"audio","label":"Audio","width":160,"visible":true}]');
 INSERT INTO public.run_of_show_rows (id, sheet_id, position, kind, title, duration_seconds, timed, cells) VALUES
   ('a0c20000-0000-4000-8000-000000008013','a0c20000-0000-4000-8000-000000007001',0,'section','Act one',null,true,'{}'),
@@ -247,6 +250,15 @@ SELECT is(
   '[["Act one",false],["Opening",false],["Opening",true],["Doors",true],["Walk in",false],["Doors",false]]'::jsonb,
   'segment rows land below the row and carry the tag; later rows move down');
 
+SELECT is(
+  (SELECT cells FROM public.run_of_show_rows WHERE sheet_id = 'a0c20000-0000-4000-8000-000000007003' AND position = 2),
+  '{"audio":"Mic 1","col_abcd1234":"Chair"}'::jsonb, 'cells of columns the target has are kept');
+SELECT is(
+  public.insert_run_of_show_segment('a0c20000-0000-4000-8000-000000007006', null, (SELECT id FROM ids WHERE k='g1')),
+  2, 'a segment appends to a sheet with other columns');
+SELECT is(
+  (SELECT cells FROM public.run_of_show_rows WHERE sheet_id = 'a0c20000-0000-4000-8000-000000007006' AND title = 'Opening'),
+  '{"audio":"Mic 1"}'::jsonb, 'cells of a column the target lacks are dropped');
 UPDATE public.run_of_show_rows SET position = position
  WHERE sheet_id = 'a0c20000-0000-4000-8000-000000007003' AND source_segment_id IS NOT NULL;
 SELECT is(
