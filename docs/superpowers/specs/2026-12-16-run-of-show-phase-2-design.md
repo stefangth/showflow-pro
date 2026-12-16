@@ -401,3 +401,22 @@ toolbar on selection plus the usual shortcuts.
 4. Files on share links off by default with a per-link switch (proposed).
 5. Hashing share tokens (in A2) means an existing link keeps working but can no longer be copied again from the dialog, only at creation. Proposed; the alternative is no timer links and no files on links.
 6. All calls marked "my call" on the three canvases.
+
+## B1 decisions
+
+Recorded from the B1 plan (`docs/superpowers/plans/2026-12-16-run-of-show-live.md` header) as built.
+
+1. One planned end everywhere: planned start plus the date's planned length, or plus the timed total when there is no planned length; ahead or behind is projected end minus that planned end.
+2. The server fixes a run's planned start at Go live (`planned_start_at`): the session's time on the show date (Europe/Berlin) when the show is today, otherwise the moment Go live was pressed.
+3. Only the current caller has Next, Back, Pause and End; the server refuses a step from anyone else (`not_caller`), any editor may take over at any time, the 30 second "stopped answering" banner is a UI rule only, and `take_over` while idle or ended returns `not_live`.
+4. Next on the last timed row and Back on the first are disabled; the caller ends the show with End show.
+5. Back logs a new play of the previous row; a row's actual length is the sum of its log entries (B3 relies on this).
+6. A rehearsal that does not keep its times deletes that run's log rows at End show; kept runs stay as long as the sheet.
+7. End show asks for confirmation in an `AlertDialog` ("End the {{show}}?"), the one element not on the mockup. Approved by Stefan 2026-12-16.
+8. The presence payload is `{ user_id }` only; the caller's name is joined from `profiles.display_name` at read time and never stored.
+9. Next and Back while paused step and stay paused: the closing log row gets the paused span added, the new row starts paused at zero elapsed; End while paused does the same for the closing row.
+10. Europe/Berlin decides "is the show today" and the session time, as the booking engine does (`berlinDateKey`).
+11. A run with no activity (`last_activity_at`, written only by start, step, pause, resume and take over) for over 12 hours counts as abandoned: not live, treated as ended at the next Go live (log closed, and deleted if it did not keep times), and the page shows the plan strip. No cron job.
+12. Presence is advisory only: the server never reads it; it only decides when the amber banner shows. A private channel with a `realtime.messages` policy is the upgrade path.
+
+Also built: a step that meets a row being moved or deleted is refused with `busy` (the RPC does not wait on the row lock), and the client retries it once after 300 ms, and only while the step sequence is unchanged so a retry can never step twice.

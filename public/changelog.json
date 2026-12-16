@@ -39,6 +39,26 @@
           "description": "A booked artist's dashboard shows the next running order with the time they are on and their later moments. On Availability each booked date with a running order has a link to it, and opening the date goes straight to its running order."
         },
         {
+          "title": "Call the show live",
+          "description": "The top of the running order shows the planned start, length and end. Choose Go live and a live bar takes its place: a countdown for the current row, Next and Back that skip sections, notes and items left out of timing, Pause, and End show after a quick confirm. It shows when the show will end and whether you are running ahead or behind, and the running order marks what is done, what is on now and what is up next. Space, the arrow keys and P work as shortcuts. Editing stays on while you call."
+        },
+        {
+          "title": "Rehearse on any day",
+          "description": "Going live on a day other than the show date asks first and runs as a rehearsal. Its times are not kept unless you choose to keep them."
+        },
+        {
+          "title": "Call from your phone",
+          "description": "On a phone the caller gets a full screen layout with large buttons, the current row, who is on, its notes and what is up next. View sheet opens the whole running order."
+        },
+        {
+          "title": "Take over calling",
+          "description": "One person calls the show at a time. Anyone else who can edit sees the live bar and can take over calling, and a note tells them when the caller's screen stops answering."
+        },
+        {
+          "title": "Show while calling",
+          "description": "Pick a column, such as Notes, in its column menu and its text appears under the current row while you call the show."
+        },
+        {
           "title": "Run of show settings",
           "description": "Settings has a Run of show tab under Modules. Set the columns every new running order starts with, the length of a new item and the day share links end by default. Admins can switch share links off for the whole workspace, which ends every live link at once, and decide whether booked artists can read the running order."
         }
