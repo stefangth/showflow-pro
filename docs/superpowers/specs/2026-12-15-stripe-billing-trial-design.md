@@ -532,6 +532,33 @@ alone if it can't be trusted) in a small `signup_throttle` table (hashed IPs, se
   4. Listed payment methods (PayPal, invoice) do not match card-only Checkout.
   5. No statement of what happens to data after cancellation (12 months, then deletion,
      with warnings at 30 and 7 days).
+- **Q6 consumers (Stefan, 2026-12-16): consumers may sign up too**, not only businesses. That
+  adds three things, all to be confirmed with Stefan's tax advisor or lawyer (this section is
+  based on general knowledge of German consumer law, not legal advice):
+  1. **Price display (PAngV).** Consumers must see the full price including VAT. Every place
+     that shows a price (signup page, signup step 3, website pricing) shows both:
+     "{{net}} per month plus VAT ({{gross}} including 19% German VAT)". Stripe keeps
+     `tax_behavior: 'exclusive'`, so businesses with a VAT id still get reverse charge and
+     Checkout shows each buyer their own tax line and total (EU consumers outside Germany
+     see their own country's rate there). The gross figure is computed from the Stripe
+     price in `billing-plan`, not hard-coded.
+  2. **Right of withdrawal (Widerrufsrecht, 14 days).** The contract is concluded when
+     Checkout completes. Because the trial is free and also lasts 14 days, a consumer who
+     withdraws inside the period normally pays nothing: canceling in the Customer Portal
+     during the trial ends the subscription before the first charge. Still required:
+     - the withdrawal notice (Widerrufsbelehrung) and model withdrawal form in the terms on
+       the landing page, linked from the signup page;
+     - the notice sent on a durable medium after the contract: a new transactional email
+       `trial-started` (sent by `stripe-webhook` when the subscription first reaches
+       `trialing`) with the trial end date, the price, the notice and the model form;
+     - a second checkbox on `/signup`, required: "I want ShowFlow to start right away,
+       before the 14 day withdrawal period ends." (express request to begin the service
+       early, section 356 (4) BGB);
+     - a withdrawal that arrives by email after a charge (edge case: first charge on the
+       last day of the period) is refunded by Stefan in the Stripe dashboard and the
+       subscription canceled. No in-app flow for it in v1.
+  3. **Cancel button (section 312k BGB).** Already covered: the Customer Portal cancel
+     button, reachable from Settings > Billing and from the paused screen.
 - **Q5 retention (Stefan, 2026-12-16):** a canceled or unpaid workspace's data is deleted
   12 months after it lapses, with warning emails to its admins at 30 and 7 days before.
   The privacy policy (EN and DE) and `src/lib/trust/facts.ts` state this period.
