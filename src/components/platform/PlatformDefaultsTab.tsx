@@ -231,7 +231,7 @@ function DefaultModulesCard() {
           <FeatureSwitchList
             title="Languages"
             keys={LANGUAGE_FEATURE_KEYS}
-            idPrefix="default-module"
+            idPrefix="default-language"
             isChecked={(key) => current[key] ?? FEATURE_REGISTRY[key].defaultEnabled}
             disabled={save.isPending}
             onChange={(key, checked) => save.mutate({ ...current, [key]: checked })}

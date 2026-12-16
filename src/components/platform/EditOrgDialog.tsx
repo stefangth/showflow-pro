@@ -140,7 +140,7 @@ export function EditOrgDialog({ org, onClose }: { org: OrgStat | null; onClose: 
           <FeatureSwitchList
             title="Languages"
             keys={LANGUAGE_FEATURE_KEYS}
-            idPrefix="module"
+            idPrefix="language"
             isChecked={isModuleEnabled}
             disabled={toggleModule.isPending}
             onChange={(feature, enabled) => toggleModule.mutate({ feature, enabled })}

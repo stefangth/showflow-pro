@@ -31,6 +31,10 @@
 -- ── 1. Setting helpers ────────────────────────────────────────────────────────
 -- True unless the effective setting is exactly jsonb false (absent, null or any other
 -- value means on). SECURITY DEFINER through get_org_setting, so a policy can use it.
+-- A signed-in caller who is not a member of p_org always gets true, so the helpers
+-- cannot be used to probe another org's settings. That opens nothing: every policy
+-- that calls them also needs org membership (RESTRICTIVE org_isolation) and a booking.
+-- With no JWT subject (service role, migrations, cron) the real value is returned.
 create or replace function public.run_of_show_artists_allowed(p_org uuid)
 returns boolean
 language sql
@@ -38,7 +42,10 @@ stable
 security definer
 set search_path = public
 as $$
-  select coalesce(public.get_org_setting(p_org, 'run_of_show_artist_access') <> 'false'::jsonb, true);
+  select case
+    when auth.uid() is not null and not public.is_org_member(auth.uid(), p_org) then true
+    else coalesce(public.get_org_setting(p_org, 'run_of_show_artist_access') <> 'false'::jsonb, true)
+  end;
 $$;
 
 create or replace function public.run_of_show_share_links_allowed(p_org uuid)
@@ -48,7 +55,10 @@ stable
 security definer
 set search_path = public
 as $$
-  select coalesce(public.get_org_setting(p_org, 'run_of_show_share_links') <> 'false'::jsonb, true);
+  select case
+    when auth.uid() is not null and not public.is_org_member(auth.uid(), p_org) then true
+    else coalesce(public.get_org_setting(p_org, 'run_of_show_share_links') <> 'false'::jsonb, true)
+  end;
 $$;
 
 revoke all on function public.run_of_show_artists_allowed(uuid) from public, anon;
@@ -310,6 +320,8 @@ grant execute on function public.run_of_show_artist_names(uuid) to authenticated
 -- SECURITY DEFINER because share links have no authenticated write policy; the
 -- caller must pass can_edit_run_of_show(p_org) (entitlement on, admin or producer with
 -- producer_can_edit_run_of_show), the same people who may create a link.
+-- Wider than the share links switch (admin only) on purpose: revoking only ever closes
+-- access, and editors can already revoke each link one by one in the share dialog.
 create or replace function public.revoke_run_of_show_share_links(p_org uuid)
 returns int
 language plpgsql

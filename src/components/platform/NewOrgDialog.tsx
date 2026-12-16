@@ -115,7 +115,7 @@ export function NewOrgDialog() {
             <FeatureSwitchList
               title="Languages"
               keys={LANGUAGE_FEATURE_KEYS}
-              idPrefix="module"
+              idPrefix="language"
               isChecked={(key) => features[key]}
               onChange={(key, checked) => form.setValue("features", { ...features, [key]: checked })}
             />

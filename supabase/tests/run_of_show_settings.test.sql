@@ -15,7 +15,7 @@
 --     6 A, created while sharing is off; 7, 8 live A for the RPC
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(81);
+SELECT plan(84);
 
 -- ── Fixtures (triggers off) ─────────────────────────────────────────────────
 SET session_replication_role = replica;
@@ -198,6 +198,19 @@ SELECT lives_ok(
 RESET ROLE;
 SELECT ok(NOT public.run_of_show_artists_allowed('a0700000-0000-4000-8000-000000002001'),
   'run_of_show_artists_allowed is false for org A');
+SELECT set_config('request.jwt.claims','{"sub":"a0700000-0000-4000-8000-000000000105","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
+SELECT ok(public.run_of_show_artists_allowed('a0700000-0000-4000-8000-000000002001'),
+  'a non-member asking about org A only ever gets true (no cross-org probe)');
+SELECT ok(public.run_of_show_share_links_allowed('a0700000-0000-4000-8000-000000002001'),
+  'run_of_show_share_links_allowed answers a non-member true as well');
+RESET ROLE;
+SELECT set_config('request.jwt.claims','{"sub":"a0700000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
+SELECT ok(NOT public.run_of_show_artists_allowed('a0700000-0000-4000-8000-000000002001'),
+  'a member of org A gets the real value');
+RESET ROLE;
+SELECT set_config('request.jwt.claims','{"sub":"a0700000-0000-4000-8000-000000000101","role":"authenticated"}',true);
 SELECT ok(public.run_of_show_artists_allowed('a0700000-0000-4000-8000-000000002002'),
   'run_of_show_artists_allowed defaults to true for org B');
 
@@ -246,6 +259,7 @@ SELECT is((SELECT count(*)::int FROM public.run_of_show_share_links
                          'a0700000-0000-4000-8000-000000009005')
               AND revoked_at IS NULL), 3,
   'a platform default false revokes no link');
+SELECT set_config('request.jwt.claims','',true);
 SELECT ok(NOT public.run_of_show_share_links_allowed('a0700000-0000-4000-8000-000000002002'),
   'the platform default false makes sharing off for an org without a row');
 DELETE FROM public.app_settings WHERE org_id IS NULL AND key = 'run_of_show_share_links';
