@@ -47,11 +47,24 @@ export type LiveBarProps = {
  * ancestry check finds them; any other widget that handles a key itself calls preventDefault,
  * and React's root handler runs before this document listener, so defaultPrevented covers it.
  */
-function ownsKey(target: HTMLElement, key: string): boolean {
-  if (target.isContentEditable || target.closest('input, textarea, select')) return true;
-  if (target.closest('[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"], [role="tablist"], [role="radiogroup"], [role="slider"], [role="tree"], [role="combobox"]')) {
-    return true;
-  }
+const KEY_OWNING_SELECTOR = [
+  'menu',
+  'listbox',
+  'dialog',
+  'alertdialog',
+  'tablist',
+  'radiogroup',
+  'slider',
+  'tree',
+  'combobox',
+  'toolbar',
+]
+  .map((role) => `[role="${role}"]`)
+  .join(', ');
+
+function ownsKey(target: Element, key: string): boolean {
+  if ((target instanceof HTMLElement && target.isContentEditable) || target.closest('input, textarea, select')) return true;
+  if (target.closest(KEY_OWNING_SELECTOR)) return true;
   return key === ' ' && !!target.closest('button, a');
 }
 
@@ -100,8 +113,8 @@ export function LiveBar({
   const togglePause = () => run(paused ? { kind: 'resume' } : { kind: 'pause' });
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (!isCaller || pending || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (e.target instanceof HTMLElement && ownsKey(e.target, e.key)) return;
+    if (!isCaller || pending || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.target instanceof Element && ownsKey(e.target, e.key)) return;
     // A held key never runs through cues: each step takes its own press. Still claim the
     // repeat so a held Space or arrow does not scroll the page.
     if (e.repeat) {
