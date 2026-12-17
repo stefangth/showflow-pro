@@ -95,6 +95,10 @@
       "deleteTitle": "Delete this {{showDate}}?",
       "deleteDescription": "This permanently removes the {{showDate}}. This cannot be undone.",
       "cancel": "Cancel"
+    },
+    "zone": {
+      "venueTime": "{{city}} time",
+      "yourTime": "{{times}}, your time in {{city}}"
     }
   },
   "bookingRow": {

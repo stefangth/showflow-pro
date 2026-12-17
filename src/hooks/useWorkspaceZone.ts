@@ -1,5 +1,5 @@
-import { useOrgTimeZone } from "@/hooks/useTimeZones";
-import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
+import { useMyTimeZone, useOrgTimeZone } from "@/hooks/useTimeZones";
+import { DEFAULT_TIME_ZONE, detectedTimeZone } from "@/lib/timeZones";
 
 /**
  * `useOrgTimeZone()` for presentational components that also render without an
@@ -16,5 +16,14 @@ export function useWorkspaceZone(): string {
     return useOrgTimeZone();
   } catch {
     return DEFAULT_TIME_ZONE;
+  }
+}
+
+/** `useMyTimeZone()` with the same fallback: this device's zone when there is no AuthProvider. */
+export function useViewerZone(): string {
+  try {
+    return useMyTimeZone();
+  } catch {
+    return detectedTimeZone();
   }
 }

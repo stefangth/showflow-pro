@@ -3,10 +3,17 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Metric } from "@/components/ui/metric";
+import { WithMetric } from "@/components/runOfShow/live/WithMetric";
 import type { ActivityItem, UpNextItem } from "@/lib/bookingCockpit";
 
 export interface CockpitRailProps {
   times: string | null; // "14:00 / 19:30"
+  /** "London time", only when the viewer's zone differs from the venue zone. */
+  venueZoneLabel?: string;
+  /** The times in the viewer's zone; `text` carries MARK where `times` goes. */
+  yourTime?: { times: string; text: string };
+  /** Zone for the activity stamps (the viewer's). Defaults to Europe/Berlin. */
+  stampZone?: string;
   venue: string | null;
   city: string | null;
   source: "airtable" | "manual";
@@ -40,30 +47,28 @@ export interface CockpitRailProps {
   showEditSetup?: boolean;
 }
 
-// The booking clock is Berlin-anchored (digest hours, expiry windows), so the
-// activity column buckets and formats in Europe/Berlin — not the viewer's local
-// timezone, which would flip the day/time near midnight for non-Berlin viewers.
-const BERLIN_TZ = "Europe/Berlin";
-const berlinDayKey = (d: Date): string =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: BERLIN_TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
-const berlinClock = (d: Date): string =>
-  new Intl.DateTimeFormat("en-GB", { timeZone: BERLIN_TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
-const berlinDayMonth = (d: Date): string =>
-  new Intl.DateTimeFormat("en-GB", { timeZone: BERLIN_TZ, day: "2-digit", month: "short" }).format(d);
+// Activity is a personal moment: stamps are bucketed and formatted in the viewer's zone
+// (passed in as `stampZone`), so "11:04" is the time on the reader's own clock.
+const dayKey = (d: Date, zone: string): string =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+const clock = (d: Date, zone: string): string =>
+  new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+const dayMonth = (d: Date, zone: string): string =>
+  new Intl.DateTimeFormat("en-GB", { timeZone: zone, day: "2-digit", month: "short" }).format(d);
 
-/** ISO timestamp -> compact mono stamp for the activity column: a Berlin clock
- *  time ("11:04") when the entry falls on the same Berlin day as the newest one,
- *  else a Berlin date ("09 Mar"). Failures fall back to the raw string. */
-function shortStamp(iso: string, newestIso?: string): string {
+/** ISO timestamp -> compact stamp for the activity column: a clock time ("11:04") when
+ *  the entry falls on the same day as the newest one, else a date ("09 Mar"), both in
+ *  `zone`. Failures fall back to the raw string. */
+function shortStamp(iso: string, zone: string, newestIso?: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   if (newestIso) {
     const newest = new Date(newestIso);
-    if (!Number.isNaN(newest.getTime()) && berlinDayKey(d) === berlinDayKey(newest)) {
-      return berlinClock(d);
+    if (!Number.isNaN(newest.getTime()) && dayKey(d, zone) === dayKey(newest, zone)) {
+      return clock(d, zone);
     }
   }
-  return berlinDayMonth(d);
+  return dayMonth(d, zone);
 }
 
 /** Swap straight quotes for typographic ones so chat previews read like the
@@ -92,7 +97,7 @@ const UP_NEXT_DOT: Record<UpNextItem["tone"], string> = {
 };
 
 export function CockpitRail({
-  times, venue, city, source, notes, castChips, skillChips, eligibleCount = null,
+  times, venueZoneLabel, yourTime, stampZone = "Europe/Berlin", venue, city, source, notes, castChips, skillChips, eligibleCount = null,
   customFields = [], upNext = [], activity,
   chatUnread, chatPreview, onOpenChat, onEditSetup, showEditSetup = true,
 }: CockpitRailProps) {
@@ -107,6 +112,12 @@ export function CockpitRail({
             <p className="flex items-center gap-2">
               <Clock className="h-3.5 w-3.5 shrink-0" />
               <Metric className="text-xs">{times}</Metric>
+              {venueZoneLabel && <span>{venueZoneLabel}</span>}
+            </p>
+          )}
+          {times && yourTime && (
+            <p className="pl-[22px] text-xs text-foreground">
+              <WithMetric text={yourTime.text} value={yourTime.times} className="text-xs" />
             </p>
           )}
           {(venue || city) && (
@@ -222,7 +233,7 @@ export function CockpitRail({
             <ul data-testid="cockpit-activity" className="space-y-[11px]">
               {activity.map((a, i) => (
                 <li key={`${a.iso}-${i}`} className="grid grid-cols-[46px_1fr] gap-2">
-                  <Metric className="text-eyebrow font-medium leading-4 text-[var(--text-faint)]">{shortStamp(a.iso, activity[0]?.iso)}</Metric>
+                  <Metric className="text-eyebrow font-medium leading-4 text-[var(--text-faint)]">{shortStamp(a.iso, stampZone, activity[0]?.iso)}</Metric>
                   <span className="text-xs leading-4 text-muted-foreground">{a.text}</span>
                 </li>
               ))}
