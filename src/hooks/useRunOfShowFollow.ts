@@ -11,8 +11,6 @@ type FollowClient = Pick<typeof supabase, "rpc" | "from" | "channel" | "removeCh
 type FollowCache = { state: RunOfShowLiveState; serverNow: string; midpointMs: number };
 
 const FOLLOW_CLOCK_MS = 60_000;
-/** While a staff viewer's channel is healthy, "Updated" re-reads the clock this often. */
-export const FOLLOW_LIVENESS_MS = 5_000;
 
 const followKey = (sheetId: string | null) => ["run-of-show", "follow", sheetId] as const;
 
@@ -23,8 +21,8 @@ const followKey = (sheetId: string | null) => ["run-of-show", "follow", sheetId]
  * run or step. `live` is passed through followState (an abandoned run reads as ended at its last
  * activity, an explicit end more than 12 hours old reads as idle). Nothing fetches while
  * `enabled` is false or there is no sheet. `updatedAt` is the follow footer's "Updated", null
- * before the first read: for artists, when the state was last read; for staff, the clock (re-read
- * every 5 s) while the realtime channel is SUBSCRIBED, else the last event or read. `reconnecting` is
+ * before the first read: for artists, when the state was last read; for staff, the last event or read
+ * (`tracking` tells the footer to show the clock instead while the channel is up and the run is live). `reconnecting` is
  * true once a read fails with a state on screen, and for staff also while a channel that had
  * subscribed is down (CHANNEL_ERROR, TIMED_OUT, CLOSED); when it comes back the state is reread,
  * since events sent while it was down are lost.
@@ -38,6 +36,12 @@ export function useRunOfShowFollow(
   isError: boolean;
   reconnecting: boolean;
   updatedAt: Date | null;
+  /**
+   * True when "Updated" should follow the clock: a staff viewer whose channel is subscribed
+   * while the run is live or paused. The footer ticks itself (FOLLOW_LIVENESS_MS), so this hook
+   * and its callers do not re-render every 5 s.
+   */
+  tracking: boolean;
 } {
   const staffOn = a.enabled && a.staff && !!a.sheetId;
   // The follow view never shows B1's log, so staff skip reading it.
@@ -57,13 +61,6 @@ export function useRunOfShowFollow(
     }
   }, [channelDown, channelUp, qc, a.sheetId]);
 
-  // A healthy channel means the state is current as of now.
-  const [staffNow, setStaffNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!channelUp) return;
-    const id = setInterval(() => setStaffNow(Date.now()), FOLLOW_LIVENESS_MS);
-    return () => clearInterval(id);
-  }, [channelUp]);
   const polling = a.enabled && !a.staff && !!a.sheetId;
   const db = client as typeof supabase;
 
@@ -98,16 +95,15 @@ export function useRunOfShowFollow(
 
   const isError = a.staff ? staffLive.isError : polling && query.isError;
   const reconnecting = raw !== null && (isError || channelDown);
-  // Up: the clock (from the first tick on; until then the last event or read). Down: the last
-  // event or read, so "Updated" stops when the channel does.
+  // The last event or read. A healthy live channel means the state is current as of now; the
+  // footer shows the clock then (`tracking`), and this value when the channel is down.
   const heardAt = Math.max(rt.lastEventAt, staffLive.dataUpdatedAt ?? 0);
   const readAt = a.staff
-    ? channelUp
-      ? Math.max(staffNow, heardAt)
-      : heardAt
+    ? heardAt
     : polling
       ? query.dataUpdatedAt
       : 0;
   const updatedAt = useMemo(() => (raw && readAt > 0 ? new Date(readAt) : null), [raw, readAt]);
-  return { live, offsetMs, isError, reconnecting, updatedAt };
+  const tracking = channelUp && !!live && (live.state === "live" || live.state === "paused");
+  return { live, offsetMs, isError, reconnecting, updatedAt, tracking };
 }

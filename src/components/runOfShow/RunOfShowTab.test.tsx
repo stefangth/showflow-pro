@@ -71,7 +71,7 @@ function liveState(over: Partial<RunOfShowLiveState> = {}): RunOfShowLiveState {
 }
 
 function setFollow(live: RunOfShowLiveState | null) {
-  vi.mocked(useRunOfShowFollow).mockReturnValue({ live, offsetMs: 0, isError: false, reconnecting: false, updatedAt: null });
+  vi.mocked(useRunOfShowFollow).mockReturnValue({ live, offsetMs: 0, isError: false, reconnecting: false, updatedAt: null, tracking: false });
 }
 
 describe("RunOfShowTab", () => {

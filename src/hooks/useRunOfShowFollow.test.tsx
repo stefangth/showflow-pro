@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, waitFor } from "@testing-library/react";
 import { renderHookWithProviders } from "@/test/renderWithProviders";
 import { asSupabase } from "@/test/castHelpers";
-import { FOLLOW_LIVENESS_MS, useRunOfShowFollow } from "./useRunOfShowFollow";
+import { useRunOfShowFollow } from "./useRunOfShowFollow";
 
 type Json = Record<string, unknown>;
 
@@ -235,27 +235,44 @@ describe("useRunOfShowFollow", () => {
     expect(f.tableReads).toEqual([]);
   });
 
-  it("staff: Updated follows the clock while the channel is subscribed", async () => {
+  it("staff: tracking is on only while subscribed and the run is live, and the hook never ticks", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
     const f = makeClient({
       run_of_show_live_state: { data: { ok: true, reason: null, state: liveJson(), server_now: iso(NOW) }, error: null },
     });
-    const { result } = renderHookWithProviders(() => useRunOfShowFollow({ sheetId: "s1", staff: true, enabled: true }, f.client));
+    let renders = 0;
+    const { result } = renderHookWithProviders(() => {
+      renders++;
+      return useRunOfShowFollow({ sheetId: "s1", staff: true, enabled: true }, f.client);
+    });
     await waitFor(() => expect(result.current.live).not.toBeNull());
+    expect(result.current.tracking).toBe(false);
+    f.status("SUBSCRIBED");
+    await waitFor(() => expect(result.current.tracking).toBe(true));
+    expect(result.current.updatedAt?.getTime()).toBe(NOW);
     vi.useRealTimers();
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
-    vi.setSystemTime(NOW + 60_000);
+    const before = renders;
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(renders).toBe(before);
+    expect(vi.getTimerCount()).toBeLessThanOrEqual(1); // only the once a minute clock
+  });
+
+  it("staff: an idle sheet is not tracking even with a healthy channel", async () => {
+    const f = makeClient({
+      run_of_show_live_state: {
+        data: { ok: true, reason: null, state: { ...liveJson(), state: "idle" }, server_now: iso(NOW) },
+        error: null,
+      },
+    });
+    const { result } = renderHookWithProviders(() => useRunOfShowFollow({ sheetId: "s1", staff: true, enabled: true }, f.client));
+    await waitFor(() => expect(result.current.live).not.toBeNull());
     f.status("SUBSCRIBED");
-    expect(result.current.reconnecting).toBe(false);
-    act(() => {
-      vi.advanceTimersByTime(FOLLOW_LIVENESS_MS);
-    });
-    expect(result.current.updatedAt?.getTime()).toBe(NOW + 60_000 + FOLLOW_LIVENESS_MS);
-    act(() => {
-      vi.advanceTimersByTime(FOLLOW_LIVENESS_MS);
-    });
-    expect(result.current.updatedAt?.getTime()).toBe(NOW + 60_000 + 2 * FOLLOW_LIVENESS_MS);
+    expect(result.current.live?.state).toBe("idle");
+    expect(result.current.tracking).toBe(false);
   });
 
   it("staff: a dropped channel reads as reconnecting, stops Updated, and rereads on return", async () => {

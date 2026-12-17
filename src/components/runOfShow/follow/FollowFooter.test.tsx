@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import { TONES } from "@/components/ui/tones";
-import { FollowFooter } from "./FollowFooter";
+import { FOLLOW_LIVENESS_MS, FollowFooter } from "./FollowFooter";
 import { NOW } from "./fixtures";
 
 // 20:03:14 in Berlin.
@@ -43,5 +43,27 @@ describe("FollowFooter", () => {
       <FollowFooter follow onFollowChange={() => {}} updatedAt={null} reconnecting={false} viewerZone="Europe/Berlin" />,
     );
     expect(screen.queryByText(/Updated/)).not.toBeInTheDocument();
+  });
+
+  it("ticks the shown time every 5 s only while tracking", () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    vi.setSystemTime(NOW);
+    const { rerender } = renderWithProviders(
+      <FollowFooter follow onFollowChange={() => {}} updatedAt={UPDATED} reconnecting={false} viewerZone="Europe/Berlin" />,
+    );
+    expect(vi.getTimerCount()).toBe(0);
+    rerender(
+      <FollowFooter follow onFollowChange={() => {}} updatedAt={UPDATED} reconnecting={false} tracking viewerZone="Europe/Berlin" />,
+    );
+    expect(vi.getTimerCount()).toBe(1);
+    act(() => {
+      vi.advanceTimersByTime(FOLLOW_LIVENESS_MS);
+    });
+    expect(screen.getByText(/20:03:21/)).toBeInTheDocument();
+    rerender(
+      <FollowFooter follow onFollowChange={() => {}} updatedAt={UPDATED} reconnecting={false} viewerZone="Europe/Berlin" />,
+    );
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
   });
 });

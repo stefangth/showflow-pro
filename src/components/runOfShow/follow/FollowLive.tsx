@@ -85,6 +85,7 @@ export function FollowStickyFooter({
   jumpToNow,
   updatedAt,
   reconnecting,
+  tracking,
   viewerZone,
 }: {
   follow: boolean;
@@ -92,6 +93,7 @@ export function FollowStickyFooter({
   jumpToNow: () => void;
   updatedAt: Date | null;
   reconnecting: boolean;
+  tracking?: boolean;
   viewerZone?: string;
 }) {
   return (
@@ -106,6 +108,7 @@ export function FollowStickyFooter({
         onFollowChange={setFollow}
         updatedAt={updatedAt}
         reconnecting={reconnecting}
+        tracking={tracking}
         viewerZone={viewerZone}
       />
     </div>

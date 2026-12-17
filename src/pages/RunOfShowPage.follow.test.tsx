@@ -138,6 +138,7 @@ function setup(opts: { canEdit: boolean; role?: "admin" | "producer" | "artist";
     isError: false,
     reconnecting: false,
     updatedAt: new Date(NOW - 3_000),
+    tracking: false,
   });
   return renderWithProviders(
     <MemoryRouter initialEntries={["/run-of-show/sd-1"]}>

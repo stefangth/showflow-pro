@@ -565,6 +565,7 @@ export default function RunOfShowPage() {
               jumpToNow={followScroll.jumpToNow}
               updatedAt={followQuery.updatedAt}
               reconnecting={followQuery.reconnecting}
+              tracking={followQuery.tracking}
               viewerZone={viewerZone}
             />
           )}
