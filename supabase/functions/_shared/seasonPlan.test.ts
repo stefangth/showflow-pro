@@ -74,3 +74,15 @@ Deno.test("skipPast false keeps past dates", () => {
   assertEquals(p.skips, []);
   assertEquals(p.rows.length, 1);
 });
+
+Deno.test("skipPast uses the row's city today when the city has its own zone, else the workspace today", () => {
+  // The workspace is already on Dec 7; a London city is still on Dec 6.
+  const todayByCityKey = new Map([["london", "2026-12-06"]]);
+  const p = planSheetImport(
+    [row({ date: "2026-12-06", city: "London" }), row({ date: "2026-12-06", city: "Berlin" }), row({ date: "2026-12-06", city: "" })],
+    empty(),
+    { ...opts, today: "2026-12-07", todayByCityKey },
+  );
+  assertEquals(p.rows.map((r) => r.cityKey), ["london"]);
+  assertEquals(p.skips.map((s) => s.code), ["past_date", "past_date"]);
+});

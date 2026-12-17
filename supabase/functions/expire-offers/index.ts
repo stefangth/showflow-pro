@@ -1,8 +1,9 @@
 import { preflight, json } from "../_shared/http.ts";
 import { requireCronOrRole } from "../_shared/auth.ts";
 import { realDeps, emailWasSent, type Deps } from "../_shared/deps.ts";
-import { berlinDateKey, countAccepted, countPendingNotExpired, isFutureOrToday, requiredPrimarySlots } from "../_shared/tierFill.ts";
-import { getActiveOrgs } from "../_shared/settings.ts";
+import { countAccepted, countPendingNotExpired, earliestTodayKey, isFutureOrToday, requiredPrimarySlots, showDateZone } from "../_shared/tierFill.ts";
+import { getActiveOrgs, type ActiveOrg } from "../_shared/settings.ts";
+import { formatDeadline, orgZoneOf, recipientZones } from "../_shared/zones.ts";
 import { isSampleOrg } from "../_shared/sample.ts";
 import { retryOnError, retryOnThrow } from "../_shared/retry.ts";
 import { resolveOrgLocale } from "../_shared/orgLocale.ts";
@@ -22,7 +23,9 @@ import type { DueBookingRow, OrgAdminRow, ProducerAssignmentRow, ResolveShowAssi
  * Slot math (M2): a primary offer tier fills `main_cast_slots`; "still short" is judged
  * against accepted/confirmed bookings from ALL sources for the date (any tier + manual
  * `offer_tier IS NULL`) while this tier's own offers have all lapsed. Past dates are
- * skipped so a closed date never escalates.
+ * skipped so a closed date never escalates; "past" is judged in the date's zone (its
+ * city's zone, else the workspace zone, else Europe/Berlin). The reminder's expiry
+ * line is a personal moment, shown in each recipient's own zone.
  *
  * Auth: X-Cron-Secret header (pg_cron) or user JWT (admin/producer manual trigger).
  */
@@ -45,7 +48,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   // org's pending offers irreversibly. Skipping the call when nothing is entitled
   // makes the freeze hold regardless of migration state.
   let remindersSent = 0
-  let reminderOrgs: Array<{ id: string }> = []
+  let reminderOrgs: ActiveOrg[] = []
   try {
     // Module gate: only orgs entitled to booking_flow ever enter the reminder pass.
     // filterEntitledOrgs is a single batched org_entitlements read, not a per-org RPC.
@@ -145,6 +148,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       offers: Array<{ referenceLabel: string; date: string; expiresAt: string }>
     }
     const grouped = new Map<string, ReminderGroup>()
+    // The expiry line is a personal moment: the artist's own zone, else the workspace zone.
+    const orgZone = orgZoneOf(org)
+    const zoneByUser = await recipientZones(admin, userIds, orgZone)
     // Per-org locale (entitlement-gated) for the expiry timestamp embedded in the
     // now-German-capable offer-expiry-reminder, so it matches the email language.
     const locale = await resolveOrgLocale(admin, org.id)
@@ -160,10 +166,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         custom: sd?.custom ?? null,
         customFieldKey,
       })
-      const expiresAt = new Intl.DateTimeFormat(locale === 'de' ? 'de-DE' : 'en-GB', {
-        timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric',
-        hour: '2-digit', minute: '2-digit', hour12: false,
-      }).format(new Date(b.offer_expires_at!)) // non-null: the query filters offer_expires_at IS NOT NULL
+      const recipientZone = (artist?.user_id ? zoneByUser.get(artist.user_id) : undefined) ?? orgZone
+      // non-null: the query filters offer_expires_at IS NOT NULL
+      const expiresAt = formatDeadline(new Date(b.offer_expires_at!), recipientZone, locale)
       if (!grouped.has(b.artist_id)) {
         grouped.set(b.artist_id, {
           recipientEmail,
@@ -228,14 +233,15 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   }
 
   // 2. Find open tiers that have never been escalated, on dates that can still fill.
-  // Past dates are dropped here (Berlin today, same key as isFutureOrToday) so the scan
-  // stops re-reading every past-dated tier each hour; the in-loop guard stays as well.
+  // Past dates are dropped here so the scan stops re-reading every past-dated tier each
+  // hour. The scan spans orgs in different zones, so the cut is the earliest "today"
+  // anywhere (UTC-12); the in-loop guard then judges each date in its own zone.
   const { data: openTiers } = await admin
     .from('show_date_offer_tiers')
     .select('id, show_date_id, tier, escalation_notified_at, show_dates!inner(date)')
     .is('closed_at', null)
     .is('escalation_notified_at', null)
-    .gte('show_dates.date', berlinDateKey(now))
+    .gte('show_dates.date', earliestTodayKey(now))
 
   if (!openTiers || openTiers.length === 0) return json({ expired: true, escalations: 0, reminders_sent: remindersSent })
 
@@ -248,7 +254,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   for (const row of openTiers as Array<{ id: string; show_date_id: string; tier: number }>) {
     const { data: sd } = await admin
       .from('show_dates')
-      .select('id, show_id, date, city_id, org_id, show:shows(program, sub_program, main_cast_slots, understudy_slots)')
+      .select('id, show_id, date, city_id, org_id, show:shows(program, sub_program, main_cast_slots, understudy_slots), city:cities(time_zone), organization:organizations(time_zone)')
       .eq('id', row.show_date_id)
       .maybeSingle()
     if (!sd) continue
@@ -268,7 +274,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     const subProgram = sdRow.show?.sub_program
 
     // Past dates can no longer fill — never escalate (would re-fire forever otherwise).
-    if (!isFutureOrToday(sdRow.date, deps.now())) continue
+    // "Past" in the date's own zone (city, else workspace, else Berlin).
+    if (!isFutureOrToday(sdRow.date, deps.now(), showDateZone(sdRow))) continue
 
     // requiredSlots = main_cast_slots (what a primary offer tier fills). NULL = unconfigured → skip.
     const requiredSlots = requiredPrimarySlots({

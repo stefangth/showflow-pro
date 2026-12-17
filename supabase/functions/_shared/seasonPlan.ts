@@ -37,13 +37,28 @@ export interface SheetImportPlan {
   rows: PlannedRow[]; skips: Skip[]; newDates: number; updatedDates: number;
 }
 export interface SheetCatalog { showByKey: Map<string, string>; cityByKey: Map<string, string>; existingDateKeys: Set<string> }
-export interface PlanOpts { createMissing: boolean; skipPast: boolean; today: string }
+export interface PlanOpts {
+  createMissing: boolean;
+  skipPast: boolean;
+  /** Today in the workspace zone (YYYY-MM-DD). */
+  today: string;
+  /**
+   * Today per city key, for catalog cities with their own time zone (touring). A row
+   * whose city is listed here is judged past against that day; every other row
+   * (no city, a new city, a city without a zone) against `today`.
+   */
+  todayByCityKey?: Map<string, string>;
+}
 
 /** Date checks shared by every row: returns a skip, or null when the date is usable. */
 function dateSkip(row: SheetDateRaw, date: string, opts: PlanOpts): Skip | null {
   if (!date) return { rowIndex: row.rowIndex, code: "missing_date" };
   if (!isValidIsoDate(date)) return { rowIndex: row.rowIndex, code: "invalid_date", value: date };
-  if (opts.skipPast && date < opts.today) return { rowIndex: row.rowIndex, code: "past_date", value: date };
+  if (opts.skipPast) {
+    const cityKey = buildCityKey((row.city ?? "").trim());
+    const today = (cityKey && opts.todayByCityKey?.get(cityKey)) || opts.today;
+    if (date < today) return { rowIndex: row.rowIndex, code: "past_date", value: date };
+  }
   return null;
 }
 

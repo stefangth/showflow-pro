@@ -1,7 +1,9 @@
 import { preflight, json } from "../_shared/http.ts";
 import { requireCronOrRole } from "../_shared/auth.ts";
 import { emailWasSent, realDeps, type Deps } from "../_shared/deps.ts";
-import { getActiveOrgs, resolveOrgSetting, BOOKING_ENGINE_DEFAULTS } from "../_shared/settings.ts";
+import { getActiveOrgs, resolveOrgSetting, BOOKING_ENGINE_DEFAULTS, type ActiveOrg } from "../_shared/settings.ts";
+import { hourIn } from "../_shared/timeZones.ts";
+import { formatDeadline, orgZoneOf, recipientZones } from "../_shared/zones.ts";
 import { resolveOrgLocale } from "../_shared/orgLocale.ts";
 import { filterEntitledOrgs } from "../_shared/entitlements.ts";
 import { resolveContactEmail, resolveAccountDisplayName } from "../_shared/identity.ts";
@@ -25,7 +27,9 @@ interface PendingBookingRow {
 
 /**
  * Daily offer digest (hourly cron). Digest-mode orgs are processed only when
- * their own offer_digest_hour_berlin matches the current Berlin hour;
+ * their own offer_digest_hour_berlin matches the current hour in the org's
+ * workspace time zone (organizations.time_zone, default Europe/Berlin; the key
+ * keeps its old name because it is stored data);
  * immediate-delivery orgs are processed on every run with no hour gate, so a
  * suggested booking left unstamped by a switch from digest to immediate mode
  * still gets emailed and stamped promptly instead of waiting on the
@@ -33,7 +37,9 @@ interface PendingBookingRow {
  * suggested offers, so they are skipped once the flow is resolved. For every
  * org that is processed: group that org's undigested suggested offers by
  * artist, send one email per artist (rendered with the org's email
- * overrides), then stamp digest_sent_at plus offer_expires_at.
+ * overrides), then stamp digest_sent_at plus offer_expires_at. The answer-by
+ * line in each email is in the recipient's own zone (profile zone, else
+ * detected device zone, else the workspace zone; see _shared/zones.ts).
  * Auth: X-Cron-Secret (pg_cron) or admin/producer JWT.
  */
 export async function handle(req: Request, deps: Deps): Promise<Response> {
@@ -44,12 +50,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (!auth.ok) return auth.response;
 
   const now = deps.now();
-  const berlinHour = parseInt(
-    new Intl.DateTimeFormat('en', { timeZone: 'Europe/Berlin', hour: 'numeric', hour12: false }).format(now),
-    10,
-  ) % 24;
 
-  let orgs: Array<{ id: string }>;
+  let orgs: ActiveOrg[];
   try {
     // Module gate: only orgs entitled to booking_flow ever enter the loop below —
     // an unentitled org gets no offer digests at all, not just a hour-gate skip.
@@ -63,6 +65,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const processedOrgs: string[] = [];
 
   for (const org of orgs) {
+    const orgZone = orgZoneOf(org);
     // Resolve the booking flow BEFORE the hour gate, because offer_delivery decides
     // whether the hour gate even applies: digest-mode orgs still wait for their own
     // offer_digest_hour_berlin, same as always, while immediate-delivery orgs are
@@ -95,7 +98,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         console.error('send-offer-digest: settings read failed', { org: org.id, error: (e as Error).message });
         continue;
       }
-      if (berlinHour !== targetHour) continue;
+      // The configured hour is in the workspace zone (DST-safe: hourIn reads the
+      // wall clock of `now` in that zone, so 19:00 Berlin is 18:00Z in winter and
+      // 17:00Z in summer, and a London org's 19:00 is 19:00Z in winter).
+      if (hourIn(orgZone, now) !== targetHour) continue;
     }
     processedOrgs.push(org.id);
 
@@ -122,10 +128,6 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     // now-German-capable digest matches the rest of the email's language.
     const locale = await resolveOrgLocale(admin, org.id);
     const offerExpiresAt = new Date(now.getTime() + offerWindowHours * 60 * 60 * 1000);
-    const expiresDisplay = new Intl.DateTimeFormat(locale === 'de' ? 'de-DE' : 'en-GB', {
-      timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric',
-      hour: '2-digit', minute: '2-digit', hour12: false,
-    }).format(offerExpiresAt);
 
     const { data: pendingBookings, error: queryErr } = await admin
       .from('bookings')
@@ -162,6 +164,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       }
     }
 
+    // The answer-by deadline is a personal moment: each registered artist sees it in
+    // their own zone; an artist with no account sees the workspace zone.
+    const zoneByUser = await recipientZones(admin, userIds, orgZone);
+
     type GroupedEntry = { recipientEmail: string; displayName: string; bookingIds: string[]; offers: Array<{ show: string; date: string; city: string; expires: string; label: string }> };
     const grouped = new Map<string, GroupedEntry>();
     for (const b of pendingRows) {
@@ -184,7 +190,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       }
       const entry = grouped.get(b.artist_id)!;
       entry.bookingIds.push(b.id);
-      entry.offers.push({ show, date: sd?.date ?? '—', city: sd?.cities?.name ?? '—', expires: expiresDisplay, label });
+      const recipientZone = (artist?.user_id ? zoneByUser.get(artist.user_id) : undefined) ?? orgZone;
+      entry.offers.push({ show, date: sd?.date ?? '—', city: sd?.cities?.name ?? '—', expires: formatDeadline(offerExpiresAt, recipientZone, locale), label });
     }
 
     for (const [artistId, entry] of grouped) {
@@ -223,7 +230,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   }
 
   if (processedOrgs.length === 0) {
-    return json({ skipped: true, reason: `No active org has digest hour ${berlinHour}` });
+    return json({ skipped: true, reason: `No active org has its digest hour at ${now.toISOString().slice(11, 16)}Z in its workspace time zone` });
   }
   return json({ digests_sent: digestsSent });
 }

@@ -1,6 +1,6 @@
 import { assertEquals } from "../_shared/test-asserts.ts";
+import { endOfDayIn } from "../_shared/timeZones.ts";
 import {
-  berlinEndOfDay,
   defaultExpiryDay,
   isAllowedExpiryDay,
   isIsoDay,
@@ -8,7 +8,9 @@ import {
   SHARE_EXPIRY_OPTIONS,
 } from "./expiry.ts";
 
-// --- berlinEndOfDay: the instant 24:00 Europe/Berlin of that calendar day ---
+// --- endOfDayIn(Berlin): the instant 24:00 Europe/Berlin of that calendar day ---
+// (the zone defaults to Berlin for an org that never set one)
+const berlinEndOfDay = (day: string) => endOfDayIn("Europe/Berlin", day);
 
 Deno.test("berlinEndOfDay: winter (UTC+1)", () => {
   assertEquals(berlinEndOfDay("2026-01-10").toISOString(), "2026-01-10T23:00:00.000Z");
@@ -151,4 +153,28 @@ Deno.test("isIsoDay: shape and calendar validity", () => {
   assertEquals(isIsoDay("2026-02-29"), false);
   assertEquals(isIsoDay("2026-13-01"), false);
   assertEquals(isIsoDay(" 2026-06-01"), false);
+});
+
+// --- Time zones: the share link day is in the date's zone (city, else workspace) ---
+
+Deno.test("endOfDayIn: a London share link ends at London midnight", () => {
+  assertEquals(endOfDayIn("Europe/London", "2026-01-10").toISOString(), "2026-01-11T00:00:00.000Z");
+  assertEquals(endOfDayIn("Europe/London", "2026-07-10").toISOString(), "2026-07-10T23:00:00.000Z");
+  assertEquals(endOfDayIn("America/New_York", "2026-01-10").toISOString(), "2026-01-11T05:00:00.000Z");
+});
+
+Deno.test("defaultExpiryDay: judges today in the given zone", () => {
+  // 22:30Z on May 31: 00:30 June 1 in Berlin, 23:30 May 31 in London (BST).
+  const lateUtc = new Date("2026-05-31T22:30:00.000Z");
+  assertEquals(defaultExpiryDay("2026-05-31", lateUtc, "day_after", "Europe/Berlin"), "2026-06-02");
+  assertEquals(defaultExpiryDay("2026-05-31", lateUtc, "day_after", "Europe/London"), "2026-06-01");
+  assertEquals(defaultExpiryDay("2026-05-31", lateUtc, "show_day", "Europe/London"), "2026-05-31");
+});
+
+Deno.test("isAllowedExpiryDay: today in the given zone", () => {
+  const lateUtc = new Date("2026-05-31T22:30:00.000Z"); // June 1 in Berlin, May 31 in London
+  assertEquals(isAllowedExpiryDay("2026-05-31", lateUtc, "Europe/London"), true);
+  assertEquals(isAllowedExpiryDay("2026-05-31", lateUtc, "Europe/Berlin"), false);
+  assertEquals(isAllowedExpiryDay("2026-08-29", lateUtc, "Europe/London"), true); // London today + 90
+  assertEquals(isAllowedExpiryDay("2026-08-30", lateUtc, "Europe/London"), false);
 });

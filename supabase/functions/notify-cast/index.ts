@@ -48,8 +48,9 @@ interface NotificationInsertRow {
 /**
  * "Needs you" queue: "Notify cast" action for a cancelled date.
  *
- * Today the only cancellation notice artists get is the delayed 20:00 Berlin
- * confirmation digest (send-confirmation-digest), and it never covers a
+ * Today the only cancellation notice artists get is the delayed daily
+ * confirmation digest (send-confirmation-digest, 20:00 in the workspace time
+ * zone by default), and it never covers a
  * producer-cancelled individual hold outside that window. This gives producers
  * an on-demand, IMMEDIATE in-app alternative: one `schedule_change` notification
  * per registered artist whose booking on this date was released by the

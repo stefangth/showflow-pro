@@ -8,6 +8,7 @@ import { FEATURE_KEYS, FEATURE_REGISTRY, type FeatureKey } from "../_shared/enti
 import { BOOKING_FLOW_TEMPLATE_DEFAULTS, normalizeBookingFlowTemplates } from "../_shared/bookingFlow.ts";
 import type { Json } from "../_shared/database.types.ts";
 import { isOrgKind, DEFAULT_ORG_KIND } from "../_shared/orgKind.ts";
+import { DEFAULT_TIME_ZONE, isTimeZone } from "../_shared/timeZones.ts";
 
 type Body = {
   name: string;
@@ -17,6 +18,8 @@ type Body = {
   app_origin: string;
   entitlements?: Record<string, boolean>;
   org_kind?: string;
+  /** Workspace time zone (IANA name). Optional; the column default is Europe/Berlin. */
+  time_zone?: unknown;
 };
 
 export async function handle(req: Request, deps: Deps): Promise<Response> {
@@ -36,6 +39,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (!["admin", "producer", "artist"].includes(role)) return json({ error: "Invalid role" }, 400);
     const orgKind = body?.org_kind ?? DEFAULT_ORG_KIND;
     if (!isOrgKind(orgKind)) return json({ error: "Invalid workspace type" }, 400);
+    const timeZone = body?.time_zone ?? DEFAULT_TIME_ZONE;
+    if (typeof timeZone !== "string" || !isTimeZone(timeZone)) return json({ error: "Invalid time zone" }, 400);
 
     // Atomic DB work runs as the caller (auth.uid() = the super-admin) so provision_org's
     // internal is_super_admin check passes; SECURITY DEFINER does the privileged inserts.
@@ -48,6 +53,14 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       return json({ error: (error as Error).message ?? "Could not provision org" }, 500);
     }
     const { org_id, token } = data as { org_id: string; token: string };
+
+    // Workspace time zone. provision_org leaves the column default (Europe/Berlin), so
+    // only another zone needs a write. Best-effort like the seeding below: the org exists
+    // already, and an admin can still set the zone in Settings. The DB trigger validates too.
+    if (timeZone !== DEFAULT_TIME_ZONE) {
+      const { error: tzErr } = await deps.admin.from("organizations").update({ time_zone: timeZone }).eq("id", org_id);
+      if (tzErr) console.error("provision-org: time zone write failed", tzErr.message);
+    }
 
     // Seed org_entitlements. An explicit `entitlements` body from the picker wins per
     // feature (validated against FEATURE_KEYS — unknown keys are ignored); any feature it

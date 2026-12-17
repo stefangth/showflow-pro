@@ -1,7 +1,7 @@
 import { preflight, json } from "../_shared/http.ts";
 import { requireCronOrRole } from "../_shared/auth.ts";
 import { realDeps, type Deps } from "../_shared/deps.ts";
-import { countAccepted, countPendingNotExpired, isFutureOrToday, requiredPrimarySlots } from "../_shared/tierFill.ts";
+import { countAccepted, countPendingNotExpired, isFutureOrToday, requiredPrimarySlots, showDateZone } from "../_shared/tierFill.ts";
 import { checkFeature } from "../_shared/entitlements.ts";
 import { resolveBookingFlow, type BookingFlow } from "../_shared/bookingFlow.ts";
 import { isSampleOrg } from "../_shared/sample.ts";
@@ -20,6 +20,9 @@ interface TierShowDateRow {
   city_id: string | null
   org_id: string
   show: ShowJoin | null
+  /** Venue zone inputs for showDateZone: the city's zone, else the workspace zone. */
+  city?: { time_zone: string | null } | null
+  organization?: { time_zone: string | null } | null
 }
 
 /**
@@ -107,7 +110,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     // Resolve show date + show meta (including slot capacity columns)
     const { data: sd } = await admin
       .from('show_dates')
-      .select('id, date, city_id, org_id, show:shows(program, sub_program, main_cast_slots, understudy_slots)')
+      .select('id, date, city_id, org_id, show:shows(program, sub_program, main_cast_slots, understudy_slots), city:cities(time_zone), organization:organizations(time_zone)')
       .eq('id', row.show_date_id)
       .maybeSingle()
     if (!sd) continue
@@ -168,7 +171,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     const subProgram = sdRow.show?.sub_program
 
     // Past dates can no longer fill — never alert (would re-fire forever otherwise).
-    if (!isFutureOrToday(sdRow.date, deps.now())) continue
+    // "Past" in the date's own zone (city, else workspace, else Berlin).
+    if (!isFutureOrToday(sdRow.date, deps.now(), showDateZone(sdRow))) continue
 
     // requiredSlots = main_cast_slots (what a primary offer tier fills). NULL = unconfigured → skip.
     const requiredSlots = requiredPrimarySlots({

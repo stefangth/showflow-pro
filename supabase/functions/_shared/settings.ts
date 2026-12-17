@@ -11,6 +11,9 @@ interface SettingRow { org_id: string | null; value: unknown }
  */
 export const BOOKING_ENGINE_DEFAULTS = {
   offer_response_window_hours: 48,
+  // The two `_hour_berlin` keys keep their names because they are stored data
+  // (app_settings.key). Since 2026-12-17 they mean "send hour in the workspace
+  // time zone" (organizations.time_zone, default Europe/Berlin), not Berlin.
   offer_digest_hour_berlin: 19,
   confirmation_digest_hour_berlin: 20,
   resend_from_address: "ShowFlow <noreply@showflow.pro>",
@@ -41,14 +44,19 @@ export async function resolveOrgSetting<T>(
   return chosen ? (chosen.value as T) : fallback;
 }
 
+/** An active org as the cron loops read it: its id and workspace time zone. */
+export interface ActiveOrg { id: string; time_zone?: string | null }
+
 /**
  * Active organizations (status = 'active'), excluding the shared read-only sample orgs.
  * The set every cron loop iterates: samples are reseeded by sample-ops alone, never mailed,
- * synced or expired by the engine crons.
+ * synced or expired by the engine crons. Carries `time_zone` (the workspace zone) so the
+ * digests can gate on the hour in that zone; read it through `orgZoneOf` (zones.ts),
+ * which falls back to Europe/Berlin.
  */
-export async function getActiveOrgs(admin: SupabaseClient): Promise<Array<{ id: string }>> {
+export async function getActiveOrgs(admin: SupabaseClient): Promise<ActiveOrg[]> {
   const { data, error } = await admin
-    .from("organizations").select("id").eq("status", "active").is("sample_kind", null);
+    .from("organizations").select("id, time_zone").eq("status", "active").is("sample_kind", null);
   if (error) throw error;
-  return (data ?? []) as Array<{ id: string }>;
+  return (data ?? []) as ActiveOrg[];
 }

@@ -203,3 +203,18 @@ begin
   return public.run_of_show_live_result(p_sheet, true, null);
 end;
 $$;
+
+-- Daily sends follow each workspace's own zone, so the digest crons must fire every hour:
+-- the old UTC windows (16-19, 17-20) only reached 19:00/20:00 local for zones near Berlin.
+-- Each function still sends once a day per org, in the hour its workspace zone matches.
+SELECT cron.schedule('offer-digest','3 * * * *', $$
+  WITH r AS (SELECT net.http_post(url:=private.functions_base_url() || '/functions/v1/send-offer-digest',
+    headers:=jsonb_build_object('Content-Type','application/json','X-Cron-Secret', private.cron_secret()), body:='{}'::jsonb, timeout_milliseconds:=90000) AS request_id)
+  INSERT INTO public.cron_health_dispatch (job_name, request_id) SELECT 'offer-digest', request_id FROM r;
+$$);
+
+SELECT cron.schedule('confirmation-digest','4 * * * *', $$
+  WITH r AS (SELECT net.http_post(url:=private.functions_base_url() || '/functions/v1/send-confirmation-digest',
+    headers:=jsonb_build_object('Content-Type','application/json','X-Cron-Secret', private.cron_secret()), body:='{}'::jsonb, timeout_milliseconds:=90000) AS request_id)
+  INSERT INTO public.cron_health_dispatch (job_name, request_id) SELECT 'confirmation-digest', request_id FROM r;
+$$);

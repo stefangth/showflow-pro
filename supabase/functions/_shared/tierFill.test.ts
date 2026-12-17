@@ -1,11 +1,12 @@
 import { assertEquals } from "./test-asserts.ts";
 import {
-  berlinDateKey,
   countAccepted,
   countPending,
   countPendingNotExpired,
+  earliestTodayKey,
   isFutureOrToday,
   requiredPrimarySlots,
+  showDateZone,
 } from "./tierFill.ts";
 
 // ── requiredPrimarySlots ───────────────────────────────────────────────────────
@@ -56,11 +57,36 @@ Deno.test("tierFill: countPendingNotExpired excludes lapsed suggested offers", (
 
 // ── future-date filter ─────────────────────────────────────────────────────────
 
-Deno.test("tierFill: berlinDateKey yields the Berlin calendar date", () => {
+Deno.test("tierFill: isFutureOrToday defaults to the Berlin calendar", () => {
   // 2026-06-01T23:30:00Z is 2026-06-02 01:30 in Berlin (CEST) → next calendar day.
-  assertEquals(berlinDateKey(new Date("2026-06-01T23:30:00.000Z")), "2026-06-02");
-  // 2026-06-01T12:00:00Z is still 2026-06-01 in Berlin.
-  assertEquals(berlinDateKey(new Date("2026-06-01T12:00:00.000Z")), "2026-06-01");
+  const lateUtc = new Date("2026-06-01T23:30:00.000Z");
+  assertEquals(isFutureOrToday("2026-06-01", lateUtc), false, "June 1 is already past in Berlin");
+  assertEquals(isFutureOrToday("2026-06-02", lateUtc), true);
+});
+
+Deno.test("tierFill: isFutureOrToday judges the day in the date's zone", () => {
+  // 22:30Z on June 1: 00:30 June 2 in Berlin, 23:30 June 1 in London (BST), June 1 in New York.
+  const lateUtc = new Date("2026-06-01T22:30:00.000Z");
+  assertEquals(isFutureOrToday("2026-06-01", lateUtc, "Europe/Berlin"), false);
+  assertEquals(isFutureOrToday("2026-06-01", lateUtc, "Europe/London"), true);
+  assertEquals(isFutureOrToday("2026-06-01", lateUtc, "America/New_York"), true);
+  // An unknown zone falls back to Berlin.
+  assertEquals(isFutureOrToday("2026-06-01", lateUtc, "Not/AZone"), false);
+});
+
+Deno.test("tierFill: earliestTodayKey is never after today in any zone", () => {
+  const lateUtc = new Date("2026-06-01T23:30:00.000Z");
+  assertEquals(earliestTodayKey(lateUtc), "2026-06-01");
+  // 10:00Z on June 2 is still June 1 at UTC-12 (Baker Island), the latest zone.
+  assertEquals(earliestTodayKey(new Date("2026-06-02T10:00:00.000Z")), "2026-06-01");
+  assertEquals(earliestTodayKey(new Date("2026-06-02T12:00:00.000Z")), "2026-06-02");
+});
+
+Deno.test("tierFill: showDateZone is the city zone, else the org zone, else Berlin", () => {
+  assertEquals(showDateZone({ city: { time_zone: "Europe/London" }, organization: { time_zone: "Europe/Vienna" } }), "Europe/London");
+  assertEquals(showDateZone({ city: { time_zone: null }, organization: { time_zone: "Europe/Vienna" } }), "Europe/Vienna");
+  assertEquals(showDateZone({ city: null, organization: null }), "Europe/Berlin");
+  assertEquals(showDateZone({}), "Europe/Berlin");
 });
 
 Deno.test("tierFill: isFutureOrToday — today and future pass, past fails", () => {

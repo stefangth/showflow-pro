@@ -82,6 +82,20 @@ export function zoneCity(zone: string): string {
   return (zone.split("/").pop() ?? zone).replace(/_/g, " ");
 }
 
+// German names for big touring cities whose IANA id uses the English one.
+const CITY_ALIASES: Record<string, string> = {
+  wien: "Europe/Vienna", "zürich": "Europe/Zurich", lissabon: "Europe/Lisbon", "brüssel": "Europe/Brussels",
+  prag: "Europe/Prague", warschau: "Europe/Warsaw", rom: "Europe/Rome", kopenhagen: "Europe/Copenhagen",
+  athen: "Europe/Athens", moskau: "Europe/Moscow", bukarest: "Europe/Bucharest", belgrad: "Europe/Belgrade",
+};
+
+/** The IANA zone named after a city ("London" -> "Europe/London"), if there is one. */
+export function zoneForCityName(name: string): string | undefined {
+  const key = name.trim().toLowerCase();
+  if (key.length < 3) return undefined;
+  return CITY_ALIASES[key] ?? allTimeZones().find((z) => zoneCity(z).toLowerCase() === key);
+}
+
 /** "Europe" from "Europe/Berlin"; "" for "UTC". */
 export function zoneRegion(zone: string): string {
   return zone.includes("/") ? zone.split("/")[0].replace(/_/g, " ") : "";

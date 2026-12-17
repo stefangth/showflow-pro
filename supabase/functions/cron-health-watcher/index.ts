@@ -39,8 +39,8 @@ import { appUrl } from "../_shared/app-url.ts";
 
 /** Jobs we expect to dispatch, with max silence (minutes) before the latest dispatch is 'stale'. */
 export const KNOWN_JOBS: Record<string, number> = {
-  "offer-digest": 1320, // max dispatch gap (cron 0 16-19 UTC → 1260m) + 60m buffer
-  "confirmation-digest": 1320, // max dispatch gap (cron 0 17-20 UTC → 1260m) + 60m buffer
+  "offer-digest": 130, // hourly (each workspace sends in its own zone's hour)
+  "confirmation-digest": 130, // hourly, like offer-digest
   "expire-offers-hourly": 130,
   "tier-at-risk-hourly": 130,
   "airtable-poll": 30,
