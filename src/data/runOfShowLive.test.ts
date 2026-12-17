@@ -5,6 +5,8 @@ import {
   endRunOfShowLive,
   fetchRunOfShowLiveLog,
   fetchRunOfShowLiveState,
+  fetchRunOfShowRunLog,
+  RUN_LOG_FETCH_LIMIT,
   pauseRunOfShowLive,
   resumeRunOfShowLive,
   setRunOfShowLiveNotesColumn,
@@ -180,5 +182,48 @@ describe("setRunOfShowLiveNotesColumn", () => {
     const error = { message: "run_of_show_unknown_column", code: "22023" };
     const fake = createFakeSupabase({ "rpc:set_run_of_show_live_notes_column": { data: null, error } });
     await expect(setRunOfShowLiveNotesColumn(asSupabase(fake), { sheetId: "s1", key: "x" })).rejects.toBe(error);
+  });
+});
+
+describe("fetchRunOfShowRunLog", () => {
+  const ROW = {
+    run_id: "run1",
+    row_id: "r1",
+    title: "Opening",
+    planned_seconds: 300,
+    started_at: "2026-12-19T18:30:00+00:00",
+    ended_at: "2026-12-19T18:36:00+00:00",
+    paused_seconds: 12,
+  };
+
+  it("reads every run of the sheet newest first under the cap, returned in start order, mapped to camelCase", async () => {
+    const fake = createFakeSupabase({
+      run_of_show_live_log: { data: [{ ...ROW, row_id: null, ended_at: null }, ROW], error: null },
+    });
+    const res = await fetchRunOfShowRunLog(asSupabase(fake), "s1");
+    expect(fake.calls.filter((c) => c.table === "run_of_show_live_log")).toEqual([
+      { table: "run_of_show_live_log", method: "from", args: [] },
+      { table: "run_of_show_live_log", method: "select", args: ["run_id, row_id, title, planned_seconds, started_at, ended_at, paused_seconds"] },
+      { table: "run_of_show_live_log", method: "eq", args: ["sheet_id", "s1"] },
+      { table: "run_of_show_live_log", method: "order", args: ["started_at", { ascending: false }] },
+      { table: "run_of_show_live_log", method: "limit", args: [RUN_LOG_FETCH_LIMIT] },
+    ]);
+    expect(RUN_LOG_FETCH_LIMIT).toBe(5000);
+    expect(res).toEqual([
+      {
+        runId: "run1", rowId: "r1", title: "Opening", plannedSeconds: 300,
+        startedAt: "2026-12-19T18:30:00+00:00", endedAt: "2026-12-19T18:36:00+00:00", pausedSeconds: 12,
+      },
+      {
+        runId: "run1", rowId: null, title: "Opening", plannedSeconds: 300,
+        startedAt: "2026-12-19T18:30:00+00:00", endedAt: null, pausedSeconds: 12,
+      },
+    ]);
+  });
+
+  it("rethrows an error", async () => {
+    const err = { message: "denied" };
+    const fake = createFakeSupabase({ run_of_show_live_log: { data: null, error: err } });
+    await expect(fetchRunOfShowRunLog(asSupabase(fake), "s1")).rejects.toBe(err);
   });
 });

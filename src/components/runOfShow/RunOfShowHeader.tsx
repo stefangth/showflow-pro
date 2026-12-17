@@ -35,8 +35,12 @@ type Props = {
   note?: string;
   /** Extra header actions, shown beside the session switch. */
   extraActions?: ReactNode;
+  /** Appended to the sub-line after the venue, e.g. "called by Anna K.". */
+  callerLabel?: string;
   /** While the sheet is live: the live bar, shown in place of the plan strip. */
   live?: ReactNode;
+  /** Hides the plan strip (Actual vs plan shows its own summary instead). */
+  hidePlanStrip?: boolean;
 };
 
 /** Back link, title block, session switch and the plan strip (or the live bar while live). */
@@ -56,11 +60,13 @@ export function RunOfShowHeader({
   copiedFromLabel,
   note,
   extraActions,
+  callerLabel,
   live,
+  hidePlanStrip = false,
 }: Props) {
   const { t, i18n } = useTranslation('runOfShow');
   const lang = i18n.language?.startsWith('de') ? 'de' : 'en';
-  const sub = [formatDateWithWeekday(dateIso), venue].filter(Boolean).join(' · ');
+  const sub = [formatDateWithWeekday(dateIso), venue, callerLabel].filter(Boolean).join(' · ');
   const back = useRunOfShowBackLink();
 
   return (
@@ -97,7 +103,7 @@ export function RunOfShowHeader({
           {note && <span>{note}</span>}
         </p>
       )}
-      {live ?? (
+      {hidePlanStrip ? null : live ?? (
         <PlanStrip
           anchor={anchor}
           plannedMinutes={plannedMinutes}

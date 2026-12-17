@@ -522,5 +522,46 @@
       "confirm": "Save",
       "done": "Version saved"
     }
+  },
+  "actuals": {
+    "switchPlan": "Plan",
+    "switchActual": "Actual vs plan",
+    "summary": "Summary",
+    "started": "Started",
+    "ended": "Ended",
+    "length": "{{Show}} length",
+    "longest": "Longest overrun",
+    "planned": "planned {{time}}",
+    "yourTime": "{{time}} your time",
+    "col": {
+      "title": "Title",
+      "planned": "Planned",
+      "started": "Started",
+      "length": "Length",
+      "took": "Took",
+      "diff": "Difference"
+    },
+    "late": "+{{duration}}",
+    "early": "{{duration}} early",
+    "onTime": "On time",
+    "footnote": "Times were recorded when the caller pressed Next.",
+    "export": "Export with actual times",
+    "calledBy": "called by {{name}}",
+    "runLabel": "{{runKind}}, {{when}}",
+    "runShow": "{{Show}}",
+    "runRehearsal": "Rehearsal",
+    "runPicker": "Run",
+    "notPlayed": "Not played",
+    "removed": "Removed",
+    "none": "None",
+    "exportCol": {
+      "plannedStart": "Planned start",
+      "actualStart": "Actual start",
+      "plannedLength": "Planned length",
+      "actualLength": "Actual length",
+      "difference": "Difference",
+      "early": "early"
+    },
+    "summaryLine": "Started {{started}} · Ended {{ended}} · {{length}} · planned {{planned}}"
   }
 }

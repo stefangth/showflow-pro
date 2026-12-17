@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { LiveLogEntry, LiveStateName, RunOfShowLiveState } from "@/lib/runOfShow/live";
+import type { RunLogEntry } from "@/lib/runOfShow/actuals";
 
 /**
  * Run of show live show calling (B1). The table and RPCs come from
@@ -186,4 +187,28 @@ export async function setRunOfShowLiveNotesColumn(
 ): Promise<void> {
   const { error } = await client.rpc("set_run_of_show_live_notes_column", { p_sheet: a.sheetId, p_key: a.key });
   if (error) throw error;
+}
+
+/** Rows read for the actual vs plan view; far above any real sheet's plays across kept runs. */
+export const RUN_LOG_FETCH_LIMIT = 5000;
+
+/** Every kept run's plays for a sheet, oldest first (RLS: admins and producers of the org). */
+export async function fetchRunOfShowRunLog(client: SupabaseClient<Database>, sheetId: string): Promise<RunLogEntry[]> {
+  const { data, error } = await client
+    .from("run_of_show_live_log")
+    .select("run_id, row_id, title, planned_seconds, started_at, ended_at, paused_seconds")
+    .eq("sheet_id", sheetId)
+    // Newest first so the cap, if ever hit, drops the oldest plays; returned in start order.
+    .order("started_at", { ascending: false })
+    .limit(RUN_LOG_FETCH_LIMIT);
+  if (error) throw error;
+  return [...(data ?? [])].reverse().map((r) => ({
+    runId: r.run_id,
+    rowId: r.row_id,
+    title: r.title,
+    plannedSeconds: r.planned_seconds,
+    startedAt: r.started_at,
+    endedAt: r.ended_at,
+    pausedSeconds: r.paused_seconds,
+  }));
 }
