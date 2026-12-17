@@ -1965,6 +1965,171 @@ export type Database = {
         }
         Relationships: []
       }
+      public_link_throttle: {
+        Row: {
+          bucket: string
+          hits: number
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          bucket: string
+          hits?: number
+          window_start?: string
+        }
+        Update: {
+          bucket?: string
+          hits?: number
+          window_start?: string
+        }
+        Relationships: []
+      }
+      run_of_show_live: {
+        Row: {
+          caller_user_id: string | null
+          current_row_id: string | null
+          current_started_at: string | null
+          ended_at: string | null
+          keep_times: boolean
+          last_activity_at: string | null
+          org_id: string
+          paused_at: string | null
+          paused_seconds: number
+          planned_start_at: string | null
+          run_id: string | null
+          session: number | null
+          sheet_id: string
+          show_started_at: string | null
+          state: string
+          step_seq: number
+          updated_at: string
+          run_of_show_live_running: boolean | null
+        }
+        ComputedFields: "run_of_show_live_running"
+        Insert: {
+          caller_user_id?: string | null
+          current_row_id?: string | null
+          current_started_at?: string | null
+          ended_at?: string | null
+          keep_times?: boolean
+          last_activity_at?: string | null
+          org_id: string
+          paused_at?: string | null
+          paused_seconds?: number
+          planned_start_at?: string | null
+          run_id?: string | null
+          session?: number | null
+          sheet_id: string
+          show_started_at?: string | null
+          state?: string
+          step_seq?: number
+          updated_at?: string
+        }
+        Update: {
+          caller_user_id?: string | null
+          current_row_id?: string | null
+          current_started_at?: string | null
+          ended_at?: string | null
+          keep_times?: boolean
+          last_activity_at?: string | null
+          org_id?: string
+          paused_at?: string | null
+          paused_seconds?: number
+          planned_start_at?: string | null
+          run_id?: string | null
+          session?: number | null
+          sheet_id?: string
+          show_started_at?: string | null
+          state?: string
+          step_seq?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "run_of_show_live_current_row_id_fkey"
+            columns: ["current_row_id"]
+            isOneToOne: false
+            referencedRelation: "run_of_show_rows"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "run_of_show_live_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "run_of_show_live_sheet_id_fkey"
+            columns: ["sheet_id"]
+            isOneToOne: true
+            referencedRelation: "run_of_show_sheets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      run_of_show_live_log: {
+        Row: {
+          ended_at: string | null
+          id: string
+          org_id: string
+          paused_seconds: number
+          planned_seconds: number
+          row_id: string | null
+          run_id: string
+          sheet_id: string
+          started_at: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          ended_at?: string | null
+          id?: string
+          org_id: string
+          paused_seconds?: number
+          planned_seconds: number
+          row_id?: string | null
+          run_id: string
+          sheet_id: string
+          started_at: string
+          title: string
+        }
+        Update: {
+          ended_at?: string | null
+          id?: string
+          org_id?: string
+          paused_seconds?: number
+          planned_seconds?: number
+          row_id?: string | null
+          run_id?: string
+          sheet_id?: string
+          started_at?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "run_of_show_live_log_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "run_of_show_live_log_row_id_fkey"
+            columns: ["row_id"]
+            isOneToOne: false
+            referencedRelation: "run_of_show_rows"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "run_of_show_live_log_sheet_id_fkey"
+            columns: ["sheet_id"]
+            isOneToOne: false
+            referencedRelation: "run_of_show_sheets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       run_of_show_row_artists: {
         Row: {
           artist_id: string
@@ -2022,6 +2187,8 @@ export type Database = {
           org_id: string
           position: number
           sheet_id: string
+          source_segment_id: string | null
+          timed: boolean
           title: string
           updated_at: string
         }
@@ -2035,6 +2202,8 @@ export type Database = {
           org_id: string
           position: number
           sheet_id: string
+          source_segment_id?: string | null
+          timed?: boolean
           title?: string
           updated_at?: string
         }
@@ -2047,6 +2216,8 @@ export type Database = {
           org_id?: string
           position?: number
           sheet_id?: string
+          source_segment_id?: string | null
+          timed?: boolean
           title?: string
           updated_at?: string
         }
@@ -2065,39 +2236,103 @@ export type Database = {
             referencedRelation: "run_of_show_sheets"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "run_of_show_rows_source_segment_id_fkey"
+            columns: ["source_segment_id"]
+            isOneToOne: false
+            referencedRelation: "run_of_show_segments"
+            referencedColumns: ["id"]
+          },
         ]
       }
-      run_of_show_share_links: {
+      run_of_show_segments: {
         Row: {
           created_at: string
           created_by: string | null
-          expires_at: string
           id: string
+          name: string
           org_id: string
-          revoked_at: string | null
-          sheet_id: string
-          token: string
+          row_count: number
+          rows: NonNullable<Json>
+          total_seconds: number
+          updated_at: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
-          expires_at?: string
           id?: string
+          name: string
           org_id: string
-          revoked_at?: string | null
-          sheet_id: string
-          token?: string
+          row_count: number
+          rows: NonNullable<Json>
+          total_seconds?: number
+          updated_at?: string
         }
         Update: {
           created_at?: string
           created_by?: string | null
+          id?: string
+          name?: string
+          org_id?: string
+          row_count?: number
+          rows?: NonNullable<Json>
+          total_seconds?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "run_of_show_segments_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      run_of_show_share_links: {
+        Row: {
+          columns: NonNullable<Json>
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          id: string
+          kind: string
+          name: string | null
+          org_id: string
+          revoked_at: string | null
+          share_files: boolean
+          sheet_id: string
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          columns?: NonNullable<Json>
+          created_at?: string
+          created_by?: string | null
           expires_at?: string
           id?: string
+          kind?: string
+          name?: string | null
+          org_id: string
+          revoked_at?: string | null
+          share_files?: boolean
+          sheet_id: string
+          token_hash?: string
+        }
+        Update: {
+          columns?: NonNullable<Json>
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          kind?: string
+          name?: string | null
           org_id?: string
           revoked_at?: string | null
+          share_files?: boolean
           sheet_id?: string
-          token?: string
+          token_hash?: string
         }
         Relationships: [
           {
@@ -2118,32 +2353,44 @@ export type Database = {
       }
       run_of_show_sheets: {
         Row: {
+          builtin_columns: NonNullable<Json>
+          column_order: NonNullable<Json>
           columns: NonNullable<Json>
           copied_from_sheet_id: string | null
+          copied_from_template_id: string | null
           created_at: string
           created_by: string | null
           id: string
+          live_notes_column: string | null
           org_id: string
           show_date_id: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          builtin_columns?: NonNullable<Json>
+          column_order?: NonNullable<Json>
           columns?: NonNullable<Json>
           copied_from_sheet_id?: string | null
+          copied_from_template_id?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
+          live_notes_column?: string | null
           org_id: string
           show_date_id: string
           updated_at?: string
         }
         Update: {
+          builtin_columns?: NonNullable<Json>
+          column_order?: NonNullable<Json>
           columns?: NonNullable<Json>
           copied_from_sheet_id?: string | null
+          copied_from_template_id?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
+          live_notes_column?: string | null
           org_id?: string
           show_date_id?: string
           updated_at?: string
@@ -2154,6 +2401,13 @@ export type Database = {
             columns: ["copied_from_sheet_id"]
             isOneToOne: false
             referencedRelation: "run_of_show_sheets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "run_of_show_sheets_copied_from_template_id_fkey"
+            columns: ["copied_from_template_id"]
+            isOneToOne: false
+            referencedRelation: "run_of_show_templates"
             referencedColumns: ["id"]
           },
           {
@@ -2168,6 +2422,205 @@ export type Database = {
             columns: ["show_date_id"]
             isOneToOne: true
             referencedRelation: "show_dates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      run_of_show_templates: {
+        Row: {
+          builtin_columns: NonNullable<Json>
+          column_order: NonNullable<Json>
+          columns: NonNullable<Json>
+          created_at: string
+          created_by: string | null
+          default_show_id: string | null
+          description: string | null
+          id: string
+          name: string
+          org_id: string
+          row_count: number
+          rows: NonNullable<Json>
+          total_seconds: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          builtin_columns?: NonNullable<Json>
+          column_order?: NonNullable<Json>
+          columns?: NonNullable<Json>
+          created_at?: string
+          created_by?: string | null
+          default_show_id?: string | null
+          description?: string | null
+          id?: string
+          name: string
+          org_id: string
+          row_count: number
+          rows: NonNullable<Json>
+          total_seconds?: number
+          updated_at?: string
+        }
+        Update: {
+          builtin_columns?: NonNullable<Json>
+          column_order?: NonNullable<Json>
+          columns?: NonNullable<Json>
+          created_at?: string
+          created_by?: string | null
+          default_show_id?: string | null
+          description?: string | null
+          id?: string
+          name?: string
+          org_id?: string
+          row_count?: number
+          rows?: NonNullable<Json>
+          total_seconds?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "run_of_show_templates_default_show_id_fkey"
+            columns: ["default_show_id"]
+            isOneToOne: false
+            referencedRelation: "shows"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "run_of_show_templates_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      run_of_show_version_artists: {
+        Row: {
+          artist_id: string
+          org_id: string
+          version_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          artist_id: string
+          org_id: string
+          version_id: string
+        }
+        Update: {
+          artist_id?: string
+          org_id?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "run_of_show_version_artists_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "run_of_show_version_artists_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "run_of_show_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      run_of_show_version_editors: {
+        Row: {
+          org_id: string
+          user_id: string
+          version_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          org_id: string
+          user_id: string
+          version_id: string
+        }
+        Update: {
+          org_id?: string
+          user_id?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "run_of_show_version_editors_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "run_of_show_version_editors_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "run_of_show_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      run_of_show_versions: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          ended: boolean
+          id: string
+          kind: string
+          label: string | null
+          last_edit_at: string
+          meta: NonNullable<Json>
+          org_id: string
+          reason: string | null
+          sheet_id: string
+          snapshot: NonNullable<Json>
+          summary: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          ended?: boolean
+          id?: string
+          kind: string
+          label?: string | null
+          last_edit_at?: string
+          meta?: NonNullable<Json>
+          org_id: string
+          reason?: string | null
+          sheet_id: string
+          snapshot: NonNullable<Json>
+          summary?: Json | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          ended?: boolean
+          id?: string
+          kind?: string
+          label?: string | null
+          last_edit_at?: string
+          meta?: NonNullable<Json>
+          org_id?: string
+          reason?: string | null
+          sheet_id?: string
+          snapshot?: NonNullable<Json>
+          summary?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "run_of_show_versions_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "run_of_show_versions_sheet_id_fkey"
+            columns: ["sheet_id"]
+            isOneToOne: false
+            referencedRelation: "run_of_show_sheets"
             referencedColumns: ["id"]
           },
         ]
@@ -2996,6 +3449,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      claim_public_link_slot: {
+        Args: { p_bucket: string; p_limit: number; p_window_seconds: number }
+        Returns: boolean
+      }
       cleanup_sample_seats: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -3008,6 +3465,18 @@ export type Database = {
       compute_show_date_status: {
         Args: { p_show_date_id: string }
         Returns: undefined
+      }
+      copy_run_of_show: {
+        Args: {
+          p_replace?: boolean
+          p_show_date: string
+          p_source_sheet: string
+        }
+        Returns: string
+      }
+      copy_run_of_show_from_template: {
+        Args: { p_replace?: boolean; p_show_date: string; p_template: string }
+        Returns: string
       }
       create_hire_order_with_dates: {
         Args: {
@@ -3042,8 +3511,20 @@ export type Database = {
       }
       delete_org: { Args: { p_org: string }; Returns: undefined }
       delete_org_airtable_key: { Args: { _org: string }; Returns: undefined }
+      delete_run_of_show_segment: {
+        Args: { p_segment: string }
+        Returns: undefined
+      }
+      delete_run_of_show_template: {
+        Args: { p_template: string }
+        Returns: undefined
+      }
       email_health_snapshot: {
         Args: { p_window_minutes?: number }
+        Returns: Json
+      }
+      end_run_of_show_live: {
+        Args: { p_expected_seq: number; p_sheet: string }
         Returns: Json
       }
       ensure_everyone_team: { Args: { p_org: string }; Returns: string }
@@ -3107,6 +3588,10 @@ export type Database = {
         }[]
       }
       get_org_setting: { Args: { _key: string; _org: string }; Returns: Json }
+      get_run_of_show_version_state: {
+        Args: { p_version: string }
+        Returns: Json
+      }
       get_user_id_by_email: { Args: { p_email: string }; Returns: string }
       has_org_role: {
         Args: {
@@ -3128,6 +3613,10 @@ export type Database = {
           p_sheet: string
         }
         Returns: string
+      }
+      insert_run_of_show_segment: {
+        Args: { p_after_row: string; p_segment: string; p_sheet: string }
+        Returns: number
       }
       is_booked_on_show_date: {
         Args: { p_show_date: string; p_uid: string }
@@ -3189,6 +3678,36 @@ export type Database = {
           user_id: string
         }[]
       }
+      list_run_of_show_templates: {
+        Args: { p_org: string }
+        Returns: {
+          column_labels: string[]
+          default_show_id: string
+          description: string
+          id: string
+          name: string
+          row_count: number
+          total_seconds: number
+          updated_at: string
+          used_on: number
+        }[]
+      }
+      list_run_of_show_versions: {
+        Args: { p_sheet: string }
+        Returns: {
+          created_at: string
+          created_by_name: string
+          editor_names: string[]
+          has_after: boolean
+          id: string
+          kind: string
+          label: string
+          last_edit_at: string
+          meta: Json
+          reason: string
+          summary: Json
+        }[]
+      }
       mark_hire_order_seen: { Args: { p_order: string }; Returns: undefined }
       mark_invitation_resent: { Args: { p_id: string }; Returns: undefined }
       merge_cities: {
@@ -3205,6 +3724,10 @@ export type Database = {
         Returns: string
       }
       org_time_zone: { Args: { p_org: string }; Returns: string }
+      pause_run_of_show_live: {
+        Args: { p_expected_seq: number; p_sheet: string }
+        Returns: Json
+      }
       platform_link_artist: {
         Args: { p_artist_id: string; p_org: string; p_user: string }
         Returns: undefined
@@ -3294,6 +3817,10 @@ export type Database = {
         Args: { p_name: string; p_org: string }
         Returns: undefined
       }
+      rename_run_of_show_segment: {
+        Args: { p_name: string; p_segment: string }
+        Returns: undefined
+      }
       renew_invitation_for_resend: { Args: { p_id: string }; Returns: string }
       reorder_run_of_show_rows: {
         Args: { p_row_ids: string[]; p_sheet: string }
@@ -3325,7 +3852,19 @@ export type Database = {
         Args: { p_org: string; p_user: string }
         Returns: undefined
       }
+      restore_run_of_show_version: {
+        Args: { p_version: string }
+        Returns: undefined
+      }
+      resume_run_of_show_live: {
+        Args: { p_expected_seq: number; p_sheet: string }
+        Returns: Json
+      }
       revoke_invitation: { Args: { p_id: string }; Returns: undefined }
+      revoke_run_of_show_share_links: {
+        Args: { p_org: string }
+        Returns: number
+      }
       run_demo_cue: {
         Args: {
           p_actor?: string
@@ -3342,8 +3881,198 @@ export type Database = {
           name: string
         }[]
       }
+      run_of_show_artists_allowed: { Args: { p_org: string }; Returns: boolean }
+      run_of_show_builtin_columns_valid: {
+        Args: { p_builtin: Json }
+        Returns: boolean
+      }
       run_of_show_cells_valid: { Args: { p_cells: Json }; Returns: boolean }
+      run_of_show_checkpoint: {
+        Args: { p_reason: string; p_sheet: string; p_source_sheet?: string }
+        Returns: string
+      }
+      run_of_show_column_order_valid: {
+        Args: { p_order: Json }
+        Returns: boolean
+      }
       run_of_show_columns_valid: { Args: { p_columns: Json }; Returns: boolean }
+      run_of_show_copy_sources: {
+        Args: { p_show_date: string }
+        Returns: {
+          date: string
+          row_count: number
+          sheet_id: string
+          show_date_id: string
+          status: string
+          suggested: boolean
+          venue: string
+        }[]
+      }
+      run_of_show_editable_segment_org: {
+        Args: { p_segment: string }
+        Returns: string
+      }
+      run_of_show_editable_sheet_org: {
+        Args: { p_sheet: string }
+        Returns: string
+      }
+      run_of_show_editable_template_org: {
+        Args: { p_template: string }
+        Returns: string
+      }
+      run_of_show_effective_order: {
+        Args: { p_column_order: Json; p_department_keys: string[] }
+        Returns: string[]
+      }
+      run_of_show_has_visible_column: {
+        Args: { p_builtin: Json; p_columns: Json }
+        Returns: boolean
+      }
+      run_of_show_is_live: { Args: { p_sheet: string }; Returns: boolean }
+      run_of_show_library_name: { Args: { p_name: string }; Returns: string }
+      run_of_show_library_rows: {
+        Args: { p_ids?: string[]; p_sheet: string }
+        Returns: Json
+      }
+      run_of_show_library_seconds: { Args: { p_rows: Json }; Returns: number }
+      run_of_show_link_columns_valid: {
+        Args: { p_columns: Json }
+        Returns: boolean
+      }
+      run_of_show_live_can_read: { Args: { p_org: string }; Returns: boolean }
+      run_of_show_live_close_log: {
+        Args: {
+          p_at: string
+          p_live: Omit<
+            Database["public"]["Tables"]["run_of_show_live"]["Row"],
+            Database["public"]["Tables"]["run_of_show_live"]["ComputedFields"]
+          >
+        }
+        Returns: undefined
+      }
+      run_of_show_live_json: { Args: { p_sheet: string }; Returns: Json }
+      run_of_show_live_lock: {
+        Args: { p_sheet: string }
+        Returns: {
+          caller_user_id: string | null
+          current_row_id: string | null
+          current_started_at: string | null
+          ended_at: string | null
+          keep_times: boolean
+          last_activity_at: string | null
+          org_id: string
+          paused_at: string | null
+          paused_seconds: number
+          planned_start_at: string | null
+          run_id: string | null
+          session: number | null
+          sheet_id: string
+          show_started_at: string | null
+          state: string
+          step_seq: number
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "run_of_show_live"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      run_of_show_live_lock_target: {
+        Args: { p_row: string; p_sheet: string }
+        Returns: boolean
+      }
+      run_of_show_live_neighbour: {
+        Args: {
+          p_current: string
+          p_dir: string
+          p_run: string
+          p_sheet: string
+        }
+        Returns: string
+      }
+      run_of_show_live_open_log: {
+        Args: { p_row: string; p_run: string; p_sheet: string }
+        Returns: undefined
+      }
+      run_of_show_live_refusal: {
+        Args: {
+          p_check_caller: boolean
+          p_expected_seq: number
+          p_live: Omit<
+            Database["public"]["Tables"]["run_of_show_live"]["Row"],
+            Database["public"]["Tables"]["run_of_show_live"]["ComputedFields"]
+          >
+        }
+        Returns: string
+      }
+      run_of_show_live_result: {
+        Args: { p_ok: boolean; p_reason: string; p_sheet: string }
+        Returns: Json
+      }
+      run_of_show_live_running: {
+        Args: {
+          p_live: Omit<
+            Database["public"]["Tables"]["run_of_show_live"]["Row"],
+            Database["public"]["Tables"]["run_of_show_live"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
+      run_of_show_live_state: { Args: { p_sheet: string }; Returns: Json }
+      run_of_show_open_session: {
+        Args: { p_sheet: string }
+        Returns: undefined
+      }
+      run_of_show_resolve_snapshot: {
+        Args: { p_org: string; p_snap: Json }
+        Returns: Json
+      }
+      run_of_show_share_links_allowed: {
+        Args: { p_org: string }
+        Returns: boolean
+      }
+      run_of_show_share_token_hash: {
+        Args: { p_token: string }
+        Returns: string
+      }
+      run_of_show_sheet_summaries: {
+        Args: { p_show_date_ids: string[] }
+        Returns: {
+          row_count: number
+          show_date_id: string
+          total_seconds: number
+          untimed_count: number
+        }[]
+      }
+      run_of_show_snapshot: { Args: { p_sheet: string }; Returns: Json }
+      run_of_show_snapshot_diff: { Args: { a: Json; b: Json }; Returns: Json }
+      run_of_show_template_dates: {
+        Args: { p_template: string }
+        Returns: {
+          date: string
+          show_date_id: string
+          show_title: string
+          venue: string
+        }[]
+      }
+      run_of_show_venue_key: { Args: { p_venue: string }; Returns: string }
+      run_of_show_version_target: { Args: { p_version: string }; Returns: Json }
+      run_of_show_visible_link_keys: {
+        Args: { p_builtin: Json; p_columns: Json }
+        Returns: Json
+      }
+      run_of_show_write_point: {
+        Args: {
+          p_kind: string
+          p_label: string
+          p_meta: Json
+          p_reason: string
+          p_sheet: string
+        }
+        Returns: string
+      }
       sample_available: {
         Args: { p_kind: string; p_lang: string }
         Returns: boolean
@@ -3366,6 +4095,23 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      save_run_of_show_segment: {
+        Args: { p_name: string; p_row_ids: string[]; p_sheet: string }
+        Returns: string
+      }
+      save_run_of_show_template: {
+        Args: {
+          p_default_for_show?: boolean
+          p_description?: string
+          p_name: string
+          p_sheet: string
+        }
+        Returns: string
+      }
+      save_run_of_show_version: {
+        Args: { p_label: string; p_sheet: string }
+        Returns: string
+      }
       seed_demo_org: {
         Args: {
           p_actor?: string
@@ -3373,6 +4119,10 @@ export type Database = {
           p_org: string
           p_volume?: string
         }
+        Returns: undefined
+      }
+      seed_demo_run_of_show: {
+        Args: { p_actor?: string; p_lang?: string; p_org: string }
         Returns: undefined
       }
       seed_org_starter_catalog: { Args: { _org: string }; Returns: undefined }
@@ -3410,6 +4160,10 @@ export type Database = {
         Args: { p_columns: Json; p_sheet: string }
         Returns: undefined
       }
+      set_run_of_show_live_notes_column: {
+        Args: { p_key: string; p_sheet: string }
+        Returns: undefined
+      }
       set_run_of_show_row_artists: {
         Args: { p_artist_ids: string[]; p_row: string }
         Returns: undefined
@@ -3420,6 +4174,14 @@ export type Database = {
       }
       set_run_of_show_row_kind: {
         Args: { p_duration_seconds: number; p_kind: string; p_row: string }
+        Returns: undefined
+      }
+      set_run_of_show_row_timed: {
+        Args: { p_row: string; p_timed: boolean }
+        Returns: undefined
+      }
+      set_run_of_show_template_default: {
+        Args: { p_show: string; p_template: string }
         Returns: undefined
       }
       should_notify: {
@@ -3445,8 +4207,28 @@ export type Database = {
           org_name: string
         }[]
       }
+      start_run_of_show_live: {
+        Args: { p_keep_times: boolean; p_session: number; p_sheet: string }
+        Returns: Json
+      }
+      step_run_of_show_live: {
+        Args: { p_dir: string; p_expected_seq: number; p_sheet: string }
+        Returns: Json
+      }
+      take_over_run_of_show_live: {
+        Args: { p_expected_seq: number; p_sheet: string }
+        Returns: Json
+      }
+      update_run_of_show_builtin_column: {
+        Args: { p_key: string; p_patch: Json; p_sheet: string }
+        Returns: undefined
+      }
       update_run_of_show_column: {
         Args: { p_key: string; p_patch: Json; p_sheet: string }
+        Returns: undefined
+      }
+      update_run_of_show_template: {
+        Args: { p_description?: string; p_name: string; p_template: string }
         Returns: undefined
       }
       upsert_health_daily: { Args: { p_rows: Json }; Returns: number }

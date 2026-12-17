@@ -205,7 +205,7 @@ describe('resolveColumns / allColumns', () => {
   });
 
   it('tolerates a sheet without the A1 fields', () => {
-    const out = resolveColumns({ columns: [col('a')] }, LABELS, true);
+    const out = resolveColumns({ columns: [col('a')], builtin_columns: undefined, column_order: undefined }, LABELS, true);
     expect(keys(out)).toEqual(['time', 'duration', 'title', 'artists', 'a']);
   });
 });

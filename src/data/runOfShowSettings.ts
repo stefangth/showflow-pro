@@ -78,27 +78,12 @@ export async function countLiveRunOfShowShareLinks(
   return count ?? 0;
 }
 
-/**
- * revoke_run_of_show_share_links comes from 20261216014500_run_of_show_settings.sql, which is
- * not live until its PR merges, so the generated types do not list it. This cast covers exactly
- * that call; delete it (and call client.rpc directly) at the next type regeneration.
- */
-interface PendingRevokeClient {
-  rpc(
-    fn: "revoke_run_of_show_share_links",
-    args: { p_org: string },
-  ): PromiseLike<{ data: unknown; error: Error | null }>;
-}
-
 /** Revokes every live share link of the org. Returns how many were revoked. */
 export async function revokeAllRunOfShowShareLinks(
   client: SupabaseClient<Database>,
   args: { orgId: string },
 ): Promise<number> {
-  const { data, error } = await (client as unknown as PendingRevokeClient).rpc(
-    "revoke_run_of_show_share_links",
-    { p_org: args.orgId },
-  );
+  const { data, error } = await client.rpc("revoke_run_of_show_share_links", { p_org: args.orgId });
   if (error) throw error;
   return typeof data === "number" ? data : 0;
 }
