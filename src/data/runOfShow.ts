@@ -46,54 +46,20 @@ export interface BookedArtist {
   status: "soft_booked" | "confirmed";
 }
 
-/**
- * run_of_show_copy_sources and copy_run_of_show come from 20261215184315_run_of_show_copy.sql,
- * which is not live until its PR merges, so the generated types do not list them. This cast
- * covers exactly those calls; delete it (and call client.rpc directly) at the next type
- * regeneration after the merge.
- */
-type PendingRpc =
-  | "run_of_show_copy_sources"
-  | "copy_run_of_show"
-  // 20261216170000_run_of_show_timed.sql
-  | "set_run_of_show_row_timed"
-  | "run_of_show_sheet_summaries"
-  // 20261216200000_run_of_show_builtin_columns.sql (A1)
-  | "update_run_of_show_builtin_column"
-  // 20261216230000_run_of_show_history.sql (C1)
-  | "save_run_of_show_version"
-  | "list_run_of_show_versions"
-  | "get_run_of_show_version_state"
-  | "restore_run_of_show_version"
-  // 20261217000000_run_of_show_templates_segments.sql
-  | "list_run_of_show_templates"
-  | "save_run_of_show_template"
-  | "update_run_of_show_template"
-  | "set_run_of_show_template_default"
-  | "delete_run_of_show_template"
-  | "run_of_show_template_dates"
-  | "copy_run_of_show_from_template"
-  | "save_run_of_show_segment"
-  | "rename_run_of_show_segment"
-  | "delete_run_of_show_segment"
-  | "insert_run_of_show_segment";
-interface PendingRpcClient {
-  rpc(fn: PendingRpc, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: Error | null }>;
-}
-async function callPendingRpc(
+/** Calls an RPC by name with its generated argument type and throws on error. */
+async function callRpc<F extends keyof Fns>(
   client: SupabaseClient<Database>,
-  fn: PendingRpc,
-  args: Record<string, unknown>,
-): Promise<unknown> {
-  const { data, error } = await (client as unknown as PendingRpcClient).rpc(fn, args);
+  fn: F,
+  args: Fns[F]["Args"],
+): Promise<Fns[F]["Returns"]> {
+  const { data, error } = await client.rpc(fn, args);
   if (error) throw error;
-  return data;
+  return data as Fns[F]["Returns"];
 }
 
 interface RowWithArtistLinks extends RunOfShowRow {
   run_of_show_row_artists: { artist_id: string }[] | null;
-  /** Not in the generated types until the templates and segments migration is live. */
-  source_segment_id?: string | null;
+  source_segment_id: string | null;
 }
 
 function toRowWithArtists(r: RowWithArtistLinks): RunOfShowRowWithArtists {
@@ -116,7 +82,7 @@ export async function fetchRunOfShow(
     .maybeSingle();
   if (sheetErr) throw sheetErr;
   if (!sheetData) return null;
-  const raw = sheetData as unknown as RunOfShowSheet & { copied_from_template_id?: string | null };
+  const raw = sheetData as unknown as RunOfShowSheet & { copied_from_template_id: string | null };
   const { copied_from_template_id, ...sheetRest } = raw;
   const sheet: RunOfShowLoadedSheet = { ...sheetRest, copiedFromTemplateId: copied_from_template_id ?? null };
 
@@ -203,7 +169,7 @@ export async function setRunOfShowRowTimed(
   client: SupabaseClient<Database>,
   args: { rowId: string; timed: boolean },
 ): Promise<void> {
-  await callPendingRpc(client, "set_run_of_show_row_timed", { p_row: args.rowId, p_timed: args.timed });
+  await callRpc(client, "set_run_of_show_row_timed", { p_row: args.rowId, p_timed: args.timed });
 }
 
 /** Row count and timed total per date, for the date cards. Dates without a sheet are absent. */
@@ -238,7 +204,7 @@ export async function fetchRunOfShowSheetSummaries(
   const ids = [...new Set(showDateIds)];
   const out: RunOfShowSheetSummary[] = [];
   for (let i = 0; i < ids.length; i += RUN_OF_SHOW_SUMMARY_BATCH) {
-    const data = (await callPendingRpc(client, "run_of_show_sheet_summaries", {
+    const data = (await callRpc(client, "run_of_show_sheet_summaries", {
       p_show_date_ids: ids.slice(i, i + RUN_OF_SHOW_SUMMARY_BATCH),
     })) as SheetSummaryRow[] | null;
     for (const r of data ?? []) {
@@ -344,7 +310,7 @@ export async function updateRunOfShowBuiltinColumn(
     patch: { label?: string | null; width?: number; visible?: boolean };
   },
 ): Promise<void> {
-  await callPendingRpc(client, "update_run_of_show_builtin_column", {
+  await callRpc(client, "update_run_of_show_builtin_column", {
     p_sheet: args.sheetId,
     p_key: args.key,
     p_patch: args.patch,
@@ -526,7 +492,7 @@ export async function fetchRunOfShowCopySources(
   client: SupabaseClient<Database>,
   args: { showDateId: string },
 ): Promise<RunOfShowCopySource[]> {
-  const data = await callPendingRpc(client, "run_of_show_copy_sources", { p_show_date: args.showDateId });
+  const data = await callRpc(client, "run_of_show_copy_sources", { p_show_date: args.showDateId });
   return ((data ?? []) as CopySourceRow[]).map((r) => ({
     sheetId: r.sheet_id,
     showDateId: r.show_date_id,
@@ -546,7 +512,7 @@ export async function copyRunOfShow(
   client: SupabaseClient<Database>,
   args: { showDateId: string; sourceSheetId: string; replace: boolean },
 ): Promise<string> {
-  const data = await callPendingRpc(client, "copy_run_of_show", {
+  const data = await callRpc(client, "copy_run_of_show", {
     p_show_date: args.showDateId,
     p_source_sheet: args.sourceSheetId,
     p_replace: args.replace,
@@ -1110,7 +1076,7 @@ export async function fetchRunOfShowVersions(
   client: SupabaseClient<Database>,
   args: { sheetId: string },
 ): Promise<RunOfShowVersion[]> {
-  const data = (await callPendingRpc(client, "list_run_of_show_versions", {
+  const data = (await callRpc(client, "list_run_of_show_versions", {
     p_sheet: args.sheetId,
   })) as VersionRow[] | null;
   return (data ?? []).map((r) => ({
@@ -1155,9 +1121,9 @@ export async function fetchRunOfShowVersionState(
   client: SupabaseClient<Database>,
   args: { versionId: string },
 ): Promise<RunOfShowVersionState | null> {
-  const data = (await callPendingRpc(client, "get_run_of_show_version_state", {
+  const data = (await callRpc(client, "get_run_of_show_version_state", {
     p_version: args.versionId,
-  })) as VersionStateRow | null;
+  })) as unknown as VersionStateRow | null;
   if (!data) return null;
   const snap = data.snapshot;
   return {
@@ -1181,7 +1147,7 @@ export async function saveRunOfShowVersion(
   client: SupabaseClient<Database>,
   args: { sheetId: string; label: string },
 ): Promise<string> {
-  const data = await callPendingRpc(client, "save_run_of_show_version", {
+  const data = await callRpc(client, "save_run_of_show_version", {
     p_sheet: args.sheetId,
     p_label: args.label,
   });
@@ -1193,7 +1159,7 @@ export async function restoreRunOfShowVersion(
   client: SupabaseClient<Database>,
   args: { versionId: string },
 ): Promise<void> {
-  await callPendingRpc(client, "restore_run_of_show_version", { p_version: args.versionId });
+  await callRpc(client, "restore_run_of_show_version", { p_version: args.versionId });
 }
 
 // ── Templates and segments (20261217000000_run_of_show_templates_segments.sql) ──
@@ -1231,7 +1197,7 @@ export async function fetchRunOfShowTemplates(
   client: SupabaseClient<Database>,
   args: { orgId: string },
 ): Promise<RunOfShowTemplate[]> {
-  const data = (await callPendingRpc(client, "list_run_of_show_templates", { p_org: args.orgId })) as
+  const data = (await callRpc(client, "list_run_of_show_templates", { p_org: args.orgId })) as
     | TemplateRow[]
     | null;
   return (data ?? []).map((r) => ({
@@ -1255,7 +1221,7 @@ export async function saveRunOfShowTemplate(
   client: SupabaseClient<Database>,
   args: { sheetId: string; name: string; description: string | null; defaultForShow: boolean },
 ): Promise<string> {
-  const data = await callPendingRpc(client, "save_run_of_show_template", {
+  const data = await callRpc(client, "save_run_of_show_template", {
     p_sheet: args.sheetId,
     p_name: args.name,
     p_description: args.description,
@@ -1269,7 +1235,7 @@ export async function updateRunOfShowTemplate(
   client: SupabaseClient<Database>,
   args: { templateId: string; name: string; description: string | null },
 ): Promise<void> {
-  await callPendingRpc(client, "update_run_of_show_template", {
+  await callRpc(client, "update_run_of_show_template", {
     p_template: args.templateId,
     p_name: args.name,
     p_description: args.description,
@@ -1281,7 +1247,7 @@ export async function setRunOfShowTemplateDefault(
   client: SupabaseClient<Database>,
   args: { templateId: string; showId: string | null },
 ): Promise<void> {
-  await callPendingRpc(client, "set_run_of_show_template_default", {
+  await callRpc(client, "set_run_of_show_template_default", {
     p_template: args.templateId,
     p_show: args.showId,
   });
@@ -1292,7 +1258,7 @@ export async function deleteRunOfShowTemplate(
   client: SupabaseClient<Database>,
   args: { templateId: string },
 ): Promise<void> {
-  await callPendingRpc(client, "delete_run_of_show_template", { p_template: args.templateId });
+  await callRpc(client, "delete_run_of_show_template", { p_template: args.templateId });
 }
 
 /** A date whose sheet was made from a template and still has rows ("Used on"). */
@@ -1314,7 +1280,7 @@ export async function fetchRunOfShowTemplateDates(
   client: SupabaseClient<Database>,
   args: { templateId: string },
 ): Promise<RunOfShowTemplateDate[]> {
-  const data = (await callPendingRpc(client, "run_of_show_template_dates", { p_template: args.templateId })) as
+  const data = (await callRpc(client, "run_of_show_template_dates", { p_template: args.templateId })) as
     | TemplateDateRow[]
     | null;
   return (data ?? []).map((r) => ({
@@ -1333,7 +1299,7 @@ export async function copyRunOfShowFromTemplate(
   client: SupabaseClient<Database>,
   args: { showDateId: string; templateId: string; replace: boolean },
 ): Promise<string> {
-  const data = await callPendingRpc(client, "copy_run_of_show_from_template", {
+  const data = await callRpc(client, "copy_run_of_show_from_template", {
     p_show_date: args.showDateId,
     p_template: args.templateId,
     p_replace: args.replace,
@@ -1361,18 +1327,6 @@ interface SegmentRow {
   updated_at: string;
 }
 
-/**
- * run_of_show_segments is not in the generated types until the migration is live. This cast
- * covers exactly the one read below; delete it at the next type regeneration.
- */
-interface PendingTableClient {
-  from(table: "run_of_show_segments"): {
-    select(columns: string): {
-      eq(column: "org_id", value: string): PromiseLike<{ data: unknown; error: Error | null }>;
-    };
-  };
-}
-
 function rowTitlesOf(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   return raw.map((r) => {
@@ -1386,7 +1340,7 @@ export async function fetchRunOfShowSegments(
   client: SupabaseClient<Database>,
   args: { orgId: string },
 ): Promise<RunOfShowSegment[]> {
-  const { data, error } = await (client as unknown as PendingTableClient)
+  const { data, error } = await client
     .from("run_of_show_segments")
     .select("id, name, row_count, total_seconds, rows, updated_at")
     .eq("org_id", args.orgId);
@@ -1408,7 +1362,7 @@ export async function saveRunOfShowSegment(
   client: SupabaseClient<Database>,
   args: { sheetId: string; rowIds: string[]; name: string },
 ): Promise<string> {
-  const data = await callPendingRpc(client, "save_run_of_show_segment", {
+  const data = await callRpc(client, "save_run_of_show_segment", {
     p_sheet: args.sheetId,
     p_row_ids: args.rowIds,
     p_name: args.name,
@@ -1420,7 +1374,7 @@ export async function renameRunOfShowSegment(
   client: SupabaseClient<Database>,
   args: { segmentId: string; name: string },
 ): Promise<void> {
-  await callPendingRpc(client, "rename_run_of_show_segment", { p_segment: args.segmentId, p_name: args.name });
+  await callRpc(client, "rename_run_of_show_segment", { p_segment: args.segmentId, p_name: args.name });
 }
 
 /** Deletes a segment. Rows inserted from it keep their content; only their tag goes. */
@@ -1428,7 +1382,7 @@ export async function deleteRunOfShowSegment(
   client: SupabaseClient<Database>,
   args: { segmentId: string },
 ): Promise<void> {
-  await callPendingRpc(client, "delete_run_of_show_segment", { p_segment: args.segmentId });
+  await callRpc(client, "delete_run_of_show_segment", { p_segment: args.segmentId });
 }
 
 /**
@@ -1439,7 +1393,7 @@ export async function insertRunOfShowSegment(
   client: SupabaseClient<Database>,
   args: { sheetId: string; afterRowId: string | null; segmentId: string },
 ): Promise<number> {
-  const data = await callPendingRpc(client, "insert_run_of_show_segment", {
+  const data = await callRpc(client, "insert_run_of_show_segment", {
     p_sheet: args.sheetId,
     p_after_row: args.afterRowId,
     p_segment: args.segmentId,

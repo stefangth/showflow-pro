@@ -27,37 +27,15 @@ export type LiveRpcResult = {
   serverNow: string;
 };
 
-/**
- * The live RPCs and run_of_show_live_log are not live until the migration merges, so the
- * generated types do not list them. This cast covers exactly those calls; delete it (and call
- * client.rpc / client.from directly) at the next type regeneration after the merge.
- */
-type PendingLiveRpc =
+type Fns = Database["public"]["Functions"];
+type LiveRpc =
   | "run_of_show_live_state"
   | "start_run_of_show_live"
   | "step_run_of_show_live"
   | "pause_run_of_show_live"
   | "resume_run_of_show_live"
   | "end_run_of_show_live"
-  | "take_over_run_of_show_live"
-  | "set_run_of_show_live_notes_column";
-interface PendingLiveLogQuery extends PromiseLike<{ data: unknown; error: Error | null }> {
-  eq(column: string, value: string): PendingLiveLogQuery;
-  order(column: string, opts: { ascending: boolean }): PendingLiveLogQuery;
-}
-interface PendingLiveClient {
-  rpc(fn: PendingLiveRpc, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: Error | null }>;
-  from(table: "run_of_show_live_log"): { select(columns: string): PendingLiveLogQuery };
-}
-async function callPendingLiveRpc(
-  client: SupabaseClient<Database>,
-  fn: PendingLiveRpc,
-  args: Record<string, unknown>,
-): Promise<unknown> {
-  const { data, error } = await (client as unknown as PendingLiveClient).rpc(fn, args);
-  if (error) throw error;
-  return data;
-}
+  | "take_over_run_of_show_live";
 
 /** run_of_show_live_json: the run_of_show_live row as snake_case plus caller_name. */
 interface LiveStateJson {
@@ -114,12 +92,14 @@ function toState(j: LiveStateJson): RunOfShowLiveState {
   };
 }
 
-async function callLive(
+async function callLive<F extends LiveRpc>(
   client: SupabaseClient<Database>,
-  fn: PendingLiveRpc,
-  args: Record<string, unknown>,
+  fn: F,
+  args: Fns[F]["Args"],
 ): Promise<LiveRpcResult> {
-  const r = (await callPendingLiveRpc(client, fn, args)) as LiveResultJson;
+  const { data, error } = await client.rpc(fn, args);
+  if (error) throw error;
+  const r = data as unknown as LiveResultJson;
   return { ok: r.ok, reason: r.reason ?? null, state: toState(r.state), serverNow: r.server_now };
 }
 
@@ -152,7 +132,7 @@ export function stepRunOfShowLive(
 
 type SeqArgs = { sheetId: string; expectedSeq: number };
 
-function seqArgs(a: SeqArgs): Record<string, unknown> {
+function seqArgs(a: SeqArgs): { p_sheet: string; p_expected_seq: number } {
   return { p_sheet: a.sheetId, p_expected_seq: a.expectedSeq };
 }
 
@@ -184,7 +164,7 @@ export async function fetchRunOfShowLiveLog(
   client: SupabaseClient<Database>,
   a: { sheetId: string; runId: string },
 ): Promise<LiveLogEntry[]> {
-  const { data, error } = await (client as unknown as PendingLiveClient)
+  const { data, error } = await client
     .from("run_of_show_live_log")
     .select("row_id, started_at, ended_at, paused_seconds")
     .eq("sheet_id", a.sheetId)
@@ -204,5 +184,6 @@ export async function setRunOfShowLiveNotesColumn(
   client: SupabaseClient<Database>,
   a: { sheetId: string; key: string | null },
 ): Promise<void> {
-  await callPendingLiveRpc(client, "set_run_of_show_live_notes_column", { p_sheet: a.sheetId, p_key: a.key });
+  const { error } = await client.rpc("set_run_of_show_live_notes_column", { p_sheet: a.sheetId, p_key: a.key });
+  if (error) throw error;
 }

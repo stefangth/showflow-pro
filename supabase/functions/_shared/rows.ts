@@ -83,8 +83,8 @@ export interface RunDemoCueArgs {
   p_lang?: "en" | "de";
 }
 
-/** Args of the 4-arg seed_demo_org RPC (p_lang added after the last type regen).
- *  Declared here and cast at the `.rpc()` call until types.ts is regenerated. */
+/** Args of the 4-arg seed_demo_org RPC, with p_volume and p_lang narrowed to their
+ *  accepted values (the generated types say string). */
 export interface SeedDemoOrgArgs {
   p_org: string;
   p_volume?: "small" | "full";

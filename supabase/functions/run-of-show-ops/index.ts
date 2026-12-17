@@ -170,11 +170,7 @@ function parseBody(body: unknown): ParseResult {
   return fail("bad_request");
 }
 
-/**
- * Link row columns added by 20261216* (name, columns, kind, share_files, token_hash)
- * are not in the generated types yet: these local shapes are cast once at each
- * boundary. Delete the casts at the next `supabase gen types` regeneration.
- */
+/** Narrower local shapes for link writes (kind is always "sheet" here). */
 interface LinkInsert {
   sheet_id: string;
   expires_at: string;
@@ -242,7 +238,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       console.error("run-of-show-ops: sheet lookup failed", { error: sheetErr.message });
       return json({ error: "lookup_failed" }, 500);
     }
-    // `as unknown`: builtin_columns (run of show A1) is not in the generated types yet.
+    // `as unknown`: the jsonb column settings are read through the column helpers.
     const sheet = sheetData as unknown as
       | { org_id: string; show_date_id: string; columns: unknown; builtin_columns: unknown }
       | null;
