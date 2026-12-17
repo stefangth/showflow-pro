@@ -702,10 +702,11 @@ function normalisePublicLive(raw: unknown, nowIso: string): RunOfShowPublicLive 
  */
 export function normalisePublicSnapshot(
   raw: unknown,
-  nowIso: string = new Date().toISOString(),
+  nowIso?: string,
 ): RunOfShowPublicSheet | RunOfShowPublicTimer {
   const r = (raw ?? {}) as Record<string, unknown>;
-  const live = normalisePublicLive(r.live, nowIso);
+  // A stable fallback (the snapshot's own updatedAt) keeps structural sharing across refetches.
+  const live = normalisePublicLive(r.live, nowIso ?? stringOrNull(r.updatedAt) ?? new Date().toISOString());
   const timeZone = typeof r.timeZone === "string" && r.timeZone ? r.timeZone : DEFAULT_TIME_ZONE;
   if (r.kind === "timer") return { ...(r as unknown as RunOfShowPublicTimer), kind: "timer", timeZone, live };
   return { ...(r as unknown as RunOfShowPublicSnapshot), kind: "sheet", timeZone, live };

@@ -536,6 +536,41 @@ describe("share link hooks", () => {
         vi.useRealTimers();
       }
     });
+
+    it("gives a second observer of the same token the same offset, and a remount does not re-measure", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(Date.parse("2026-12-20T20:01:46.000Z"));
+        const invoke = useFakeFns({
+          data: { ok: true, snapshot: sheet("live", "2026-12-20T20:03:16.000Z") },
+          error: null,
+        });
+        const first = renderHookWithProviders(() => useRunOfShowPublicSnapshot("tok"));
+        await waitFor(() => expect(first.result.current.isSuccess).toBe(true));
+        expect(first.result.current.offsetMs).toBe(90_000);
+
+        // Time moves on; a second observer and a remount read the cached body.
+        vi.setSystemTime(Date.parse("2026-12-20T20:09:00.000Z"));
+        const second = renderHookWithProviders(() => useRunOfShowPublicSnapshot("tok"), {
+          queryClient: first.queryClient,
+        });
+        expect(second.result.current.offsetMs).toBe(90_000);
+        first.unmount();
+        second.unmount();
+        const remount = renderHookWithProviders(() => useRunOfShowPublicSnapshot("tok"), {
+          queryClient: first.queryClient,
+        });
+        expect(remount.result.current.offsetMs).toBe(90_000);
+        // The mount refetch returns the same serverNow at a later midpoint: no re-measure.
+        await waitFor(() => expect(invoke.mock.calls.length).toBeGreaterThanOrEqual(2));
+        await act(async () => {
+          await new Promise((r) => setTimeout(r, 50));
+        });
+        expect(remount.result.current.offsetMs).toBe(90_000);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });
 
