@@ -550,6 +550,7 @@
     "length": "$t(runOfShow:actuals.length_{{kind}})",
     "length_production": "Länge der {{Show}}",
     "length_staffing": "Länge des {{Show}}s",
+    "lengthRehearsal": "Länge der Probe",
     "longest": "Längste Überziehung",
     "planned": "geplant {{time}}",
     "yourTime": "{{time}} bei dir",

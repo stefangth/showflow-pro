@@ -41,6 +41,12 @@ describe("ActualsSummary", () => {
     expect(longest.textContent).toContain("Act one main block");
   });
 
+  it("says Rehearsal length for a rehearsal run", () => {
+    renderWithProviders(<ActualsSummary summary={summary} venueZone="Europe/Berlin" viewerZone="Europe/Berlin" runKind="rehearsal" />);
+    expect(within(cell("Rehearsal length")).getByText("2:16:07")).toBeInTheDocument();
+    expect(screen.queryByText("Show length")).toBeNull();
+  });
+
   it("colours values by tone and keeps every number a Metric", () => {
     renderWithProviders(<ActualsSummary summary={summary} venueZone="Europe/Berlin" viewerZone="Europe/Berlin" />);
     expect(within(cell("Started")).getByText("19:31:05").className).toContain(TONES.waiting.fg);

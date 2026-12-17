@@ -542,6 +542,7 @@
     "started": "Started",
     "ended": "Ended",
     "length": "{{Show}} length",
+    "lengthRehearsal": "Rehearsal length",
     "longest": "Longest overrun",
     "planned": "planned {{time}}",
     "yourTime": "{{time}} your time",
