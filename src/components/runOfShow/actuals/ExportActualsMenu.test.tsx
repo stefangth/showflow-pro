@@ -57,6 +57,13 @@ describe("ExportActualsMenu", () => {
     expect(text).toContain("Item,Opening,19:30,19:31:05,15:00,15:40,+0:40");
   });
 
+  it("adds the start time when another kept run started the same day, so a same-day rehearsal and the show do not share a name", async () => {
+    renderWithProviders(<ExportActualsMenu {...props} sharesDay />);
+    openMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "CSV for spreadsheets" }));
+    expect(vi.mocked(downloadBlob).mock.calls[0][1]).toBe("run-of-show-2026-12-19-gala-1931-actual.csv");
+  });
+
   it("loads the PDF renderer on first use and downloads the PDF", async () => {
     const pdf = new Blob(["%PDF-"], { type: "application/pdf" });
     vi.mocked(renderRunOfShowActualsPdf).mockResolvedValue(pdf);

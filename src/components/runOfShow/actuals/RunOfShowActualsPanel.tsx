@@ -7,7 +7,7 @@ import { useRunOfShowActuals } from '@/hooks/useRunOfShowActuals';
 import { buildActuals, runPlannedStartMs, type ActualRun } from '@/lib/runOfShow/actuals';
 import type { LiveRow } from '@/lib/runOfShow/live';
 import { ExportActualsMenu } from './ExportActualsMenu';
-import { runWhenLabels } from './runWhen';
+import { runDayKey, runWhenLabels } from './runWhen';
 import { ActualsSummary } from './ActualsSummary';
 import { ActualsTable } from './ActualsTable';
 
@@ -130,6 +130,7 @@ export function useRunOfShowActualsPanel(a: {
         summary={built.summary}
         zone={a.zone}
         calledBy={callerLabel}
+        sharesDay={runs.some((r) => r.runId !== run.runId && runDayKey(r, a.zone) === runDayKey(run, a.zone))}
       />
     ) : null;
 

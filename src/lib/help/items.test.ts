@@ -78,3 +78,16 @@ describe('get-running step coverage', () => {
     expect(item.a.en).not.toMatch(/staffing workspace/);
   });
 });
+
+describe('German help and singular vocabulary nouns', () => {
+  // {{show}} is "Show" (f.) in a production workspace and "Projekt" (n.) in a staffing one, so a
+  // singular article before it reads wrong in one of them. Plurals and compounds
+  // ("den {{Show}}-Namen") are fine.
+  it('puts no singular article directly before {{show}} or {{Show}}', () => {
+    const bad = /\b(der|die|das|den|dem|des|eine|einer|einen|einem|ein)\s+\{\{[sS]how\}\}(?!-)/;
+    const offenders = HELP_ITEMS.flatMap((item) =>
+      [item.q.de, item.a.de].filter((text) => bad.test(text)).map(() => item.id),
+    );
+    expect(offenders).toEqual([]);
+  });
+});

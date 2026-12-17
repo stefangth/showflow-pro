@@ -23,7 +23,8 @@
 //   2. Throttle bucket `ip` (1,500 per 60 s, throttle.ts) on a keyed HMAC of the IP,
 //      before any lookup; the raw IP is never stored or logged. The IP comes from
 //      cf-connecting-ip, then x-real-ip, then the leftmost x-forwarded-for entry
-//      (client-controlled, last resort only); IPv6 is bucketed by /64. Every bucket
+//      (client-controlled, last resort only); IPv6 is bucketed by /64. Checked on the
+//      deployed function 2026-12-17: cf-connecting-ip arrives, so the fallback is unused. Every bucket
 //      fails open on an RPC error: it protects availability and is not an access check.
 //   3. Token shape (missing 400, malformed 404 with no table read), then the hash.
 //   4. Link by token_hash: unknown 404, a kind other than "sheet" or "timer" 404,
@@ -109,21 +110,6 @@ function okHeaders(etag: string, running: boolean): Record<string, string> {
   };
 }
 
-let loggedIpHeaders = false;
-
-/**
- * One-time-per-instance log of which client-IP header NAMES arrive (never values).
- * Follow-up check: the owner confirms on the deployed function that cf-connecting-ip
- * (or x-real-ip) is present, so the throttle is not falling back to the
- * client-controlled x-forwarded-for entry. Remove once confirmed.
- */
-function logIpHeaderNames(headers: Headers): void {
-  if (loggedIpHeaders) return;
-  loggedIpHeaders = true;
-  const present = ["cf-connecting-ip", "x-real-ip", "x-forwarded-for"].filter((n) => headers.has(n));
-  console.log("run-of-show-view: client ip headers present", { present });
-}
-
 interface LinkRow {
   org_id: string; sheet_id: string; expires_at: string; revoked_at: string | null; kind: string; columns: unknown;
 }
@@ -148,7 +134,6 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (req.method === "OPTIONS") return preflight();
   if (req.method !== "GET") return refuse("method_not_allowed", 405, { Allow: "GET, OPTIONS" });
 
-  logIpHeaderNames(req.headers);
   const ip = clientIp(req.headers);
   if (!(await charge(deps, ["ip"], { ip }))) return rateLimited();
   // Every refusal for a token that does not lead to a live link is charged to the miss
