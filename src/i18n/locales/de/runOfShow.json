@@ -356,7 +356,7 @@
     "barLabel": "Live",
     "stateLive": "Live",
     "statePaused": "Pausiert",
-    "calledBy": "Calling: {{name}}",
+    "calledBy": "Ansage: {{name}}",
     "notesLine": "{{label}}: {{notes}}",
     "projectedEnd": "Voraussichtliches Ende {{time}}",
     "plannedEnd": "Geplantes Ende {{time}}",
