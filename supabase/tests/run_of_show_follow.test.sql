@@ -12,7 +12,7 @@
 --   dates 0000000040NN: 01 A, 02 B, 03 C, 04 D   sheets 0000000070NN: same NN as the date
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(27);
+SELECT plan(30);
 
 SET session_replication_role = replica;
 INSERT INTO auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at) VALUES
@@ -23,7 +23,10 @@ INSERT INTO auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_d
   ('a0b20000-0000-4000-8000-000000000105','authenticated','authenticated','rosfollow-admin-b@example.com',now(),'{"provider":"email"}','{}',now(),now()),
   ('a0b20000-0000-4000-8000-000000000107','authenticated','authenticated','rosfollow-producer-c@example.com',now(),'{"provider":"email"}','{}',now(),now()),
   ('a0b20000-0000-4000-8000-000000000108','authenticated','authenticated','rosfollow-admin-d@example.com',now(),'{"provider":"email"}','{}',now(),now()),
-  ('a0b20000-0000-4000-8000-000000000109','authenticated','authenticated','rosfollow-artist-d@example.com',now(),'{"provider":"email"}','{}',now(),now());
+  ('a0b20000-0000-4000-8000-000000000109','authenticated','authenticated','rosfollow-artist-d@example.com',now(),'{"provider":"email"}','{}',now(),now()),
+  ('a0b20000-0000-4000-8000-000000000110','authenticated','authenticated','rosfollow-removed@example.com',now(),'{"provider":"email"}','{}',now(),now()),
+  ('a0b20000-0000-4000-8000-000000000111','authenticated','authenticated','rosfollow-cancelled@example.com',now(),'{"provider":"email"}','{}',now(),now()),
+  ('a0b20000-0000-4000-8000-000000000112','authenticated','authenticated','rosfollow-suggested@example.com',now(),'{"provider":"email"}','{}',now(),now());
 INSERT INTO public.profiles (user_id, display_name) VALUES
   ('a0b20000-0000-4000-8000-000000000101','Ada Admin');
 INSERT INTO public.organizations (id, name, slug) VALUES
@@ -36,6 +39,8 @@ INSERT INTO public.org_memberships (org_id, user_id, role) VALUES
   ('a0b20000-0000-4000-8000-000000002001','a0b20000-0000-4000-8000-000000000102','producer'),
   ('a0b20000-0000-4000-8000-000000002001','a0b20000-0000-4000-8000-000000000103','artist'),
   ('a0b20000-0000-4000-8000-000000002001','a0b20000-0000-4000-8000-000000000104','artist'),
+  ('a0b20000-0000-4000-8000-000000002001','a0b20000-0000-4000-8000-000000000111','artist'),
+  ('a0b20000-0000-4000-8000-000000002001','a0b20000-0000-4000-8000-000000000112','artist'),
   ('a0b20000-0000-4000-8000-000000002002','a0b20000-0000-4000-8000-000000000105','admin'),
   ('a0b20000-0000-4000-8000-000000002003','a0b20000-0000-4000-8000-000000000107','producer'),
   ('a0b20000-0000-4000-8000-000000002004','a0b20000-0000-4000-8000-000000000108','admin'),
@@ -60,10 +65,16 @@ INSERT INTO public.show_dates (id, show_id, date, org_id, session_1) VALUES
 INSERT INTO public.artists (id, name, org_id, user_id) VALUES
   ('a0b20000-0000-4000-8000-000000005001','RoS Follow Booked','a0b20000-0000-4000-8000-000000002001','a0b20000-0000-4000-8000-000000000103'),
   ('a0b20000-0000-4000-8000-000000005002','RoS Follow Unbooked','a0b20000-0000-4000-8000-000000002001','a0b20000-0000-4000-8000-000000000104'),
-  ('a0b20000-0000-4000-8000-000000005003','RoS Follow Booked D','a0b20000-0000-4000-8000-000000002004','a0b20000-0000-4000-8000-000000000109');
+  ('a0b20000-0000-4000-8000-000000005003','RoS Follow Booked D','a0b20000-0000-4000-8000-000000002004','a0b20000-0000-4000-8000-000000000109'),
+  ('a0b20000-0000-4000-8000-000000005004','RoS Follow Removed','a0b20000-0000-4000-8000-000000002001','a0b20000-0000-4000-8000-000000000110'),
+  ('a0b20000-0000-4000-8000-000000005005','RoS Follow Cancelled','a0b20000-0000-4000-8000-000000002001','a0b20000-0000-4000-8000-000000000111'),
+  ('a0b20000-0000-4000-8000-000000005006','RoS Follow Suggested','a0b20000-0000-4000-8000-000000002001','a0b20000-0000-4000-8000-000000000112');
 INSERT INTO public.bookings (id, show_date_id, artist_id, status, is_understudy, org_id) VALUES
   ('a0b20000-0000-4000-8000-000000006001','a0b20000-0000-4000-8000-000000004001','a0b20000-0000-4000-8000-000000005001','confirmed',false,'a0b20000-0000-4000-8000-000000002001'),
-  ('a0b20000-0000-4000-8000-000000006002','a0b20000-0000-4000-8000-000000004004','a0b20000-0000-4000-8000-000000005003','confirmed',false,'a0b20000-0000-4000-8000-000000002004');
+  ('a0b20000-0000-4000-8000-000000006002','a0b20000-0000-4000-8000-000000004004','a0b20000-0000-4000-8000-000000005003','confirmed',false,'a0b20000-0000-4000-8000-000000002004'),
+  ('a0b20000-0000-4000-8000-000000006003','a0b20000-0000-4000-8000-000000004001','a0b20000-0000-4000-8000-000000005004','confirmed',false,'a0b20000-0000-4000-8000-000000002001'),
+  ('a0b20000-0000-4000-8000-000000006004','a0b20000-0000-4000-8000-000000004001','a0b20000-0000-4000-8000-000000005005','cancelled',false,'a0b20000-0000-4000-8000-000000002001'),
+  ('a0b20000-0000-4000-8000-000000006005','a0b20000-0000-4000-8000-000000004001','a0b20000-0000-4000-8000-000000005006','suggested',false,'a0b20000-0000-4000-8000-000000002001');
 SET session_replication_role = DEFAULT;
 
 SELECT set_config('request.jwt.claims', '{}', true);
@@ -188,6 +199,18 @@ SELECT throws_ok($$ SELECT public.run_of_show_follow_state('a0b20000-0000-4000-8
   '42501', NULL, 'anon is refused');
 RESET ROLE;
 
+-- A cancelled booking and a suggested booking do not count as booked.
+SELECT set_config('request.jwt.claims','{"sub":"a0b20000-0000-4000-8000-000000000111","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($$ SELECT public.run_of_show_follow_state('a0b20000-0000-4000-8000-000000007001') $$,
+  '42501', 'run_of_show_forbidden', 'an artist with a cancelled booking is refused');
+RESET ROLE;
+SELECT set_config('request.jwt.claims','{"sub":"a0b20000-0000-4000-8000-000000000112","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($$ SELECT public.run_of_show_follow_state('a0b20000-0000-4000-8000-000000007001') $$,
+  '42501', 'run_of_show_forbidden', 'an artist with only a suggested booking is refused');
+RESET ROLE;
+
 -- Artist access off: the booked artist is refused, the admin still reads.
 SELECT set_config('request.jwt.claims', '{}', true);
 INSERT INTO public.app_settings (org_id, key, value) VALUES
@@ -196,6 +219,13 @@ SELECT set_config('request.jwt.claims','{"sub":"a0b20000-0000-4000-8000-00000000
 SET LOCAL ROLE authenticated;
 SELECT throws_ok($$ SELECT public.run_of_show_follow_state('a0b20000-0000-4000-8000-000000007001') $$,
   '42501', 'run_of_show_forbidden', 'a booked artist is refused while artist access is off');
+RESET ROLE;
+-- A removed org member (confirmed booking, no membership row): artists_allowed is true for
+-- non-members, so only the membership check keeps them out. Access setting is off here.
+SELECT set_config('request.jwt.claims','{"sub":"a0b20000-0000-4000-8000-000000000110","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($$ SELECT public.run_of_show_follow_state('a0b20000-0000-4000-8000-000000007001') $$,
+  '42501', 'run_of_show_forbidden', 'a confirmed artist who is no longer an org member is refused');
 RESET ROLE;
 SELECT set_config('request.jwt.claims','{"sub":"a0b20000-0000-4000-8000-000000000101","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
