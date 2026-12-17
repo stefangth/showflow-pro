@@ -15,7 +15,8 @@
 import { format } from "date-fns";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { dfLocale, formatBerlinTime, parseDateOnly } from "@/lib/dates";
+import { dfLocale, formatTimeIn, parseDateOnly } from "@/lib/dates";
+import { zoneForDate } from "@/lib/timeZones";
 import { fetchOfferTiers, fetchOpenedTiers } from "./bookings";
 import {
   fetchGateArtistIds,
@@ -495,8 +496,8 @@ async function fetchUnaskedEligibleCount(
  * (`soft_booked`) never expire, so they never show up here. One entry per
  * date, in first-seen order, naming every artist whose offer lapsed.
  *
- * `at` is the offer's DEADLINE (`offer_expires_at`), formatted Europe/Berlin
- * `HH:mm`, never `cancelled_at`: the hourly sweep (or a demo cue) cancels the
+ * `at` is the offer's DEADLINE (`offer_expires_at`), formatted `HH:mm` in the
+ * date's zone (its city's zone, else `args.orgZone`, the workspace zone), never `cancelled_at`: the hourly sweep (or a demo cue) cancels the
  * row whenever it runs, but the offer lapsed at its deadline, and that is the
  * time the producer recognises. When several offers on one date lapsed, the
  * latest deadline wins. A row with no deadline on record falls back to
@@ -504,7 +505,7 @@ async function fetchUnaskedEligibleCount(
  */
 export async function fetchLapsedOffers(
   client: SupabaseClient<Database>,
-  args: { orgId: string | null; showDateIds: string[]; since: string },
+  args: { orgId: string | null; showDateIds: string[]; since: string; orgZone: string },
 ): Promise<LapsedOffersInput[]> {
   if (!args.orgId || args.showDateIds.length === 0) return [];
 
@@ -513,10 +514,11 @@ export async function fetchLapsedOffers(
     offer_expires_at: string | null;
     cancelled_at: string | null;
     artist: { name: string } | null;
+    show_date: { city: { time_zone: string | null } | null } | null;
   }
   const { data, error } = await client
     .from("bookings")
-    .select("show_date_id, offer_expires_at, cancelled_at, artist:artists(name)")
+    .select("show_date_id, offer_expires_at, cancelled_at, artist:artists(name), show_date:show_dates(city:cities(time_zone))")
     .eq("org_id", args.orgId)
     .in("show_date_id", args.showDateIds)
     .eq("status", "cancelled")
@@ -524,9 +526,9 @@ export async function fetchLapsedOffers(
     .gte("cancelled_at", args.since);
   if (error) throw error;
 
-  const byDate = new Map<string, { names: string[]; latest: string | null }>();
+  const byDate = new Map<string, { names: string[]; latest: string | null; zone: string }>();
   for (const r of (data ?? []) as unknown as LapsedRow[]) {
-    const entry = byDate.get(r.show_date_id) ?? { names: [], latest: null };
+    const entry = byDate.get(r.show_date_id) ?? { names: [], latest: null, zone: zoneForDate(r.show_date, args.orgZone) };
     const name = r.artist?.name;
     if (name && !entry.names.includes(name)) entry.names.push(name);
     const deadline = r.offer_expires_at ?? r.cancelled_at;
@@ -539,7 +541,7 @@ export async function fetchLapsedOffers(
   const result: LapsedOffersInput[] = [];
   for (const [showDateId, entry] of byDate) {
     if (entry.names.length === 0 || entry.latest === null) continue;
-    result.push({ showDateId, names: entry.names, at: formatBerlinTime(entry.latest) });
+    result.push({ showDateId, names: entry.names, at: formatTimeIn(entry.latest, entry.zone) });
   }
   return result;
 }

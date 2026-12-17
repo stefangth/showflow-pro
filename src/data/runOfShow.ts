@@ -6,7 +6,9 @@ import type {
   SetRunOfShowRowKindArgs,
 } from "../../supabase/functions/_shared/rows.ts";
 import type { OrgKind } from "@/lib/orgKind";
-import type { BuiltinColumnKey } from "@/lib/runOfShow/columns";
+import type { LiveStateName, RunOfShowLiveState } from "@/lib/runOfShow/live";
+import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
+import { normalizeBuiltinColumns, type BuiltinColumnKey, type RunOfShowBuiltinColumns } from "@/lib/runOfShow/columns";
 import type {
   RunOfShowColumn,
   RunOfShowRow,
@@ -25,7 +27,18 @@ export type { RunOfShowColumn, RunOfShowRow, RunOfShowRowArtist, RunOfShowRowKin
 
 type Fns = Database["public"]["Functions"];
 
-export type RunOfShowRowWithArtists = RunOfShowRow & { artistIds: string[] };
+export type RunOfShowRowWithArtists = RunOfShowRow & {
+  artistIds: string[];
+  /**
+   * The segment the row was inserted from (run_of_show_rows.source_segment_id, templates and
+   * segments migration). Set by fetchRunOfShow and fetchMyRunOfShowDates; absent elsewhere
+   * (snapshots, fixtures), which reads as null.
+   */
+  sourceSegmentId?: string | null;
+};
+
+/** The sheet as fetchRunOfShow returns it: the template it was made from, or null. */
+export type RunOfShowLoadedSheet = RunOfShowSheet & { copiedFromTemplateId: string | null };
 
 export interface BookedArtist {
   artistId: string;
@@ -33,41 +46,35 @@ export interface BookedArtist {
   status: "soft_booked" | "confirmed";
 }
 
-/**
- * run_of_show_copy_sources and copy_run_of_show come from 20261215184315_run_of_show_copy.sql,
- * which is not live until its PR merges, so the generated types do not list them. This cast
- * covers exactly those calls; delete it (and call client.rpc directly) at the next type
- * regeneration after the merge.
- */
-type PendingRpc =
-  | "run_of_show_copy_sources"
-  | "copy_run_of_show"
-  // 20261216170000_run_of_show_timed.sql
-  | "set_run_of_show_row_timed"
-  | "run_of_show_sheet_summaries"
-  // 20261216200000_run_of_show_builtin_columns.sql (A1)
-  | "update_run_of_show_builtin_column";
-interface PendingRpcClient {
-  rpc(fn: PendingRpc, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: Error | null }>;
-}
-async function callPendingRpc(
+/** Calls an RPC by name with its generated argument type and throws on error. */
+async function callRpc<F extends keyof Fns>(
   client: SupabaseClient<Database>,
-  fn: PendingRpc,
-  args: Record<string, unknown>,
-): Promise<unknown> {
-  const { data, error } = await (client as unknown as PendingRpcClient).rpc(fn, args);
+  fn: F,
+  args: Fns[F]["Args"],
+): Promise<Fns[F]["Returns"]> {
+  const { data, error } = await client.rpc(fn, args);
   if (error) throw error;
-  return data;
+  return data as Fns[F]["Returns"];
 }
 
 interface RowWithArtistLinks extends RunOfShowRow {
   run_of_show_row_artists: { artist_id: string }[] | null;
+  source_segment_id: string | null;
+}
+
+function toRowWithArtists(r: RowWithArtistLinks): RunOfShowRowWithArtists {
+  const { run_of_show_row_artists, source_segment_id, ...row } = r;
+  return {
+    ...row,
+    artistIds: (run_of_show_row_artists ?? []).map((a) => a.artist_id),
+    sourceSegmentId: source_segment_id ?? null,
+  };
 }
 
 export async function fetchRunOfShow(
   client: SupabaseClient<Database>,
   args: { showDateId: string },
-): Promise<{ sheet: RunOfShowSheet; rows: RunOfShowRowWithArtists[] } | null> {
+): Promise<{ sheet: RunOfShowLoadedSheet; rows: RunOfShowRowWithArtists[] } | null> {
   const { data: sheetData, error: sheetErr } = await client
     .from("run_of_show_sheets")
     .select("*")
@@ -75,7 +82,9 @@ export async function fetchRunOfShow(
     .maybeSingle();
   if (sheetErr) throw sheetErr;
   if (!sheetData) return null;
-  const sheet = sheetData as unknown as RunOfShowSheet;
+  const raw = sheetData as unknown as RunOfShowSheet & { copied_from_template_id: string | null };
+  const { copied_from_template_id, ...sheetRest } = raw;
+  const sheet: RunOfShowLoadedSheet = { ...sheetRest, copiedFromTemplateId: copied_from_template_id ?? null };
 
   const { data, error } = await client
     .from("run_of_show_rows")
@@ -83,10 +92,7 @@ export async function fetchRunOfShow(
     .eq("sheet_id", sheet.id)
     .order("position", { ascending: true });
   if (error) throw error;
-  const rows = ((data ?? []) as unknown as RowWithArtistLinks[]).map((r) => {
-    const { run_of_show_row_artists, ...row } = r;
-    return { ...row, artistIds: (run_of_show_row_artists ?? []).map((a) => a.artist_id) };
-  });
+  const rows = ((data ?? []) as unknown as RowWithArtistLinks[]).map(toRowWithArtists);
   return { sheet, rows };
 }
 
@@ -163,7 +169,7 @@ export async function setRunOfShowRowTimed(
   client: SupabaseClient<Database>,
   args: { rowId: string; timed: boolean },
 ): Promise<void> {
-  await callPendingRpc(client, "set_run_of_show_row_timed", { p_row: args.rowId, p_timed: args.timed });
+  await callRpc(client, "set_run_of_show_row_timed", { p_row: args.rowId, p_timed: args.timed });
 }
 
 /** Row count and timed total per date, for the date cards. Dates without a sheet are absent. */
@@ -198,7 +204,7 @@ export async function fetchRunOfShowSheetSummaries(
   const ids = [...new Set(showDateIds)];
   const out: RunOfShowSheetSummary[] = [];
   for (let i = 0; i < ids.length; i += RUN_OF_SHOW_SUMMARY_BATCH) {
-    const data = (await callPendingRpc(client, "run_of_show_sheet_summaries", {
+    const data = (await callRpc(client, "run_of_show_sheet_summaries", {
       p_show_date_ids: ids.slice(i, i + RUN_OF_SHOW_SUMMARY_BATCH),
     })) as SheetSummaryRow[] | null;
     for (const r of data ?? []) {
@@ -304,7 +310,7 @@ export async function updateRunOfShowBuiltinColumn(
     patch: { label?: string | null; width?: number; visible?: boolean };
   },
 ): Promise<void> {
-  await callPendingRpc(client, "update_run_of_show_builtin_column", {
+  await callRpc(client, "update_run_of_show_builtin_column", {
     p_sheet: args.sheetId,
     p_key: args.key,
     p_patch: args.patch,
@@ -425,7 +431,7 @@ export interface RunOfShowDate {
   duration_minutes: number | null;
   venue: string | null;
   show: { program: string | null; sub_program: string | null } | null;
-  city: { id: string; name: string } | null;
+  city: { id: string; name: string; time_zone?: string | null } | null;
 }
 
 /** The date behind a run of show page, or null when it does not exist or is not readable. */
@@ -436,7 +442,7 @@ export async function fetchRunOfShowDate(
   const { data, error } = await client
     .from("show_dates")
     .select(
-      "id, date, session_1, session_2, session_3, duration_minutes, venue, show:shows(program, sub_program), city:cities(id, name)",
+      "id, date, session_1, session_2, session_3, duration_minutes, venue, show:shows(program, sub_program), city:cities(id, name, time_zone)",
     )
     .eq("id", args.showDateId)
     .maybeSingle();
@@ -486,7 +492,7 @@ export async function fetchRunOfShowCopySources(
   client: SupabaseClient<Database>,
   args: { showDateId: string },
 ): Promise<RunOfShowCopySource[]> {
-  const data = await callPendingRpc(client, "run_of_show_copy_sources", { p_show_date: args.showDateId });
+  const data = await callRpc(client, "run_of_show_copy_sources", { p_show_date: args.showDateId });
   return ((data ?? []) as CopySourceRow[]).map((r) => ({
     sheetId: r.sheet_id,
     showDateId: r.show_date_id,
@@ -506,7 +512,7 @@ export async function copyRunOfShow(
   client: SupabaseClient<Database>,
   args: { showDateId: string; sourceSheetId: string; replace: boolean },
 ): Promise<string> {
-  const data = await callPendingRpc(client, "copy_run_of_show", {
+  const data = await callRpc(client, "copy_run_of_show", {
     p_show_date: args.showDateId,
     p_source_sheet: args.sourceSheetId,
     p_replace: args.replace,
@@ -569,18 +575,187 @@ export interface RunOfShowPublicSnapshot {
   allowGerman: boolean;
 }
 
+/**
+ * Snapshot v4 live block, mirrored from PublicLive in run-of-show-view/snapshot.ts. The current
+ * row is named by its position only. `idle`: every field null but `state` and `serverNow`. A
+ * link with Time and Length both hidden: the seven timing fields are null.
+ */
+export interface RunOfShowPublicLive {
+  state: LiveStateName;
+  /** Position of the current row; null unless live or paused and the row is in the snapshot. */
+  currentPosition: number | null;
+  /** ISO; live or paused only. */
+  currentStartedAt: string | null;
+  /** ISO; paused only. */
+  pausedAt: string | null;
+  /** Live or paused only. */
+  pausedSeconds: number | null;
+  /** ISO; live, paused or ended. */
+  showStartedAt: string | null;
+  /** ISO; live, paused or ended. */
+  plannedStartAt: string | null;
+  /** ISO; planned start plus the date's planned minutes, else plus the timed total. */
+  plannedEndAt: string | null;
+  /** ISO; ended only (an abandoned run: its last activity). */
+  endedAt: string | null;
+  /**
+   * ISO; the server clock when the body was built. Null when the body carries none (a cached v3
+   * body): the clock offset is then unknown and taken as 0, never guessed from another timestamp.
+   */
+  serverNow: string | null;
+}
+
+/** A sheet link's snapshot (v4): the v3 sheet plus its kind, the date's zone and the live block. */
+export interface RunOfShowPublicSheet extends RunOfShowPublicSnapshot {
+  kind: "sheet";
+  /** IANA zone of the date. */
+  timeZone: string;
+  live: RunOfShowPublicLive;
+}
+
+/**
+ * A timer link's snapshot, mirrored from RunOfShowTimerSnapshot in run-of-show-view/snapshot.ts.
+ * Ignores the link's columns: no venue, no cells, no artists, no sections, notes or untimed rows.
+ */
+export interface RunOfShowPublicTimer {
+  kind: "timer";
+  show: { program: string | null; subProgram: string | null };
+  /** YYYY-MM-DD */
+  date: string;
+  /** IANA zone of the date. */
+  timeZone: string;
+  /** Every set session, whatever the columns. `start` is the Postgres time, e.g. "19:30:00". */
+  sessions: { number: 1 | 2 | 3; start: string }[];
+  /** show_dates.duration_minutes. */
+  plannedMinutes: number | null;
+  /** Timed items in position order. Titles are "" when the sheet hides Title; a null length is 0. */
+  rows: { position: number; title: string; durationSeconds: number }[];
+  /** Always carries timing. */
+  live: RunOfShowPublicLive;
+  updatedAt: string;
+  orgKind: OrgKind;
+  allowGerman: boolean;
+}
+
+const LIVE_STATE_NAMES: readonly string[] = ["idle", "live", "paused", "ended"];
+
+function stringOrNull(v: unknown): string | null {
+  return typeof v === "string" ? v : null;
+}
+
+function numberOrNull(v: unknown): number | null {
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
+}
+
+/** Reads the live block field by field; anything missing or unknown reads as idle or null. */
+function normalisePublicLive(raw: unknown): RunOfShowPublicLive {
+  const l = raw !== null && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const state = typeof l.state === "string" && LIVE_STATE_NAMES.includes(l.state) ? (l.state as LiveStateName) : "idle";
+  return {
+    state,
+    currentPosition: numberOrNull(l.currentPosition),
+    currentStartedAt: stringOrNull(l.currentStartedAt),
+    pausedAt: stringOrNull(l.pausedAt),
+    pausedSeconds: numberOrNull(l.pausedSeconds),
+    showStartedAt: stringOrNull(l.showStartedAt),
+    plannedStartAt: stringOrNull(l.plannedStartAt),
+    plannedEndAt: stringOrNull(l.plannedEndAt),
+    endedAt: stringOrNull(l.endedAt),
+    serverNow: stringOrNull(l.serverNow),
+  };
+}
+
+/**
+ * The snapshot as the pages read it. A cached v3 body (no `kind`) reads as a sheet with an idle
+ * live block, the workspace default zone, and an unknown (null) server clock. Not `updatedAt`:
+ * that is when the sheet last changed, possibly hours ago, and would skew the clock offset.
+ */
+export function normalisePublicSnapshot(raw: unknown): RunOfShowPublicSheet | RunOfShowPublicTimer {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const live = normalisePublicLive(r.live);
+  const timeZone = typeof r.timeZone === "string" && r.timeZone ? r.timeZone : DEFAULT_TIME_ZONE;
+  if (r.kind === "timer") return { ...(r as unknown as RunOfShowPublicTimer), kind: "timer", timeZone, live };
+  return { ...(r as unknown as RunOfShowPublicSnapshot), kind: "sheet", timeZone, live };
+}
+
+/**
+ * The public block as a RunOfShowLiveState, so the B1 live math runs on it. The current row is
+ * `p<position>` (publicViewRows ids rows that way); there is no sheet id, caller, run or step.
+ *
+ * The block carries no last activity, but the server already normalised an abandoned run
+ * (Decision 3) when it built the body at `serverNow`. So `serverNow` stands in for the last
+ * activity: client code that runs followState on this (the timer) must not read a run the
+ * server just reported live as abandoned for want of a timestamp. A body without `serverNow` is
+ * only the v3 fallback, which is idle, so a null last activity changes nothing there.
+ */
+export function publicLiveToState(live: RunOfShowPublicLive): RunOfShowLiveState {
+  return {
+    sheetId: "",
+    state: live.state,
+    currentRowId: live.currentPosition === null ? null : `p${live.currentPosition}`,
+    currentStartedAt: live.currentStartedAt,
+    pausedAt: live.pausedAt,
+    pausedSeconds: live.pausedSeconds ?? 0,
+    showStartedAt: live.showStartedAt,
+    plannedStartAt: live.plannedStartAt,
+    endedAt: live.endedAt,
+    callerUserId: null,
+    stepSeq: 0,
+    keepTimes: false,
+    runId: null,
+    session: null,
+    lastActivityAt: live.serverNow,
+    updatedAt: null,
+    callerName: null,
+  };
+}
+
+/** Mirrors LINK_KINDS in supabase/functions/_shared/shareLinks.ts (the table check). */
+export type RunOfShowShareLinkKind = "sheet" | "timer";
+
+/**
+ * A share link as editors list it (A2). No token: only its SHA-256 is stored, and editors
+ * cannot even read that (column grants). The raw token exists once, in the create answer.
+ */
 export interface RunOfShowShareLink {
   id: string;
-  token: string;
+  /** Optional label, 1 to 60 characters, or null. */
+  name: string | null;
+  /** Keys the link shows; always holds "title", never "artists". May hold keys the sheet hides. */
+  columns: string[];
+  kind: RunOfShowShareLinkKind;
   expiresAt: string;
   createdAt: string;
 }
 
+/** The create answer: the only time the raw token reaches the client. */
+export interface CreatedRunOfShowShareLink extends RunOfShowShareLink {
+  token: string;
+}
+
 interface ShareLinkRow {
   id: string;
-  token: string;
+  name?: string | null;
+  columns?: unknown;
+  kind?: string | null;
   expires_at: string;
-  created_at: string;
+  created_at?: string;
+}
+
+function linkColumnsOf(raw: unknown): string[] {
+  const keys = Array.isArray(raw) ? raw.filter((k): k is string => typeof k === "string") : [];
+  return keys.length > 0 ? keys : ["title"];
+}
+
+function toShareLink(r: ShareLinkRow, createdAt: string): RunOfShowShareLink {
+  return {
+    id: r.id,
+    name: typeof r.name === "string" ? r.name : null,
+    columns: linkColumnsOf(r.columns),
+    kind: r.kind === "timer" ? "timer" : "sheet",
+    expiresAt: r.expires_at,
+    createdAt: r.created_at ?? createdAt,
+  };
 }
 
 /** Active (not revoked, not expired) links of a sheet, newest first. Readable by editors only (RLS). */
@@ -591,18 +766,13 @@ export async function fetchRunOfShowShareLinks(
   const nowIso = (args.now ?? new Date()).toISOString();
   const { data, error } = await client
     .from("run_of_show_share_links")
-    .select("id, token, expires_at, created_at")
+    .select("id, name, columns, kind, expires_at, created_at")
     .eq("sheet_id", args.sheetId)
     .is("revoked_at", null)
     .gt("expires_at", nowIso)
     .order("created_at", { ascending: false });
   if (error) throw error;
-  return ((data ?? []) as unknown as ShareLinkRow[]).map((r) => ({
-    id: r.id,
-    token: r.token,
-    expiresAt: r.expires_at,
-    createdAt: r.created_at,
-  }));
+  return ((data ?? []) as unknown as ShareLinkRow[]).map((r) => toShareLink(r, r.created_at ?? ""));
 }
 
 /**
@@ -628,18 +798,52 @@ async function throwOpsError(error: unknown): Promise<never> {
   throw error instanceof Error ? error : new Error("run_of_show_ops_failed");
 }
 
-/** `expiresOn` is a YYYY-MM-DD day (Europe/Berlin, end of day) or null for the server default. */
+/**
+ * `expiresOn` is a YYYY-MM-DD day (Europe/Berlin, end of day) or null for the server default.
+ * `name` is trimmed by the server (blank stores null). `columns` omitted: the server uses the
+ * sheet's visible columns. `kind` defaults to "sheet"; a timer link never sends `columns` (the
+ * server stores ["title"] and answers 400 invalid_columns if it gets any). The answer carries
+ * the raw token, the only time it is ever sent.
+ */
 export async function createRunOfShowShareLink(
   client: SupabaseClient<Database>,
-  args: { sheetId: string; expiresOn?: string | null },
-): Promise<RunOfShowShareLink> {
-  const { data, error } = await client.functions.invoke("run-of-show-ops", {
-    body: { action: "link_create", sheet_id: args.sheetId, expires_on: args.expiresOn ?? null },
-  });
+  args: {
+    sheetId: string;
+    kind?: RunOfShowShareLinkKind;
+    expiresOn?: string | null;
+    name?: string | null;
+    columns?: string[];
+  },
+): Promise<CreatedRunOfShowShareLink> {
+  const kind: RunOfShowShareLinkKind = args.kind ?? "sheet";
+  const body: Record<string, unknown> = {
+    action: "link_create",
+    sheet_id: args.sheetId,
+    expires_on: args.expiresOn ?? null,
+    name: args.name ?? null,
+    kind,
+  };
+  if (kind === "sheet" && args.columns !== undefined) body.columns = args.columns;
+  const { data, error } = await client.functions.invoke("run-of-show-ops", { body });
   if (error) return throwOpsError(error);
-  const link = (data as { link?: { id: string; token: string; expires_at: string } } | null)?.link;
+  const link = (data as { link?: ShareLinkRow & { token?: unknown } } | null)?.link;
+  if (!link || typeof link.token !== "string") throw new Error("run_of_show_ops_failed");
+  return { ...toShareLink(link, new Date().toISOString()), token: link.token };
+}
+
+/** Renames a live link or changes its columns. Expiry and kind never change. 409 link_inactive otherwise. */
+export async function updateRunOfShowShareLink(
+  client: SupabaseClient<Database>,
+  args: { linkId: string; name?: string | null; columns?: string[] },
+): Promise<RunOfShowShareLink> {
+  const body: Record<string, unknown> = { action: "link_update", link_id: args.linkId };
+  if (args.name !== undefined) body.name = args.name;
+  if (args.columns !== undefined) body.columns = args.columns;
+  const { data, error } = await client.functions.invoke("run-of-show-ops", { body });
+  if (error) return throwOpsError(error);
+  const link = (data as { link?: ShareLinkRow } | null)?.link;
   if (!link) throw new Error("run_of_show_ops_failed");
-  return { id: link.id, token: link.token, expiresAt: link.expires_at, createdAt: new Date().toISOString() };
+  return toShareLink(link, new Date().toISOString());
 }
 
 export async function revokeRunOfShowShareLink(
@@ -655,14 +859,28 @@ export async function revokeRunOfShowShareLink(
 export type RunOfShowPublicRefusal = "not_found" | "revoked" | "expired" | "rate_limited";
 
 export type RunOfShowPublicResult =
-  | { ok: true; snapshot: RunOfShowPublicSnapshot }
-  | { ok: false; reason: RunOfShowPublicRefusal };
+  | { ok: true; snapshot: RunOfShowPublicSheet | RunOfShowPublicTimer }
+  | { ok: false; reason: RunOfShowPublicRefusal; retryAfterSeconds?: number };
 
 const REFUSALS: readonly string[] = ["not_found", "revoked", "expired", "rate_limited"];
 
+/** Whole seconds from a Retry-After header on the error's Response, or undefined. */
+function retryAfterOf(error: unknown): number | undefined {
+  const headers = (error as { context?: { headers?: unknown } } | null)?.context?.headers;
+  let raw: unknown;
+  if (headers && typeof (headers as Headers).get === "function") raw = (headers as Headers).get("Retry-After");
+  else if (headers && typeof headers === "object") {
+    const h = headers as Record<string, unknown>;
+    raw = h["Retry-After"] ?? h["retry-after"];
+  }
+  const n = typeof raw === "string" ? Number.parseInt(raw, 10) : typeof raw === "number" ? raw : NaN;
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+}
+
 /**
  * The public view is a GET so the browser's HTTP cache revalidates it with the ETag on its own:
- * never set If-None-Match here (the function's CORS preflight does not allow it).
+ * never set If-None-Match here (the function's CORS preflight does not allow it). A 429 carries
+ * Retry-After (exposed by the function), returned as `retryAfterSeconds`.
  */
 export async function fetchRunOfShowPublicSnapshot(
   client: SupabaseClient<Database>,
@@ -676,12 +894,17 @@ export async function fetchRunOfShowPublicSnapshot(
     // 404 not_found, 410 revoked|expired and 429 rate_limited carry {ok:false, reason}.
     const body = await errorBody(error);
     const reason = body && typeof body.reason === "string" ? body.reason : null;
-    if (reason && REFUSALS.includes(reason)) return { ok: false, reason: reason as RunOfShowPublicRefusal };
+    if (reason && REFUSALS.includes(reason)) {
+      const refusal: RunOfShowPublicResult = { ok: false, reason: reason as RunOfShowPublicRefusal };
+      const retryAfterSeconds = reason === "rate_limited" ? retryAfterOf(error) : undefined;
+      if (retryAfterSeconds !== undefined) refusal.retryAfterSeconds = retryAfterSeconds;
+      return refusal;
+    }
     throw error;
   }
-  const body = data as { ok?: boolean; snapshot?: RunOfShowPublicSnapshot } | null;
+  const body = data as { ok?: boolean; snapshot?: unknown } | null;
   if (!body?.ok || !body.snapshot) throw new Error("run_of_show_view_failed");
-  return { ok: true, snapshot: body.snapshot };
+  return { ok: true, snapshot: normalisePublicSnapshot(body.snapshot) };
 }
 
 /** An upcoming date the viewing artist is booked on whose run of show has at least one row. */
@@ -766,9 +989,9 @@ export async function fetchMyRunOfShowDates(
       .order("position", { ascending: true });
     if (error) throw error;
     for (const r of (data ?? []) as unknown as RowWithArtistLinks[]) {
-      const { run_of_show_row_artists, ...row } = r;
+      const row = toRowWithArtists(r);
       const list = rowsBySheet.get(row.sheet_id) ?? [];
-      list.push({ ...row, artistIds: (run_of_show_row_artists ?? []).map((a) => a.artist_id) });
+      list.push(row);
       rowsBySheet.set(row.sheet_id, list);
     }
   }
@@ -797,4 +1020,384 @@ export async function fetchMyRunOfShowDates(
     (x, y) =>
       x.date.localeCompare(y.date) || (x.session_1 ?? "99").localeCompare(y.session_1 ?? "99"),
   );
+}
+
+// ── Version history (C1) ─────────────────────────────────────────────────────
+
+export type RunOfShowVersionKind = "session" | "checkpoint" | "named";
+
+/** Counts per change kind, as run_of_show_snapshot_diff stores them. Zero counts are absent. */
+export interface RunOfShowVersionSummary {
+  rows_added?: number;
+  rows_removed?: number;
+  rows_moved?: number;
+  titles?: number;
+  lengths?: number;
+  kinds?: number;
+  timed?: number;
+  artists?: number;
+  cells?: Record<string, number>;
+  columns_added?: number;
+  columns_removed?: number;
+  columns_renamed?: number;
+  renamed?: string[];
+  moved?: string[];
+}
+
+export interface RunOfShowVersion {
+  id: string;
+  kind: RunOfShowVersionKind;
+  label: string | null;
+  reason: string | null;
+  meta: Record<string, unknown>;
+  summary: RunOfShowVersionSummary | null;
+  createdAt: string;
+  lastEditAt: string;
+  createdByName: string | null;
+  editorNames: (string | null)[];
+  hasAfter: boolean;
+}
+
+interface VersionRow {
+  id: string;
+  kind: RunOfShowVersionKind;
+  label: string | null;
+  reason: string | null;
+  meta: Record<string, unknown> | null;
+  summary: RunOfShowVersionSummary | null;
+  created_at: string;
+  last_edit_at: string;
+  created_by_name: string | null;
+  editor_names: (string | null)[] | null;
+  has_after: boolean;
+}
+
+/** The newest 200 entries of a sheet's history (editors only), newest first. */
+export async function fetchRunOfShowVersions(
+  client: SupabaseClient<Database>,
+  args: { sheetId: string },
+): Promise<RunOfShowVersion[]> {
+  const data = (await callRpc(client, "list_run_of_show_versions", {
+    p_sheet: args.sheetId,
+  })) as VersionRow[] | null;
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    kind: r.kind,
+    label: r.label,
+    reason: r.reason,
+    meta: r.meta ?? {},
+    summary: r.summary,
+    createdAt: r.created_at,
+    lastEditAt: r.last_edit_at,
+    createdByName: r.created_by_name,
+    editorNames: r.editor_names ?? [],
+    hasAfter: r.has_after,
+  }));
+}
+
+export interface RunOfShowVersionState {
+  snapshot: {
+    columns: RunOfShowColumn[];
+    builtin_columns: RunOfShowBuiltinColumns;
+    column_order: string[];
+    rows: RunOfShowRowWithArtists[];
+  };
+  artistNames: { id: string; name: string }[];
+}
+
+interface VersionStateRow {
+  snapshot: {
+    columns?: RunOfShowColumn[] | null;
+    builtin_columns?: unknown;
+    column_order?: unknown;
+    rows?:
+      | (Omit<RunOfShowRow, "sheet_id" | "org_id" | "created_at" | "updated_at"> & { artist_ids?: string[] | null })[]
+      | null;
+  };
+  artist_names?: { id: string; name: string }[] | null;
+}
+
+/** What restoring the entry would produce, for the read only preview. Null when nothing to restore. */
+export async function fetchRunOfShowVersionState(
+  client: SupabaseClient<Database>,
+  args: { versionId: string },
+): Promise<RunOfShowVersionState | null> {
+  const data = (await callRpc(client, "get_run_of_show_version_state", {
+    p_version: args.versionId,
+  })) as unknown as VersionStateRow | null;
+  if (!data) return null;
+  const snap = data.snapshot;
+  return {
+    snapshot: {
+      columns: snap.columns ?? [],
+      builtin_columns: normalizeBuiltinColumns(snap.builtin_columns),
+      column_order: Array.isArray(snap.column_order)
+        ? snap.column_order.filter((k): k is string => typeof k === "string")
+        : [],
+      rows: (snap.rows ?? []).map(({ artist_ids, ...row }) => ({
+        ...(row as unknown as RunOfShowRow),
+        artistIds: artist_ids ?? [],
+      })),
+    },
+    artistNames: data.artist_names ?? [],
+  };
+}
+
+/** Stores the sheet as a named version (1 to 80 characters) and returns its id. */
+export async function saveRunOfShowVersion(
+  client: SupabaseClient<Database>,
+  args: { sheetId: string; label: string },
+): Promise<string> {
+  const data = await callRpc(client, "save_run_of_show_version", {
+    p_sheet: args.sheetId,
+    p_label: args.label,
+  });
+  return data as string;
+}
+
+/** Makes the sheet match the entry. The sheet as it was is kept as a checkpoint, so it can be undone. */
+export async function restoreRunOfShowVersion(
+  client: SupabaseClient<Database>,
+  args: { versionId: string },
+): Promise<void> {
+  await callRpc(client, "restore_run_of_show_version", { p_version: args.versionId });
+}
+
+// ── Templates and segments (20261217000000_run_of_show_templates_segments.sql) ──
+
+/** A saved run of show template, as the library list (list_run_of_show_templates) shows it. */
+export interface RunOfShowTemplate {
+  id: string;
+  name: string;
+  description: string | null;
+  rowCount: number;
+  totalSeconds: number;
+  /** Department column labels, in order. */
+  columnLabels: string[];
+  /** The show this template is offered first for, or null. */
+  defaultShowId: string | null;
+  /** Sheets made from the template that still have rows. */
+  usedOn: number;
+  updatedAt: string;
+}
+
+interface TemplateRow {
+  id: string;
+  name: string;
+  description: string | null;
+  row_count: number;
+  total_seconds: number;
+  column_labels: (string | null)[] | null;
+  default_show_id: string | null;
+  used_on: number;
+  updated_at: string;
+}
+
+/** The org's templates, by name. Editors only: the RPC raises run_of_show_forbidden otherwise. */
+export async function fetchRunOfShowTemplates(
+  client: SupabaseClient<Database>,
+  args: { orgId: string },
+): Promise<RunOfShowTemplate[]> {
+  const data = (await callRpc(client, "list_run_of_show_templates", { p_org: args.orgId })) as
+    | TemplateRow[]
+    | null;
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    name: r.name,
+    description: r.description,
+    rowCount: r.row_count,
+    totalSeconds: r.total_seconds,
+    columnLabels: (r.column_labels ?? []).map((l) => l ?? ""),
+    defaultShowId: r.default_show_id,
+    usedOn: r.used_on,
+    updatedAt: r.updated_at,
+  }));
+}
+
+/**
+ * Saves the sheet's rows and columns as a new template and returns its id. With
+ * `defaultForShow`, it becomes the one offered first for the sheet's show.
+ */
+export async function saveRunOfShowTemplate(
+  client: SupabaseClient<Database>,
+  args: { sheetId: string; name: string; description: string | null; defaultForShow: boolean },
+): Promise<string> {
+  const data = await callRpc(client, "save_run_of_show_template", {
+    p_sheet: args.sheetId,
+    p_name: args.name,
+    p_description: args.description,
+    p_default_for_show: args.defaultForShow,
+  });
+  return data as string;
+}
+
+/** Renames a template and sets its description (blank clears it). */
+export async function updateRunOfShowTemplate(
+  client: SupabaseClient<Database>,
+  args: { templateId: string; name: string; description: string | null },
+): Promise<void> {
+  await callRpc(client, "update_run_of_show_template", {
+    p_template: args.templateId,
+    p_name: args.name,
+    p_description: args.description,
+  });
+}
+
+/** Makes the template the one offered first for a show (taken from any other), or clears it with null. */
+export async function setRunOfShowTemplateDefault(
+  client: SupabaseClient<Database>,
+  args: { templateId: string; showId: string | null },
+): Promise<void> {
+  await callRpc(client, "set_run_of_show_template_default", {
+    p_template: args.templateId,
+    p_show: args.showId,
+  });
+}
+
+/** Deletes a template. Sheets made from it keep their rows; only the link goes. */
+export async function deleteRunOfShowTemplate(
+  client: SupabaseClient<Database>,
+  args: { templateId: string },
+): Promise<void> {
+  await callRpc(client, "delete_run_of_show_template", { p_template: args.templateId });
+}
+
+/** A date whose sheet was made from a template and still has rows ("Used on"). */
+export interface RunOfShowTemplateDate {
+  showDateId: string;
+  date: string;
+  showTitle: string;
+  venue: string | null;
+}
+
+interface TemplateDateRow {
+  show_date_id: string;
+  date: string;
+  show_title: string | null;
+  venue: string | null;
+}
+
+export async function fetchRunOfShowTemplateDates(
+  client: SupabaseClient<Database>,
+  args: { templateId: string },
+): Promise<RunOfShowTemplateDate[]> {
+  const data = (await callRpc(client, "run_of_show_template_dates", { p_template: args.templateId })) as
+    | TemplateDateRow[]
+    | null;
+  return (data ?? []).map((r) => ({
+    showDateId: r.show_date_id,
+    date: r.date,
+    showTitle: r.show_title ?? "",
+    venue: r.venue,
+  }));
+}
+
+/**
+ * Applies a template to the date, all or nothing, and returns the target sheet id. Without
+ * `replace`, a target that has rows answers run_of_show_copy_target_not_empty.
+ */
+export async function copyRunOfShowFromTemplate(
+  client: SupabaseClient<Database>,
+  args: { showDateId: string; templateId: string; replace: boolean },
+): Promise<string> {
+  const data = await callRpc(client, "copy_run_of_show_from_template", {
+    p_show_date: args.showDateId,
+    p_template: args.templateId,
+    p_replace: args.replace,
+  });
+  return data as string;
+}
+
+/** A saved run of rows (up to 30) that can be inserted into any sheet of the org. */
+export interface RunOfShowSegment {
+  id: string;
+  name: string;
+  rowCount: number;
+  totalSeconds: number;
+  /** Titles of its rows in order; an untitled row is "". */
+  rowTitles: string[];
+  updatedAt: string;
+}
+
+interface SegmentRow {
+  id: string;
+  name: string;
+  row_count: number;
+  total_seconds: number;
+  rows: unknown;
+  updated_at: string;
+}
+
+function rowTitlesOf(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((r) => {
+    const title = r !== null && typeof r === "object" ? (r as { title?: unknown }).title : null;
+    return typeof title === "string" ? title : "";
+  });
+}
+
+/** The org's segments, by name (case-insensitive). Readable by editors only (RLS). */
+export async function fetchRunOfShowSegments(
+  client: SupabaseClient<Database>,
+  args: { orgId: string },
+): Promise<RunOfShowSegment[]> {
+  const { data, error } = await client
+    .from("run_of_show_segments")
+    .select("id, name, row_count, total_seconds, rows, updated_at")
+    .eq("org_id", args.orgId);
+  if (error) throw error;
+  return ((data ?? []) as SegmentRow[])
+    .map((r) => ({
+      id: r.id,
+      name: r.name,
+      rowCount: r.row_count,
+      totalSeconds: r.total_seconds,
+      rowTitles: rowTitlesOf(r.rows),
+      updatedAt: r.updated_at,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+}
+
+/** Saves the given rows (kept in sheet order) as a new segment and returns its id. */
+export async function saveRunOfShowSegment(
+  client: SupabaseClient<Database>,
+  args: { sheetId: string; rowIds: string[]; name: string },
+): Promise<string> {
+  const data = await callRpc(client, "save_run_of_show_segment", {
+    p_sheet: args.sheetId,
+    p_row_ids: args.rowIds,
+    p_name: args.name,
+  });
+  return data as string;
+}
+
+export async function renameRunOfShowSegment(
+  client: SupabaseClient<Database>,
+  args: { segmentId: string; name: string },
+): Promise<void> {
+  await callRpc(client, "rename_run_of_show_segment", { p_segment: args.segmentId, p_name: args.name });
+}
+
+/** Deletes a segment. Rows inserted from it keep their content; only their tag goes. */
+export async function deleteRunOfShowSegment(
+  client: SupabaseClient<Database>,
+  args: { segmentId: string },
+): Promise<void> {
+  await callRpc(client, "delete_run_of_show_segment", { p_segment: args.segmentId });
+}
+
+/**
+ * Copies the segment's rows below `afterRowId` (null appends), all or nothing, and returns
+ * how many rows were added. Past the row limit it adds none (run_of_show_row_limit).
+ */
+export async function insertRunOfShowSegment(
+  client: SupabaseClient<Database>,
+  args: { sheetId: string; afterRowId: string | null; segmentId: string },
+): Promise<number> {
+  const data = await callRpc(client, "insert_run_of_show_segment", {
+    p_sheet: args.sheetId,
+    p_after_row: args.afterRowId,
+    p_segment: args.segmentId,
+  });
+  return typeof data === "number" ? data : 0;
 }

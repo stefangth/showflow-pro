@@ -77,6 +77,8 @@ browser default, which happens to be 16 but is not a scale token, so it reads as
 while being invisible to the token guard. Always write `text-lead` explicitly. Use it only
 for the H1 sub, not for card or section subs, which stay at `text-body` (14).
 
+One exception above 48: `text-timer` (clamp 96 to 240) for the speaker timer's countdown on a stage display, through `<Metric size="timer">` only.
+
 **[ci]** Half-pixel sizes are gone. 10.5, 11.5, 12.5 and 13.5 do not exist.
 
 **[review]** Every number the user reads is Geist Sans with `tabular-nums`: money, time,
@@ -115,6 +117,7 @@ is immutable across modes; only the role token flips.
 | `Card` | No elevation by default. Pass `elevation="2"` only on a non-white ground. |
 | `SegmentedControl` | The only segmented control (D4). `size="sm"` covers what Tabs used to do. |
 | `Table` | 34px rows, 13px cells, eyebrow header. `numeric` on any numeric column (D6). |
+| `Metric` | `size="timer"` is the speaker timer countdown on a stage display only. Every other number uses `inline`, `body` or `lg`. |
 | `EmptyState` | Never renders without an action, or an explicit `reason` prop saying why there is none (D8). |
 | `Eyebrow` | The only way to render an uppercase label. |
 

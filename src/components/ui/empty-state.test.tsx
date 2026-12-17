@@ -18,6 +18,12 @@ describe('EmptyState', () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
+  it('renders an inline body under the title', () => {
+    render(<EmptyState size="inline" title="No history yet" body="Edits appear here." reason="Fills in by itself." />);
+    expect(screen.getByText('No history yet')).toBeInTheDocument();
+    expect(screen.getByText('Edits appear here.')).toBeInTheDocument();
+  });
+
   it('renders with a reason and no action', () => {
     render(<EmptyState title="Locked" reason="This module is off for your org." />);
     expect(screen.getByText('Locked')).toBeInTheDocument();

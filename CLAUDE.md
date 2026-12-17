@@ -257,6 +257,10 @@ src/
                    #   RunOfShowArtistChips (read-only views), TotalVsPlan, RunOfShowHeader, ExportRunOfShowMenu
                    #   (editor-only PDF + CSV download, both built in the browser), and pure
                    #   dragOrder.ts / gridKeyboard.ts. Copy lives in the `runOfShow` i18n namespace.
+                   #   follow/ (FollowLive, FollowHeader, FollowFooter, FollowStatePill, FollowTabBand, JumpToNow,
+                   #   followTiming.ts, useFollowScroll: the follow view that tracks the current row, B2).
+                   #   timer/ (SpeakerTimer, the full-screen countdown face shared by the in-app timer page and
+                   #   timer share links; openRunOfShowTimer opens one named window per sheet).
     ui/            # shadcn primitives — DO NOT edit by hand, regenerate via shadcn
   config/
     app.config.ts  # ROUTE_FEATURES (entitlement-gated routes), route constants (ROUTES), BOOKING_ENGINE_DEFAULTS, CHAT_ARCHIVE_DAYS
@@ -282,6 +286,8 @@ src/
                    #   (production ownership, explicitly active-org-scoped), skills, systemMap,
                    #   runOfShow (sheets, rows, row artists, cells/columns RPCs, booked artists for a date,
                    #   ensureRunOfShowSheet over the ensure_run_of_show_sheet RPC, own booking status on a date).
+                   #   runOfShowFollow (the run_of_show_follow_state RPC: the narrowed live read follow views and
+                   #   booked artists poll, no caller/run/step).
                    #   Test with supabaseFake.ts (never vi.mock the client).
   features/
     auth/          # AuthContext (org-aware: currentOrg/orgs/switchOrg, isSuperAdmin),
@@ -327,7 +333,10 @@ src/
                    #   useSettingsAudit, useOrgKind (active org's workspace type + vocabulary),
                    #   useRunOfShow (run-of-show sheet, row and cell queries/mutations),
                    #   useRunOfShowView/useRunOfShowAccess/useMyBookingStatusOnDate/useRunOfShowRealtime
-                   #   (editor view model, edit/read access, artist booking gate, scoped realtime))
+                   #   (editor view model, edit/read access, artist booking gate, scoped realtime),
+                   #   useRunOfShowFollow (live state for follow views and the timer: realtime for staff, the
+                   #   polled follow RPC for artists), useServerOffset (server clock offset from a body's
+                   #   serverNow and the request midpoint))
                    #   + UI hooks (use-mobile, use-toast)
   integrations/
     supabase/
@@ -371,6 +380,9 @@ src/
                    #     gated by the edit_email_templates capability
                    #   RunOfShowPage (ROUTES.RUN_OF_SHOW, /run-of-show/:showDateId) — the full-page run of
                    #     show editor (read-only for non-editors); ROUTE_FEATURES-gated on run_of_show
+                   #   RunOfShowTimerPage (ROUTES.RUN_OF_SHOW_TIMER, /run-of-show/:showDateId/timer) — the in-app
+                   #     speaker timer, opened in its own window without AppLayout, so it applies the org
+                   #     vocabulary and the language_packages gate itself (usePublicVocabulary)
                    #   AuthCallbackPage (ROUTES.AUTH_CALLBACK, /auth/callback, public) — landing
                    #     page for magic-link and invite-link sign-in; parses the auth hash, then
                    #     redirects via safeRelativeRedirect to the caller's ?redirect= path

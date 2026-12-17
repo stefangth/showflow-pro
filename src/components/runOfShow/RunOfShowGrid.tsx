@@ -22,6 +22,7 @@ import {
   useDeleteRunOfShowRow,
   useMoveRunOfShowColumn,
   useRemoveRunOfShowColumn,
+  useSetRunOfShowLiveNotesColumn,
   useUpdateRunOfShowBuiltinColumn,
   useUpdateRunOfShowColumn,
   useInsertRunOfShowRow,
@@ -39,6 +40,7 @@ import {
   moveKey,
   type DisplayColumn,
 } from "@/lib/runOfShow/columns";
+import type { RowLiveStatus } from "@/lib/runOfShow/live";
 import type { RunOfShowViewRow } from "@/lib/runOfShow/viewModel";
 import { cn } from "@/lib/utils";
 import { ColumnMenu, ColumnsMenu } from "./ColumnMenu";
@@ -47,6 +49,10 @@ import { GridRow } from "./GridRow";
 import { GRID_WIDTH } from "./gridLayout";
 import { navKeys, nextCell, type CellKey } from "./gridKeyboard";
 import { sameOrder, takeDragOrder } from "./dragOrder";
+import { LibraryPanel, type LibraryAnchor } from "./library/LibraryPanel";
+import { SaveSegmentDialog } from "./library/SaveSegmentDialog";
+import { SelectionBar } from "./library/SelectionBar";
+import { useRowSelection } from "./library/useRowSelection";
 
 const NO_BOOKED: BookedArtist[] = [];
 
@@ -54,7 +60,7 @@ type Props = {
   /** `builtin_columns` and `column_order` set the built-ins and the order of every column. */
   sheet: Pick<
     RunOfShowSheet,
-    "id" | "show_date_id" | "builtin_columns" | "column_order"
+    "id" | "show_date_id" | "builtin_columns" | "column_order" | "live_notes_column"
   >;
   view: { rows: RunOfShowViewRow[] };
   /** Department columns. Hidden ones are skipped. */
@@ -64,6 +70,16 @@ type Props = {
   booked?: BookedArtist[];
   /** Length of a new item row (Settings > Run of show > New rows). */
   defaultItemSeconds?: number;
+  /**
+   * While the sheet is live or paused: each row's live status (rowLiveStatuses), how far the
+   * current row is through its planned length (0..1), and each played row's actual length in
+   * seconds (actualSeconds). Without it the grid renders no live marks.
+   */
+  live?: {
+    statuses: Map<string, RowLiveStatus>;
+    progress: number;
+    actual: Map<string, number>;
+  };
 };
 
 /**
@@ -81,6 +97,7 @@ export function RunOfShowGrid({
   showArtists = true,
   booked = NO_BOOKED,
   defaultItemSeconds = RUN_OF_SHOW_LIMITS.defaultItemSeconds,
+  live,
 }: Props) {
   const { t } = useTranslation("runOfShow");
   // A column being dragged shows its live width until the saved width arrives (or the save fails).
@@ -138,6 +155,7 @@ export function RunOfShowGrid({
   const addColumn = useAddRunOfShowColumn();
   const moveColumn = useMoveRunOfShowColumn();
   const removeColumn = useRemoveRunOfShowColumn();
+  const setLiveNotes = useSetRunOfShowLiveNotesColumn();
 
   // One dispatcher: built-ins and department columns are stored apart. A null label resets
   // a built-in to its default name.
@@ -183,6 +201,18 @@ export function RunOfShowGrid({
     ...serverIds.filter((id) => !order.includes(id)),
   ].map((id, i) => ({ row: byId.get(id)!, index: i }));
 
+  // Rows picked for Save as segment, page-local. A refetch prunes rows that are gone.
+  const selection = useRowSelection(serverIds);
+  const selecting = selection.count > 0;
+  const pickedRows = selection.ordered.map((id) => ({
+    row: byId.get(id)!,
+    n: serverIds.indexOf(id) + 1,
+  }));
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [libraryAnchor, setLibraryAnchor] = useState<LibraryAnchor | null>(
+    null,
+  );
+
   const insertAfter = (afterRowId: string | null, kind: RunOfShowRowKind) => {
     if (atLimit) return;
     if (kind === "item") {
@@ -219,6 +249,16 @@ export function RunOfShowGrid({
       setCell.mutateAsync({ rowId, key, value: value === "" ? null : value }),
     onInsert: (rowId: string, kind: RunOfShowRowKind) =>
       insertAfter(rowId, kind),
+    onOpenLibrary: (rowId: string) => {
+      const row = byId.get(rowId);
+      if (!row) return;
+      setLibraryAnchor({
+        rowId,
+        title: row.title,
+        n: serverIds.indexOf(rowId) + 1,
+      });
+    },
+    onPick: (rowId: string, shift: boolean) => selection.click(rowId, shift),
     onChangeKind: (rowId: string, kind: RunOfShowRowKind) => {
       const current = byId.get(rowId);
       if (kind === "item") {
@@ -255,6 +295,21 @@ export function RunOfShowGrid({
   // Arrow keys and Tab move between cells. Editing inputs keep their own arrows (caret).
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
+    // Escape clears the picked rows. Not while a cell is being edited (Escape cancels the
+    // edit) and not from a portalled menu or dialog: React bubbles those here too, but they
+    // are outside the grid in the DOM.
+    if (e.key === "Escape") {
+      if (
+        selecting &&
+        !e.defaultPrevented &&
+        e.currentTarget.contains(target) &&
+        target.tagName !== "INPUT" &&
+        target.tagName !== "TEXTAREA"
+      ) {
+        selection.clear();
+      }
+      return;
+    }
     const row = target.dataset.cellRow;
     const col = target.dataset.cellCol;
     if (row === undefined || col === undefined) return;
@@ -318,6 +373,15 @@ export function RunOfShowGrid({
               onRemove={() =>
                 removeColumn.mutate({ sheetId: sheet.id, key: c.key })
               }
+              // Only visible department columns are rendered here. One column at a time:
+              // picking another replaces the pick, picking the picked one stops showing.
+              isLiveNotes={sheet.live_notes_column === c.key}
+              onToggleLiveNotes={() =>
+                setLiveNotes.mutate({
+                  sheetId: sheet.id,
+                  key: sheet.live_notes_column === c.key ? null : c.key,
+                })
+              }
             />
           ) : (
             <ColumnMenu
@@ -369,7 +433,18 @@ export function RunOfShowGrid({
     </div>
   );
 
+  const liveProps = (rowId: string) => {
+    if (!live) return {};
+    const liveStatus = live.statuses.get(rowId);
+    return {
+      liveStatus,
+      progress: liveStatus === "current" ? live.progress : undefined,
+      actualSeconds: live.actual.get(rowId) ?? null,
+    };
+  };
+
   const rowProps = (row: RunOfShowViewRow, index: number) => ({
+    ...liveProps(row.id),
     row,
     index,
     count,
@@ -379,6 +454,8 @@ export function RunOfShowGrid({
     booked,
     bookingFlowOn,
     atLimit,
+    picked: selection.isPicked(row.id),
+    selecting,
     ...handlers,
   });
 
@@ -450,6 +527,26 @@ export function RunOfShowGrid({
           onShow={(c) => patchColumn(c, { visible: true })}
         />
       </div>
+      {selecting && (
+        <SelectionBar
+          rows={pickedRows.map((p) => p.row)}
+          onClear={selection.clear}
+          onSave={() => setSaveOpen(true)}
+        />
+      )}
+      <SaveSegmentDialog
+        open={saveOpen}
+        onOpenChange={setSaveOpen}
+        sheetId={sheet.id}
+        rows={pickedRows}
+        onSaved={selection.clear}
+      />
+      <LibraryPanel
+        anchor={libraryAnchor}
+        onClose={() => setLibraryAnchor(null)}
+        sheetId={sheet.id}
+        rowCount={count}
+      />
     </div>
   );
 }

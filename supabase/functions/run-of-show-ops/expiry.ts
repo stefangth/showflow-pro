@@ -1,11 +1,13 @@
-// Share link expiry, on the Europe/Berlin calendar.
+// Share link expiry, on the calendar of the show date's zone.
 //
 // The share dialog picks a calendar day; the link stays valid until that day
-// ends in Berlin. The edge computes the instant so the browser's time zone
-// never matters. Allowed days run from today to today + 90 (Berlin).
-import { berlinDateKey } from "../_shared/tierFill.ts";
+// ends in the date's zone (its city's zone, else the workspace zone, else
+// Europe/Berlin; SQL show_date_time_zone). The edge computes the instant with
+// `endOfDayIn(zone, day)` from _shared/timeZones.ts, so the browser's time zone
+// never matters. Allowed days run from today to today + 90, today in that zone.
+import { DEFAULT_TIME_ZONE, dateKeyIn, safeZone } from "../_shared/timeZones.ts";
 
-/** Latest allowed expiry day, counted in days from today (Berlin). */
+/** Latest allowed expiry day, counted in days from today (in the date's zone). */
 export const MAX_EXPIRY_DAYS = 90;
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -23,35 +25,6 @@ export function isIsoDay(day: string): boolean {
 function addDays(day: string, n: number): string {
   const [y, m, d] = day.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
-}
-
-/** Berlin's offset from UTC in milliseconds at the instant `at`. */
-function berlinOffsetMs(at: Date): number {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/Berlin",
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).formatToParts(at);
-  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
-  const wallAsUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
-  return wallAsUtc - Math.floor(at.getTime() / 1000) * 1000;
-}
-
-/**
- * The instant 24:00 Europe/Berlin of `day` (that is, 00:00 of the next day).
- * Midnight never falls in a DST gap in Berlin (the switches happen at 02:00 and
- * 03:00), so one offset correction is exact.
- */
-export function berlinEndOfDay(day: string): Date {
-  const [y, m, d] = day.split("-").map(Number);
-  const midnightAsUtc = Date.UTC(y, m - 1, d + 1);
-  const guess = new Date(midnightAsUtc - berlinOffsetMs(new Date(midnightAsUtc)));
-  return new Date(midnightAsUtc - berlinOffsetMs(guess));
 }
 
 /**
@@ -74,13 +47,18 @@ export function parseShareExpiryOption(value: unknown): ShareExpiryOption {
 /**
  * Default expiry day for `option` (default `day_after`):
  *  - `day_after`: the day after the show date; `week_after`: the show date plus 7;
- *    for both, a day that is not after today (Berlin) becomes tomorrow.
+ *    for both, a day that is not after today (in `zone`) becomes tomorrow.
  *  - `show_day`: the show date; a day before today becomes tomorrow (today stays).
  * Capped at today + 90 so the default is always allowed. The same rule runs in the
  * share dialog (`defaultShareExpiryDay` in src/lib/runOfShow/publicView.ts).
  */
-export function defaultExpiryDay(showDate: string, now: Date, option: ShareExpiryOption = "day_after"): string {
-  const today = berlinDateKey(now);
+export function defaultExpiryDay(
+  showDate: string,
+  now: Date,
+  option: ShareExpiryOption = "day_after",
+  zone: string = DEFAULT_TIME_ZONE,
+): string {
+  const today = dateKeyIn(safeZone(zone), now);
   const latest = addDays(today, MAX_EXPIRY_DAYS);
   const offset = option === "week_after" ? 7 : option === "show_day" ? 0 : 1;
   let day = addDays(showDate.slice(0, 10), offset);
@@ -89,10 +67,10 @@ export function defaultExpiryDay(showDate: string, now: Date, option: ShareExpir
   return day > latest ? latest : day;
 }
 
-/** True when `day` is a real YYYY-MM-DD day from today to today + 90 (Berlin). */
-export function isAllowedExpiryDay(day: string, now: Date): boolean {
+/** True when `day` is a real YYYY-MM-DD day from today to today + 90 (today in `zone`, default Berlin). */
+export function isAllowedExpiryDay(day: string, now: Date, zone: string = DEFAULT_TIME_ZONE): boolean {
   if (!isIsoDay(day)) return false;
-  const today = berlinDateKey(now);
+  const today = dateKeyIn(safeZone(zone), now);
   // Lexical compare is correct for zero-padded ISO days.
   return day >= today && day <= addDays(today, MAX_EXPIRY_DAYS);
 }

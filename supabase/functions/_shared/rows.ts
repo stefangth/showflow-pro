@@ -48,6 +48,9 @@ export interface ShowDateWithShow {
   city_id: string | null
   org_id: string
   show: ShowJoin | null
+  /** The venue zone inputs (select `city:cities(time_zone), organization:organizations(time_zone)`); see tierFill.showDateZone. */
+  city?: { time_zone: string | null } | null
+  organization?: { time_zone: string | null } | null
 }
 export interface ProducerAssignmentRow { producer_user_id: string }
 export interface OrgAdminRow { user_id: string }
@@ -80,8 +83,8 @@ export interface RunDemoCueArgs {
   p_lang?: "en" | "de";
 }
 
-/** Args of the 4-arg seed_demo_org RPC (p_lang added after the last type regen).
- *  Declared here and cast at the `.rpc()` call until types.ts is regenerated. */
+/** Args of the 4-arg seed_demo_org RPC, with p_volume and p_lang narrowed to their
+ *  accepted values (the generated types say string). */
 export interface SeedDemoOrgArgs {
   p_org: string;
   p_volume?: "small" | "full";

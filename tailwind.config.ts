@@ -30,6 +30,9 @@ export default {
         title: "22px",         /* section headers */
         "display-sm": "32px",  /* page H1 */
         display: "48px",       /* hero */
+        /* stage-display exception above 48: the speaker timer countdown,
+           through <Metric size="timer"> only. See docs/ui-conventions.md §3. */
+        timer: "clamp(96px, 18vw, 240px)",
       },
       fontFamily: {
         sans: ["Geist", "system-ui", "sans-serif"],

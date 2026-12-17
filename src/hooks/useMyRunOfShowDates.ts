@@ -4,7 +4,8 @@ import { fetchMyRunOfShowDates } from "@/data/runOfShow";
 import { useFeature } from "@/hooks/useEntitlements";
 import { useMyArtist } from "@/hooks/useMyArtist";
 import { useRunOfShowSettings } from "@/hooks/useRunOfShowSettings";
-import { berlinDateKey } from "@/lib/dates";
+import { useWorkspaceZone } from "@/hooks/useWorkspaceZone";
+import { dateKeyIn } from "@/lib/timeZones";
 
 /**
  * The signed-in artist's upcoming booked dates that have a run of show with rows, soonest
@@ -23,8 +24,10 @@ export function useMyRunOfShowDates(opts: { enabled?: boolean } = {}) {
   const { settings, isLoading: settingsLoading } = useRunOfShowSettings({ enabled: wanted });
   const artistAccess = settings.artistAccess;
   const { data: artist } = useMyArtist({ enabled: wanted && artistAccess });
-  // Berlin day, like the booking engine, so "upcoming" agrees with the server everywhere.
-  const fromDate = berlinDateKey(new Date());
+  // The workspace day, so "upcoming" agrees with the server's org-wide reads. (A date in a
+  // city with its own zone would need that zone here; the fetch does not return it yet.)
+  const orgZone = useWorkspaceZone();
+  const fromDate = dateKeyIn(orgZone, new Date());
   const enabled = wanted && !settingsLoading && artistAccess && !!artist?.id;
   const query = useQuery({
     queryKey: ["bookings", "run-of-show-mine", artist?.id, fromDate],

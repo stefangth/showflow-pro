@@ -7,7 +7,9 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { useRunOfShowBackLink } from '@/hooks/useRunOfShowBackLink';
 import { formatDateWithWeekday } from '@/lib/dates';
 import { termLabel } from '@/i18n/terms';
-import { TotalVsPlan } from './TotalVsPlan';
+import { PlanStrip } from './live/PlanStrip';
+import type { LiveRow } from '@/lib/runOfShow/live';
+import type { planDelta } from '@/lib/runOfShow/timing';
 
 export type RunOfShowSession = 1 | 2 | 3;
 
@@ -20,7 +22,11 @@ type Props = {
   session: RunOfShowSession;
   onSessionChange: (session: RunOfShowSession) => void;
   totalSeconds: number;
-  delta: React.ComponentProps<typeof TotalVsPlan>['delta'];
+  delta: ReturnType<typeof planDelta>;
+  /** The session's start clock and the date's planned length, for the plan strip. */
+  anchor: string | null;
+  plannedMinutes: number | null;
+  rows: LiveRow[];
   /** Item rows left out of timing. */
   untimedCount?: number;
   /** "Copied from ...", already formatted. Editors only: the page passes nothing for readers. */
@@ -29,9 +35,15 @@ type Props = {
   note?: string;
   /** Extra header actions, shown beside the session switch. */
   extraActions?: ReactNode;
+  /** Appended to the sub-line after the venue, e.g. "called by Anna K.". */
+  callerLabel?: string;
+  /** While the sheet is live: the live bar, shown in place of the plan strip. */
+  live?: ReactNode;
+  /** Hides the plan strip (Actual vs plan shows its own summary instead). */
+  hidePlanStrip?: boolean;
 };
 
-/** Back link, title block, session switch and the total against the planned length. */
+/** Back link, title block, session switch and the plan strip (or the live bar while live). */
 export function RunOfShowHeader({
   showTitle,
   dateIso,
@@ -41,14 +53,20 @@ export function RunOfShowHeader({
   onSessionChange,
   totalSeconds,
   delta,
+  anchor,
+  plannedMinutes,
+  rows,
   untimedCount = 0,
   copiedFromLabel,
   note,
   extraActions,
+  callerLabel,
+  live,
+  hidePlanStrip = false,
 }: Props) {
   const { t, i18n } = useTranslation('runOfShow');
   const lang = i18n.language?.startsWith('de') ? 'de' : 'en';
-  const sub = [formatDateWithWeekday(dateIso), venue].filter(Boolean).join(' · ');
+  const sub = [formatDateWithWeekday(dateIso), venue, callerLabel].filter(Boolean).join(' · ');
   const back = useRunOfShowBackLink();
 
   return (
@@ -85,7 +103,16 @@ export function RunOfShowHeader({
           {note && <span>{note}</span>}
         </p>
       )}
-      <TotalVsPlan totalSeconds={totalSeconds} delta={delta} untimedCount={untimedCount} />
+      {hidePlanStrip ? null : live ?? (
+        <PlanStrip
+          anchor={anchor}
+          plannedMinutes={plannedMinutes}
+          rows={rows}
+          totalSeconds={totalSeconds}
+          delta={delta}
+          untimedCount={untimedCount}
+        />
+      )}
     </div>
   );
 }

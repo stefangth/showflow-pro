@@ -41,13 +41,13 @@ export const CITY_NAME_REQUIRED = "CITY_NAME_REQUIRED";
  *  unique index cities_org_name_uniq raises 23505 on a duplicate; callers surface it. */
 export async function createCity(
   client: SupabaseClient<Database>,
-  args: { name: string; orgId: string },
+  args: { name: string; orgId: string; timeZone?: string | null },
 ): Promise<{ id: string; name: string }> {
   const name = args.name.trim();
   if (!name) throw new Error(CITY_NAME_REQUIRED);
   const { data, error } = await client
     .from("cities")
-    .insert({ name, org_id: args.orgId })
+    .insert({ name, org_id: args.orgId, ...(args.timeZone ? { time_zone: args.timeZone } : {}) })
     .select("id, name")
     .single();
   if (error) throw error;
@@ -61,6 +61,17 @@ export async function linkCityAirtableKey(
   key: string | null,
 ): Promise<void> {
   const { error } = await client.from("cities").update({ airtable_city_key: key }).eq("id", cityId);
+  if (error) throw error;
+}
+
+/** Set a city's own time zone, or with null follow the workspace zone again. Stored start
+ *  times are wall clock and are not rewritten; the DB guard rejects an unknown zone. */
+export async function setCityTimeZone(
+  client: SupabaseClient<Database>,
+  cityId: string,
+  zone: string | null,
+): Promise<void> {
+  const { error } = await client.from("cities").update({ time_zone: zone }).eq("id", cityId);
   if (error) throw error;
 }
 

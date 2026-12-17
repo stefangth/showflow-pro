@@ -31,25 +31,26 @@ export interface RunOfShowColumn {
   visible: boolean;
 }
 export type RunOfShowRowKind = 'item' | 'section' | 'note';
-export type RunOfShowSheet = Omit<Database['public']['Tables']['run_of_show_sheets']['Row'], 'columns'> & {
+/**
+ * builtin_columns and column_order are jsonb settings that are always read through
+ * normalizeBuiltinColumns / effectiveOrder in src/lib/runOfShow/columns.ts, so they are typed
+ * unknown here. copied_from_template_id is exposed as copiedFromTemplateId on RunOfShowLoadedSheet.
+ */
+export type RunOfShowSheet = Omit<
+  Database['public']['Tables']['run_of_show_sheets']['Row'],
+  'columns' | 'builtin_columns' | 'column_order' | 'copied_from_template_id'
+> & {
   columns: RunOfShowColumn[];
-  /**
-   * Built-in column settings and the display order of all columns (A1,
-   * run_of_show_builtin_columns migration). Optional until types.ts is regenerated after that
-   * migration is live; always read through normalizeBuiltinColumns / effectiveOrder in
-   * src/lib/runOfShow/columns.ts.
-   */
-  builtin_columns?: unknown;
-  column_order?: unknown;
+  builtin_columns: unknown;
+  column_order: unknown;
 };
-export type RunOfShowRow = Omit<Database['public']['Tables']['run_of_show_rows']['Row'], 'cells' | 'kind'> & {
+/** source_segment_id is exposed as sourceSegmentId on RunOfShowRowWithArtists. */
+export type RunOfShowRow = Omit<
+  Database['public']['Tables']['run_of_show_rows']['Row'],
+  'cells' | 'kind' | 'source_segment_id'
+> & {
   kind: RunOfShowRowKind;
   cells: Record<string, string>;
-  /**
-   * False when an item is left out of timing (20261216170000_run_of_show_timed.sql). Optional
-   * until types.ts is regenerated after that migration is live; read it as `timed !== false`.
-   */
-  timed?: boolean;
 };
 export type RunOfShowRowArtist = Database['public']['Tables']['run_of_show_row_artists']['Row'];
 

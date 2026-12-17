@@ -3,7 +3,8 @@ import { Badge } from "@/components/ui/badge";
 import { Token } from "@/components/ui/token";
 import { Metric } from "@/components/ui/metric";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, Settings2, TriangleAlert } from "lucide-react";
+import { Clock, MoreHorizontal, Settings2, TriangleAlert } from "lucide-react";
+import { WithMetric } from "@/components/runOfShow/live/WithMetric";
 import { cn } from "@/lib/utils";
 import { slotMeterTones } from "@/lib/bookingCockpit";
 import { SlotMeter } from "./SlotMeter";
@@ -32,6 +33,9 @@ export interface CockpitHeaderProps {
   title: string; // referenceLabel(...) result
   dateLine: string; // "Thursday, 12 March 2026"
   metaLine: string; // "14:00 / 19:30 · Volksbühne, Berlin"
+  /** The times in the viewer's zone, shown only when it differs from the venue zone.
+   *  `text` carries MARK where `times` goes. */
+  yourTime?: { times: string; text: string };
   slots: { main_cast: number; understudies: number } | null;
   /** Shown in place of the slot meter when the date has no slot config, so the
    *  warning lives where the meter would be rather than as a full-width strip. */
@@ -80,7 +84,7 @@ const STATUS_TEXT: Record<CockpitHeaderProps["statusTone"], string> = {
  *  indicator, and the tab bar. Purely presentational; all data + handlers come
  *  from ShowDateDetailSheet. */
 export function CockpitHeader({
-  title, dateLine, metaLine, slots, slotWarning, confirmedCount, acceptedCount,
+  title, dateLine, metaLine, yourTime, slots, slotWarning, confirmedCount, acceptedCount,
   statusText, statusTone, showEngineStatus = true,
   workflowCta, workflowCtaDisabled, onWorkflowCta,
   showGenerateHireOrder, generateDisabled, generateTitle, onGenerate,
@@ -101,7 +105,15 @@ export function CockpitHeader({
             </Badge>
           )}
           <p className="mt-[5px] font-display text-title font-semibold leading-7 tracking-[-0.3px]">{dateLine}</p>
-          <p className="mt-1 text-control leading-[18px] text-muted-foreground">{metaLine}</p>
+          <p className="mt-1 text-control leading-[18px] text-muted-foreground">
+            {metaLine}
+            {yourTime && (
+              <span className="ml-2 inline-flex items-center gap-1 rounded-chip bg-well-tint px-1.5 py-0.5 text-xs text-foreground">
+                <Clock className="h-3 w-3" aria-hidden="true" />
+                <WithMetric text={yourTime.text} value={yourTime.times} />
+              </span>
+            )}
+          </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {workflowCta && (

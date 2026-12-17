@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useBookingFlow, useFlowTimes } from '@/hooks/useBookingFlow';
 import { useFeature } from '@/hooks/useEntitlements';
-import { hh, BOOKING_FLOW_DEFAULTS } from '@/lib/bookingFlow';
+import { workspaceTime, BOOKING_FLOW_DEFAULTS } from '@/lib/bookingFlow';
+import { useOrgTimeZone } from '@/hooks/useTimeZones';
 import { BOOKING_ENGINE_DEFAULTS, ROUTES } from '@/config/app.config';
 
 /**
@@ -29,6 +30,8 @@ export function AutopilotStatusCard() {
   const { t } = useTranslation('today');
   const { hasRole, currentOrg } = useAuth();
   const orgId = currentOrg?.id ?? null;
+  // The daily send hour is read in the workspace zone, so the body names its city.
+  const orgZone = useOrgTimeZone();
   const bookingFlowEnabled = useFeature('booking_flow');
   const flowQ = useBookingFlow();
   const timesQ = useFlowTimes(orgId);
@@ -48,7 +51,7 @@ export function AutopilotStatusCard() {
   // auto-confirm variant ("a yes becomes a booking").
   const body = isArtistOnly
     ? t('sidebar.artist.body')
-    : t('sidebar.producer.body', { time: hh(offerDigestHour) });
+    : t('sidebar.producer.body', { time: workspaceTime(offerDigestHour, orgZone) });
   const link = isArtistOnly ? t('sidebar.artist.link') : t('sidebar.producer.link');
   const to = isArtistOnly ? ROUTES.AVAILABILITY : `${ROUTES.SETTINGS}?tab=booking`;
 

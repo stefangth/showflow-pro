@@ -6,7 +6,8 @@ import { useCan, useResolvedCapabilities } from "@/hooks/useCapabilities";
 import { useEntitlements } from "@/hooks/useEntitlements";
 import { useOrgKind } from "@/hooks/useOrgKind";
 import { useRailDismissed } from "@/components/setup/useRailDismissed";
-import { berlinDateKey } from "@/lib/dates";
+import { useOrgTimeZone } from "@/hooks/useTimeZones";
+import { dateKeyIn } from "@/lib/timeZones";
 import { composeQuickStart, type QuickStartModel } from "@/lib/getRunning/quickStart";
 import { createMainCast, fetchCastAutoFlags, fetchQuickStartInput, setEveryoneManual } from "@/data/quickStart";
 
@@ -19,7 +20,9 @@ export function useQuickStart(): {
   const { currentOrg, hasRole } = useAuth();
   const orgId = currentOrg?.id ?? null;
   const kind = useOrgKind();
-  const today = berlinDateKey(new Date());
+  // Org-wide "today": the workspace calendar day.
+  const orgZone = useOrgTimeZone();
+  const today = dateKeyIn(orgZone, new Date());
 
   const canProductions = useCan("manage_productions");
   const canDates = useCan("manage_show_dates");

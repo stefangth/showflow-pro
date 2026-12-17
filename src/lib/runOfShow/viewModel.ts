@@ -18,6 +18,11 @@ export type RunOfShowViewRow = {
   timed: boolean;
   cells: Record<string, string>;
   artists: { artistId: string; name: string; stillBooked: boolean }[];
+  /**
+   * The library segment the row was inserted from, until someone edits it. Editor only: the
+   * read views, exports and share links ignore it. Absent where the source carries no tag.
+   */
+  sourceSegmentId?: string | null;
 };
 
 export type RunOfShowViewInput = {
@@ -80,6 +85,7 @@ export function buildRunOfShowView(input: RunOfShowViewInput): {
       timed: !isUntimed(timed[i]),
       cells: stringCells(row.cells),
       artists,
+      sourceSegmentId: row.sourceSegmentId ?? null,
     };
   });
 

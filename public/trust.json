@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-16",
+  "generatedAt": "2026-12-17",
   "roles": [
     {
       "value": "admin",
@@ -217,7 +217,7 @@
       "artist": {
         "value": "Dates you are booked on",
         "tone": "gated",
-        "note": "Only if your organisation turns on run of show and artist access. You read it all, linked artists' names too."
+        "note": "Only if your organisation turns on run of show and artist access. You read it all and the live row."
       }
     },
     {
@@ -225,7 +225,7 @@
       "admin": {
         "value": "Create and revoke",
         "tone": "gated",
-        "note": "Only if your organisation turns on run of show. Link holders read it, never linked artists, until it ends."
+        "note": "Only if your organisation turns on run of show. Links show chosen columns and the live row, never artists."
       },
       "producer": {
         "value": "With right",
@@ -236,6 +236,24 @@
         "value": "No access",
         "tone": "gated",
         "note": "Only if your organisation turns on run of show. You see no links. Links never show artists linked to rows."
+      }
+    },
+    {
+      "object": "Run of show history",
+      "admin": {
+        "value": "Full",
+        "tone": "gated",
+        "note": "Only if your organisation turns on run of show. You see, save and restore earlier versions."
+      },
+      "producer": {
+        "value": "With right",
+        "tone": "gated",
+        "note": "Only if your organisation turns on run of show, with the \"Edit run of show\" right."
+      },
+      "artist": {
+        "value": "No access",
+        "tone": "gated",
+        "note": "Only if your organisation turns on run of show. Artists and link holders never see history."
       }
     },
     {
@@ -367,6 +385,21 @@
       "basis": "Applied by the database: a sheet is deleted with its show date, once its running order is cleared, or with the organisation. No scheduled job deletes it."
     },
     {
+      "item": "Run of show live log",
+      "period": "Life of the show date",
+      "basis": "Applied by the database: the times recorded while a show is live are deleted with the sheet, and the log of a rehearsal that does not keep its times is deleted when it ends, or at the next Go live if it was left running. No scheduled job deletes them. Row titles are kept as typed, so a name typed into a title is not removed when that person's record is deleted."
+    },
+    {
+      "item": "Run of show edit history",
+      "period": "90 days · Life of the sheet",
+      "basis": "Applied by the database: a nightly job deletes edits 90 days after the last one. Checkpoints and named versions go with the sheet, its show date or the organisation. A deleted artist is removed from it; names typed into titles or cells stay as written."
+    },
+    {
+      "item": "Run of show templates and segments",
+      "period": "Until deleted",
+      "basis": "Kept until an editor deletes them or the organisation is deleted. They never hold linked artists; deleting an account clears who created them."
+    },
+    {
       "item": "Public link rate limit",
       "period": "Up to 2 hours",
       "basis": "Applied by the database: a keyed hash of the visitor's IP address, never the address itself, deleted by an hourly job once its one-minute window is 30 minutes old."
@@ -398,7 +431,7 @@
   "documents": [
     {
       "title": "Privacy policy",
-      "meta": "Web · the product policy, covering the app and the showflow.pro website · updated 15 December 2026",
+      "meta": "Web · the product policy, covering the app and the showflow.pro website · updated 17 December 2026",
       "href": "https://app.showflow.pro/privacy",
       "cta": "Read"
     },

@@ -48,6 +48,7 @@ import HireOrderEditPage from "./pages/HireOrderEditPage";
 import RunOfShowPage from "./pages/RunOfShowPage";
 import SandboxViewerPage from "./pages/SandboxViewerPage";
 import RunOfShowSharePage from "./pages/RunOfShowSharePage";
+import RunOfShowTimerPage from "./pages/RunOfShowTimerPage";
 import DemoScriptPage from "./pages/DemoScriptPage";
 import GetRunningPage from "./pages/GetRunningPage";
 import NotFound from "./pages/NotFound";
@@ -123,6 +124,12 @@ const App = () => (
             <Route path={ROUTES.HIRE_ORDERS} element={<ProtectedRoute requiredRoles={['admin', 'producer']}><AppLayout><HireOrdersPage /></AppLayout></ProtectedRoute>} />
             <Route path={ROUTES.HIRE_ORDER_DETAIL} element={<ProtectedRoute requiredRoles={['admin', 'producer', 'artist']}><AppLayout><HireOrderDetailPage /></AppLayout></ProtectedRoute>} />
             <Route path={ROUTES.HIRE_ORDER_EDIT} element={<ProtectedRoute requiredRoles={['admin', 'producer']}><AppLayout><HireOrderEditPage /></AppLayout></ProtectedRoute>} />
+            {/* Public run of show from a share link: no login, no org, no AppLayout. It must stay
+                ABOVE the timer route: /run-of-show/share/timer ties with /run-of-show/:showDateId/timer
+                on rank, and React Router then takes the first defined. App.runOfShowRoutes.test.tsx pins it. */}
+            <Route path={ROUTES.RUN_OF_SHOW_SHARE} element={<RunOfShowSharePage />} />
+            {/* The speaker timer in its own window: full screen, no AppLayout. */}
+            <Route path={ROUTES.RUN_OF_SHOW_TIMER} element={<ProtectedRoute requiredRoles={['admin', 'producer', 'artist']}><RunOfShowTimerPage /></ProtectedRoute>} />
             <Route path={ROUTES.RUN_OF_SHOW} element={<ProtectedRoute requiredRoles={['admin', 'producer', 'artist']}><AppLayout><RunOfShowPage /></AppLayout></ProtectedRoute>} />
             <Route
               path={ROUTES.HIRE_ORDER_TEMPLATE}
@@ -167,8 +174,6 @@ const App = () => (
             <Route path={ROUTES.AUTH_CALLBACK} element={<AuthCallbackPage />} />
             <Route path={ROUTES.UNSUBSCRIBE} element={<UnsubscribePage />} />
             <Route path={ROUTES.SANDBOX} element={<SandboxViewerPage />} />
-            {/* Public run of show from a share link: no login, no org, no AppLayout. */}
-            <Route path={ROUTES.RUN_OF_SHOW_SHARE} element={<RunOfShowSharePage />} />
             {/* The demo script in its own window: no AppLayout, admin-only like the rail. */}
             <Route path={ROUTES.DEMO_SCRIPT} element={<ProtectedRoute requiredRoles={['admin']}><DemoScriptPage /></ProtectedRoute>} />
             <Route path={ROUTES.PRIVACY} element={<PrivacyPage />} />

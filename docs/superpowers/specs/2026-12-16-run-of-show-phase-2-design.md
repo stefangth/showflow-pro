@@ -401,3 +401,65 @@ toolbar on selection plus the usual shortcuts.
 4. Files on share links off by default with a per-link switch (proposed).
 5. Hashing share tokens (in A2) means an existing link keeps working but can no longer be copied again from the dialog, only at creation. Proposed; the alternative is no timer links and no files on links.
 6. All calls marked "my call" on the three canvases.
+
+## B1 decisions
+
+Recorded from the B1 plan (`docs/superpowers/plans/2026-12-16-run-of-show-live.md` header) as built.
+
+1. One planned end everywhere: planned start plus the date's planned length, or plus the timed total when there is no planned length; ahead or behind is projected end minus that planned end.
+2. The server fixes a run's planned start at Go live (`planned_start_at`): the session's time on the show date (Europe/Berlin) when the show is today, otherwise the moment Go live was pressed.
+3. Only the current caller has Next, Back, Pause and End; the server refuses a step from anyone else (`not_caller`), any editor may take over at any time, the 30 second "stopped answering" banner is a UI rule only, and `take_over` while idle or ended returns `not_live`.
+4. Next on the last timed row and Back on the first are disabled; the caller ends the show with End show.
+5. Back logs a new play of the previous row; a row's actual length is the sum of its log entries (B3 relies on this).
+6. A rehearsal that does not keep its times deletes that run's log rows at End show; kept runs stay as long as the sheet.
+7. End show asks for confirmation in an `AlertDialog` ("End the {{show}}?"), the one element not on the mockup. Approved by Stefan 2026-12-16.
+8. The presence payload is `{ user_id }` only; the caller's name is joined from `profiles.display_name` at read time and never stored.
+9. Next and Back while paused step and stay paused: the closing log row gets the paused span added, the new row starts paused at zero elapsed; End while paused does the same for the closing row.
+10. Europe/Berlin decides "is the show today" and the session time, as the booking engine does (`berlinDateKey`).
+11. A run with no activity (`last_activity_at`, written only by start, step, pause, resume and take over) for over 12 hours counts as abandoned: not live, treated as ended at the next Go live (log closed, and deleted if it did not keep times), and the page shows the plan strip. No cron job.
+12. Presence is advisory only: the server never reads it; it only decides when the amber banner shows. A private channel with a `realtime.messages` policy is the upgrade path.
+
+Also built: a step that meets a row being moved or deleted is refused with `busy` (the RPC does not wait on the row lock), and the client retries it once after 300 ms, and only while the step sequence is unchanged so a retry can never step twice.
+
+## B2 decisions
+
+Recorded from the B2 plan (`docs/superpowers/plans/2026-12-17-run-of-show-follow-and-timer.md` header) as built.
+
+1. The edge shares the live math by mirroring (`timing.ts`, `live.ts` through `scripts/mirrors.manifest.json`); the view uses `normaliseAbandoned`, `plannedEndMs` and `followState` from the mirror.
+2. The public live block names the current row by `position`, never by id.
+3. A run ended more than 12 hours ago reads as idle; an abandoned run reads as ended at its last activity (ruling F1). The ETag includes this state, so both flips reach open pages with no row change.
+4. Follow views never show actual times: done rows show their planned length. "Actual times" means the per-row live log; the show's start and end and the current row's start may appear (ruling F4).
+5. "Done" is position based: callable rows before the current one.
+6. While the sheet is live or paused the view answers `Cache-Control: private, no-cache`, otherwise `private, max-age=15`.
+7. The client offset to the server clock is recomputed only when `serverNow` changes, so a 304 cannot skew countdowns.
+8. Booked artists read live state through the narrowed `run_of_show_follow_state(p_sheet)` RPC (no caller, run id, step sequence or `keep_times`), polled 5 s live and 30 s otherwise; staff follow over realtime.
+9. Five throttle buckets (1,500 per IP; 30 per IP for unknown or dead tokens; 120 per link and IP idle; 1,200 live; 3,000 per link), charged in order and stopping at the first refusal, keyed by keyed hashes of the IP and token hash, never the raw token.
+10. A 429 carries `Access-Control-Expose-Headers: Retry-After`; the value stays 60 seconds.
+11. A link hiding Time and Length gets a live block with all seven timing fields null (ruling F3).
+12. A timer link ignores the column choice: show name, date, zone, session starts and timed rows as `{ position, title, durationSeconds }`, empty titles when Title is hidden.
+13. Timer links store `columns = ["title"]`; `columns` on a timer link and `kind` on `link_update` are 400.
+14. The date tab shows a window: last done row, current row, next two, all visible columns, no Follow switch (the mockup has none).
+15. "Your next moment" is the viewer's next row at or after the current one, at its projected start.
+16. The in-app timer page is open to anyone who can view the sheet, renders without chrome and opens in its own named window (`run-of-show-timer-<sheetId>`, no `noopener`, so a second click reuses it).
+17. Last minute is `0 < remaining <= 60`; over time counts up as `+m:ss`; the ring is a `ring` class on each `TONES` entry.
+18. The countdown uses one new `timer` fontSize token, documented in `docs/ui-conventions.md` as the stage-display exception.
+19. The share route is defined before the timer route, so `/run-of-show/share/timer` renders the share page; a routing test pins it (ruling F10 replaced the planned `runOfShowRoutes()` helper).
+20. Help ids: B2 takes `P4.18` (producer) and `R3.8` (artist); B3 reserves `P4.19`.
+
+Approval items A to E (Reconnecting state, timer idle, timer ended, timer link row in the share dialog, follow footer on the desktop full view) are built as proposed and await Stefan's approval from screenshots of the real screens (ruling F9).
+
+## B3 decisions
+
+Recorded from the B3 plan (`docs/superpowers/plans/2026-12-17-run-of-show-actuals.md`) as built.
+
+1. No migration. A run is the set of log rows sharing a `run_id`. Only runs whose every entry is closed are listed; the run in progress (live or paused) and an abandoned run that B1 has not closed yet are left out until they close.
+2. Run kind has no stored flag: a run whose first `started_at` falls on the show date in the date's zone is a Show, any other day a Rehearsal. Rehearsals that did not keep times are deleted at End show (B1 decision 6), so every listed rehearsal is a kept one.
+3. Planned start of a run: the latest run (its `run_id` equals `run_of_show_live.run_id`) uses the stored `planned_start_at`. An older Show run uses the session start on the show date, in the date's zone, nearest its first `started_at`; an older Rehearsal run uses its own first `started_at`.
+4. "Called by" shows only for the latest run (`run_of_show_live.caller_name`, the caller at the end). Older runs show no caller: the log holds no user ids by design (privacy 3.8) and adding one would need a migration and a privacy change.
+5. Planned length per row is the log's `planned_seconds` of its first play, not today's sheet value; a callable row never played uses today's length. Planned starts accumulate those lengths in position order from the run's planned start. A run's planned end and length are the date's planned length, or, with none, the sum of the per-row planned seconds the table uses (ruling R2).
+6. Row order: today's sheet rows in position order, sections as bands, notes and untimed items left out. Log entries whose row was deleted (`row_id` null), or whose row is no longer a callable row (made untimed, turned into a section or note), follow at the end in `started_at` order under their title snapshot, badged Removed (ruling R1).
+7. Difference is actual length minus planned length. Zero: On time (`neutral`); positive: `+m:ss`, `waiting` up to 60 s, `risk` above; negative: `m:ss early`, `confirmed`. Bars: width is the absolute difference over 1.5 times the largest absolute difference of the run, early bars left of the centre line, late bars right.
+8. Summary tiles: Started (first `started_at` against the planned start), Ended (last `ended_at` against the planned end), `{{Show}} length` (ended minus started against the planned length), Longest overrun (largest positive difference with its title, or None). Started and Ended are `waiting` when more than 10 seconds late, `confirmed` when more than 10 seconds early, `neutral` otherwise; length stays `neutral`. The header date keeps the app's date format. When the viewer's zone differs from the date's zone, the summary also gives the time in the viewer's zone.
+9. The export from the actual view is the table as on screen: CSV columns Kind, Title, Planned start, Actual start, Planned length, Actual length, Difference; the PDF prints the summary line and the same table on A4 landscape. File names get the suffix `-actual` before the extension. The plan export is unchanged. Difference cells are not formula-defused in the CSV because they hold no user text.
+10. The Plan / Actual vs plan switch shows only for admins and producers, only when at least one listed run exists, and never while the sheet is live or paused. The view resets to Plan when the sheet goes live. Default is Plan; the choice is page state, not a URL parameter. Artists and link holders never get the toggle, the query or any actual time.
+11. Help id `P4.19`. With more than one listed run a run picker (newest first) sits left of the switch.

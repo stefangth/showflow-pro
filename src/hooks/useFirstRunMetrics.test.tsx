@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import { renderHookWithProviders } from "@/test/renderWithProviders";
-import { toDateKey } from "@/lib/dates";
+import { dateKeyIn } from "@/lib/timeZones";
 
 // This hook composes MANY existing hooks that each import the `supabase` singleton
 // directly (useHireOrders, useMyHireOrders, useArtistEligibleDates,
@@ -36,7 +36,7 @@ const ARTIST_ID = "artist-1";
 describe("useFirstRunMetrics", () => {
   it("admin/producer: assembles org metrics from seeded reads, zero-fills artist metrics", () => {
     const queryClient = makeQueryClient();
-    const today = toDateKey(new Date());
+    const today = dateKeyIn("Europe/Berlin", new Date());
 
     vi.mocked(useAuth).mockReturnValue({
       currentOrg: { id: ORG_ID, name: "Test Org" },
@@ -99,7 +99,7 @@ describe("useFirstRunMetrics", () => {
     expect(result.current.metrics.arriving).toBe(0);
     expect(result.current.metrics.toSign).toBe(0);
     // Timing reads the org's own override, not the code fallback.
-    expect(result.current.timing).toEqual({ digestHourBerlin: 21, responseWindowHours: 72 });
+    expect(result.current.timing).toEqual({ digestHour: 21, zone: "Europe/Berlin", responseWindowHours: 72 });
   });
 
   it("excludes a null-city date from readyToOffer even with a session and slots set (regression)", () => {
@@ -110,7 +110,7 @@ describe("useFirstRunMetrics", () => {
     // The date below is ready in every OTHER respect (session set, slots set, not yet
     // opened) so this only isolates the city guard, not the whole predicate.
     const queryClient = makeQueryClient();
-    const today = toDateKey(new Date());
+    const today = dateKeyIn("Europe/Berlin", new Date());
 
     vi.mocked(useAuth).mockReturnValue({
       currentOrg: { id: ORG_ID, name: "Test Org" },
@@ -182,6 +182,6 @@ describe("useFirstRunMetrics", () => {
     expect(result.current.metrics.hireDrafts).toBe(0);
     // Timing is org-level, not role-gated: an artist still reads the org's real
     // response-window/digest-hour settings, not a code fallback.
-    expect(result.current.timing).toEqual({ digestHourBerlin: 19, responseWindowHours: 48 });
+    expect(result.current.timing).toEqual({ digestHour: 19, zone: "Europe/Berlin", responseWindowHours: 48 });
   });
 });

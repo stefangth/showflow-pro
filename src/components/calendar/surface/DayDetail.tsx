@@ -2,7 +2,9 @@ import { format } from 'date-fns';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { ActionGates, ArtistDateEntry, ArtistStatus, ProducerDateEntry, Tone } from '@/lib/calendar/types';
-import { berlinDateKey, dfLocale, toDateKey } from '@/lib/dates';
+import { dfLocale, toDateKey } from '@/lib/dates';
+import { dateKeyIn, zoneForDate } from '@/lib/timeZones';
+import { useWorkspaceZone } from '@/hooks/useWorkspaceZone';
 import { sessionLabel } from '@/lib/calendar/time';
 import { ARTIST_TONES, PRODUCER_TONES, TONE_TEXT, artistStatusLabel } from '@/lib/calendar/tone';
 import { resolveProducerPrimary } from '@/lib/calendar/producerPrimary';
@@ -20,7 +22,9 @@ export interface DayDetailProps {
   role: 'producer' | 'artist';
   day: Date;
   producerEntries?: ProducerDateEntry[];
-  artistEntries?: ArtistDateEntry[];
+  /** `cityTimeZone` (optional) is the date's city zone; the expiry tile reads the
+   *  date's own calendar from it, else from the workspace zone. */
+  artistEntries?: Array<ArtistDateEntry & { cityTimeZone?: string | null }>;
   onPrimary?: () => void;
   primaryLabel?: string;
   onSecondary?: () => void;
@@ -73,17 +77,23 @@ interface InfoTile {
  *  `artistPrimaryLabel`'s "Accept offer" selection) so the tiles describe the
  *  offer being acted on, falling back to the day's first entry otherwise. Call
  *  time is deliberately excluded. */
-function artistInfoTiles(day: Date, entries: ArtistDateEntry[], t: DayTF): InfoTile[] {
+function artistInfoTiles(
+  day: Date,
+  entries: Array<ArtistDateEntry & { cityTimeZone?: string | null }>,
+  t: DayTF,
+  orgZone: string,
+): InfoTile[] {
   const entry = entries.find(e => e.myStatus === 'suggested') ?? entries[0];
   if (!entry) return [];
   const tiles: InfoTile[] = [];
   if (entry.session1) tiles.push({ key: 'session', label: t('availability:calendar.day.session'), value: sessionLabel(entry.session1) });
   if (entry.offerExpiresAt) {
     const expiry = new Date(entry.offerExpiresAt);
-    // Compare on the Berlin calendar (the booking engine anchors offer-expiry
-    // deadlines to Berlin — see `earliestExpiryToday`/`berlinDateKey`), so the
-    // time-vs-date format doesn't flip near midnight in another timezone.
-    const sameDay = berlinDateKey(expiry) === toDateKey(day);
+    // Compare on the date's own calendar (its city's zone, else the workspace zone),
+    // the same day `earliestExpiryToday` reads, so the time-vs-date format doesn't
+    // flip near midnight in another timezone.
+    const zone = zoneForDate({ city: { time_zone: entry.cityTimeZone ?? null } }, orgZone);
+    const sameDay = dateKeyIn(zone, expiry) === toDateKey(day);
     tiles.push({
       key: 'expires',
       label: t('availability:calendar.day.expires'),
@@ -294,10 +304,11 @@ export function DayDetail({
   className,
 }: DayDetailProps) {
   const { t } = useTranslation(['bookings', 'availability', 'common']);
+  const orgZone = useWorkspaceZone();
   const resolvedProducerEntries = producerEntries ?? [];
   const resolvedArtistEntries = artistEntries ?? [];
   const entries = role === 'producer' ? resolvedProducerEntries : resolvedArtistEntries;
-  const infoTiles = role === 'artist' && showInfoTiles ? artistInfoTiles(day, resolvedArtistEntries, t) : [];
+  const infoTiles = role === 'artist' && showInfoTiles ? artistInfoTiles(day, resolvedArtistEntries, t, orgZone) : [];
 
   const header = buildRailHeader(role, day, resolvedProducerEntries, resolvedArtistEntries, t, statusLabels);
   const emptyText = role === 'producer' ? t('calendar.day.empty') : t('availability:calendar.day.empty');

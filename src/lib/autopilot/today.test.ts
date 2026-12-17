@@ -5,8 +5,8 @@ import {
   fillingOnTheirOwnCount,
   needsHumanDateIds,
   canUndoFeedRow,
-  computeToday,
-  feedAffordance,
+  computeToday as computeTodayIn,
+  feedAffordance as feedAffordanceIn,
   type AtRiskDateFacts,
   type BouncedAsk,
   type CancelledUntoldInput,
@@ -17,6 +17,14 @@ import {
 const TIMES = { windowHours: 48, offerDigestHour: 19, confirmationDigestHour: 20 };
 const DIGEST_FLOW = { offer_delivery: "digest" as const };
 const IMMEDIATE_FLOW = { offer_delivery: "immediate" as const };
+
+// Most cases below are written against a Berlin workspace, which must behave exactly as
+// before the workspace zone existed; the zone cases further down call the real functions
+// with London and New York.
+const BERLIN = "Europe/Berlin";
+const feedAffordance = (...args: Parameters<typeof feedAffordanceIn> extends [...infer A, string] ? A : never) =>
+  feedAffordanceIn(...args, BERLIN);
+const computeToday = (input: TodayInput, now: Date) => computeTodayIn(input, now, BERLIN);
 
 describe("feedAffordance", () => {
   it("returns review when emailedAt is non-null, regardless of clock", () => {
@@ -101,6 +109,19 @@ describe("feedAffordance", () => {
       new Date("2026-08-17T18:00:00Z"),
     );
     expect(affordance).toBe("undo");
+  });
+
+  it("reads the digest hour in the workspace zone, not Berlin", () => {
+    // 18:30 UTC in August: 19:30 in Berlin (past a 19:00 digest), 19:30 in London too
+    // (BST), but 14:30 in New York. Acted 12:00 UTC that day.
+    const row = { emailedAt: null, actedAt: "2026-08-17T12:00:00Z" };
+    const now = new Date("2026-08-17T18:30:00Z");
+    expect(feedAffordanceIn(row, DIGEST_FLOW, TIMES, now, "Europe/Berlin")).toBe("review");
+    expect(feedAffordanceIn(row, DIGEST_FLOW, TIMES, now, "America/New_York")).toBe("undo");
+    // 17:30 UTC: 19:30 Berlin (sent) but 18:30 London (not yet).
+    const early = new Date("2026-08-17T17:30:00Z");
+    expect(feedAffordanceIn(row, DIGEST_FLOW, TIMES, early, "Europe/Berlin")).toBe("review");
+    expect(feedAffordanceIn(row, DIGEST_FLOW, TIMES, early, "Europe/London")).toBe("undo");
   });
 
   it("rolls undo over to the NEXT digest when the action landed at/after today's digest hour (finding 1)", () => {
@@ -264,6 +285,14 @@ describe("computeToday: exhausted", () => {
 });
 
 describe("computeToday: at-risk date mapping", () => {
+  it("counts daysOut from the workspace day, so New York is a day behind Berlin after midnight UTC", () => {
+    // 2026-07-16T02:00Z is the 16th in Berlin but still the 15th in New York.
+    const at = new Date("2026-07-16T02:00:00Z");
+    const input = buildInput({ tierAttention: [attentionBase], atRiskFacts: [factsBase] });
+    expect(computeTodayIn(input, at, "Europe/Berlin").items[0]).toMatchObject({ daysOut: 4 });
+    expect(computeTodayIn(input, at, "America/New_York").items[0]).toMatchObject({ daysOut: 5 });
+  });
+
   it("carries the resolution-option figures and computed places/daysOut", () => {
     const model = computeToday(
       buildInput({ tierAttention: [attentionBase], atRiskFacts: [factsBase] }),

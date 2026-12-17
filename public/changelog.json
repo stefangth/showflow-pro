@@ -8,15 +8,19 @@
       "new": [
         {
           "title": "Run of show",
-          "description": "Plan each show night minute by minute, next to the date it belongs to. Open the Run of show tab on a date, then the editor, and build the running order row by row: items with a length, sections to group them, and notes. Columns for sound, light, video or anything else you need hold the cues, and you can rename, hide, reorder and resize them. Run of show is a module your workspace can have turned on."
+          "description": "Plan each show night minute by minute, next to the date it belongs to. Open the Run of show tab on a date, then the editor, and build the running order row by row: items with a length, sections to group them, and notes. Columns for sound, light, video or anything else you need hold the cues. Every column, Time, Length and Title included, can be renamed, hidden, moved and resized, so a Notes column can sit right after the title. Clear all rows in the More menu starts a running order over. Run of show is a module your workspace can have turned on."
         },
         {
           "title": "Times that add up by themselves",
-          "description": "Start times follow from the session start and the length of each item, and update as soon as you change a length. The total shows how far you are over or under the planned length of the show."
+          "description": "Start times follow from the session start and the length of each item, and update as soon as you change a length. The total shows how far you are over or under the planned length of the show. Leave an item out of timing, such as a walk in that runs alongside, and it no longer moves the start times after it or counts toward the total."
         },
         {
           "title": "Name who is on",
           "description": "A row can name the artists booked on that date, and the editor flags anyone who is no longer booked."
+        },
+        {
+          "title": "Run of show on the Dates page",
+          "description": "Each date card has a Create run of show or Edit run of show button, with a line that shows how far the running order is."
         },
         {
           "title": "Start from an earlier date",
@@ -24,7 +28,11 @@
         },
         {
           "title": "Share with crew who have no login",
-          "description": "Create a read-only link that ends on a day you pick, and switch it off any time. The page refreshes by itself and works on a phone. It never shows artist names, but everything typed into the sheet is visible to anyone with the link."
+          "description": "Create a read-only link that ends on a day you pick, and switch it off any time. Give each link a name, such as Lighting desk, and pick the columns it shows, so the lighting desk sees the light cues without the sound notes. You can change a live link's columns later. Copy the link right after you make it. The page refreshes by itself and works on a phone. It never shows artist names, but everything in the columns a link shows is visible to anyone with it."
+        },
+        {
+          "title": "Templates and segments",
+          "description": "Save a running order as a template and start any new date from it, for any show. Pick a few rows, such as a sponsor thank you or the interval, save them as a segment and drop them below any row of another running order. Both live in a Library under Settings, where you can see which dates came from a template and choose the template a show offers first."
         },
         {
           "title": "Print it or open it in a spreadsheet",
@@ -35,8 +43,52 @@
           "description": "A booked artist's dashboard shows the next running order with the time they are on and their later moments. On Availability each booked date with a running order has a link to it that says when they are on, in the All dates list and on the day they pick in the calendar."
         },
         {
+          "title": "Call the show live",
+          "description": "The top of the running order shows the planned start, length and end. Choose Go live and a live bar takes its place: a countdown for the current row, Next and Back that skip sections, notes and items left out of timing, Pause, and End show after a quick confirm. It shows when the show will end and whether you are running ahead or behind, and the running order marks what is done, what is on now and what is up next. Space, the arrow keys and P work as shortcuts. Editing stays on while you call."
+        },
+        {
+          "title": "Rehearse on any day",
+          "description": "Going live on a day other than the show date asks first and runs as a rehearsal. Its times are not kept unless you choose to keep them."
+        },
+        {
+          "title": "Call from your phone",
+          "description": "On a phone the caller gets a full screen layout with large buttons, the current row, who is on, its notes and what is up next. View sheet opens the whole running order."
+        },
+        {
+          "title": "Take over calling",
+          "description": "One person calls the show at a time. Anyone else who can edit sees the live bar and can take over calling, and a note tells them when the caller's screen stops answering."
+        },
+        {
+          "title": "Show while calling",
+          "description": "Pick a column, such as Notes, in its column menu and its text appears under the current row while you call the show."
+        },
+        {
+          "title": "Follow the show live",
+          "description": "Everyone reading the running order sees the row that is on now, its countdown and whether the show runs ahead or behind: on the date, in the full view and on share links, which refresh every few seconds while the show is live. Booked artists see when their next moment is coming."
+        },
+        {
+          "title": "Speaker timer",
+          "description": "Open timer in the live bar shows a full screen countdown for a presenter or a stage monitor, with the next title and a warning in the last minute. A timer link shares just that, without cells or artist names."
+        },
+        {
+          "title": "Actual vs plan",
+          "description": "After the show, switch the running order to Actual vs plan to see when each row really started and how long it took next to the plan, how far each ran over or under, and the longest overrun. Kept rehearsals are there too. Export it as a PDF or CSV with the actual times."
+        },
+        {
           "title": "Run of show settings",
           "description": "Settings has a Run of show tab under Modules. Set the columns every new running order starts with, the length of a new item and the day share links end by default. Admins can switch share links off for the whole workspace, which ends every live link at once, and decide whether booked artists can read the running order."
+        },
+        {
+          "title": "Your workspace's time zone",
+          "description": "Pick the time zone your workspace runs on in Settings, Organization. Which day counts as today, the run of show clock, live calling, when share links end and the hour of the daily sends all follow it. Start times never move when you change it."
+        },
+        {
+          "title": "A time zone per city",
+          "description": "Touring? Give a city its own time zone with the clock next to it in Settings. Every date there then runs on that city's clock, and a new city such as London gets its zone as you add it."
+        },
+        {
+          "title": "Your own time zone",
+          "description": "Set your time zone under Account, or leave it on Automatic to follow your device. Answer-by deadlines, chat, notifications and the times in emails use it, and when a venue runs on another clock the date and the live bar also show the time where you are."
         }
       ]
     }

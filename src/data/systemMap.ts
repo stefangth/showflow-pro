@@ -29,7 +29,7 @@ export interface SystemMapEdge {
 }
 
 export const SYSTEM_MAP_NODES: SystemMapNode[] = [
-  // ---- triggers: crons (13)
+  // ---- triggers: crons (14)
   {
     id: "c_poll",
     column: "trigger",
@@ -50,11 +50,11 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
     column: "trigger",
     kind: "cron",
     label: "offer-digest clock",
-    sub: "0 16-19 * * * — Berlin-hour gated",
+    sub: "3 * * * * — workspace-hour gated",
     subsystems: ["email", "booking"],
     detail: {
       Fires: "send-offer-digest",
-      Note: "UTC window covers Berlin 19:00 summer + winter; the function itself gates per org",
+      Note: "the function gates per org on the hour in the org's workspace time zone (organizations.time_zone, default Europe/Berlin; the setting key keeps its _berlin name), so the cron fires every hour",
       Cite: "20260624101342_cron_dispatch_timeout.sql",
     },
   },
@@ -63,7 +63,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
     column: "trigger",
     kind: "cron",
     label: "confirmation-digest clock",
-    sub: "0 17-20 * * * — Berlin-hour gated",
+    sub: "4 * * * * — workspace-hour gated",
     subsystems: ["email", "booking"],
     detail: {
       Fires: "send-confirmation-digest",
@@ -199,6 +199,19 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
       Cite: "20261215195141_run_of_show_share_links.sql",
     },
   },
+  {
+    id: "c_ros_history",
+    column: "trigger",
+    kind: "cron",
+    label: "prune-run-of-show-versions clock",
+    sub: "23 3 * * * — daily at 03:23, no edge fn",
+    subsystems: ["platform", "gdpr"],
+    detail: {
+      Fires: "a direct DELETE on run_of_show_versions, no net.http_post",
+      Note: "removes run of show history sessions whose last edit is over 90 days old (side rows cascade); checkpoints and named versions stay while the sheet exists; invisible to cron-health-watcher, check cron.job_run_details for liveness",
+      Cite: "20261216230000_run_of_show_history.sql",
+    },
+  },
   // ---- triggers: user groups (4)
   {
     id: "u_artist",
@@ -286,6 +299,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
       Writes: "dry_run: none · otherwise shows + cities (create_missing only, catalog re-read so a retry never duplicates), show_dates via the import_sheet_dates RPC (source=sheet), airtable_sync_log (sync_type=sheet_import) + record log",
       Effects: "invokes open-offer-tier (tier 1, batches of 10) for the RPC's new ids, gated on booking flow active ∧ auto_open_tier1 ∧ artist_acceptance ∧ the org has already asked someone (any booking or booking audit row; a read error fails closed)",
       Failure: "catalog insert or RPC error → error log row + 500; skipped rows held in the record log with a reason",
+      Rule: "skip_past judges each row in its catalog city's zone when the city has one, else in the workspace zone (org_time_zone)",
       Cite: "import-sheet-dates/index.ts · _shared/seasonPlan.ts",
     },
   },
@@ -356,7 +370,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
       Writes:
         "expire_soft_bookings() RPC (gated on booking_flow, idempotent, retried once on a transient error) → cancels overdue suggested in entitled orgs only · notifications (offer_expiring, tier_escalated, cast_escalation_requested) · escalation stamp",
       Effects: "auto_escalate on: closes the short tier, opens the next tier of the SAME effective ladder that opened it via open-offer-tier, notifies tier_escalated (no email); otherwise, or on a failed auto-open, falls back to cast-escalation-requested email + notification to producers",
-      Rule: "escalate once per tier when 0 pending non-expired ∧ accepted < required; past show dates (Berlin) are dropped in the open-tier query itself",
+      Rule: "escalate once per tier when 0 pending non-expired ∧ accepted < required; past show dates are dropped in the open-tier query itself (earliest today anywhere, UTC-12) and judged per date in the date's zone (city zone, else workspace zone); the reminder's expiry time is shown in the artist's own zone (profile, else device, else workspace)",
       Cite: "expire-offers/index.ts:23-361",
     },
   },
@@ -371,6 +385,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
       Trigger: "hourly cron + manual",
       Auth: "requireCronOrRole(admin,producer) · verify_jwt=false",
       Gate: "per org: the booking_flow entitlement (checked before resolveBookingFlow, which fails open to permissive defaults on an entitlement-check error) ∧ active ∧ at_risk_alerts ∧ artist_acceptance; a gated or unentitled tier is never marked still-at-risk, so its stale notification clears on the next run same as a recovered tier",
+      Rule: "past show dates never alert; past is judged in the date's zone (city zone, else workspace zone, else Europe/Berlin)",
       Writes: "notifications (tier_at_risk), deduped per (tier,user), self-clearing on recovery",
       Effects: "best-effort tier-at-risk email to the same recipients, sent once per newly at-risk (tier,user) pair, not every run; a failed lookup or send is swallowed, never blocks the notification write",
       Cite: "tier-at-risk-watcher/index.ts:29-177",
@@ -418,10 +433,10 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
     sub: "admin or producer with the edit right",
     subsystems: ["booking"],
     detail: {
-      Trigger: "Share dialog in the run of show cockpit tab and editor header (link_create, link_revoke)",
+      Trigger: "Share dialog in the run of show cockpit tab and editor header (link_create, link_update, link_revoke)",
       Auth: "requireOrgRole(admin,producer) on the sheet's org + requireFeature(run_of_show) + a producer needs edit_run_of_show · verify_jwt=true",
-      Writes: "run_of_show_share_links (insert, revoked_at) with the service-role client; the org is always derived from the sheet or link row, never the request body",
-      Guard: "expiry at 24:00 Europe/Berlin on the chosen day, at most 90 days ahead (default from run_of_show_defaults.share_expiry); at most 10 active links per sheet; 403 sample_read_only on a sample org; link_create 403 share_links_disabled while the org's share links setting is off",
+      Writes: "run_of_show_share_links (insert with token_hash only, name and columns on link_update, revoked_at) with the service-role client; the raw token leaves the server once, in the link_create answer, and is never stored; the org is always derived from the sheet or link row, never the request body",
+      Guard: "expiry at 24:00 on the chosen day in the date's zone (show_date_time_zone: city zone, else workspace zone, else Europe/Berlin), at most 90 days ahead (default from run_of_show_defaults.share_expiry); at most 10 active links per sheet; 403 sample_read_only on a sample org; link_create and link_update 403 share_links_disabled while the org's share links setting is off; link_create accepts kind sheet or timer (a timer link stores columns [title], columns on it is 400 invalid_columns), 400 invalid_kind on link_update, 400 invalid_columns, 400 invalid_name; link_update 409 link_inactive on a revoked or expired link",
       Cite: "run-of-show-ops/index.ts",
     },
   },
@@ -433,10 +448,11 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
     sub: "public link token",
     subsystems: ["booking"],
     detail: {
-      Trigger: "GET from the public page /run-of-show/share/:token, polled every 30 s",
-      Auth: "link token only · verify_jwt=false · refuses revoked, expired and suspended-org links (410), an org without the run_of_show entitlement, and an org whose share links setting is off (like a revoked link, never 304)",
-      Writes: "public_link_throttle only (120 requests per IP per 60 s, 429 above, fails open; the IP is stored only as an HMAC)",
-      Output: "ETag + Cache-Control private, max-age=15; 304 on a matching If-None-Match; snapshot holds no linked artists (names or ids) and no city, only visible columns; titles and cells show as typed",
+      Trigger: "GET from the public page /run-of-show/share/:token, polled every 5 s while the show is live or paused, else every 30 s",
+      Auth: "link token only, looked up by its SHA-256 (token_hash) · verify_jwt=false · refuses revoked, expired and suspended-org links (410), an org without the run_of_show entitlement, and an org whose share links setting is off (like a revoked link, never 304)",
+      Writes: "public_link_throttle only, in five buckets charged in order and stopping at the first refusal (429 with Retry-After): 1,500 per IP per minute before any lookup; 30 per IP for unknown, revoked or expired tokens; 120 per link and IP while idle; 1,200 while live; 3,000 per link across all IPs; keys are keyed hashes of the IP and token hash, never the raw token; fails open",
+      Output: "ETag (includes the live state) + Cache-Control private, no-cache while live or paused, else private, max-age=15; 304 on a matching If-None-Match; snapshot holds no linked artists (names or ids) and no city, only columns visible on the sheet and chosen for the link (Title always, the artist column never); the ETag includes the link's columns; a timer link ignores the column choice and carries only the show name, date, zone, session starts and timed rows (position, title, length); the live block names the current row by position, no ids, and has no timing when Time and Length are hidden; titles and cells show as typed",
+      Note: "booked artists do not use this function: they poll the run_of_show_follow_state RPC (SECURITY DEFINER, sheet read predicate, no caller id or name, run id, step sequence or keep_times) every 5 s while live or paused, else every 30 s; staff follow over realtime",
       Cite: "run-of-show-view/index.ts",
     },
   },
@@ -467,7 +483,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
     sub: "cron ∨ admin/producer",
     subsystems: ["email", "booking"],
     detail: {
-      Trigger: "hourly cron, gated to each org's Berlin hour (default 19:00)",
+      Trigger: "hourly cron, gated to each org's send hour in its workspace time zone (default 19:00); the answer-by time in the email is in the artist's own zone",
       Auth: "requireCronOrRole(admin,producer) · verify_jwt=false",
       Gate: "org list filtered to those entitled to the booking_flow module (filterEntitledOrgs) before any per-org work; skips off (booking_flow.active=false), direct-booking (artist_acceptance=false) and immediate-delivery (offer_delivery=immediate) orgs entirely",
       Writes:
@@ -484,7 +500,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
     sub: "cron ∨ admin/producer",
     subsystems: ["email", "booking"],
     detail: {
-      Trigger: "hourly cron, Berlin gate (default 20:00)",
+      Trigger: "hourly cron, gated to each org's send hour in its workspace time zone (default 20:00)",
       Auth: "requireCronOrRole(admin,producer) · verify_jwt=false",
       Gate: "org list filtered to those entitled to the booking_flow module (filterEntitledOrgs) before any per-org work; skips the whole org when the flow is off (active=false) or confirmation_digest=false; otherwise NOT gated on artist_acceptance (direct-booking orgs rely on this digest as their only booking notification)",
       Writes:
@@ -656,7 +672,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
     detail: {
       Trigger: "Platform → New organization",
       Auth: "requireSuperAdmin · verify_jwt=true",
-      Writes: "provision_org RPC via caller's JWT — atomic org + catalog seed + first-admin invite; then seeds one org_entitlements row per registry feature from the platform default_entitlements setting (best-effort, falls back to each feature's registry default)",
+      Writes: "provision_org RPC via caller's JWT — atomic org + catalog seed + first-admin invite; an optional time_zone (validated IANA name, default Europe/Berlin) is written to organizations.time_zone right after; then seeds one org_entitlements row per registry feature from the platform default_entitlements setting (best-effort, falls back to each feature's registry default)",
       Effects: "org-invitation email",
       Cite: "provision-org/index.ts:18-64",
     },

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { useWorkspaceZone } from "@/hooks/useWorkspaceZone";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { upsertOrgSetting } from "@/data/settings";
@@ -19,13 +20,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useDerivedDraft } from "@/hooks/useDerivedDraft";
 
-/** The rail's timing panel: offer window and the two Berlin digest hours, shown as the
+/** The rail's timing panel: offer window and the two daily send hours (workspace zone), shown as the
  *  org's live values and written as the three settings keys. The code defaults
  *  (48h / 19:00 / 20:00) are never displayed as if they were the org's own -- the
  *  panel waits for the read, see the gate below. */
 export function TimingStep({ orgId, onDone }: { orgId: string | null; onDone: () => void }) {
   const { t: tBooking } = useTranslation("bookingCopy");
   const qc = useQueryClient();
+  // The daily send hours are read in the workspace zone; the sentence names its city.
+  // Daily send hours are read in the workspace zone.
+  const zone = useWorkspaceZone();
   const { data: times, isError, error } = useFlowTimes(orgId);
   // The org this panel was HANDED, not whichever org the shell happens to be on.
   // `useBookingFlow()` otherwise resolves its own org out of AuthContext while the hours
@@ -120,6 +124,7 @@ export function TimingStep({ orgId, onDone }: { orgId: string | null; onDone: ()
     { windowHours: num(win), offerDigestHour: num(offer), confirmationDigestHour: num(conf) },
     flow,
     tBooking,
+    zone,
   );
 
   return (

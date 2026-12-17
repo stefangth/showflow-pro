@@ -75,7 +75,13 @@
     "addCityButton": "Add",
     "cityAdded": "City added",
     "cityAddFailed": "Failed to add city",
-    "noShowSelected": "No {{production}} selected"
+    "noShowSelected": "No {{production}} selected",
+    "cityZoneOwn": "{{city}} time",
+    "cityZoneWorkspace": "Workspace time",
+    "cityZoneButton": "Time zone for {{name}}",
+    "cityZoneSaved": "Time zone for {{name}} saved",
+    "cityZoneHint": "Dates in {{name}} will use {{city}} time,",
+    "cityZoneHintAfter": ". Change it with the clock on the city."
   },
   "tierCell": {
     "tierWithName": "Ask {{tier}}: {{name}}",

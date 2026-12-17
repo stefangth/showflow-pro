@@ -59,8 +59,50 @@ describe('runOfShowErrorKey', () => {
     ['lookup_failed', 'errors.linkFailed'],
     ['feature_disabled', 'errors.linkFailed'],
     ['capability_disabled', 'errors.linkFailed'],
+    ['invalid_kind', 'errors.shareInvalidKind'],
+    ['invalid_columns', 'errors.shareInvalidColumns'],
+    ['invalid_name', 'errors.shareInvalidName'],
+    ['link_inactive', 'errors.shareLinkInactive'],
   ])('maps ops code %s to %s', (code, key) => {
     expect(runOfShowErrorKey(new Error(code))).toBe(key);
+  });
+
+  it.each([
+    ['run_of_show_version_is_current', 'errors.versionIsCurrent'],
+    ['run_of_show_live', 'errors.versionLive'],
+    ['run_of_show_version_label', 'errors.versionLabel'],
+    ['run_of_show_version_limit', 'errors.versionLimit'],
+    ['run_of_show_version_not_found', 'errors.versionGone'],
+  ])('maps history code %s to %s', (code, key) => {
+    expect(runOfShowErrorKey({ message: code, code: 'P0001' })).toBe(key);
+  });
+
+  it.each([
+    ['run_of_show_template_name_taken', 'errors.templateNameTaken'],
+    ['duplicate key value violates unique constraint "run_of_show_templates_org_name_key"', 'errors.templateNameTaken'],
+    ['duplicate key value violates unique constraint "run_of_show_segments_org_name_key"', 'errors.segmentNameTaken'],
+    ['run_of_show_segment_name_taken', 'errors.segmentNameTaken'],
+    ['run_of_show_template_limit', 'errors.templateLimit'],
+    ['run_of_show_segment_limit', 'errors.segmentLimit'],
+    ['run_of_show_segment_too_long', 'errors.segmentTooLong'],
+    ['run_of_show_segment_empty', 'errors.segmentEmpty'],
+    ['run_of_show_template_empty', 'errors.templateEmpty'],
+    ['run_of_show_template_not_found', 'errors.templateNotFound'],
+    ['run_of_show_segment_not_found', 'errors.segmentNotFound'],
+    ['run_of_show_name_invalid', 'errors.nameInvalid'],
+    ['run_of_show_description_too_long', 'errors.descriptionTooLong'],
+    ['run_of_show_show_not_found', 'errors.showNotFound'],
+  ])('maps library code %s to %s', (code, key) => {
+    expect(runOfShowErrorKey({ message: code, code: 'P0001' })).toBe(key);
+  });
+
+  it('matches the name_taken message before its 23505 errcode', () => {
+    expect(runOfShowErrorKey({ message: 'run_of_show_template_name_taken', code: '23505' })).toBe(
+      'errors.templateNameTaken',
+    );
+    expect(runOfShowErrorKey({ message: 'run_of_show_segment_name_taken', code: '23505' })).toBe(
+      'errors.segmentNameTaken',
+    );
   });
 
   it('one-visible constraint maps to errors.lastVisible', () => {

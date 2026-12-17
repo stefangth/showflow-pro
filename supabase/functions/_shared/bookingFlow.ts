@@ -87,7 +87,9 @@ export function normalizeBookingFlow(value: unknown): BookingFlow {
 
 export interface FlowTimes {
   windowHours: number;
+  /** Hour (0..23) in the workspace time zone; stored under `offer_digest_hour_berlin`. */
   offerDigestHour: number;
+  /** Hour (0..23) in the workspace time zone; stored under `confirmation_digest_hour_berlin`. */
   confirmationDigestHour: number;
 }
 

@@ -503,9 +503,11 @@ SELECT is(
 -- Tripwire for the lanes that each redefine copy_run_of_show (A1 here, B1 live show):
 -- a new sheet column must be carried (or deliberately left out) by copy_run_of_show.
 -- If this fails, update copy_run_of_show first, then add the column to this list.
+-- copied_from_template_id (C2) is deliberately not carried: trg_run_of_show_sheet_provenance
+-- clears it when copy_run_of_show sets copied_from_sheet_id.
 SELECT columns_are('public', 'run_of_show_sheets', ARRAY[
-  'builtin_columns', 'column_order', 'columns', 'copied_from_sheet_id', 'created_at',
-  'created_by', 'id', 'org_id', 'show_date_id', 'updated_at'],
+  'builtin_columns', 'column_order', 'columns', 'copied_from_sheet_id', 'copied_from_template_id', 'created_at',
+  'created_by', 'id', 'live_notes_column', 'org_id', 'show_date_id', 'updated_at'],
   'run_of_show_sheets columns are the ones copy_run_of_show was written for');
 
 SELECT * FROM finish();

@@ -10,13 +10,14 @@ import { cn } from '@/lib/utils';
  * `<Token>`. See docs/ui-conventions.md section 3.
  *
  * `size="lg"` is the KPI value; the default is the inline 11px meta figure.
+ * `size="timer"` is the speaker timer countdown on a stage display (96 to 240px).
  */
 export function Metric({
   size = 'inline',
   className,
   children,
 }: {
-  size?: 'inline' | 'body' | 'lg';
+  size?: 'inline' | 'body' | 'lg' | 'timer';
   className?: string;
   children: React.ReactNode;
 }) {
@@ -27,6 +28,7 @@ export function Metric({
         size === 'lg' && 'text-2xl font-semibold text-foreground',
         size === 'body' && 'text-[13px]',
         size === 'inline' && 'text-[11px]',
+        size === 'timer' && 'text-timer',
         className,
       )}
     >

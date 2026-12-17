@@ -6,7 +6,7 @@ import { requireCapability } from "../_shared/capabilities.ts";
 import { resolveBookingFlow } from "../_shared/bookingFlow.ts";
 import { buildProgramKey, buildCityKey } from "../_shared/airtableKey.ts";
 import { planSheetImport, type SheetCatalog, type SheetDateRaw, type Skip } from "../_shared/seasonPlan.ts";
-import { berlinDateKey } from "../_shared/tierFill.ts";
+import { dateKeyIn, safeZone } from "../_shared/timeZones.ts";
 import type { Json, TablesInsert } from "../_shared/database.types.ts";
 import { realDeps, type Deps } from "../_shared/deps.ts";
 
@@ -113,7 +113,14 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (featureGate) return featureGate;
 
   const createMissing = body.create_missing === true;
-  const planOpts = { skipPast: body.skip_past === true, today: berlinDateKey(deps.now()) };
+  // "Past" is judged in each date's zone: a catalog city's own zone when it has one
+  // (filled into todayByCityKey by loadCatalog), else the workspace zone.
+  const now = deps.now();
+  const { data: orgZoneRaw, error: orgZoneErr } = await admin.rpc("org_time_zone", { p_org: orgId });
+  if (orgZoneErr) console.error("import-sheet-dates: org_time_zone failed, using Europe/Berlin", { error: orgZoneErr.message });
+  const orgZone = safeZone(typeof orgZoneRaw === "string" ? orgZoneRaw : null);
+  const todayByCityKey = new Map<string, string>();
+  const planOpts = { skipPast: body.skip_past === true, today: dateKeyIn(orgZone, now), todayByCityKey };
 
   // ── Catalog lookup maps: plain (program, sub_program) / city name, lowercased. Re-read
   //    after creating missing shows/cities so the final plan resolves their new ids. ──
@@ -126,11 +133,15 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       const key = buildProgramKey((s.program ?? "").toLowerCase(), (s.sub_program ?? "").toLowerCase());
       if (key) showByKey.set(key, s.id);
     }
-    const { data: citiesRaw } = await admin.from("cities").select("id, name").eq("org_id", orgId).limit(10000);
+    const { data: citiesRaw } = await admin.from("cities").select("id, name, time_zone").eq("org_id", orgId).limit(10000);
     const cityByKey = new Map<string, string>();
-    for (const c of (citiesRaw ?? []) as Array<{ id: string; name: string | null }>) {
+    todayByCityKey.clear();
+    for (const c of (citiesRaw ?? []) as Array<{ id: string; name: string | null; time_zone?: string | null }>) {
       const key = buildCityKey(c.name);
-      if (key) cityByKey.set(key, c.id);
+      if (key) {
+        cityByKey.set(key, c.id);
+        if (c.time_zone) todayByCityKey.set(key, dateKeyIn(safeZone(c.time_zone, orgZone), now));
+      }
     }
     // Existing sheet-sourced show_dates, keyed `${show_id}|${date}` (date normalized to YYYY-MM-DD).
     const { data: existingSheetDatesRaw } = await admin

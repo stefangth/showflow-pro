@@ -315,7 +315,7 @@ export const VISIBILITY_MATRIX: MatrixRow[] = [
     artist: {
       value: "Dates you are booked on",
       tone: "gated",
-      note: "Only if your organisation turns on run of show and artist access. You read it all, linked artists' names too.",
+      note: "Only if your organisation turns on run of show and artist access. You read it all and the live row.",
     },
   },
   {
@@ -325,16 +325,21 @@ export const VISIBILITY_MATRIX: MatrixRow[] = [
     // (requireOrgRole + requireFeature + requireCapability for a producer),
     // and the public read in run-of-show-view, whose snapshot leaves out the
     // artists linked to rows (free text in titles and cells is shown as typed).
-    // Links end at 24:00 Europe/Berlin on the chosen day, on revoke, or when
+    // Links end at 24:00 in the date's time zone (city, else workspace) on the chosen day, on revoke, or when
     // access is switched off (module off or organisation suspended). Switching
     // share links off in Settings > Run of show (run_of_show_share_links)
     // revokes every live link of the organisation and blocks new ones
     // (20261216014500_run_of_show_settings.sql, run-of-show-ops, run-of-show-view).
+    // Each link carries its own column list (20261216220000_run_of_show_share_link_columns.sql):
+    // run-of-show-view sends a column only if it is visible on the sheet and chosen for the
+    // link (Title always, the artist column never). Only a SHA-256 of each token is stored
+    // (20261216220100_run_of_show_share_token_hash.sql drops the plaintext token column), so
+    // a link can be copied only when it is created.
     object: "Run of show share links",
     admin: {
       value: "Create and revoke",
       tone: "gated",
-      note: "Only if your organisation turns on run of show. Link holders read it, never linked artists, until it ends.",
+      note: "Only if your organisation turns on run of show. Links show chosen columns and the live row, never artists.",
     },
     producer: {
       value: "With right",
@@ -345,6 +350,30 @@ export const VISIBILITY_MATRIX: MatrixRow[] = [
       value: "No access",
       tone: "gated",
       note: "Only if your organisation turns on run of show. You see no links. Links never show artists linked to rows.",
+    },
+  },
+  {
+    // Version history (20261216230000_run_of_show_history.sql): run_of_show_versions,
+    // run_of_show_version_editors and run_of_show_version_artists each have one SELECT
+    // policy, can_edit_run_of_show(org_id) (run_of_show entitlement + admin, or producer
+    // with producer_can_edit_run_of_show), and no write policy or grant: only the
+    // SECURITY DEFINER history functions write, and the four RPCs check the same right.
+    // run-of-show-view (share links) never reads these tables, and artists hold no policy.
+    object: "Run of show history",
+    admin: {
+      value: "Full",
+      tone: "gated",
+      note: "Only if your organisation turns on run of show. You see, save and restore earlier versions.",
+    },
+    producer: {
+      value: "With right",
+      tone: "gated",
+      note: 'Only if your organisation turns on run of show, with the "Edit run of show" right.',
+    },
+    artist: {
+      value: "No access",
+      tone: "gated",
+      note: "Only if your organisation turns on run of show. Artists and link holders never see history.",
     },
   },
   {
@@ -669,6 +698,42 @@ export const RETENTION: RetentionRow[] = [
     period: "Life of the show date",
     basis:
       "Applied by the database: a sheet is deleted with its show date, once its running order is cleared, or with the organisation. No scheduled job deletes it.",
+  },
+  {
+    // Section 7's run of show live log bullet. public.run_of_show_live_log
+    // (20261217010000_run_of_show_live.sql) cascades from its sheet and organisation
+    // (ON DELETE CASCADE); end_run_of_show_live deletes the run's log rows when the run
+    // did not keep its times (a rehearsal, Decision 6), and start_run_of_show_live does the
+    // same for a run abandoned for 12 hours (Decision 11). It holds no user ids; title is a
+    // copy of the row title as typed. No cron job touches the table.
+    item: "Run of show live log",
+    period: "Life of the show date",
+    basis:
+      "Applied by the database: the times recorded while a show is live are deleted with the sheet, and the log of a rehearsal that does not keep its times is deleted when it ends, or at the next Go live if it was left running. No scheduled job deletes them. Row titles are kept as typed, so a name typed into a title is not removed when that person's record is deleted.",
+  },
+  {
+    // Section 7's run of show edit history bullet. Migration
+    // 20261216230000_run_of_show_history.sql: the nightly pg_cron job
+    // prune-run-of-show-versions ('23 3 * * *') deletes run_of_show_versions rows of kind
+    // 'session' whose last_edit_at is over 90 days old. Checkpoints and named versions have
+    // no prune; every version cascades with its sheet (and so its show date) and its
+    // organisation. Deleting an artist scrubs the id from stored snapshots
+    // (scrub_run_of_show_version_artist); a name typed into a title is not scrubbed.
+    item: "Run of show edit history",
+    period: "90 days · Life of the sheet",
+    basis:
+      "Applied by the database: a nightly job deletes edits 90 days after the last one. Checkpoints and named versions go with the sheet, its show date or the organisation. A deleted artist is removed from it; names typed into titles or cells stay as written.",
+  },
+  {
+    // Section 7's templates and segments bullet. Migration
+    // 20261217000000_run_of_show_templates_segments.sql: run_of_show_templates and
+    // run_of_show_segments have no prune; editors delete them through
+    // delete_run_of_show_template / delete_run_of_show_segment, and both cascade with the
+    // organisation. created_by is ON DELETE SET NULL. Neither holds artist ids.
+    item: "Run of show templates and segments",
+    period: "Until deleted",
+    basis:
+      "Kept until an editor deletes them or the organisation is deleted. They never hold linked artists; deleting an account clears who created them.",
   },
   {
     // public.public_link_throttle (counter rows keyed by an HMAC of the IP, keyed with the
@@ -1007,7 +1072,7 @@ export const DOCUMENTS: TrustDocument[] = [
     // literal nobody checked; facts.privacy.test.ts now parses the policy's
     // `_Last updated:_` line and fails if the two disagree, and pins the
     // German twin's `_Stand:_` to the same day.
-    meta: "Web · the product policy, covering the app and the showflow.pro website · updated 15 December 2026",
+    meta: "Web · the product policy, covering the app and the showflow.pro website · updated 17 December 2026",
     href: `${APP_HOST}/privacy`,
     cta: "Read",
   },
@@ -1056,4 +1121,4 @@ export const DOCUMENTS_NOTE = "Everything below is public. The DPA is a reply by
  *  byte — see the `generatedAt` finding). A hand-bumped value lives in the
  *  tree, survives rebase/amend/squash, and stays stable under repeated
  *  `--check` runs, which is what the drift gate needs. */
-export const FACTS_LAST_REVIEWED = "2026-12-16";
+export const FACTS_LAST_REVIEWED = "2026-12-17";

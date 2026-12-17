@@ -19,6 +19,15 @@ describe("cn", () => {
     expect(cn("text-muted-foreground text-eyebrow")).toBe("text-muted-foreground text-eyebrow");
   });
 
+  it("keeps the stage-display timer size alongside a text-color class", () => {
+    // Metric size="timer" plus a colour (the speaker timer) must keep both.
+    expect(cn("tabular-nums text-timer text-accent-50")).toBe("tabular-nums text-timer text-accent-50");
+  });
+
+  it("keeps the lead size and a colour when a raw size precedes them", () => {
+    expect(cn("text-[11px]", "text-lead text-accent-50")).toBe("text-lead text-accent-50");
+  });
+
   it("still resolves a conflict between two custom font sizes on the same element", () => {
     // Both are font sizes, so they remain mutually exclusive: last wins.
     expect(cn("text-eyebrow text-control")).toBe("text-control");

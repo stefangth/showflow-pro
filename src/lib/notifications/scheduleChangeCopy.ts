@@ -1,4 +1,5 @@
-import { berlinTime, type BookingFlow } from "@/lib/bookingFlow";
+import { workspaceTime, type BookingFlow } from "@/lib/bookingFlow";
+import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
 
 /** The flow fields that decide what `scheduleChangeNote` can honestly say. */
 export type ScheduleChangeFlow = Pick<BookingFlow, "active" | "confirmation_digest">;
@@ -11,9 +12,9 @@ export type ScheduleChangeFlow = Pick<BookingFlow, "active" | "confirmation_dige
  * production, venue, city, or notes logs nothing and notifies nobody, so callers only pass
  * this to the session-time fields, never a blanket "any edit" guarantee.
  *
- * Timing: `send-confirmation-digest` is an HOURLY cron that only acts on an org once its
- * Berlin hour matches the org's `confirmation_digest_hour_berlin` setting
- * (`if (berlinHour !== targetHour) continue`) — that gate covers BOTH the in-app
+ * Timing: `send-confirmation-digest` is an HOURLY cron that only acts on an org once the
+ * hour in its WORKSPACE zone (`hourIn(org.time_zone, now)`) matches the org's
+ * `confirmation_digest_hour_berlin` setting (the key keeps its old name) — that gate covers BOTH the in-app
  * `schedule_change` notification insert and the email loop, so neither goes out "right
  * away"; both wait for the same daily hour. Within that hour the org's `flow.active` gate
  * must also be true (an "Off" flow sends neither).
@@ -49,9 +50,12 @@ export function scheduleChangeNote(
   bookingFlowEnabled: boolean,
   flow: ScheduleChangeFlow | null | undefined,
   confirmationDigestHour: number,
+  // The workspace zone (`useOrgTimeZone()`). Optional only until ShowDateFormDialog and
+  // ShowDateDetailSheet pass it; a Berlin workspace reads the same either way.
+  zone: string = DEFAULT_TIME_ZONE,
 ): string | null {
   if (!bookingFlowEnabled || !flow || flow.active === false) return null;
-  const at = berlinTime(confirmationDigestHour);
+  const at = workspaceTime(confirmationDigestHour, zone);
   if (flow.confirmation_digest) {
     // "are also notified in the app", not "see the change in the app": the change itself
     // is live in the artist's schedule the moment it is saved; what arrives at the hour is
@@ -61,6 +65,6 @@ export function scheduleChangeNote(
   // This branch must not say "the daily summary": that is the product's user-facing name
   // for the confirmation digest EMAIL (FlowTimeline's toggle: "Confirmation digest" /
   // "Daily summary email..."), and this branch only renders when that toggle is off. The
-  // in-app notice still waits for the same Berlin hour, so the hour stays.
+  // in-app notice still waits for the same workspace hour, so the hour stays.
   return `Session times reach booked artists in the app at ${at}. That notice only goes to artists with an account. Anyone without one is not told.`;
 }

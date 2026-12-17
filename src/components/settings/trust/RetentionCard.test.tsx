@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import { BACKUP_CEILING_NOTE, RETENTION } from "@/lib/trust/facts";
 import { RetentionCard } from "./RetentionCard";
@@ -10,9 +10,13 @@ describe("RetentionCard", () => {
   it("renders every retention row from the claim table, verbatim", () => {
     renderWithProviders(<RetentionCard />);
 
+    // Periods repeat across rows (two rows say "Life of the show date"), so each period is
+    // looked up inside its own row: the line that carries the row's item.
     for (const row of RETENTION) {
-      expect(screen.getByText(row.item)).toBeInTheDocument();
-      expect(screen.getByText(row.period)).toBeInTheDocument();
+      const item = screen.getByText(row.item);
+      expect(item.tagName).toBe("DT");
+      const line = item.parentElement as HTMLElement;
+      expect(within(line).getByText(row.period).tagName).toBe("DD");
     }
   });
 

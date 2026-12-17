@@ -16,7 +16,9 @@ import { useFeature } from '@/hooks/useEntitlements';
 import { useBookingFlow } from '@/hooks/useBookingFlow';
 import { BOOKING_FLOW_DEFAULTS } from '@/lib/bookingFlow';
 import { bookingStatusLabels } from '@/lib/flowCopy';
-import { berlinDateKey, dfLocale, parseDateOnly } from '@/lib/dates';
+import { dfLocale, parseDateOnly } from '@/lib/dates';
+import { dateKeyIn } from '@/lib/timeZones';
+import { useWorkspaceZone } from '@/hooks/useWorkspaceZone';
 import { viewForMyDate, wholeMinutes, type MyMoment } from '@/lib/runOfShow/myMoments';
 import { showIdentityLabel } from '@/types';
 import { cn } from '@/lib/utils';
@@ -46,10 +48,13 @@ function lengthMinutes(seconds: number | null): number | null {
   return Math.max(1, wholeMinutes(seconds));
 }
 
-/** "Today" / "Tomorrow" by the Berlin day (the same day the list's "upcoming" uses), else null. */
-function relativeDay(dateKey: string, now: Date): 'today' | 'tomorrow' | null {
-  if (dateKey === berlinDateKey(now)) return 'today';
-  if (dateKey === berlinDateKey(new Date(now.getTime() + 24 * 3600 * 1000))) return 'tomorrow';
+/** "Today" / "Tomorrow" by the day in `zone` (the workspace day, the same day the list's
+ *  "upcoming" uses), else null. */
+function relativeDay(dateKey: string, now: Date, zone: string): 'today' | 'tomorrow' | null {
+  const today = dateKeyIn(zone, now);
+  if (dateKey === today) return 'today';
+  const [y, m, d] = today.split('-').map(Number);
+  if (dateKey === new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10)) return 'tomorrow';
   return null;
 }
 
@@ -70,6 +75,7 @@ export function ArtistNextShowCard() {
   const { t } = useTranslation('dashboard');
   const { t: tFlow } = useTranslation('flowCopy');
   const { data, artistId } = useMyRunOfShowDates();
+  const zone = useWorkspaceZone();
   const next = data?.[0] ?? null;
   const namesQuery = useRunOfShowArtistNames(next?.sheet.id ?? null);
   useRunOfShowRealtime(next?.sheet.id ?? null, !!next, undefined, MINE_KEYS);
@@ -81,7 +87,7 @@ export function ArtistNextShowCard() {
   const { anchor, view, moments } = viewForMyDate(next, artistId, namesQuery.data ?? []);
   const mine = new Set(moments.map((m) => m.rowId));
   const [first, ...later] = moments;
-  const relative = relativeDay(next.date, new Date());
+  const relative = relativeDay(next.date, new Date(), zone);
   const statusLabel = bookingStatusLabels(flow, tFlow)[next.bookingStatus] ?? next.bookingStatus;
   const href = runOfShowPath(next.showDateId);
   const updated = updatedAgo(next.sheet.updated_at);

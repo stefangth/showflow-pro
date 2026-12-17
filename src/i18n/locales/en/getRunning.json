@@ -310,7 +310,7 @@
       },
       "offerTiming": {
         "label": "Ask timing",
-        "value": "{{hour}} daily send, {{hours}}h to answer"
+        "value": "Daily send at {{hour}}, {{hours}}h to answer"
       },
       "castCoverage": {
         "label": "{{Cast}} coverage",

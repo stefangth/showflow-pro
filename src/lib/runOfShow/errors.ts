@@ -19,6 +19,27 @@ export const RUN_OF_SHOW_ERROR_KEYS = [
   'errors.shareLinksDisabled',
   'errors.lastVisible',
   'errors.dateHasRows',
+  'errors.shareInvalidKind',
+  'errors.shareInvalidColumns',
+  'errors.shareInvalidName',
+  'errors.shareLinkInactive',
+  'errors.versionIsCurrent',
+  'errors.versionLive',
+  'errors.versionLabel',
+  'errors.versionLimit',
+  'errors.versionGone',
+  'errors.templateNameTaken',
+  'errors.segmentNameTaken',
+  'errors.templateLimit',
+  'errors.segmentLimit',
+  'errors.segmentTooLong',
+  'errors.segmentEmpty',
+  'errors.templateEmpty',
+  'errors.templateNotFound',
+  'errors.segmentNotFound',
+  'errors.nameInvalid',
+  'errors.descriptionTooLong',
+  'errors.showNotFound',
   'errors.generic',
 ] as const;
 
@@ -50,6 +71,29 @@ const MESSAGE_MAP: [string, RunOfShowErrorKey][] = [
   ['run_of_show_copy_source_not_found', 'errors.copySourceGone'],
   ['run_of_show_copy_same_sheet', 'errors.copySourceGone'],
   ['run_of_show_copy_source_empty', 'errors.copySourceGone'],
+  // C1 (run_of_show_history migration).
+  ['run_of_show_version_is_current', 'errors.versionIsCurrent'],
+  ['run_of_show_live', 'errors.versionLive'],
+  ['run_of_show_version_label', 'errors.versionLabel'],
+  ['run_of_show_version_limit', 'errors.versionLimit'],
+  ['run_of_show_version_not_found', 'errors.versionGone'],
+  // Templates and segments (run_of_show_templates_segments migration). The two name_taken
+  // codes carry errcode 23505: matched here by message, before any code-based fallback.
+  ['run_of_show_template_name_taken', 'errors.templateNameTaken'],
+  ['run_of_show_segment_name_taken', 'errors.segmentNameTaken'],
+  // The same clash when two saves race past the check: the unique index answers.
+  ['run_of_show_templates_org_name_key', 'errors.templateNameTaken'],
+  ['run_of_show_segments_org_name_key', 'errors.segmentNameTaken'],
+  ['run_of_show_template_limit', 'errors.templateLimit'],
+  ['run_of_show_segment_limit', 'errors.segmentLimit'],
+  ['run_of_show_segment_too_long', 'errors.segmentTooLong'],
+  ['run_of_show_segment_empty', 'errors.segmentEmpty'],
+  ['run_of_show_template_empty', 'errors.templateEmpty'],
+  ['run_of_show_template_not_found', 'errors.templateNotFound'],
+  ['run_of_show_segment_not_found', 'errors.segmentNotFound'],
+  ['run_of_show_name_invalid', 'errors.nameInvalid'],
+  ['run_of_show_description_too_long', 'errors.descriptionTooLong'],
+  ['run_of_show_show_not_found', 'errors.showNotFound'],
 ];
 
 /** run-of-show-ops answers `{ error: code }`; the data layer rethrows Error(code), matched exactly. */
@@ -67,6 +111,12 @@ const OPS_CODES: Record<string, RunOfShowErrorKey> = {
   lookup_failed: 'errors.linkFailed',
   feature_disabled: 'errors.linkFailed',
   capability_disabled: 'errors.linkFailed',
+  // A2 (run-of-show-ops link_create / link_update): per-link name, columns and kind.
+  invalid_kind: 'errors.shareInvalidKind',
+  invalid_columns: 'errors.shareInvalidColumns',
+  invalid_name: 'errors.shareInvalidName',
+  // link_update on a link that was revoked or has expired (409).
+  link_inactive: 'errors.shareLinkInactive',
 };
 
 function field(error: unknown, name: 'message' | 'code'): string {

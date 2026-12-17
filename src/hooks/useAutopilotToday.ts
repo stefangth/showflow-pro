@@ -2,7 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { format, subDays } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/features/auth/AuthContext";
-import { berlinDateKey, dfLocale } from "@/lib/dates";
+import { dfLocale } from "@/lib/dates";
+import { dateKeyIn } from "@/lib/timeZones";
+import { useOrgTimeZone } from "@/hooks/useTimeZones";
 import { computeTierAttention } from "@/lib/bookingCockpit";
 import { BOOKING_FLOW_DEFAULTS, hh, type FlowTimes } from "@/lib/bookingFlow";
 import { BOOKING_ENGINE_DEFAULTS } from "@/config/app.config";
@@ -27,7 +29,7 @@ const DEFAULT_FLOW_TIMES: FlowTimes = {
  *  "since" lookback boundary. A cosmetic cutoff (what shows in the "Done for
  *  you since {{day}}" header and how far back `fetchAutopilotFeed` looks),
  *  not a billing/legal boundary, so plain local calendar-day arithmetic is
- *  fine here unlike the booking engine's own Berlin-anchored cutoffs. */
+ *  fine here unlike the booking engine's own workspace-zone cutoffs. */
 function previousBusinessDay(now: Date): Date {
   let d = subDays(now, 1);
   while (d.getDay() === 0 || d.getDay() === 6) {
@@ -89,6 +91,8 @@ export function useAutopilotToday(options?: UseAutopilotTodayOptions): UseAutopi
   const enabled = options?.enabled ?? true;
   const { currentOrg } = useAuth();
   const orgId = currentOrg?.id ?? null;
+  // Org-wide "today" (the board, the digest boundary): the workspace zone.
+  const orgZone = useOrgTimeZone();
   const flowQ = useBookingFlow();
   const timesQ = useFlowTimes(orgId);
   const flow = flowQ.data ?? BOOKING_FLOW_DEFAULTS;
@@ -105,6 +109,7 @@ export function useAutopilotToday(options?: UseAutopilotTodayOptions): UseAutopi
       "autopilot",
       "today",
       orgId,
+      orgZone,
       flow.offer_delivery,
       flow.producer_confirmation,
       times.offerDigestHour,
@@ -113,7 +118,7 @@ export function useAutopilotToday(options?: UseAutopilotTodayOptions): UseAutopi
     enabled: !!orgId && enabled,
     queryFn: async (): Promise<TodayModel> => {
       const now = new Date();
-      const today = berlinDateKey(now);
+      const today = dateKeyIn(orgZone, now);
       const since = previousBusinessDay(now).toISOString();
 
       const [tierAttentionRows, cancelledUntold, bounced, feed] = await Promise.all([
@@ -129,7 +134,7 @@ export function useAutopilotToday(options?: UseAutopilotTodayOptions): UseAutopi
       const atRiskShowDateIds = needsHumanDateIds(tierAttentionRows, now);
       const [atRiskFacts, lapsedOffers] = await Promise.all([
         fetchAtRiskDateFacts(supabase, { orgId, showDateIds: attentionIds }),
-        fetchLapsedOffers(supabase, { orgId, showDateIds: atRiskShowDateIds, since }),
+        fetchLapsedOffers(supabase, { orgId, showDateIds: atRiskShowDateIds, since, orgZone }),
       ]);
 
       const fillingOnTheirOwn = fillingOnTheirOwnCount(tierAttentionRows, now);
@@ -151,6 +156,7 @@ export function useAutopilotToday(options?: UseAutopilotTodayOptions): UseAutopi
           bookedOvernight,
         },
         now,
+        orgZone,
       );
     },
   });

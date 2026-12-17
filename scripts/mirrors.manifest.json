@@ -2,6 +2,18 @@
   "entries": [
     {
       "mode": "file",
+      "source": "src/lib/runOfShow/timing.ts",
+      "target": "supabase/functions/_shared/runOfShow/timing.ts",
+      "why": "Pure run of show timing math. live.ts imports it, and the public view needs it from a path that resolves on both runtimes."
+    },
+    {
+      "mode": "file",
+      "source": "src/lib/runOfShow/live.ts",
+      "target": "supabase/functions/_shared/runOfShow/live.ts",
+      "why": "Pure live show math; the public view normalises abandoned runs and computes the planned end exactly as the app does."
+    },
+    {
+      "mode": "file",
       "source": "src/lib/emailTemplates/emailTheme.ts",
       "target": "supabase/functions/_shared/transactional-email-templates/_shell/emailTheme.ts",
       "why": "Editable transactional-email theme registry. Browser editor and Edge EmailShell resolve the same safe defaults."
@@ -104,6 +116,12 @@
       "start": "// >>> ORG KIND REGISTRY MIRROR (keep byte-identical with the twin file) >>>",
       "end": "// <<< ORG KIND REGISTRY MIRROR <<<",
       "why": "Workspace-type registry + vocabulary tables. Emails and PDFs substitute {{noun}} variables from the same tables the app UI uses; the edge file adds the DB-backed resolveOrgKind below the block."
+    },
+    {
+      "mode": "file",
+      "source": "src/lib/timeZones.ts",
+      "target": "supabase/functions/_shared/timeZones.ts",
+      "why": "Time zone helpers (venue zone, wall clock to instant, daily send hour). App and edge functions must agree on the same conversion."
     }
   ]
 }

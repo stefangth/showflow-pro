@@ -613,3 +613,42 @@ Deno.test("import-sheet-dates DI: admin create_missing never asks for a capabili
   assertEquals((await res.json()).created_shows, 3);
   assertEquals(calls.some((c) => c.table === "rpc:is_capability_enabled"), false);
 });
+
+// ── Time zones: "past" is judged in the date's zone (city zone, else workspace zone) ──
+// 23:30Z on Jan 15 is 00:30 on Jan 16 in Berlin but 23:30 on Jan 15 in London.
+const TZ_ROWS = [
+  { program: "Cats", subProgram: "Evening", date: "2026-01-15", city: "London", session_1: null, session_2: null, session_3: null, venue: null, rowIndex: 1 },
+  { program: "Dogs", subProgram: "Evening", date: "2026-01-15", city: "Hamburg", session_1: null, session_2: null, session_3: null, venue: null, rowIndex: 2 },
+];
+function tzDeps(orgZone: string | null) {
+  return makeFakeDeps({
+    authUser: { id: "u1" },
+    now: new Date("2026-01-15T23:30:00.000Z"),
+    tables: {
+      org_memberships: { data: { role: "admin" }, error: null },
+      shows: { data: [{ id: "showC1", program: "Cats", sub_program: "Evening" }, { id: "showD1", program: "Dogs", sub_program: "Evening" }], error: null },
+      cities: {
+        data: [{ id: "cityL", name: "London", time_zone: "Europe/London" }, { id: "cityH", name: "Hamburg", time_zone: null }],
+        error: null,
+      },
+    },
+    rpcs: { org_time_zone: { data: orgZone, error: null } },
+  });
+}
+
+Deno.test("import-sheet-dates DI tz: skip_past keeps a London city date that is still today in London", async () => {
+  const { deps, calls } = tzDeps("Europe/Berlin");
+  const res = await handle(sheetReq({ org_id: ORG, rows: TZ_ROWS, dry_run: true, skip_past: true }), deps);
+  const { plan } = await res.json();
+  assertEquals(plan.rows.map((r: { rowIndex: number }) => r.rowIndex), [1]);
+  assertEquals(plan.skips, [{ rowIndex: 2, code: "past_date", value: "2026-01-15" }]);
+  const rpc = calls.find((c) => c.table === "rpc:org_time_zone");
+  assertEquals(rpc?.args[0], { p_org: ORG });
+});
+
+Deno.test("import-sheet-dates DI tz: a London workspace keeps both rows (Hamburg has no zone of its own)", async () => {
+  const { deps } = tzDeps("Europe/London");
+  const { plan } = await (await handle(sheetReq({ org_id: ORG, rows: TZ_ROWS, dry_run: true, skip_past: true }), deps)).json();
+  assertEquals(plan.rows.length, 2);
+  assertEquals(plan.skips, []);
+});

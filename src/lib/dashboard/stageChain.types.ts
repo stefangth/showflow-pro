@@ -59,7 +59,10 @@ export interface FirstRunProvenance {
 }
 
 export interface FirstRunTiming {
-  digestHourBerlin: number;
+  /** The daily ask send hour, in the workspace zone (`zone`). */
+  digestHour: number;
+  /** The workspace zone the digest hour is read in (`useOrgTimeZone()`). */
+  zone: string;
   responseWindowHours: number;
 }
 

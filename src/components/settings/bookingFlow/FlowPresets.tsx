@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
+import { useWorkspaceZone } from "@/hooks/useWorkspaceZone";
 import {
-  berlinTime,
+  workspaceTime,
   BOOKING_FLOW_PRESETS,
   BOOKING_FLOW_TEMPLATE_DEFAULTS,
   type BookingFlowTemplates,
@@ -19,6 +20,9 @@ const PRESET_META: Record<PresetName, { dotClass: string }> = {
 
 function useDescribeTemplate() {
   const { t } = useTranslation("settingsBookingFlow");
+  // The daily send hour is read in the workspace zone, so the description names it.
+  // Daily send hours are read in the workspace zone.
+  const zone = useWorkspaceZone();
   return ({ flow, times }: BookingTemplateDefinition): string => {
     if (!flow.active) {
       return t("flowPresets.describe.paused");
@@ -31,7 +35,7 @@ function useDescribeTemplate() {
       : t("flowPresets.describe.tierManual");
     const delivery = flow.offer_delivery === "immediate"
       ? t("flowPresets.describe.deliveryImmediate")
-      : t("flowPresets.describe.deliveryDigest", { hour: berlinTime(times.offerDigestHour) });
+      : t("flowPresets.describe.deliveryDigest", { hour: workspaceTime(times.offerDigestHour, zone) });
     const confirmation = flow.producer_confirmation
       ? t("flowPresets.describe.confirmProducer")
       : t("flowPresets.describe.confirmInstant");

@@ -20,6 +20,16 @@ import { formatClockTime, formatDateWithWeekday, formatTimestampLocal } from "@/
 import { publicAnchor, publicDisplayColumns, publicViewRows } from "@/lib/runOfShow/publicView";
 import { formatDuration, totalSeconds, untimedCount } from "@/lib/runOfShow/timing";
 import { UntimedText } from "@/components/runOfShow/TotalVsPlan";
+import { FollowPageHeader, FollowRows, FollowStickyFooter } from "@/components/runOfShow/follow/FollowLive";
+import { FollowStatePill } from "@/components/runOfShow/follow/FollowStatePill";
+import { toLiveRow } from "@/components/runOfShow/follow/followTiming";
+import { useFollowScroll } from "@/components/runOfShow/follow/useFollowScroll";
+import { publicLiveToState, type RunOfShowPublicTimer } from "@/data/runOfShow";
+import { SpeakerTimer } from "@/components/runOfShow/timer/SpeakerTimer";
+import { useServerNow } from "@/hooks/useRunOfShowLive";
+import { nextSessionStartMs, timerFace, timerRowsToLiveRows } from "@/lib/runOfShow/timer";
+import { useViewerZone } from "@/hooks/useWorkspaceZone";
+import { isRunning } from "@/lib/runOfShow/live";
 
 function TopBar() {
   return (
@@ -31,6 +41,53 @@ function TopBar() {
 }
 
 /**
+ * A timer link (Decision 12): the full-screen speaker timer, no top bar, no table. Titles come
+ * empty when the sheet hides Title, which timerFace reads as hidden. The clock ticks here, so
+ * only the timer re-renders each second.
+ */
+function PublicTimer({
+  snapshot,
+  offsetMs,
+  reconnecting,
+  viewerZone,
+}: {
+  snapshot: RunOfShowPublicTimer;
+  offsetMs: number;
+  reconnecting: boolean;
+  viewerZone: string;
+}) {
+  const { t } = useTranslation("runOfShow");
+  const nowMs = useServerNow(offsetMs, 1000);
+  const rows = timerRowsToLiveRows(snapshot.rows);
+  const face = timerFace({
+    state: publicLiveToState(snapshot.live),
+    rows,
+    titleShown: true,
+    plannedStartMs: nextSessionStartMs({
+      dateKey: snapshot.date,
+      sessionTimes: snapshot.sessions.map((s) => s.start),
+      zone: snapshot.timeZone,
+      nowMs,
+    }),
+    plannedMinutes: snapshot.plannedMinutes,
+    nowMs,
+  });
+  const showTitle = [snapshot.show.program, snapshot.show.subProgram].filter(Boolean).join(" · ") || t("public.untitled");
+  return (
+    <main>
+      <SpeakerTimer
+        showTitle={showTitle}
+        face={face}
+        nowMs={nowMs}
+        venueZone={snapshot.timeZone}
+        viewerZone={viewerZone}
+        reconnecting={reconnecting}
+      />
+    </main>
+  );
+}
+
+/**
  * The public, read-only run of show behind a share link: no login, no org context, no
  * navigation. Everything from the snapshot (titles, cells, labels) reaches the DOM as React
  * text children only, never as HTML or markdown.
@@ -38,10 +95,20 @@ function TopBar() {
 export default function RunOfShowSharePage() {
   const { token } = useParams<{ token: string }>();
   const { t } = useTranslation("runOfShow");
-  const { data, isLoading, isError, refetch, isFetching } = useRunOfShowPublicSnapshot(token);
-  const snapshot = data?.ok ? data.snapshot : null;
+  const { data, isLoading, isError, refetch, isFetching, reconnecting, offsetMs, dataUpdatedAt } =
+    useRunOfShowPublicSnapshot(token);
+  const anySnapshot = data?.ok ? data.snapshot : null;
+  // A timer link renders as the speaker timer (PublicTimer below), never as a sheet.
+  const snapshot = anySnapshot?.kind === "sheet" ? anySnapshot : null;
+  // The live show (Decision 2: the current row is named by position, matching the `p<position>`
+  // row ids). Live or paused, the page follows it; a rate limited or failed poll keeps the last
+  // state counting down and the footer says Reconnecting.
+  const publicLive = snapshot ? publicLiveToState(snapshot.live) : null;
+  const following = publicLive && isRunning(publicLive) ? publicLive : null;
+  const followScroll = useFollowScroll(following?.currentRowId ?? null, !!following);
+  const viewerZone = useViewerZone();
   const refusal = data && data.ok === false ? data.reason : null;
-  usePublicVocabulary(snapshot?.orgKind ?? null, snapshot ? snapshot.allowGerman : null);
+  usePublicVocabulary(anySnapshot?.orgKind ?? null, anySnapshot ? anySnapshot.allowGerman : null);
   // Default names of built-ins the sheet did not rename, in the viewer's language and vocabulary.
   const builtinLabels = useBuiltinColumnLabels();
   const phone = useIsMobile();
@@ -65,6 +132,11 @@ export default function RunOfShowSharePage() {
 
   const [picked, setPicked] = useState<number | null>(null);
 
+  // A timer link is the speaker timer, full screen: no top bar, no sheet.
+  if (anySnapshot?.kind === "timer") {
+    return <PublicTimer snapshot={anySnapshot} offsetMs={offsetMs} reconnecting={reconnecting} viewerZone={viewerZone} />;
+  }
+
   let body: React.ReactNode;
   if (snapshot) {
     const sessions = snapshot.sessions;
@@ -72,6 +144,7 @@ export default function RunOfShowSharePage() {
     const anchor = publicAnchor(snapshot, session);
     const rows = publicViewRows(snapshot, anchor);
     const columns = publicDisplayColumns(snapshot, builtinLabels);
+    const liveRows = rows.map(toLiveRow);
     const timedRows = rows.map((r) => ({ id: r.id, kind: r.kind, durationSeconds: r.durationSeconds, timed: r.timed }));
     const total = totalSeconds(timedRows);
     const untimed = untimedCount(timedRows);
@@ -88,6 +161,20 @@ export default function RunOfShowSharePage() {
             <Metric size="body">{formatDateWithWeekday(snapshot.date)}</Metric>
           </p>
         </div>
+        {following ? (
+          <FollowPageHeader
+            live={following}
+            rows={liveRows}
+            plannedEndMs={snapshot.live.plannedEndAt ? Date.parse(snapshot.live.plannedEndAt) : null}
+            offsetMs={offsetMs}
+            venueZone={snapshot.timeZone}
+            viewerZone={viewerZone}
+          />
+        ) : (
+          publicLive?.state === "ended" && (
+            <FollowStatePill live={publicLive} currentTitle={null} venueZone={snapshot.timeZone} />
+          )
+        )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-control text-muted-foreground">
           <span>
             <Trans
@@ -125,12 +212,35 @@ export default function RunOfShowSharePage() {
         {timeShown && sessions.length === 0 && <p className="m-0 text-control text-muted-foreground">{t("tab.relativeCaption")}</p>}
         {rows.length === 0 ? (
           <EmptyState title={t("public.empty")} body={t("public.emptyReason")} reason={t("public.emptyReason")} />
+        ) : following ? (
+          <div className={phone ? undefined : "overflow-x-auto"}>
+            <FollowRows
+              live={following}
+              view={{ rows }}
+              liveRows={liveRows}
+              columns={columns}
+              offsetMs={offsetMs}
+              rowRef={followScroll.rowRef}
+              list={phone}
+              useColumnWidths
+            />
+          </div>
         ) : phone ? (
           <RunOfShowReadList view={{ rows }} columns={columns} />
         ) : (
           <div className="overflow-x-auto">
             <RunOfShowReadTable view={{ rows }} columns={columns} useColumnWidths />
           </div>
+        )}
+        {following && rows.length > 0 && (
+          <FollowStickyFooter
+            follow={followScroll.follow}
+            setFollow={followScroll.setFollow}
+            jumpToNow={followScroll.jumpToNow}
+            updatedAt={dataUpdatedAt ? new Date(dataUpdatedAt) : null}
+            reconnecting={reconnecting}
+            viewerZone={viewerZone}
+          />
         )}
       </div>
     );

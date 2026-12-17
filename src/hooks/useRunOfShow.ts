@@ -1,8 +1,17 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  keepPreviousData,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import i18n from "@/i18n";
 import { runOfShowErrorKey, type RunOfShowErrorKey } from "@/lib/runOfShow/errors";
+import { setRunOfShowLiveNotesColumn } from "@/data/runOfShowLive";
+import { IDLE_POLL_SECONDS, pollIntervalMs } from "@/lib/runOfShow/live";
+import { useServerOffset } from "@/hooks/useServerOffset";
 import {
   fetchRunOfShow,
   fetchBookedArtistsForDate,
@@ -28,10 +37,27 @@ import {
   fetchRunOfShowCopySources,
   fetchRunOfShowSheetDate,
   copyRunOfShow,
+  fetchRunOfShowVersions,
+  fetchRunOfShowVersionState,
+  saveRunOfShowVersion,
+  restoreRunOfShowVersion,
   fetchRunOfShowShareLinks,
   createRunOfShowShareLink,
+  updateRunOfShowShareLink,
   revokeRunOfShowShareLink,
   fetchRunOfShowPublicSnapshot,
+  fetchRunOfShowTemplates,
+  saveRunOfShowTemplate,
+  updateRunOfShowTemplate,
+  setRunOfShowTemplateDefault,
+  deleteRunOfShowTemplate,
+  fetchRunOfShowTemplateDates,
+  copyRunOfShowFromTemplate,
+  fetchRunOfShowSegments,
+  saveRunOfShowSegment,
+  renameRunOfShowSegment,
+  deleteRunOfShowSegment,
+  insertRunOfShowSegment,
   type RunOfShowPublicResult,
 } from "@/data/runOfShow";
 
@@ -80,6 +106,8 @@ export function useRunOfShowMutation<TArgs, TResult>(
   options: {
     skipToastFor?: RunOfShowErrorKey[];
     invalidateOnError?: RunOfShowErrorKey[];
+    /** Mutation cache lifetime. 0 for results that must not outlive their caller (a raw share token). */
+    gcTime?: number;
     /**
      * The cell, duration and kind RPCs raise run_of_show_forbidden for a row that no longer
      * exists as well as for a missing right. Given the target, a forbidden error refetches the
@@ -92,6 +120,7 @@ export function useRunOfShowMutation<TArgs, TResult>(
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
+    ...(options.gcTime !== undefined ? { gcTime: options.gcTime } : {}),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["run-of-show"] }),
     onError: async (e: unknown, args: TArgs) => {
       const key = runOfShowErrorKey(e);
@@ -191,41 +220,106 @@ export function useRunOfShowShareLinks(sheetId: string | null | undefined) {
   });
 }
 
+// gcTime 0: the answer carries the raw token, which is shown once and must not stay cached.
 export const useCreateRunOfShowShareLink = () =>
-  useRunOfShowMutation((a: Args<typeof createRunOfShowShareLink>) => createRunOfShowShareLink(supabase, a));
+  useRunOfShowMutation((a: Args<typeof createRunOfShowShareLink>) => createRunOfShowShareLink(supabase, a), {
+    gcTime: 0,
+  });
+/** Changes a live link's columns (or name). Open pages pick it up within PUBLIC_REVOKE_LAG_SECONDS. */
+export const useUpdateRunOfShowShareLink = () =>
+  useRunOfShowMutation((a: Args<typeof updateRunOfShowShareLink>) => updateRunOfShowShareLink(supabase, a), {
+    // The link was revoked or expired meanwhile: refresh the list so its row drops out.
+    invalidateOnError: ["errors.shareLinkInactive"],
+  });
 export const useRevokeRunOfShowShareLink = () =>
   useRunOfShowMutation((a: Args<typeof revokeRunOfShowShareLink>) => revokeRunOfShowShareLink(supabase, a));
 
-export const PUBLIC_SNAPSHOT_POLL_MS = 30_000;
+export const PUBLIC_SNAPSHOT_POLL_MS = IDLE_POLL_SECONDS * 1000;
 
 /**
- * The public page's snapshot. Polls every 30 s while the link works; stops once it is not_found,
- * revoked or expired. A rate_limited answer keeps showing the last good snapshot.
+ * A refresh was rate limited while a good snapshot is cached. Thrown so the query keeps that
+ * snapshot as its data, flags the error (reconnecting) and waits Retry-After before polling again.
  */
-export function useRunOfShowPublicSnapshot(token: string | null | undefined) {
+export class PublicSnapshotRateLimited extends Error {
+  constructor(readonly retryAfterSeconds: number | undefined) {
+    super("rate_limited");
+    this.name = "PublicSnapshotRateLimited";
+  }
+}
+
+/**
+ * The public page's polling cadence: 5 s while the sheet is live or paused, 30 s otherwise;
+ * Retry-After (or 30 s) after a rate limit; stopped once the link is refused for good, or when a
+ * first load failed with no data (the page shows its retry button instead).
+ */
+export function publicSnapshotIntervalMs(state: {
+  data: RunOfShowPublicResult | undefined;
+  status: string;
+  error?: unknown;
+}): number | false {
+  if (state.error instanceof PublicSnapshotRateLimited) {
+    return (state.error.retryAfterSeconds ?? PUBLIC_SNAPSHOT_POLL_MS / 1000) * 1000;
+  }
+  const data = state.data;
+  if (!data) return state.status === "error" ? false : PUBLIC_SNAPSHOT_POLL_MS;
+  if (data.ok === true) return pollIntervalMs(data.snapshot.live ?? null);
+  if (data.ok === false && data.reason === "rate_limited") return (data.retryAfterSeconds ?? PUBLIC_SNAPSHOT_POLL_MS / 1000) * 1000;
+  return false;
+}
+
+/**
+ * The cached public result plus the local request midpoint. The midpoint rides inside the cached
+ * data so TanStack structural sharing carries it with the body it measured (Decision 7).
+ */
+interface PublicCache {
+  result: RunOfShowPublicResult;
+  midpointMs: number;
+}
+
+/**
+ * The public page's snapshot (a sheet or a timer link). Polls on publicSnapshotIntervalMs; stops
+ * once the link is not_found, revoked or expired. A rate limited or failed refresh keeps the last
+ * good snapshot and sets `reconnecting`; the next good answer clears it. `offsetMs` is the server
+ * clock offset, measured from the body's `live.serverNow` (see useServerOffset); 0 when the body
+ * has none (a cached v3 body).
+ */
+export function useRunOfShowPublicSnapshot(
+  token: string | null | undefined,
+): UseQueryResult<RunOfShowPublicResult> & { reconnecting: boolean; offsetMs: number } {
   const qc = useQueryClient();
   const queryKey = ["run-of-show", "public", token];
-  return useQuery<RunOfShowPublicResult>({
+  const query = useQuery<PublicCache>({
     queryKey,
     enabled: !!token,
-    retry: 1,
+    retry: (failureCount, error) => !(error instanceof PublicSnapshotRateLimited) && failureCount < 1,
     refetchOnWindowFocus: false,
-    // Poll while loading and while the link is good or only rate limited. A first load that
-    // failed with no data shows the retry button instead of polling forever in the background.
-    refetchInterval: (query) => {
-      const data = query.state.data;
-      if (!data) return query.state.status === "error" ? false : PUBLIC_SNAPSHOT_POLL_MS;
-      return data.ok === true || data.reason === "rate_limited" ? PUBLIC_SNAPSHOT_POLL_MS : false;
-    },
+    refetchInterval: (q) =>
+      publicSnapshotIntervalMs({ data: q.state.data?.result, status: q.state.status, error: q.state.error }),
     queryFn: async () => {
+      const t0 = Date.now();
       const result = await fetchRunOfShowPublicSnapshot(supabase, { token: token! });
+      const t1 = Date.now();
       if (result.ok === false && result.reason === "rate_limited") {
-        const previous = qc.getQueryData<RunOfShowPublicResult>(queryKey);
-        if (previous?.ok) return previous;
+        const previous = qc.getQueryData<PublicCache>(queryKey);
+        if (previous?.result.ok) throw new PublicSnapshotRateLimited(result.retryAfterSeconds);
       }
-      return result;
+      return { result, midpointMs: (t0 + t1) / 2 };
     },
   });
+  const result = query.data?.result;
+  // A v3 body carries no server clock (serverNow null): pass null, so the offset stays 0 rather
+  // than being measured from some other timestamp.
+  const serverNow = result?.ok ? result.snapshot.live.serverNow : null;
+  const midpointMs = serverNow !== null ? query.data!.midpointMs : null;
+  const offsetMs = useServerOffset(serverNow, midpointMs);
+  const reconnecting = query.isError && result?.ok === true;
+  // Not a spread: that would read every field and defeat TanStack's tracked props. Inherit from
+  // the result instead, so only the fields a caller touches are tracked.
+  return Object.defineProperties(Object.create(query) as typeof query, {
+    data: { value: result, enumerable: true },
+    reconnecting: { value: reconnecting, enumerable: true },
+    offsetMs: { value: offsetMs, enumerable: true },
+  }) as UseQueryResult<RunOfShowPublicResult> & { reconnecting: boolean; offsetMs: number };
 }
 
 /**
@@ -242,3 +336,109 @@ export function useRunOfShowSummaries(showDateIds: string[], options: { enabled:
     staleTime: 30_000,
   });
 }
+
+/** "Show while calling": pick one visible department column (or null to stop) for the live caller. */
+export const useSetRunOfShowLiveNotesColumn = () =>
+  useRunOfShowMutation((a: Args<typeof setRunOfShowLiveNotesColumn>) => setRunOfShowLiveNotesColumn(supabase, a));
+
+/**
+ * History entries of a sheet, newest first. refreshKey (the sheet's updated_at) refetches the
+ * list while someone keeps editing; a preview is keyed by version id and never moves.
+ */
+export function useRunOfShowVersions(sheetId: string | null, refreshKey: string | undefined) {
+  return useQuery({
+    queryKey: ["run-of-show", "versions", sheetId, refreshKey],
+    enabled: !!sheetId,
+    placeholderData: keepPreviousData,
+    queryFn: () => fetchRunOfShowVersions(supabase, { sheetId: sheetId! }),
+  });
+}
+
+/**
+ * One entry's state for the read only preview. A found state is fresh for five minutes (keyed by
+ * the entry id only, so a sheet edit does not refetch it). A null answer (nothing to restore, or the entry was just pruned) is stale at once,
+ * so reopening the entry asks again instead of keeping an empty preview.
+ */
+export function useRunOfShowVersionState(versionId: string | null) {
+  return useQuery({
+    queryKey: ["run-of-show", "version-state", versionId],
+    enabled: !!versionId,
+    staleTime: (query) => (query.state.data === null ? 0 : 5 * 60 * 1000),
+    queryFn: () => fetchRunOfShowVersionState(supabase, { versionId: versionId! }),
+  });
+}
+
+export const useSaveRunOfShowVersion = () =>
+  useRunOfShowMutation((a: Args<typeof saveRunOfShowVersion>) => saveRunOfShowVersion(supabase, a));
+export const useRestoreRunOfShowVersion = () =>
+  useRunOfShowMutation((a: Args<typeof restoreRunOfShowVersion>) => restoreRunOfShowVersion(supabase, a));
+
+// ── Templates and segments ───────────────────────────────────────────────────
+
+/** The org's run of show templates (editors only). Pass the active org id. */
+export function useRunOfShowTemplates(orgId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["run-of-show", "templates", orgId],
+    enabled: !!orgId,
+    queryFn: () => fetchRunOfShowTemplates(supabase, { orgId: orgId! }),
+  });
+}
+
+/** Dates whose sheet was made from the template and still has rows ("Used on"). */
+export function useRunOfShowTemplateDates(templateId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["run-of-show", "template-dates", templateId],
+    enabled: !!templateId,
+    queryFn: () => fetchRunOfShowTemplateDates(supabase, { templateId: templateId! }),
+  });
+}
+
+/** The org's run of show segments (editors only). Pass the active org id. */
+export function useRunOfShowSegments(orgId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["run-of-show", "segments", orgId],
+    enabled: !!orgId,
+    queryFn: () => fetchRunOfShowSegments(supabase, { orgId: orgId! }),
+  });
+}
+
+/** A gone template or segment refreshes the library so its entry drops out. */
+const LIBRARY_GONE: RunOfShowErrorKey[] = ["errors.templateNotFound", "errors.segmentNotFound"];
+
+export const useSaveRunOfShowTemplate = () =>
+  useRunOfShowMutation((a: Args<typeof saveRunOfShowTemplate>) => saveRunOfShowTemplate(supabase, a));
+export const useUpdateRunOfShowTemplate = () =>
+  useRunOfShowMutation((a: Args<typeof updateRunOfShowTemplate>) => updateRunOfShowTemplate(supabase, a), {
+    invalidateOnError: LIBRARY_GONE,
+  });
+export const useSetRunOfShowTemplateDefault = () =>
+  useRunOfShowMutation((a: Args<typeof setRunOfShowTemplateDefault>) => setRunOfShowTemplateDefault(supabase, a), {
+    invalidateOnError: LIBRARY_GONE,
+  });
+export const useDeleteRunOfShowTemplate = () =>
+  useRunOfShowMutation((a: Args<typeof deleteRunOfShowTemplate>) => deleteRunOfShowTemplate(supabase, a), {
+    invalidateOnError: LIBRARY_GONE,
+  });
+/**
+ * Like useCopyRunOfShow: copyNotEmpty is not toasted (the caller answers it with a replace
+ * confirm) and refreshes the prefix to drop the stale empty view.
+ */
+export const useCopyRunOfShowFromTemplate = () =>
+  useRunOfShowMutation((a: Args<typeof copyRunOfShowFromTemplate>) => copyRunOfShowFromTemplate(supabase, a), {
+    skipToastFor: ["errors.copyNotEmpty"],
+    invalidateOnError: ["errors.copyNotEmpty", ...LIBRARY_GONE],
+  });
+export const useSaveRunOfShowSegment = () =>
+  useRunOfShowMutation((a: Args<typeof saveRunOfShowSegment>) => saveRunOfShowSegment(supabase, a));
+export const useRenameRunOfShowSegment = () =>
+  useRunOfShowMutation((a: Args<typeof renameRunOfShowSegment>) => renameRunOfShowSegment(supabase, a), {
+    invalidateOnError: LIBRARY_GONE,
+  });
+export const useDeleteRunOfShowSegment = () =>
+  useRunOfShowMutation((a: Args<typeof deleteRunOfShowSegment>) => deleteRunOfShowSegment(supabase, a), {
+    invalidateOnError: LIBRARY_GONE,
+  });
+export const useInsertRunOfShowSegment = () =>
+  useRunOfShowMutation((a: Args<typeof insertRunOfShowSegment>) => insertRunOfShowSegment(supabase, a), {
+    invalidateOnError: LIBRARY_GONE,
+  });

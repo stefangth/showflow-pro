@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, useEffect } from 'react';
+import { useWorkspaceZone } from "@/hooks/useWorkspaceZone";
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
@@ -70,7 +71,8 @@ function ArtistAvailability() {
   // returns null for an unread flow — so an org-less mount narrates nothing, with
   // no separate `orgId ? … : null` guard needed here.
   const timesQ = useFlowTimes(orgId);
-  const tonight = describeTonightStandalone(timesQ.data ?? DEFAULT_FLOW_TIMES, flowQ.data, tBooking);
+  const orgZone = useWorkspaceZone();
+  const tonight = describeTonightStandalone(timesQ.data ?? DEFAULT_FLOW_TIMES, flowQ.data, tBooking, orgZone);
   // Audience gate: describeTonight also composes a confirmation-digest sentence for
   // a direct-book org (artist_acceptance: false) whenever confirmation_digest is
   // true — the BOOKING_FLOW_DEFAULTS/"direct"-preset value — but that sentence is

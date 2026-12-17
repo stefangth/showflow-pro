@@ -3,6 +3,8 @@
 // defaults, normalize, and referenceLabel below. Keep both in sync in the same PR.
 
 import { BOOKING_ENGINE_DEFAULTS } from "@/config/app.config";
+import i18n from "@/i18n";
+import { zoneCity } from "@/lib/timeZones";
 
 export type OfferDelivery = "digest" | "immediate";
 export type ReferenceSource = "show" | "program" | "custom";
@@ -236,9 +238,13 @@ export function hh(hour: number): string {
   return `${String(hour).padStart(2, "0")}:00`;
 }
 
-/** User-facing display for the Berlin-anchored booking clock. */
-export function berlinTime(hour: number): string {
-  return `${hh(hour)}h (Berlin, Germany)`;
+/**
+ * A daily send hour as people read it: "19:00 Berlin time". The digest functions
+ * gate on the hour in the WORKSPACE zone (`organizations.time_zone`), so copy
+ * names that zone's city rather than leaving a bare clock time to be guessed.
+ */
+export function workspaceTime(hour: number, zone: string): string {
+  return i18n.t("bookingCopy:workspaceTime", { time: hh(hour), city: zoneCity(zone) });
 }
 
 export function lifecycleChips(flow: BookingFlow): LifecycleChip[] {

@@ -19,15 +19,17 @@ function addDays(day: string, n: number): string {
 }
 
 describe('share link default expiry: app and edge agree', () => {
-  for (const now of NOWS) {
-    for (const option of SHARE_EXPIRY_OPTIONS) {
-      it(`${option} at ${now.toISOString()}`, () => {
-        const today = now.toISOString().slice(0, 10);
-        for (const offset of OFFSETS) {
-          const showDate = addDays(today, offset);
-          expect(defaultShareExpiryDay(showDate, now, option)).toBe(defaultExpiryDay(showDate, now, option));
-        }
-      });
+  for (const zone of ['Europe/Berlin', 'Europe/London', 'America/New_York']) {
+    for (const now of NOWS) {
+      for (const option of SHARE_EXPIRY_OPTIONS) {
+        it(`${option} at ${now.toISOString()} in ${zone}`, () => {
+          const today = now.toISOString().slice(0, 10);
+          for (const offset of OFFSETS) {
+            const showDate = addDays(today, offset);
+            expect(defaultShareExpiryDay(showDate, now, zone, option)).toBe(defaultExpiryDay(showDate, now, option, zone));
+          }
+        });
+      }
     }
   }
 });

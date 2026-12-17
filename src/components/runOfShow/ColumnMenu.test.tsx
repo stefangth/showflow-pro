@@ -7,7 +7,7 @@ import { ColumnMenu, ColumnsMenu } from "./ColumnMenu";
 const open = (name: string | RegExp) =>
   fireEvent.keyDown(screen.getByRole("button", { name }), { key: "Enter" });
 
-function setup(over: { isFirst?: boolean } = {}) {
+function setup(over: { isFirst?: boolean; isLiveNotes?: boolean; onToggleLiveNotes?: () => void } = {}) {
   const props = {
     label: "Audio",
     isFirst: false,
@@ -204,5 +204,48 @@ describe("ColumnsMenu", () => {
   it("the button has no count with nothing hidden", () => {
     renderWithProviders(<ColumnsMenu hidden={[]} atLimit={false} onAdd={vi.fn()} onShow={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Columns" })).toBeInTheDocument();
+  });
+});
+
+describe("ColumnMenu show while calling", () => {
+  it("a visible department column offers Show while calling and calls back", async () => {
+    const p = setup({ isLiveNotes: false, onToggleLiveNotes: vi.fn() });
+    open("Options for column Audio");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Show while calling" }));
+    expect(p.onToggleLiveNotes).toHaveBeenCalledTimes(1);
+  });
+
+  it("the picked column reads Stop showing while calling with a check", async () => {
+    setup({ isLiveNotes: true, onToggleLiveNotes: vi.fn() });
+    open("Options for column Audio");
+    const item = await screen.findByRole("menuitem", { name: /Stop showing while calling/ });
+    expect(item.querySelector("svg")).not.toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Show while calling" })).toBeNull();
+  });
+
+  it("offers neither without the handler (hidden columns are never rendered) and for built-ins", async () => {
+    setup();
+    open("Options for column Audio");
+    await screen.findByRole("menuitem", { name: "Rename" });
+    expect(screen.queryByRole("menuitem", { name: /while calling/ })).toBeNull();
+  });
+
+  it("a built-in column never offers it even when handed the handler", async () => {
+    renderWithProviders(
+      <ColumnMenu
+        label="Title"
+        isFirst={false}
+        isLast={false}
+        onRename={vi.fn()}
+        onHide={vi.fn()}
+        onMove={vi.fn()}
+        isLiveNotes={false}
+        onToggleLiveNotes={vi.fn()}
+        builtin={{ defaultLabel: "Title", renamed: false, onReset: vi.fn() }}
+      />,
+    );
+    open("Options for column Title");
+    await screen.findByRole("menuitem", { name: "Rename" });
+    expect(screen.queryByRole("menuitem", { name: /while calling/ })).toBeNull();
   });
 });

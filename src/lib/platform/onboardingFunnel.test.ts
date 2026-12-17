@@ -186,6 +186,22 @@ describe("Berlin calendar days", () => {
   });
 });
 
+describe("workspace calendar days", () => {
+  const morning = new Date("2026-12-02T09:00:00Z");
+
+  it("counts a step at 23:30 London yesterday as 1 day for a London org", () => {
+    // 23:30 UTC on Dec 1 is 00:30 Dec 2 in Berlin but still Dec 1 in London.
+    const reached = { org_created: "2026-12-01T23:30:00Z" };
+    expect(orgProgress(row({ reached }), morning).daysStuck).toBe(0);
+    expect(orgProgress(row({ reached, time_zone: "Europe/London" }), morning).daysStuck).toBe(1);
+  });
+
+  it("dates a tooltip by the org's day", () => {
+    expect(stepDateText("2026-11-08T23:30:00Z", "Europe/London")).toBe(formatDateDMY("2026-11-08"));
+    expect(stepDateText("2026-11-09T03:00:00Z", "America/New_York")).toBe(formatDateDMY("2026-11-08"));
+  });
+});
+
 describe("currentDotTone", () => {
   it("matches the For pill once it turns amber or red, and is amber before that", () => {
     const at = (d: number) => orgProgress(row({ reached: { org_created: daysAgo(d) } }), NOW);

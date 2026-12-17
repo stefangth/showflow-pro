@@ -39,6 +39,7 @@ import { DemoScriptRail } from '@/components/demo/DemoScriptRail';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { useNotifications } from '@/hooks/useNotifications';
 import { useNavCounts } from '@/hooks/useNavCounts';
+import { useRecordDetectedTimeZone, useViewerTimeZoneBridge } from '@/hooks/useTimeZones';
 import { useMyProfile } from '@/hooks/useMyProfile';
 import { useEntitlements, useFeature } from '@/hooks/useEntitlements';
 import { isDemoOrg } from '@/features/demo/demoAccess';
@@ -86,6 +87,8 @@ export default function AppLayout({ children }: AppLayoutProps) {
   const { data: notifications = [] } = useNotifications();
   const { data: myProfile } = useMyProfile();
   const navCounts = useNavCounts();
+  useRecordDetectedTimeZone();
+  useViewerTimeZoneBridge();
   const { features, isLoading: entitlementsLoading } = useEntitlements();
   const languagePacksEnabled = useFeature('language_packages');
   const getRunningNavVisible = useGetRunningNavVisible();

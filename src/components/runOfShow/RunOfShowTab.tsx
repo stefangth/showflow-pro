@@ -18,8 +18,15 @@ import { Eyebrow } from '@/components/ui/eyebrow';
 import { showIdentityLabel } from '@/types';
 import { ExportRunOfShowMenu } from './ExportRunOfShowMenu';
 import { ShareRunOfShowButton } from './ShareRunOfShowDialog';
+import { useViewerZone, useWorkspaceZone } from '@/hooks/useWorkspaceZone';
+import { useRunOfShowFollow } from '@/hooks/useRunOfShowFollow';
+import { isRunning } from '@/lib/runOfShow/live';
+import { zoneForDate } from '@/lib/timeZones';
 import { RunOfShowReadTable } from './RunOfShowReadTable';
 import { TotalVsPlan } from './TotalVsPlan';
+import { FollowStatePill } from './follow/FollowStatePill';
+import { FollowTabBand } from './follow/FollowTabBand';
+import { toLiveRow } from './follow/followTiming';
 
 export type RunOfShowTabDate = {
   id: string;
@@ -31,6 +38,7 @@ export type RunOfShowTabDate = {
   duration_minutes?: number | null;
   venue?: string | null;
   show?: { program: string | null; sub_program: string | null } | null;
+  city?: { time_zone?: string | null } | null;
 };
 
 /** "20:00:00" to "20:00" for display. */
@@ -54,15 +62,19 @@ export function RunOfShowTab({
 }) {
   const { t } = useTranslation('runOfShow');
   const navigate = useNavigate();
+  const venueZone = zoneForDate(showDate, useWorkspaceZone());
+  const viewerZone = useViewerZone();
 
   const anchor = anchorForSession(showDate, 1);
-  const { sheetQuery, sheet, rows, view, showArtists } = useRunOfShowView({
+  const { sheetQuery, sheet, rows, view, showArtists, isStaff } = useRunOfShowView({
     showDateId: showDate.id,
     anchor,
     plannedMinutes: showDate.duration_minutes ?? null,
   });
   // The tab only mounts for someone who can view, so realtime is always wanted here.
   useRunOfShowRealtime(sheet?.id ?? null, true);
+  // The live show: staff over B1's realtime state, booked artists over the polled follow read.
+  const { live, offsetMs } = useRunOfShowFollow({ sheetId: sheet?.id ?? null, staff: isStaff, enabled: true });
   // Share defaults are editor concerns; readers never fetch the settings here.
   const { settings } = useRunOfShowSettings({ enabled: canEdit });
   const builtinLabels = useBuiltinColumnLabels();
@@ -102,9 +114,62 @@ export function RunOfShowTab({
   const columns = resolveColumns(sheet, builtinLabels, showArtists);
   const builtinsOnly = columns.filter((c) => c.kind !== 'cell');
   const compact = builtinsOnly.length > 0 ? builtinsOnly : columns;
+  // Live or paused: the band replaces the compact view (Decision 14); its own Open full view
+  // stands in for the bottom row's open button.
+  const running = live && isRunning(live) ? live : null;
+
+  const shareAndExport = (
+    <>
+      {canEdit && (
+        <ShareRunOfShowButton
+          sheet={sheet}
+          dateIso={showDate.date ?? null}
+          venueZone={venueZone}
+          expiryOption={settings.defaults.shareExpiry}
+          sharingOn={settings.shareLinks}
+        />
+      )}
+      {canEdit && showDate.date && (
+        <ExportRunOfShowMenu
+          showTitle={showIdentityLabel(showDate.show)}
+          dateIso={showDate.date}
+          venue={showDate.venue ?? null}
+          session={anchor ? 1 : null}
+          anchor={anchor}
+          multipleSessions={!!(showDate.session_2 || showDate.session_3)}
+          view={view}
+          columns={columns}
+        />
+      )}
+    </>
+  );
+
+  if (running) {
+    return (
+      <div className="space-y-3">
+        <FollowTabBand
+          live={running}
+          rows={view.rows}
+          liveRows={view.rows.map(toLiveRow)}
+          columns={columns}
+          showDateId={showDate.id}
+          sheetId={sheet.id}
+          myArtistId={myArtistId}
+          plannedMinutes={showDate.duration_minutes ?? null}
+          offsetMs={offsetMs}
+          venueZone={venueZone}
+          viewerZone={viewerZone}
+        />
+        {canEdit && <div className="flex flex-wrap items-center gap-2">{shareAndExport}</div>}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3">
+      {live?.state === 'ended' && (
+        <FollowStatePill live={live} currentTitle={null} venueZone={venueZone} />
+      )}
       {moments.length > 0 && (
         <section aria-labelledby="run-of-show-your-moments" className="rounded-card bg-accent-tint px-4 py-3">
           <Eyebrow tone="accent">
@@ -141,26 +206,7 @@ export function RunOfShowTab({
         <Button asChild variant={canEdit ? 'default' : 'secondary'}>
           <Link to={href}>{canEdit ? t('tab.openEditor') : t('tab.openFullView')}</Link>
         </Button>
-        {canEdit && (
-          <ShareRunOfShowButton
-            sheetId={sheet.id}
-            dateIso={showDate.date ?? null}
-            expiryOption={settings.defaults.shareExpiry}
-            sharingOn={settings.shareLinks}
-          />
-        )}
-        {canEdit && showDate.date && (
-          <ExportRunOfShowMenu
-            showTitle={showIdentityLabel(showDate.show)}
-            dateIso={showDate.date}
-            venue={showDate.venue ?? null}
-            session={anchor ? 1 : null}
-            anchor={anchor}
-            multipleSessions={!!(showDate.session_2 || showDate.session_3)}
-            view={view}
-            columns={columns}
-          />
-        )}
+        {shareAndExport}
       </div>
     </div>
   );

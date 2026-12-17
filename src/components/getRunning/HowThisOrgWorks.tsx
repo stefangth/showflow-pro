@@ -2,13 +2,14 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/features/auth/AuthContext";
+import { useOrgTimeZone } from "@/hooks/useTimeZones";
 import { useFeature } from "@/hooks/useEntitlements";
 import { useBookingFlow, useFlowTimes } from "@/hooks/useBookingFlow";
 import { useBookingFlowProvenance } from "@/hooks/useBookingFlowProvenance";
 import { useSettingsAudit } from "@/hooks/useSettingsAudit";
 import { useBookingSetupStatus } from "@/hooks/useBookingSetup";
 import { useHireOrderSetupStatus } from "@/hooks/useHireOrderSetup";
-import { berlinTime, matchPreset } from "@/lib/bookingFlow";
+import { workspaceTime, matchPreset } from "@/lib/bookingFlow";
 import { resolveCoverage } from "@/lib/bookings/setupStatus";
 import { formatDateDMY } from "@/lib/dates";
 import type { SettingsAuditEntry } from "@/data/settingsAudit";
@@ -49,6 +50,9 @@ interface ReferenceRow {
 export function HowThisOrgWorks({ orgId }: { orgId: string | null }): ReactNode {
   const { t } = useTranslation(["getRunning", "settingsBookingFlow"]);
   const { hasRole } = useAuth();
+  // The daily send hour is read in the workspace zone, so the row names its city.
+  // The daily send hour is read in the workspace zone, so the row names its city.
+  const orgZone = useOrgTimeZone();
   const role: FirstRunRole = hasRole("admin") ? "admin" : "producer";
 
   const bookingOn = useFeature("booking_flow");
@@ -91,7 +95,7 @@ export function HowThisOrgWorks({ orgId }: { orgId: string | null }): ReactNode 
 
     const timingValue = timesQ.data
       ? t("reference.rows.offerTiming.value", {
-          hour: berlinTime(timesQ.data.offerDigestHour),
+          hour: workspaceTime(timesQ.data.offerDigestHour, orgZone),
           hours: timesQ.data.windowHours,
         })
       : null;

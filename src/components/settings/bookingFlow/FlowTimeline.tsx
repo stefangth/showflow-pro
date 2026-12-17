@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { useWorkspaceZone } from "@/hooks/useWorkspaceZone";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { berlinTime, lifecycleChips, type BookingFlow, type FlowTimes } from "@/lib/bookingFlow";
+import { workspaceTime, lifecycleChips, type BookingFlow, type FlowTimes } from "@/lib/bookingFlow";
+import { zoneCity } from "@/lib/timeZones";
 import { anchorProps } from "@/lib/demo/anchors";
 
 interface Props {
@@ -74,6 +76,10 @@ export function FlowTimeline({
   allowCustomReference = true,
 }: Props) {
   const { t } = useTranslation("settingsBookingFlow");
+  // Daily send hours are read in the workspace zone, so the hour inputs name it.
+  // Daily send hours are read in the workspace zone.
+  const zone = useWorkspaceZone();
+  const hourZoneSuffix = t("flowTimeline.steps.notifyArtists.hourZoneSuffix", { city: zoneCity(zone) });
   const respOff = !flow.artist_acceptance;
   const skippedChip = <Badge variant="neutral">{t("flowTimeline.badges.skipped")}</Badge>;
 
@@ -165,7 +171,7 @@ export function FlowTimeline({
                 )}
               >
                 {mode === "digest"
-                  ? t("flowTimeline.steps.notifyArtists.dailyDigest", { hour: berlinTime(times.offerDigestHour) })
+                  ? t("flowTimeline.steps.notifyArtists.dailyDigest", { hour: workspaceTime(times.offerDigestHour, zone) })
                   : t("flowTimeline.steps.notifyArtists.immediate")}
               </button>
             ))}
@@ -186,6 +192,7 @@ export function FlowTimeline({
               className="w-16 tabular-nums"
               onChange={(e) => onTimesChange({ offerDigestHour: Number(e.target.value) })}
             />
+            {hourZoneSuffix}
           </label>
           <label {...anchorProps("settings.responseWindow")} className="flex items-center gap-2 text-xs text-muted-foreground">
             {t("flowTimeline.steps.notifyArtists.responseWindowLabel")}
@@ -329,6 +336,7 @@ export function FlowTimeline({
                 className="w-16 tabular-nums"
                 onChange={(e) => onTimesChange({ confirmationDigestHour: Number(e.target.value) })}
               />
+              {hourZoneSuffix}
             </label>
             <Switch
               checked={flow.confirmation_digest}

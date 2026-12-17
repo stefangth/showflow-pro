@@ -1,13 +1,22 @@
-import { useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, History } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useFeature } from '@/hooks/useEntitlements';
+import { useAuth, useEffectiveUserId } from '@/features/auth/AuthContext';
 import { useLanguage } from '@/features/i18n/LanguageContext';
-import type { RunOfShowCopySource } from '@/data/runOfShow';
-import { useRunOfShowCopySources, useRunOfShowSheetDate } from '@/hooks/useRunOfShow';
+import { useIsMobile } from '@/hooks/use-mobile';
+import type { RunOfShowCopySource, RunOfShowDate, RunOfShowTemplate, RunOfShowVersion } from '@/data/runOfShow';
+import {
+  useRunOfShowCopySources,
+  useRunOfShowSheetDate,
+  useRunOfShowVersionState,
+  useRunOfShowVersions,
+} from '@/hooks/useRunOfShow';
 import { useMyBookingStatusOnDate } from '@/hooks/useMyBookingStatusOnDate';
 import { useRunOfShowAccess } from '@/hooks/useRunOfShowAccess';
 import { useRunOfShowBackLink } from '@/hooks/useRunOfShowBackLink';
@@ -15,9 +24,25 @@ import { useRunOfShowDate } from '@/hooks/useRunOfShowDate';
 import { useRunOfShowRealtime } from '@/hooks/useRunOfShowRealtime';
 import { useRunOfShowSettings } from '@/hooks/useRunOfShowSettings';
 import { useRunOfShowView } from '@/hooks/useRunOfShowView';
+import { useRunOfShowLive, useServerNow, type LiveAction } from '@/hooks/useRunOfShowLive';
+import { useRunOfShowFollow } from '@/hooks/useRunOfShowFollow';
+import { useLiveCallerPresence } from '@/hooks/useLiveCallerPresence';
 import { useBuiltinColumnLabels } from '@/hooks/useBuiltinColumnLabels';
 import { resolveColumns } from '@/lib/runOfShow/columns';
 import { anchorForSession } from '@/lib/runOfShow/timing';
+import {
+  actualSeconds,
+  elapsedSeconds,
+  isCallable,
+  isRunning,
+  plannedEndMs,
+  rowLiveStatuses,
+  type LiveLogEntry,
+  type LiveRow,
+  type RunOfShowLiveState,
+} from '@/lib/runOfShow/live';
+import { buildRunOfShowView } from '@/lib/runOfShow/viewModel';
+import { cn } from '@/lib/utils';
 import { formatDateWithWeekday } from '@/lib/dates';
 import { showIdentityLabel } from '@/types';
 import { RunOfShowMoreMenu } from '@/components/runOfShow/RunOfShowMoreMenu';
@@ -27,9 +52,27 @@ import { RunOfShowHeader, type RunOfShowSession } from '@/components/runOfShow/R
 import { RunOfShowGrid } from '@/components/runOfShow/RunOfShowGrid';
 import { CopySourcePicker } from '@/components/runOfShow/CopySourcePicker';
 import { ReplaceFromDateDialog } from '@/components/runOfShow/ReplaceFromDateDialog';
+import { ReplaceFromTemplateDialog } from '@/components/runOfShow/ReplaceFromTemplateDialog';
 import { StartFromPanel } from '@/components/runOfShow/StartFromPanel';
 import { PageMini } from '@/components/minis/PageMini';
 import { RunOfShowReadTable } from '@/components/runOfShow/RunOfShowReadTable';
+import { GoLiveButton } from '@/components/runOfShow/live/GoLiveButton';
+import { useViewerZone, useWorkspaceZone } from '@/hooks/useWorkspaceZone';
+import { zoneForDate } from '@/lib/timeZones';
+import { LiveBar } from '@/components/runOfShow/live/LiveBar';
+import { useRunOfShowActualsPanel } from '@/components/runOfShow/actuals/RunOfShowActualsPanel';
+import { CallerBanner } from '@/components/runOfShow/live/CallerBanner';
+import { CallerPhone } from '@/components/runOfShow/live/CallerPhone';
+import { useStaleStepToast } from '@/components/runOfShow/live/useStaleStepToast';
+import { HistoryPanel } from '@/components/runOfShow/history/HistoryPanel';
+import { HistoryPreviewBanner } from '@/components/runOfShow/history/HistoryPreviewBanner';
+import { RestoreVersionDialog } from '@/components/runOfShow/history/RestoreVersionDialog';
+import { SaveVersionDialog } from '@/components/runOfShow/history/SaveVersionDialog';
+import { FollowStatePill } from '@/components/runOfShow/follow/FollowStatePill';
+import { FollowPageHeader, FollowRows, FollowStickyFooter } from '@/components/runOfShow/follow/FollowLive';
+import { toLiveRow } from '@/components/runOfShow/follow/followTiming';
+import { useFollowScroll } from '@/components/runOfShow/follow/useFollowScroll';
+import { openRunOfShowTimer } from '@/components/runOfShow/timer/openRunOfShowTimer';
 
 const SESSIONS: RunOfShowSession[] = [1, 2, 3];
 
@@ -45,13 +88,59 @@ function NotFound() {
   );
 }
 
+type GridProps = React.ComponentProps<typeof RunOfShowGrid>;
+
+/**
+ * The editor grid with its live marks. The marks tick with the server clock, so the clock
+ * lives here and only the grid re-renders each second, not the whole page.
+ */
+function EditorGrid({
+  running,
+  liveRows,
+  log,
+  offsetMs,
+  ...grid
+}: Omit<GridProps, 'live'> & {
+  running: RunOfShowLiveState | null;
+  liveRows: LiveRow[];
+  log: LiveLogEntry[];
+  offsetMs: number;
+}) {
+  // Idle sheets need no ticking; a slow interval keeps the hook unconditional.
+  const now = useServerNow(offsetMs, running ? 1000 : 60_000);
+  let live: GridProps['live'];
+  if (running) {
+    const played = new Set(log.flatMap((e) => (e.rowId ? [e.rowId] : [])));
+    const current = liveRows.find((r) => r.id === running.currentRowId);
+    const planned = current?.durationSeconds ?? 0;
+    const actual = new Map<string, number>();
+    for (const id of played) {
+      const seconds = actualSeconds(id, log, now);
+      if (seconds !== null) actual.set(id, seconds);
+    }
+    live = {
+      statuses: rowLiveStatuses(liveRows, running, played),
+      progress: planned > 0 ? Math.min(1, elapsedSeconds(running, now) / planned) : 0,
+      actual,
+    };
+  }
+  return <RunOfShowGrid {...grid} live={live} />;
+}
+
 /** The run of show for one date: header, session switch and the sheet. */
 export default function RunOfShowPage() {
   const { showDateId = '' } = useParams<{ showDateId: string }>();
   const { t } = useTranslation('runOfShow');
+  const orgZone = useWorkspaceZone();
+  const viewerZone = useViewerZone();
   const { lang } = useLanguage();
+  const { currentOrg, hasRole } = useAuth();
+  const orgId = currentOrg?.id ?? null;
   const dateQuery = useRunOfShowDate(showDateId);
   const date = dateQuery.data ?? null;
+  // The date's show, for its default template. Read defensively: fetchRunOfShowDate does
+  // not select show_id yet, so this stays null until it does.
+  const showId = (date as (RunOfShowDate & { show_id?: string | null }) | null)?.show_id ?? null;
   const myBooking = useMyBookingStatusOnDate(showDateId);
   const { canView, canEdit, pending } = useRunOfShowAccess(myBooking.status);
 
@@ -60,15 +149,21 @@ export default function RunOfShowPage() {
   const session = picked && sessions.includes(picked) ? picked : (sessions[0] ?? 1);
   const anchor = date ? anchorForSession(date, session) : null;
 
-  const { sheetQuery, sheet, view, showArtists, booked } = useRunOfShowView({
+  const { sheetQuery, sheet, view, showArtists, booked, isStaff } = useRunOfShowView({
     showDateId,
     anchor,
     plannedMinutes: date?.duration_minutes ?? null,
     enabled: canView,
   });
   useRunOfShowRealtime(sheet?.id ?? null, canView);
+  // Readers who cannot edit follow the live show (staff over realtime, booked artists over the
+  // polled follow read). Editors keep B1's live bar below and never get the follow view.
+  const followQuery = useRunOfShowFollow({ sheetId: sheet?.id ?? null, staff: isStaff, enabled: canView && !canEdit });
+  const followLive = canEdit ? null : followQuery.live;
+  const following = followLive && isRunning(followLive) ? followLive : null;
 
   const [replaceSource, setReplaceSource] = useState<RunOfShowCopySource | null>(null);
+  const [replaceTemplate, setReplaceTemplate] = useState<RunOfShowTemplate | null>(null);
   const hasRows = view.rows.length > 0;
   // Replace needs a non-empty sheet; the source list and provenance are editor-only.
   const replaceSources = useRunOfShowCopySources(canEdit && !!sheet && hasRows ? showDateId : null);
@@ -78,6 +173,121 @@ export default function RunOfShowPage() {
   const builtinLabels = useBuiltinColumnLabels();
   // The visible columns in the sheet's order and names, for the read view and the export.
   const columns = sheet ? resolveColumns(sheet, builtinLabels, showArtists) : [];
+
+  // Live show calling is for editors only: readers neither read the live state nor join presence.
+  const meUserId = useEffectiveUserId() ?? null;
+  const isMobile = useIsMobile();
+  const liveQuery = useRunOfShowLive(sheet?.id ?? null, canEdit);
+  const { act, offsetMs, log, pending: livePending } = liveQuery;
+  // A failed read shows nothing live (the plan strip stays), never a stale live bar.
+  const live = liveQuery.isError ? null : liveQuery.live;
+  const running = live && (live.state === 'live' || live.state === 'paused') ? live : null;
+  const isCaller = !!running && running.callerUserId === meUserId;
+  const presence = useLiveCallerPresence(sheet?.id ?? null, canEdit ? running : null, meUserId);
+
+  // True once this user called during the current run; a new run starts it over.
+  const [callerRunId, setCallerRunId] = useState<string | null>(null);
+  if (running?.runId && isCaller && callerRunId !== running.runId) setCallerRunId(running.runId);
+  const wasCaller = !!running?.runId && callerRunId === running.runId;
+  // "View sheet" on the phone layout, for this run only.
+  const [sheetViewRunId, setSheetViewRunId] = useState<string | null>(null);
+
+  const liveRows = useMemo(() => view.rows.map(toLiveRow), [view.rows]);
+  const cellsByRow = useMemo(() => new Map(view.rows.map((r) => [r.id, r.cells])), [view.rows]);
+  const artistsByRow = useMemo(
+    () => new Map(view.rows.map((r) => [r.id, r.artists.map((a) => a.name).filter(Boolean)])),
+    [view.rows],
+  );
+  const titleFor = useCallback(
+    (rowId: string) => view.rows.find((r) => r.id === rowId)?.title ?? null,
+    [view.rows],
+  );
+  const staleToast = useStaleStepToast(meUserId, titleFor);
+  // A step refused because someone else stepped first may toast, with Back from the adopted state as undo.
+  const callLive = useCallback(
+    async (a: LiveAction) => {
+      const before = live;
+      const result = await act(a);
+      if (a.kind === 'step' && before && result && !result.ok) {
+        // The toast only fires once another editor is the caller, so Back is refused until we take over.
+        staleToast(before, result, async () => {
+          const taken = await act({ kind: 'takeOver' });
+          if (taken?.ok) await act({ kind: 'step', dir: 'back' });
+        });
+      }
+      return result;
+    },
+    [act, live, staleToast],
+  );
+  // Actual vs plan: admins and the production team only, never while the sheet is live or paused.
+  const actualsOn = useFeature('run_of_show') && (hasRole('admin') || hasRole('producer'));
+  const actualSessions = useMemo(
+    () => [date?.session_1 ?? null, date?.session_2 ?? null, date?.session_3 ?? null],
+    [date],
+  );
+  const actuals = useRunOfShowActualsPanel({
+    sheetId: sheet?.id ?? null,
+    enabled: actualsOn,
+    running: !!running,
+    showDate: date?.date ?? '',
+    showTitle: date ? showIdentityLabel(date.show) : '',
+    venue: date?.venue ?? null,
+    sessions: actualSessions,
+    zone: date ? zoneForDate(date, orgZone) : orgZone,
+    viewerZone,
+    sheetRows: liveRows,
+    plannedMinutes: date?.duration_minutes ?? null,
+  });
+  const takeOver = useCallback(() => void act({ kind: 'takeOver' }), [act]);
+
+  // History (editors only). The list refetches as the sheet changes; a preview is keyed by
+  // the entry's id, so it stays on the chosen version while others keep editing.
+  const [historyOpenRaw, setHistoryOpen] = useState(false);
+  const historyOpen = historyOpenRaw && canEdit && !!sheet && !actuals.active;
+  // The selection is an id: the entry is read from the current list, so hasAfter follows a
+  // newer edit, and an entry that leaves the list (pruned) ends the preview.
+  const versions = useRunOfShowVersions(historyOpen ? (sheet?.id ?? null) : null, sheet?.updated_at);
+  const [selectedEntry, setSelectedEntry] = useState<RunOfShowVersion | null>(null);
+  const selectedId = selectedEntry?.id ?? null;
+  // While the list has no data (reloading), the entry as it was chosen stands in, so the
+  // preview stays. A loaded list that lacks the id ends the preview.
+  const foundSelected = selectedId ? (versions.data?.find((v) => v.id === selectedId) ?? null) : null;
+  const selected = historyOpen && selectedEntry ? (versions.data ? foundSelected : selectedEntry) : null;
+  const historyHeadingRef = useRef<HTMLHeadingElement>(null);
+  const [savingVersion, setSavingVersion] = useState(false);
+  const [restoring, setRestoring] = useState<RunOfShowVersion | null>(null);
+  const versionState = useRunOfShowVersionState(selected?.hasAfter ? selected.id : null);
+  const previewState = selected?.hasAfter ? versionState.data : undefined;
+  const preview = useMemo(() => {
+    if (!previewState) return null;
+    const snap = previewState.snapshot;
+    return {
+      view: buildRunOfShowView({
+        rows: snap.rows,
+        artistNames: previewState.artistNames.map((a) => ({ artist_id: a.id, name: a.name })),
+        bookedArtistIds: isStaff ? new Set(booked.map((b) => b.artistId)) : null,
+        anchor,
+        plannedMinutes: date?.duration_minutes ?? null,
+      }),
+      columns: resolveColumns(snap, builtinLabels, showArtists),
+    };
+  }, [previewState, isStaff, booked, anchor, date?.duration_minutes, builtinLabels, showArtists]);
+  // An entry the list offered as restorable whose state came back empty (it became the
+  // current sheet, or was pruned): show it as the sheet as it is now, not an empty grid.
+  const bannerVersion = selected
+    ? { ...selected, hasAfter: selected.hasAfter && previewState !== null }
+    : null;
+  const leavePreview = () => setSelectedEntry(null);
+  // A previewed state is on screen (or loading): the header's editing actions would act on
+  // the live sheet behind the "Read only" banner, so they step aside and Export follows it.
+  const previewing = !!bannerVersion?.hasAfter;
+  const exportSource = previewing ? preview : { view, columns };
+  // A history preview (or its loading) replaces the plain read table, so the follow view, its
+  // scroll and the ended pill step aside for it.
+  const historyShown = !!preview || !!selected?.hasAfter;
+  // The follow view only stands in for the plain read table.
+  const followView = following && sheet && !historyShown ? following : null;
+  const followScroll = useFollowScroll(followView?.currentRowId ?? null, !!followView);
 
   if (dateQuery.isLoading || pending || myBooking.isLoading) {
     return (
@@ -97,18 +307,93 @@ export default function RunOfShowPage() {
     );
   }
 
+  // Hidden means hidden: a picked notes column shows only while it is visible.
+  const notesColumn = sheet?.live_notes_column
+    ? columns.find((c) => c.key === sheet.live_notes_column)
+    : undefined;
+  const showTitle = showIdentityLabel(date.show);
+  const plannedMinutes = date.duration_minutes ?? null;
+  const venueZone = zoneForDate(date, orgZone);
+  const liveProps = running
+    ? {
+        showTitle,
+        live: running,
+        rows: liveRows,
+        cellsByRow,
+        notesKey: notesColumn?.key ?? null,
+        notesLabel: notesColumn?.label ?? null,
+        plannedMinutes,
+        offsetMs,
+        act: callLive,
+        pending: livePending,
+        venueZone,
+        viewerZone,
+      }
+    : null;
+
+  if (liveProps && isMobile && isCaller && sheetViewRunId !== running?.runId) {
+    return (
+      <CallerPhone
+        {...liveProps}
+        artistsByRow={artistsByRow}
+        onViewSheet={() => setSheetViewRunId(running?.runId ?? null)}
+      />
+    );
+  }
+
+  const liveBand = liveProps ? (
+    <div className="space-y-3">
+      <LiveBar
+        {...liveProps}
+        isCaller={isCaller}
+        onTakeOver={takeOver}
+        onOpenTimer={sheet ? () => openRunOfShowTimer(date.id, sheet.id) : undefined}
+      />
+      {meUserId && (
+        <CallerBanner
+          live={liveProps.live}
+          meUserId={meUserId}
+          currentTitle={liveProps.live.currentRowId ? titleFor(liveProps.live.currentRowId) : null}
+          absentSeconds={presence.absentSeconds}
+          wasCaller={wasCaller}
+          onTakeOver={takeOver}
+        />
+      )}
+    </div>
+  ) : undefined;
+  const canGoLive = canEdit && !!sheet && !running && !liveQuery.isLoading && !liveQuery.isError;
+  const followBand = followView ? (
+    <FollowPageHeader
+      live={followView}
+      rows={liveRows}
+      plannedEndMs={plannedEndMs(
+        followView.plannedStartAt ? Date.parse(followView.plannedStartAt) : null,
+        plannedMinutes,
+        liveRows,
+      )}
+      offsetMs={followQuery.offsetMs}
+      venueZone={venueZone}
+      viewerZone={viewerZone}
+    />
+  ) : undefined;
+
   const startFrom = (
     <StartFromPanel
       showDateId={date.id}
       showTitle={showIdentityLabel(date.show)}
+      orgId={orgId}
+      showId={showId}
       hasSheet={!!sheet}
       lang={lang}
       onTargetNotEmpty={setReplaceSource}
+      onTemplateTargetNotEmpty={setReplaceTemplate}
     />
   );
 
   let body: React.ReactNode;
-  if (sheetQuery.isLoading) {
+  if (actuals.active) {
+    body = actuals.content;
+  } else if (sheetQuery.isLoading) {
     body = <Skeleton className="h-40 w-full" data-testid="run-of-show-loading" />;
   } else if (sheetQuery.isError) {
     body = (
@@ -123,15 +408,39 @@ export default function RunOfShowPage() {
     ) : (
       <EmptyState title={t('editor.notReady')} reason={t('editor.notReadyReason')} />
     );
+  } else if (selected?.hasAfter && versionState.isLoading) {
+    body = <Skeleton className="h-40 w-full" data-testid="history-preview-loading" />;
+  } else if (selected?.hasAfter && versionState.isError) {
+    body = (
+      <Alert variant="destructive">
+        <AlertCircle className="h-4 w-4" />
+        <AlertDescription>{t('history.previewError')}</AlertDescription>
+      </Alert>
+    );
+  } else if (preview) {
+    body = <RunOfShowReadTable view={preview.view} columns={preview.columns} />;
   } else {
     const grid = canEdit ? (
-      <RunOfShowGrid
+      <EditorGrid
         sheet={sheet}
         view={view}
         columns={sheet.columns}
         showArtists={showArtists}
         booked={booked}
         defaultItemSeconds={settings.defaults.itemSeconds}
+        running={running}
+        liveRows={liveRows}
+        log={log}
+        offsetMs={offsetMs}
+      />
+    ) : followView ? (
+      <FollowRows
+        live={followView}
+        view={view}
+        liveRows={liveRows}
+        columns={columns}
+        offsetMs={followQuery.offsetMs}
+        rowRef={followScroll.rowRef}
       />
     ) : (
       <RunOfShowReadTable view={view} columns={columns} />
@@ -149,7 +458,8 @@ export default function RunOfShowPage() {
   return (
     <div className="min-w-0 space-y-4 p-6">
       <RunOfShowHeader
-        showTitle={showIdentityLabel(date.show)}
+        hidePlanStrip={actuals.active}
+        showTitle={showTitle}
         dateIso={date.date}
         venue={date.venue}
         sessions={sessions}
@@ -157,6 +467,10 @@ export default function RunOfShowPage() {
         onSessionChange={setPicked}
         totalSeconds={view.totalSeconds}
         delta={view.delta}
+        anchor={anchor}
+        plannedMinutes={plannedMinutes}
+        rows={view.rows}
+        live={liveBand ?? followBand}
         untimedCount={view.untimedCount}
         copiedFromLabel={
           canEdit && copiedFrom.data
@@ -172,10 +486,24 @@ export default function RunOfShowPage() {
               : t('editor.readOnly')
             : undefined
         }
+        callerLabel={actuals.callerLabel ?? undefined}
         extraActions={
-          canEdit && sheet ? (
+          actuals.controls || (canEdit && sheet) ? (
+          <>
+            {actuals.controls}
+            {canEdit && sheet && !actuals.active ? (
             <>
-              {hasRows && (replaceSources.data?.length ?? 0) > 0 && (
+              {!previewing && canGoLive && (
+                <GoLiveButton
+                  dateIso={date.date}
+                  venueZone={venueZone}
+                  session={anchor ? session : null}
+                  hasCallableRows={liveRows.some(isCallable)}
+                  act={callLive}
+                  pending={livePending}
+                />
+              )}
+              {!previewing && hasRows && (replaceSources.data?.length ?? 0) > 0 && (
                 <CopySourcePicker
                   sources={replaceSources.data ?? []}
                   onPick={setReplaceSource}
@@ -183,12 +511,13 @@ export default function RunOfShowPage() {
                 />
               )}
               <ShareRunOfShowButton
-                sheetId={sheet.id}
+                sheet={sheet}
                 dateIso={date.date}
+                venueZone={venueZone}
                 expiryOption={settings.defaults.shareExpiry}
                 sharingOn={settings.shareLinks}
               />
-              {hasRows && (
+              {exportSource && exportSource.view.rows.length > 0 && (
                 <ExportRunOfShowMenu
                   showTitle={showIdentityLabel(date.show)}
                   dateIso={date.date}
@@ -196,19 +525,39 @@ export default function RunOfShowPage() {
                   session={anchor ? session : null}
                   anchor={anchor}
                   multipleSessions={sessions.length > 1}
-                  view={view}
-                  columns={columns}
+                  view={exportSource.view}
+                  columns={exportSource.columns}
                 />
               )}
-              {hasRows && (
+              <Button
+                type="button"
+                variant="outline"
+                aria-pressed={historyOpen}
+                className={cn(historyOpen && 'border-accent-500 bg-accent-tint text-accent-text hover:bg-accent-tint')}
+                onClick={() => {
+                  if (historyOpen) setSelectedEntry(null);
+                  setHistoryOpen(!historyOpen);
+                }}
+              >
+                <History className="h-4 w-4" aria-hidden="true" />
+                {t('history.button')}
+              </Button>
+              {!previewing && hasRows && (
                 <RunOfShowMoreMenu
                   sheetId={sheet.id}
                   dateIso={date.date}
                   rowCount={view.rows.length}
                   refreshing={sheetQuery.isFetching}
+                  orgId={orgId}
+                  showId={showId}
+                  showTitle={showIdentityLabel(date.show)}
+                  totalSeconds={view.totalSeconds}
+                  columnCount={sheet.columns.length}
                 />
               )}
             </>
+            ) : null}
+          </>
           ) : undefined
         }
       />
@@ -220,7 +569,69 @@ export default function RunOfShowPage() {
         refreshing={sheetQuery.isFetching}
         onClose={() => setReplaceSource(null)}
       />
-      <div className="overflow-x-auto">{body}</div>
+      <ReplaceFromTemplateDialog
+        showDateId={showDateId}
+        template={replaceTemplate}
+        refreshing={sheetQuery.isFetching}
+        onClose={() => setReplaceTemplate(null)}
+      />
+      <div className={cn(historyOpen && 'grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]')}>
+        <div className="min-w-0 space-y-3">
+          {bannerVersion && (
+            <HistoryPreviewBanner
+              version={bannerVersion}
+              onBack={leavePreview}
+              onRestore={() => setRestoring(selected)}
+            />
+          )}
+          {canEdit && !!sheet && liveQuery.isError && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>{t('live.loadError')}</AlertDescription>
+            </Alert>
+          )}
+          {!canEdit && !historyShown && followLive?.state === 'ended' && (
+            <FollowStatePill live={followLive} currentTitle={null} venueZone={venueZone} />
+          )}
+          <div className="overflow-x-auto">{body}</div>
+          {followView && (
+            <FollowStickyFooter
+              follow={followScroll.follow}
+              setFollow={followScroll.setFollow}
+              jumpToNow={followScroll.jumpToNow}
+              updatedAt={followQuery.updatedAt}
+              reconnecting={followQuery.reconnecting}
+              tracking={followQuery.tracking}
+              viewerZone={viewerZone}
+            />
+          )}
+        </div>
+        {historyOpen && sheet && (
+          <HistoryPanel
+            sheetId={sheet.id}
+            columns={sheet.columns}
+            refreshKey={sheet.updated_at}
+            selectedId={selected?.id ?? null}
+            onSelect={(v) => setSelectedEntry(v)}
+            headingRef={historyHeadingRef}
+            onSave={() => setSavingVersion(true)}
+          />
+        )}
+      </div>
+      {sheet && canEdit && (
+        <>
+          <SaveVersionDialog sheetId={sheet.id} open={savingVersion} onClose={() => setSavingVersion(false)} />
+          <RestoreVersionDialog
+            version={restoring}
+            onClose={() => setRestoring(null)}
+            returnFocusTo={historyHeadingRef}
+            onDone={() => {
+              setRestoring(null);
+              leavePreview();
+            }}
+          />
+        </>
+      )}
     </div>
   );
 }

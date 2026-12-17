@@ -14,7 +14,7 @@ import {
   clearCastCityPriority,
 } from "@/data/casts";
 import { fetchShowOptions } from "@/data/shows";
-import { createCity, updateCity } from "@/data/cities";
+import { createCity, setCityTimeZone, updateCity } from "@/data/cities";
 import {
   fetchShowPriorityRows,
   setShowCastPriority,
@@ -30,7 +30,10 @@ import { Input } from "@/components/ui/input";
 import { SegmentedControl, type SegmentedControlOption } from "@/components/ui/segmented-control";
 import { IconTooltip } from "@/components/common/IconTooltip";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Trash2, ChevronRight, Plus, Pencil, Check, X, MoreHorizontal } from "lucide-react";
+import { Trash2, ChevronRight, Plus, Pencil, Check, X, MoreHorizontal, Clock } from "lucide-react";
+import { TimeZonePicker, INHERIT } from "@/components/timeZones/TimeZonePicker";
+import { isTimeZone, zoneCity, zoneForCityName, zoneOffsetLabel, zonesDiffer } from "@/lib/timeZones";
+import { useOrgTimeZone } from "@/hooks/useTimeZones";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -80,6 +83,7 @@ export function CoveragePanel({ orgId, onOpenCast }: CoveragePanelProps) {
   const qc = useQueryClient();
   const { hasRole } = useAuth();
   const canManage = useCan("manage_cities");
+  const orgZone = useOrgTimeZone();
   const canManageCasts = useCan("manage_casts");
   const { t: tQuick } = useTranslation("quickStart");
   const castDisplayName = useCastDisplayName();
@@ -269,8 +273,15 @@ export function CoveragePanel({ orgId, onOpenCast }: CoveragePanelProps) {
     onError: (e: Error) => toast.error(t('coverage.overridesClearFailed'), { description: e.message }),
   });
 
+  // A new city named after a zone in another offset ("London") gets that zone; the hint
+  // under the input says so before it is added.
+  const newCityZone = useMemo(() => {
+    const z = zoneForCityName(newCity);
+    return z && zonesDiffer(z, orgZone) ? z : undefined;
+  }, [newCity, orgZone]);
+
   const addCity = useMutation({
-    mutationFn: (name: string) => createCity(supabase, { name, orgId }),
+    mutationFn: (name: string) => createCity(supabase, { name, orgId, timeZone: newCityZone ?? null }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["cities"] });
       setNewCity("");
@@ -286,6 +297,16 @@ export function CoveragePanel({ orgId, onOpenCast }: CoveragePanelProps) {
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["cities"] }); toast.success(t('coverage.cityRemoved')); },
     onError: (e: Error) => toast.error(e.message ?? t('coverage.cityRemoveFailed')),
+  });
+
+  const cityZone = useMutation({
+    mutationFn: (args: { id: string; name: string; zone: string | null }) => setCityTimeZone(supabase, args.id, args.zone),
+    onSuccess: (_d, args) => {
+      qc.invalidateQueries({ queryKey: ["cities"] });
+      qc.invalidateQueries({ queryKey: ["show-dates"] });
+      toast.success(t('coverage.cityZoneSaved', { name: args.name }));
+    },
+    onError: (e: Error) => toast.error(e.message),
   });
 
   const renameCity = useMutation({
@@ -514,6 +535,14 @@ export function CoveragePanel({ orgId, onOpenCast }: CoveragePanelProps) {
                     {t('coverage.addCityButton')}
                   </Button>
                 </form>
+                {newCityZone && (
+                  <p className="mb-2 px-1 text-xs text-muted-foreground">
+                    <Clock className="mr-1.5 inline h-3.5 w-3.5 align-text-bottom" />
+                    {t('coverage.cityZoneHint', { name: newCity.trim(), city: zoneCity(newCityZone) })}{" "}
+                    <Metric size="body" className="text-xs text-foreground">{zoneOffsetLabel(newCityZone)}</Metric>
+                    {t('coverage.cityZoneHintAfter')}
+                  </p>
+                )}
                 {cities.length === 0 ? (
                   <p className="text-sm text-muted-foreground">{t('coverage.noCitiesYet')}</p>
                 ) : (
@@ -573,8 +602,38 @@ export function CoveragePanel({ orgId, onOpenCast }: CoveragePanelProps) {
                           <>
                             <span className="min-w-0 flex-1">
                               <span className="block truncate font-medium text-foreground">{c.name}</span>
-                              <span className="block text-xs text-muted-foreground">{usageText}</span>
+                              <span className="block text-xs text-muted-foreground">
+                                <span>{usageText}</span>
+                                <span aria-hidden="true">{" · "}</span>
+                                {isTimeZone(c.time_zone) ? (
+                                  <span className="text-foreground">
+                                    {t('coverage.cityZoneOwn', { city: zoneCity(c.time_zone) })}{" "}
+                                    <Metric size="body" className="text-xs">{zoneOffsetLabel(c.time_zone)}</Metric>
+                                  </span>
+                                ) : (
+                                  t('coverage.cityZoneWorkspace')
+                                )}
+                              </span>
                             </span>
+                            {canManage && (
+                              <TimeZonePicker
+                                value={isTimeZone(c.time_zone) ? c.time_zone : INHERIT}
+                                onChange={(z) => cityZone.mutate({ id: c.id, name: c.name, zone: z === INHERIT ? null : z })}
+                                inheritZone={orgZone}
+                                suggested={[...new Set([zoneForCityName(c.name), c.time_zone].filter((z): z is string => isTimeZone(z)))]}
+                                trigger={
+                                  <button
+                                    type="button"
+                                    aria-label={t('coverage.cityZoneButton', { name: c.name })}
+                                    title={t('coverage.cityZoneButton', { name: c.name })}
+                                    disabled={cityZone.isPending}
+                                    className="rounded p-1 text-muted-foreground hover:bg-hover-tint hover:text-foreground disabled:opacity-50"
+                                  >
+                                    <Clock className="h-3.5 w-3.5" />
+                                  </button>
+                                }
+                              />
+                            )}
                             {canManage && (
                               <IconTooltip label={t('coverage.renameCity', { name: c.name })}>
                                 <button

@@ -21,7 +21,7 @@
 
 import type { TFunction } from "i18next";
 import { ROUTES } from "@/config/app.config";
-import { berlinTime } from "@/lib/bookingFlow";
+import { workspaceTime } from "@/lib/bookingFlow";
 import { stepTitles } from "@/lib/bookings/setupStatus";
 import {
   buildArtistOnboarding,
@@ -192,7 +192,7 @@ export function composeStageChain(input: StageChainInput, t: OnbT): StageChainRe
   const offers = input.offers;
   const imported = input.imported;
   const m = input.metrics;
-  const hour = fmtHour(input.timing.digestHourBerlin);
+  const hour = fmtHour(input.timing.digestHour);
   const responseWindowHours = input.timing.responseWindowHours;
 
   // Registries + shared metadata, resolved once through the passed translator.
@@ -275,8 +275,8 @@ export function composeStageChain(input: StageChainInput, t: OnbT): StageChainRe
       bf
         ? (offers
             ? (imported
-                ? rawStage({ key: "offer", n: "03", name: t("stageChain.artist.offerName"), card: true, done: true, tag: t("stageChain.tag.bookingEngine"), line: t("stageChain.artist.offerImportedLine", { time: berlinTime(input.timing.digestHourBerlin), hours: responseWindowHours }), metric: String(m.arriving), metricLabel: t("stageChain.artist.offerMetricLabel", { hour }) })
-                : rawStage({ key: "offer", n: "03", name: t("stageChain.artist.offerName"), badge: t("stageChain.badge.waits"), tag: t("stageChain.tag.bookingEngine"), line: t("stageChain.artist.offerWaitsLine", { time: berlinTime(input.timing.digestHourBerlin) }), needs: t("stageChain.artist.offerWaitsNeeds") }))
+                ? rawStage({ key: "offer", n: "03", name: t("stageChain.artist.offerName"), card: true, done: true, tag: t("stageChain.tag.bookingEngine"), line: t("stageChain.artist.offerImportedLine", { time: workspaceTime(input.timing.digestHour, input.timing.zone), hours: responseWindowHours }), metric: String(m.arriving), metricLabel: t("stageChain.artist.offerMetricLabel", { hour }) })
+                : rawStage({ key: "offer", n: "03", name: t("stageChain.artist.offerName"), badge: t("stageChain.badge.waits"), tag: t("stageChain.tag.bookingEngine"), line: t("stageChain.artist.offerWaitsLine", { time: workspaceTime(input.timing.digestHour, input.timing.zone) }), needs: t("stageChain.artist.offerWaitsNeeds") }))
             : rawStage({ key: "offer", n: "03", name: t("stageChain.artist.bookedDirectlyName"), card: true, done: true, tag: t("stageChain.tag.bookingEngineDirect"), line: t("stageChain.artist.bookedDirectlyLine"), metric: imported ? String(m.confirmed) : "0", metricLabel: t("stageChain.artist.bookedDirectlyMetricLabel") }))
         : rawStage({ key: "offer", n: "03", name: t("stageChain.artist.offerName"), tag: t("stageChain.tag.bookingEngineOff"), line: t("stageChain.artist.offerOffLine"), ...NOT_ON }),
       ho
@@ -394,7 +394,7 @@ export function composeStageChain(input: StageChainInput, t: OnbT): StageChainRe
         ? t("stageChain.headline.orgImportedBodyOffers")
         : t("stageChain.headline.orgImportedBodyDirect");
       ghost = admin || input.canEditBooking ? t("stageChain.headline.orgGhostHowItWorks") : t("stageChain.headline.orgGhostOutstanding");
-      hint = offers ? t("stageChain.headline.orgImportedHintOffers", { time: berlinTime(input.timing.digestHourBerlin) }) : t("stageChain.headline.orgImportedHintDirect");
+      hint = offers ? t("stageChain.headline.orgImportedHintOffers", { time: workspaceTime(input.timing.digestHour, input.timing.zone) }) : t("stageChain.headline.orgImportedHintDirect");
       progressHint = !input.canEditBooking ? t("stageChain.headline.orgProgressHintReadOnly") : t("stageChain.headline.orgImportedProgressHint");
     } else {
       headline = role === "producer" ? t("stageChain.headline.orgEmptyHeadlineProducer", { org: orgName }) : t("stageChain.headline.orgEmptyHeadlineAdmin");

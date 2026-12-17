@@ -14,7 +14,7 @@ const base: StageChainInput = {
   metrics: { datesIn:0, readyToOffer:0, bookableDates:0, confirmed:0, hireDrafts:0,
              eligibleDates:0, blockedDates:0, arriving:0, toSign:0 },
   provenance: { byYou:true, actorName:null, changedAt:null },
-  timing: { digestHourBerlin: 19, responseWindowHours: 48 },
+  timing: { digestHour: 19, zone: "Europe/Berlin", responseWindowHours: 48 },
 };
 
 // composeStageChain now takes a namespace-bound translator; bind the English catalog so
@@ -87,9 +87,17 @@ it("bf off + ho on → hire stage is the hot manual-order card + booking off-foo
 
 it("copy uses configured digest hour, not 09:00", () => {
   const r = compose({ ...base, role:"artist", imported:true, offers:true,
-    timing:{ digestHourBerlin: 7, responseWindowHours: 24 }, metrics:{ ...base.metrics, arriving:2, blockedDates:3 } });
+    timing:{ digestHour: 7, zone: "Europe/Berlin", responseWindowHours: 24 }, metrics:{ ...base.metrics, arriving:2, blockedDates:3 } });
   expect(JSON.stringify(r)).toContain("07:00");
   expect(JSON.stringify(r)).not.toContain("48 hours");
+});
+
+it("names the workspace zone's city next to the send hour", () => {
+  const r = compose({ ...base, role:"artist", imported:true, offers:true,
+    timing:{ digestHour: 19, zone: "America/New_York", responseWindowHours: 48 } });
+  const json = JSON.stringify(r);
+  expect(json).toContain("19:00 New York time");
+  expect(json).not.toContain("Berlin");
 });
 
 it("headline/body prose numbers follow input.metrics, not the demo literals", () => {

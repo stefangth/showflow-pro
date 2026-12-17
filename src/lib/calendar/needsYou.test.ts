@@ -215,6 +215,20 @@ describe('buildNeedsYouQueue', () => {
     expect(queue.groups[0].items[0].leadDays).toBe(3);
   });
 
+  it('reads an expiry day in the workspace zone, and in the city zone when the date has one', () => {
+    // 2026-08-15T22:30Z is already 16 Aug in Berlin (00:30) but still 15 Aug in London (23:30).
+    const now = new Date('2026-08-15T20:00:00Z'); // 15 Aug in both zones
+    const entry = makeEntry({ id: 'd-z', date: new Date(2026, 7, 20) });
+    const people = [makePerson({ id: 'b-z', showDateId: 'd-z', offerExpiresAt: '2026-08-15T22:30:00Z' })];
+    const group = (q: NeedsYouQueue) => q.groups[0]?.key ?? null;
+    expect(group(buildNeedsYouQueue({ entries: [entry], people, readyIds: new Set(), now, orgZone: 'Europe/Berlin' }))).toBeNull();
+    expect(group(buildNeedsYouQueue({ entries: [entry], people, readyIds: new Set(), now, orgZone: 'Europe/London' }))).toBe('expires-today');
+    // A London city on a Berlin workspace reads the London day.
+    expect(group(buildNeedsYouQueue({
+      entries: [{ ...entry, cityTimeZone: 'Europe/London' }], people, readyIds: new Set(), now, orgZone: 'Europe/Berlin',
+    }))).toBe('expires-today');
+  });
+
   it('excludes a past date from at-risk even when understaffed', () => {
     const pastEntry = makeEntry({
       id: 'd-past',

@@ -7,6 +7,29 @@
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
 import i18n from '@/i18n';
+import { clockIn, dateKeyIn, isTimeZone, zoneOffsetMinutes } from '@/lib/timeZones';
+
+/**
+ * The viewer's time zone for personal moments (answer-by deadlines, chat, notifications,
+ * "saved at" stamps): their profile choice, else this device. Set once per render of the
+ * app shell by `useViewerTimeZoneBridge`; undefined means the browser's own zone.
+ */
+let viewerZone: string | undefined;
+
+export function setViewerTimeZone(zone: string | null | undefined): void {
+  viewerZone = isTimeZone(zone) ? zone : undefined;
+}
+
+/**
+ * A Date whose local fields read the wall clock of the viewer's zone, for date-fns
+ * `format` (which only formats in the browser zone). Use it only to format, never to
+ * compute with: the instant it holds is shifted.
+ */
+export function inViewerZone(at: Date): Date {
+  if (!viewerZone || Number.isNaN(at.getTime())) return at;
+  const shift = zoneOffsetMinutes(viewerZone, at) + at.getTimezoneOffset();
+  return new Date(at.getTime() + shift * 60000);
+}
 
 /**
  * The date-fns locale for the app's active language, or `undefined` (date-fns'
@@ -56,14 +79,14 @@ export function formatTimestampDMY(input: string): string {
  *  browser region. */
 export function formatTimestampLocal(input: string): string {
   const locale = i18n.language?.startsWith('de') ? 'de-DE' : 'en-GB';
-  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(input));
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: viewerZone }).format(new Date(input));
 }
 
 /** Format just the local time of an ISO timestamp, e.g. `17:00` (`17:00` in
  *  German). For compact "expires at" labels where the day is already implied. */
 export function formatTimeShort(input: string): string {
   const locale = i18n.language?.startsWith('de') ? 'de-DE' : 'en-GB';
-  return new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(new Date(input));
+  return new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone: viewerZone }).format(new Date(input));
 }
 
 /** A Postgres `time` value (`19:30:00`) as the clock time people read (`19:30`). Session
@@ -145,33 +168,19 @@ export function isPastDate(date: Date, today: Date = new Date()): boolean {
 }
 
 /**
- * Today's calendar date (YYYY-MM-DD) in Europe/Berlin, derived from `date`.
- * Mirrors `supabase/functions/_shared/tierFill.ts`'s `berlinDateKey` — the
- * booking engine (offer expiry windows, tier-at-risk) is Berlin-anchored, so
- * any "is this today / already expired" read on the frontend must agree with
- * the edge runtime's notion of "today" rather than the visitor's local
- * timezone. Kept as a separate frontend twin (not imported across runtimes)
- * per the edge/frontend split — see the `needsYou` queue derivation for the
- * primary consumer.
+ * The calendar date (YYYY-MM-DD) `date` falls on in `zone`. A specific show
+ * date's "today / past / expiry day" reads pass that date's zone
+ * (`zoneForDate`, city else workspace); org-wide "today" reads (Today board,
+ * autopilot, quick start) pass the workspace zone (`useOrgTimeZone`). This is
+ * the same day the edge runtime computes with `_shared/timeZones.ts`.
  */
-export function berlinDateKey(date: Date): string {
-  // en-CA yields ISO-style YYYY-MM-DD.
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Berlin",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
+export function dateKeyInZone(date: Date, zone: string): string {
+  return dateKeyIn(zone, date);
 }
 
-/** Wall-clock time of an ISO timestamp in Europe/Berlin as `HH:mm`. */
-export function formatBerlinTime(input: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/Berlin",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(new Date(input));
+/** Wall-clock time of an ISO timestamp in `zone` as `HH:mm`. */
+export function formatTimeIn(input: string, zone: string): string {
+  return clockIn(zone, new Date(input));
 }
 
 /**
