@@ -60,5 +60,16 @@
   "term": {
     "explain": "explain",
     "moreInHelp": "More in Help"
+  },
+  "timeZone": {
+    "automaticPrefix": "Automatic:",
+    "workspacePrefix": "Same as workspace:",
+    "search": "Search a city or zone",
+    "noMatch": "No time zone matches.",
+    "suggested": "Suggested",
+    "all": "All time zones",
+    "automatic": "Automatic",
+    "automaticHint": "Follows this device. Now {{city}}, {{offset}}",
+    "sameAsWorkspace": "Same as workspace"
   }
 }

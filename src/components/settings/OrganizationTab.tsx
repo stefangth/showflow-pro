@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -7,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useFeature } from "@/hooks/useEntitlements";
-import { renameOrg, setOrgKind } from "@/data/orgs";
+import { renameOrg, setOrgKind, setOrgTimeZone } from "@/data/orgs";
 import { fetchOrgLanguage, setOrgLanguage } from "@/data/settings";
 import { coerceLocale, type ServerLocale } from "@/lib/i18n/orgLanguage";
 import { SUPPORTED_LANGUAGES, LANGUAGE_LABELS } from "@/i18n/config";
@@ -18,6 +19,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { OrgKindSelect } from "./OrgKindSelect";
+import { TimeZonePicker } from "@/components/timeZones/TimeZonePicker";
+import { safeZone, zoneCity, zoneOffsetLabel } from "@/lib/timeZones";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 const schema = z.object({ name: z.string().min(1, "Required") });
 type Values = z.infer<typeof schema>;
@@ -71,6 +78,19 @@ export function OrganizationTab({ readOnly = false }: Props) {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  // Workspace time zone. Admin only (set_org_time_zone checks again). Changing it asks
+  // first, because it moves which day counts as today for everyone.
+  const orgZone = safeZone(currentOrg?.time_zone);
+  const [pendingZone, setPendingZone] = useState<string | null>(null);
+  const zoneMutation = useMutation({
+    mutationFn: (zone: string) => setOrgTimeZone(supabase, currentOrg!.id, zone),
+    onSuccess: async () => {
+      await refreshOrgs();
+      toast.success(t("organization.timeZone.saved"));
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   if (!currentOrg) return null;
 
   return (
@@ -103,6 +123,43 @@ export function OrganizationTab({ readOnly = false }: Props) {
           />
           <p className="text-xs text-muted-foreground">{t("organization.kind.help")}</p>
         </div>
+
+        <div className="space-y-1.5 max-w-md mt-8">
+          <Label htmlFor="org-time-zone">{t("organization.timeZone.label")}</Label>
+          <TimeZonePicker
+            id="org-time-zone"
+            value={orgZone}
+            onChange={(z) => { if (z !== orgZone) setPendingZone(z); }}
+            suggested={["Europe/Berlin", "Europe/Vienna", "Europe/Zurich"]}
+            disabled={!hasRole("admin") || zoneMutation.isPending}
+          />
+          <p className="text-xs text-muted-foreground">{t("organization.timeZone.help")}</p>
+        </div>
+
+        <AlertDialog open={!!pendingZone} onOpenChange={(o) => { if (!o) setPendingZone(null); }}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t("organization.timeZone.confirmTitle", { city: pendingZone ? zoneCity(pendingZone) : "" })}</AlertDialogTitle>
+              <AlertDialogDescription asChild>
+                <div className="space-y-2">
+                  <p>{t("organization.timeZone.confirmKeep", { city: pendingZone ? zoneCity(pendingZone) : "", offset: pendingZone ? zoneOffsetLabel(pendingZone) : "" })}</p>
+                  <p>{t("organization.timeZone.confirmMoves")}</p>
+                </div>
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{t("organization.timeZone.keep", { city: zoneCity(orgZone) })}</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  if (pendingZone) zoneMutation.mutate(pendingZone);
+                  setPendingZone(null);
+                }}
+              >
+                {t("organization.timeZone.change")}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         {languagePacksEnabled && (
           <div className="space-y-1.5 max-w-md mt-8">
