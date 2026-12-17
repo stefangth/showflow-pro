@@ -7,7 +7,29 @@
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
 import i18n from '@/i18n';
-import { clockIn, dateKeyIn, DEFAULT_TIME_ZONE } from '@/lib/timeZones';
+import { clockIn, dateKeyIn, isTimeZone, zoneOffsetMinutes } from '@/lib/timeZones';
+
+/**
+ * The viewer's time zone for personal moments (answer-by deadlines, chat, notifications,
+ * "saved at" stamps): their profile choice, else this device. Set once per render of the
+ * app shell by `useViewerTimeZoneBridge`; undefined means the browser's own zone.
+ */
+let viewerZone: string | undefined;
+
+export function setViewerTimeZone(zone: string | null | undefined): void {
+  viewerZone = isTimeZone(zone) ? zone : undefined;
+}
+
+/**
+ * A Date whose local fields read the wall clock of the viewer's zone, for date-fns
+ * `format` (which only formats in the browser zone). Use it only to format, never to
+ * compute with: the instant it holds is shifted.
+ */
+export function inViewerZone(at: Date): Date {
+  if (!viewerZone || Number.isNaN(at.getTime())) return at;
+  const shift = zoneOffsetMinutes(viewerZone, at) + at.getTimezoneOffset();
+  return new Date(at.getTime() + shift * 60000);
+}
 
 /**
  * The date-fns locale for the app's active language, or `undefined` (date-fns'
@@ -57,14 +79,14 @@ export function formatTimestampDMY(input: string): string {
  *  browser region. */
 export function formatTimestampLocal(input: string): string {
   const locale = i18n.language?.startsWith('de') ? 'de-DE' : 'en-GB';
-  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(input));
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: viewerZone }).format(new Date(input));
 }
 
 /** Format just the local time of an ISO timestamp, e.g. `17:00` (`17:00` in
  *  German). For compact "expires at" labels where the day is already implied. */
 export function formatTimeShort(input: string): string {
   const locale = i18n.language?.startsWith('de') ? 'de-DE' : 'en-GB';
-  return new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(new Date(input));
+  return new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone: viewerZone }).format(new Date(input));
 }
 
 /** A Postgres `time` value (`19:30:00`) as the clock time people read (`19:30`). Session
@@ -159,23 +181,6 @@ export function dateKeyInZone(date: Date, zone: string): string {
 /** Wall-clock time of an ISO timestamp in `zone` as `HH:mm`. */
 export function formatTimeIn(input: string, zone: string): string {
   return clockIn(zone, new Date(input));
-}
-
-/**
- * Today's calendar date (YYYY-MM-DD) in Europe/Berlin.
- * @deprecated Pass a zone: `dateKeyInZone(date, zone)` (or `dateKeyIn` from
- * `@/lib/timeZones`). Kept only until the last Berlin caller is converted.
- */
-export function berlinDateKey(date: Date): string {
-  return dateKeyIn(DEFAULT_TIME_ZONE, date);
-}
-
-/**
- * Wall-clock time of an ISO timestamp in Europe/Berlin as `HH:mm`.
- * @deprecated Pass a zone: `formatTimeIn(input, zone)`.
- */
-export function formatBerlinTime(input: string): string {
-  return formatTimeIn(input, DEFAULT_TIME_ZONE);
 }
 
 /**

@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useMyProfile } from "@/hooks/useMyProfile";
 import { recordDetectedTimeZone } from "@/data/profiles";
+import { setViewerTimeZone } from "@/lib/dates";
 import { detectedTimeZone, safeZone, zoneForDate, zonesDiffer } from "@/lib/timeZones";
 
 /** The workspace zone: venue times for dates without a city zone, daily send hours. */
@@ -40,4 +41,13 @@ export function useRecordDetectedTimeZone(): void {
       // Best effort: the next sign-in tries again.
     });
   }, [user?.id, loaded, stored, device]);
+}
+
+/**
+ * Points the shared personal-time formatters (`formatTimeShort`, `formatTimestampLocal`,
+ * `inViewerZone`) at the viewer's zone. Called by the app shell; setting a module value
+ * during render is idempotent and lands before the children render.
+ */
+export function useViewerTimeZoneBridge(): void {
+  setViewerTimeZone(useMyTimeZone());
 }

@@ -15,7 +15,10 @@
     "contactNote": "Getrennt von den Kontodaten oben: Admins und das {{roleProducer}} in deiner Organisation sehen die Kontaktdaten auf deinem {{Artist}}-Datensatz, damit sie dich zu Buchungen erreichen können.",
     "save": "Speichern",
     "saving": "Speichert…",
-    "saved": "Profil gespeichert"
+    "saved": "Profil gespeichert",
+    "timeZone": "Zeitzone",
+    "timeZoneHelp": "Antwortfristen, Chat, Benachrichtigungen und die Uhrzeiten in deinen E-Mails nutzen diese Zone. Startzeiten bleiben in der Zeit des Veranstaltungsorts.",
+    "timeZoneSaved": "Zeitzone gespeichert"
   },
   "security": {
     "title": "Anmeldung",

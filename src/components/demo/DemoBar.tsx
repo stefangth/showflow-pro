@@ -16,7 +16,8 @@ import { roleLabel, type AppRole } from "@/config/app.config";
 import { DemoOutbox } from "@/components/demo/DemoOutbox";
 import { SandboxLinkDialog } from "@/components/demo/SandboxLinkDialog";
 import { SceneSelect } from "@/components/demo/SceneSelect";
-import { formatBerlinTime, formatDateDMY } from "@/lib/dates";
+import { formatDateDMY, formatTimeIn } from "@/lib/dates";
+import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
 import { DEMO_STALE_AFTER_DAYS, demoStaleDays, isDemoSeedSentinel } from "@/lib/demo/staleness";
 import { Metric } from "@/components/ui/metric";
 
@@ -100,7 +101,7 @@ export function DemoBar({ variant = "docked" }: { variant?: "docked" | "window" 
       {simNow && (
         <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground">
           <Clock className="h-3.5 w-3.5 shrink-0" />
-          <Metric className="text-xs">{formatBerlinTime(simNow)}</Metric>
+          <Metric className="text-xs">{formatTimeIn(simNow, DEFAULT_TIME_ZONE)}</Metric>
         </div>
       )}
       <div className={inWindow ? "flex w-full flex-wrap items-center gap-2" : "ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2"}>

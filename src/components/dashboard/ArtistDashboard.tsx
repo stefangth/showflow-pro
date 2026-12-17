@@ -17,7 +17,7 @@ import { HireOrderStatusBadge } from '@/components/hireOrders/HireOrderStatusBad
 import { useFeature } from '@/hooks/useEntitlements';
 import { ModuleGate } from '@/components/layout/ModuleGate';
 import { useAuth } from '@/features/auth/AuthContext';
-import { formatDateDMY, parseDateOnly, pastRowClassName, dfLocale } from '@/lib/dates';
+import { formatDateDMY, parseDateOnly, pastRowClassName, dfLocale, inViewerZone } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import { useBookingFlow, useReferenceField } from '@/hooks/useBookingFlow';
 import { referenceLabel, BOOKING_FLOW_DEFAULTS } from '@/lib/bookingFlow';
@@ -261,7 +261,7 @@ export function ArtistDashboard() {
                         const offer = suggestedByDateId.get(d.id);
                         const date = parseDateOnly(d.date);
                         const deadline = offer?.expiresAt
-                          ? `${termLabel('responseWindow', lang)} ${format(new Date(offer.expiresAt), 'EEE HH:mm', { locale: dfLocale() })}`
+                          ? `${termLabel('responseWindow', lang)} ${format(inViewerZone(new Date(offer.expiresAt)), 'EEE HH:mm', { locale: dfLocale() })}`
                           : null;
                         return (
                           <div

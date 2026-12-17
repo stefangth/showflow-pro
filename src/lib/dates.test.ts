@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import i18n from "@/i18n";
-import { parseDateOnly, formatDateDMY, formatTimestampDMY, formatTimestampLocal, formatDateWithWeekday, toDateKey, isPastDate, PAST_DATE_TINT, pastRowClassName, weekdayShort, weekdayShortLabels, weekdayNarrow, formatDayMonthShortYear, formatMonthYear, formatDayMonthYear, formatFullWeekdayDate, berlinDateKey, formatClockTime, dateKeyInZone, formatTimeIn } from "./dates";
+import { parseDateOnly, formatDateDMY, formatTimestampDMY, formatTimestampLocal, formatDateWithWeekday, toDateKey, isPastDate, PAST_DATE_TINT, pastRowClassName, weekdayShort, weekdayShortLabels, weekdayNarrow, formatDayMonthShortYear, formatMonthYear, formatDayMonthYear, formatFullWeekdayDate, formatClockTime, dateKeyInZone, formatTimeIn } from "./dates";
 
 describe("parseDateOnly", () => {
   it("parses a YYYY-MM-DD string at local midnight (no UTC drift)", () => {
@@ -173,22 +173,6 @@ describe("pastRowClassName", () => {
   });
 });
 
-describe("berlinDateKey", () => {
-  it("returns the Berlin calendar date for a UTC instant", () => {
-    // 2026-06-01T23:30:00Z is 2026-06-02 01:30 CEST (Berlin) — already the next day.
-    expect(berlinDateKey(new Date("2026-06-01T23:30:00.000Z"))).toBe("2026-06-02");
-    // 2026-06-01T12:00:00Z is still 2026-06-01 in Berlin.
-    expect(berlinDateKey(new Date("2026-06-01T12:00:00.000Z"))).toBe("2026-06-01");
-  });
-
-  it("matches the Deno twin's behavior (supabase/functions/_shared/tierFill.ts)", () => {
-    // Same fixtures as tierFill.test.ts's berlinDateKey coverage, so the two
-    // runtimes agree on "today" for the booking engine's Berlin-anchored reads.
-    expect(berlinDateKey(new Date("2026-01-15T05:00:00.000Z"))).toBe("2026-01-15");
-    expect(berlinDateKey(new Date("2026-01-14T22:30:00.000Z"))).toBe("2026-01-14");
-  });
-});
-
 describe("dateKeyInZone", () => {
   it("reads the calendar day in the zone it is given", () => {
     const at = new Date("2026-12-17T00:11:00.000Z");
@@ -197,9 +181,9 @@ describe("dateKeyInZone", () => {
     expect(dateKeyInZone(at, "America/New_York")).toBe("2026-12-16");
   });
 
-  it("agrees with the deprecated Berlin key for a Berlin workspace", () => {
-    const at = new Date("2026-06-01T23:30:00.000Z");
-    expect(dateKeyInZone(at, "Europe/Berlin")).toBe(berlinDateKey(at));
+  it("reads the next Berlin day just before UTC midnight", () => {
+    // 2026-06-01T23:30:00Z is 2026-06-02 01:30 CEST (Berlin).
+    expect(dateKeyInZone(new Date("2026-06-01T23:30:00.000Z"), "Europe/Berlin")).toBe("2026-06-02");
   });
 });
 
@@ -218,5 +202,26 @@ describe("formatClockTime", () => {
 
   it("leaves an HH:MM value as it is", () => {
     expect(formatClockTime("09:05")).toBe("09:05");
+  });
+});
+
+describe("viewer time zone", () => {
+  it("formats personal moments in the viewer's zone once set", async () => {
+    const { setViewerTimeZone, formatTimeShort, inViewerZone } = await import("./dates");
+    const { format } = await import("date-fns");
+    setViewerTimeZone("America/New_York");
+    try {
+      expect(formatTimeShort("2026-12-16T18:30:00Z")).toBe("13:30");
+      expect(format(inViewerZone(new Date("2026-12-16T03:30:00Z")), "EEE HH:mm")).toBe("Tue 22:30");
+    } finally {
+      setViewerTimeZone(null);
+    }
+  });
+
+  it("ignores an unknown zone", async () => {
+    const { setViewerTimeZone, inViewerZone } = await import("./dates");
+    setViewerTimeZone("Mars/Base");
+    const at = new Date("2026-12-16T03:30:00Z");
+    expect(inViewerZone(at)).toBe(at);
   });
 });

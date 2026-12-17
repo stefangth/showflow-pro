@@ -14,7 +14,8 @@ import { isDemoOrg } from "@/features/demo/demoAccess";
 import { useCapturedSends } from "@/hooks/useDemo";
 import type { CapturedSend } from "@/data/demo";
 import { DEMO_SHOW_SEND_EVENT, pickSendToShow, type DemoShowSendDetail } from "@/lib/demo/events";
-import { formatBerlinTime } from "@/lib/dates";
+import { formatTimeIn } from "@/lib/dates";
+import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
 import { anchorProps } from "@/lib/demo/anchors";
 import { prepareCapturedHtml } from "@/lib/demo/capturedHtml";
 
@@ -159,7 +160,7 @@ export function DemoOutbox() {
                         <span className="block truncate text-xs text-muted-foreground">{s.to_label}</span>
                       </span>
                       {isNewer(s, newSince) && <StatusPill tone="accent">{t("outbox.new")}</StatusPill>}
-                      <Metric className="shrink-0 text-xs text-muted-foreground">{formatBerlinTime(s.created_at)}</Metric>
+                      <Metric className="shrink-0 text-xs text-muted-foreground">{formatTimeIn(s.created_at, DEFAULT_TIME_ZONE)}</Metric>
                       {s.preview_html && (
                         <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground group-hover:text-foreground" aria-hidden="true" />
                       )}

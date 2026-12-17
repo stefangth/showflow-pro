@@ -15,7 +15,10 @@
     "contactNote": "Separate from the account details above: admins and {{roleProducer}} in your organization can see the contact details on your {{artist}} record so they can reach you about bookings.",
     "save": "Save",
     "saving": "Saving…",
-    "saved": "Profile saved"
+    "saved": "Profile saved",
+    "timeZone": "Time zone",
+    "timeZoneHelp": "Answer-by deadlines, chat, notifications and the times in your emails use this zone. Start times stay in the venue's time.",
+    "timeZoneSaved": "Time zone saved"
   },
   "security": {
     "title": "Sign-in",
