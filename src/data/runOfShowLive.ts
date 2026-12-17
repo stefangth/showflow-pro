@@ -191,18 +191,37 @@ export async function setRunOfShowLiveNotesColumn(
 
 /** Rows read for the actual vs plan view; far above any real sheet's plays across kept runs. */
 export const RUN_LOG_FETCH_LIMIT = 5000;
+/** One request's worth of rows: at or below PostgREST's default max-rows of 1000. */
+export const RUN_LOG_PAGE_SIZE = 1000;
+
+type RunLogRow = {
+  run_id: string;
+  row_id: string | null;
+  title: string;
+  planned_seconds: number;
+  started_at: string;
+  ended_at: string | null;
+  paused_seconds: number;
+};
 
 /** Every kept run's plays for a sheet, oldest first (RLS: admins and producers of the org). */
 export async function fetchRunOfShowRunLog(client: SupabaseClient<Database>, sheetId: string): Promise<RunLogEntry[]> {
-  const { data, error } = await client
-    .from("run_of_show_live_log")
-    .select("run_id, row_id, title, planned_seconds, started_at, ended_at, paused_seconds")
-    .eq("sheet_id", sheetId)
-    // Newest first so the cap, if ever hit, drops the oldest plays; returned in start order.
-    .order("started_at", { ascending: false })
-    .limit(RUN_LOG_FETCH_LIMIT);
-  if (error) throw error;
-  let rows = data ?? [];
+  // PostgREST clamps a single read to its max-rows (1000 by default), so read in pages up to the cap.
+  let rows: RunLogRow[] = [];
+  for (let from = 0; from < RUN_LOG_FETCH_LIMIT; from += RUN_LOG_PAGE_SIZE) {
+    const { data, error } = await client
+      .from("run_of_show_live_log")
+      .select("run_id, row_id, title, planned_seconds, started_at, ended_at, paused_seconds")
+      .eq("sheet_id", sheetId)
+      // Newest first so the cap, if ever hit, drops the oldest plays; id keeps pages stable on equal starts.
+      .order("started_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + RUN_LOG_PAGE_SIZE - 1);
+    if (error) throw error;
+    const page = data ?? [];
+    rows = rows.concat(page);
+    if (page.length < RUN_LOG_PAGE_SIZE) break;
+  }
   // At the cap the oldest fetched run may have lost its first plays: leave it out rather than show it as complete.
   if (rows.length >= RUN_LOG_FETCH_LIMIT) {
     const cutRun = rows[rows.length - 1].run_id;

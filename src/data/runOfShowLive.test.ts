@@ -7,6 +7,7 @@ import {
   fetchRunOfShowLiveState,
   fetchRunOfShowRunLog,
   RUN_LOG_FETCH_LIMIT,
+  RUN_LOG_PAGE_SIZE,
   pauseRunOfShowLive,
   resumeRunOfShowLive,
   setRunOfShowLiveNotesColumn,
@@ -206,9 +207,11 @@ describe("fetchRunOfShowRunLog", () => {
       { table: "run_of_show_live_log", method: "select", args: ["run_id, row_id, title, planned_seconds, started_at, ended_at, paused_seconds"] },
       { table: "run_of_show_live_log", method: "eq", args: ["sheet_id", "s1"] },
       { table: "run_of_show_live_log", method: "order", args: ["started_at", { ascending: false }] },
-      { table: "run_of_show_live_log", method: "limit", args: [RUN_LOG_FETCH_LIMIT] },
+      { table: "run_of_show_live_log", method: "order", args: ["id", { ascending: false }] },
+      { table: "run_of_show_live_log", method: "range", args: [0, RUN_LOG_PAGE_SIZE - 1] },
     ]);
     expect(RUN_LOG_FETCH_LIMIT).toBe(5000);
+    expect(RUN_LOG_PAGE_SIZE).toBe(1000);
     expect(res).toEqual([
       {
         runId: "run1", rowId: "r1", title: "Opening", plannedSeconds: 300,
@@ -221,15 +224,18 @@ describe("fetchRunOfShowRunLog", () => {
     ]);
   });
 
-  it("drops the oldest run when the cap is hit, since its first plays may be cut off", async () => {
-    const rows = Array.from({ length: RUN_LOG_FETCH_LIMIT }, (_, i) => ({
+  it("reads full pages until the cap and drops the oldest run there, since its first plays may be cut off", async () => {
+    // The fake returns the same full page for every range, like a log longer than the cap.
+    const page = Array.from({ length: RUN_LOG_PAGE_SIZE }, (_, i) => ({
       ...ROW,
-      run_id: i < RUN_LOG_FETCH_LIMIT - 2 ? "newer" : "oldest",
+      run_id: i < RUN_LOG_PAGE_SIZE - 2 ? "newer" : "oldest",
       started_at: new Date(Date.UTC(2026, 11, 19, 18) - i * 1000).toISOString(),
     }));
-    const fake = createFakeSupabase({ run_of_show_live_log: { data: rows, error: null } });
+    const fake = createFakeSupabase({ run_of_show_live_log: { data: page, error: null } });
     const res = await fetchRunOfShowRunLog(asSupabase(fake), "s1");
-    expect(res).toHaveLength(RUN_LOG_FETCH_LIMIT - 2);
+    const ranges = fake.calls.filter((c) => c.table === "run_of_show_live_log" && c.method === "range").map((c) => c.args);
+    expect(ranges).toEqual([[0, 999], [1000, 1999], [2000, 2999], [3000, 3999], [4000, 4999]]);
+    expect(res.length).toBeGreaterThan(0);
     expect(res.every((e) => e.runId === "newer")).toBe(true);
   });
 
@@ -238,6 +244,7 @@ describe("fetchRunOfShowRunLog", () => {
       run_of_show_live_log: { data: [ROW, { ...ROW, run_id: "run0", started_at: "2026-12-18T18:30:00+00:00" }], error: null },
     });
     const res = await fetchRunOfShowRunLog(asSupabase(fake), "s1");
+    expect(fake.calls.filter((c) => c.method === "range")).toHaveLength(1);
     expect(res.map((e) => e.runId)).toEqual(["run0", "run1"]);
   });
 
