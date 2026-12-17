@@ -263,9 +263,66 @@ describe("LiveBar", () => {
       expect(act).toHaveBeenCalledWith({ kind: "resume" });
     });
 
-    it("does nothing for a key outside the bar", () => {
+    it("steps with a key pressed anywhere on the page, not only in the bar", () => {
       const { act } = setup();
       fireEvent.keyDown(document.body, { key: " " });
+      expect(act).toHaveBeenLastCalledWith({ kind: "step", dir: "next" });
+      fireEvent.keyDown(document.body, { key: "ArrowLeft" });
+      expect(act).toHaveBeenLastCalledWith({ kind: "step", dir: "back" });
+      fireEvent.keyDown(document.body, { key: "p" });
+      expect(act).toHaveBeenLastCalledWith({ kind: "pause" });
+      expect(act).toHaveBeenCalledTimes(3);
+    });
+
+    it.each(["grid", "menu", "listbox", "dialog", "alertdialog"])(
+      "leaves keys inside a %s to it",
+      (role) => {
+        const { act } = setup();
+        const host = document.createElement("div");
+        host.setAttribute("role", role);
+        const cell = document.createElement("button");
+        host.appendChild(cell);
+        document.body.appendChild(host);
+        fireEvent.keyDown(cell, { key: " " });
+        fireEvent.keyDown(cell, { key: "ArrowRight" });
+        fireEvent.keyDown(cell, { key: "ArrowLeft" });
+        fireEvent.keyDown(cell, { key: "p" });
+        expect(act).not.toHaveBeenCalled();
+        host.remove();
+      },
+    );
+
+    it("leaves Space on a button outside the bar to that button", () => {
+      const { act } = setup();
+      const other = document.createElement("button");
+      document.body.appendChild(other);
+      fireEvent.keyDown(other, { key: " " });
+      expect(act).not.toHaveBeenCalled();
+      fireEvent.keyDown(other, { key: "ArrowRight" });
+      expect(act).toHaveBeenCalledWith({ kind: "step", dir: "next" });
+      other.remove();
+    });
+
+    it("stops listening once unmounted", () => {
+      const act = vi.fn().mockResolvedValue({ ok: true } as unknown as LiveRpcResult);
+      const { unmount } = renderWithProviders(
+        <LiveBar
+          showTitle="Moonlight Revue"
+          venueZone="Europe/Berlin"
+          viewerZone="Europe/Berlin"
+          live={baseLive}
+          rows={rows}
+          cellsByRow={cells}
+          notesKey="dept_notes"
+          plannedMinutes={120}
+          offsetMs={0}
+          isCaller
+          act={act}
+          pending={false}
+          onTakeOver={vi.fn()}
+        />,
+      );
+      unmount();
       fireEvent.keyDown(document.body, { key: "ArrowRight" });
       expect(act).not.toHaveBeenCalled();
     });

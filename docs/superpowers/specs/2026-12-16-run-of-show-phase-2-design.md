@@ -191,7 +191,9 @@ When live it turns into the live bar.
 - Next skips sections, notes and rows left out of timing. Editing stays on while live.
 - Live bar: current title, item countdown, running ahead or behind, projected end, planned
   end, clock; Back, Pause or Resume, Open timer, End show, a large Next. Keys Space or Right
-  for Next, Left for Back, P for Pause, only while the live bar has focus.
+  for Next, Left for Back, P for Pause, anywhere on the page for the caller (Stefan, 2026-12-17:
+  focus-only keys did nothing after Go live). Inputs, the grid, menus, lists and dialogs keep
+  their own keys, and a focused button or link keeps Space.
 - Rows: done rows muted with actual length and difference, the current row fills as time
   runs, the next row says "Up next".
 - Colours from `TONES`: ahead or on time is the success tone, behind is amber (waiting), an

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -39,9 +39,16 @@ export type LiveBarProps = {
   onOpenTimer?: () => void;
 };
 
-/** Inputs keep every key; a button or link keeps Space, its own activation key. */
+/**
+ * The live keys work anywhere on the page, except where something else owns the key:
+ * inputs keep every key, the grid keeps its cell navigation, an open menu, list or dialog
+ * keeps its own keys, and a button or link keeps Space, its own activation key.
+ */
 function ownsKey(target: HTMLElement, key: string): boolean {
   if (target.isContentEditable || target.closest('input, textarea, select')) return true;
+  if (target.closest('[role="grid"], [role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]')) {
+    return true;
+  }
   return key === ' ' && !!target.closest('button, a');
 }
 
@@ -89,9 +96,9 @@ export function LiveBar({
   const step = (dir: 'next' | 'back') => run({ kind: 'step', dir });
   const togglePause = () => run(paused ? { kind: 'resume' } : { kind: 'pause' });
 
-  const onKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
-    if (!isCaller || pending || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (ownsKey(e.target as HTMLElement, e.key)) return;
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (!isCaller || pending || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.target instanceof HTMLElement && ownsKey(e.target, e.key)) return;
     if (e.key === ' ' || e.key === 'ArrowRight') {
       e.preventDefault();
       if (canNext) step('next');
@@ -103,6 +110,18 @@ export function LiveBar({
       togglePause();
     }
   };
+
+  // One document listener reads the latest handler, so it never sees a stale step or pause.
+  const keyHandler = useRef(onKeyDown);
+  useEffect(() => {
+    keyHandler.current = onKeyDown;
+  });
+  useEffect(() => {
+    if (!isCaller) return;
+    const listener = (e: KeyboardEvent) => keyHandler.current(e);
+    document.addEventListener('keydown', listener);
+    return () => document.removeEventListener('keydown', listener);
+  }, [isCaller]);
 
   const end = async () => {
     await act({ kind: 'end' });
@@ -124,7 +143,6 @@ export function LiveBar({
       <section
         aria-label={t('live.barLabel')}
         tabIndex={-1}
-        onKeyDown={onKeyDown}
         className="flex flex-col gap-3 bg-accent-900 px-6 py-4 text-accent-50 outline-none focus-visible:ring-2 focus-visible:ring-ring md:px-10"
       >
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-control">
