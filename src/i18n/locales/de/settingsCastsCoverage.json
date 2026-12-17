@@ -91,7 +91,13 @@
     "cityAddFailed": "Stadt konnte nicht hinzugefügt werden",
     "noShowSelected": "$t(settingsCastsCoverage:coverage.noShowSelected_{{kind}})",
     "noShowSelected_production": "Keine Produktion ausgewählt",
-    "noShowSelected_staffing": "Kein Kunde ausgewählt"
+    "noShowSelected_staffing": "Kein Kunde ausgewählt",
+    "cityZoneOwn": "Zeit in {{city}}",
+    "cityZoneWorkspace": "Zeit des Arbeitsbereichs",
+    "cityZoneButton": "Zeitzone für {{name}}",
+    "cityZoneSaved": "Zeitzone für {{name}} gespeichert",
+    "cityZoneHint": "In {{name}} gilt die Zeit in {{city}},",
+    "cityZoneHintAfter": ". Ändern kannst Du das mit der Uhr an der Stadt."
   },
   "tierCell": {
     "tierWithName": "Anfrage {{tier}}: {{name}}",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   clockIn, convertWallClock, dateKeyIn, endOfDayIn, hourIn, isTimeZone, safeZone,
-  wallClockToInstant, zoneCity, zoneForDate, zoneOffsetLabel, zonesDiffer,
+  wallClockToInstant, zoneCity, zoneForCityName, zoneForDate, zoneOffsetLabel, zonesDiffer,
 } from "./timeZones";
 
 const at = (iso: string) => new Date(iso);
@@ -56,5 +56,13 @@ describe("timeZones", () => {
     expect(zoneForDate(null, null)).toBe("Europe/Berlin");
     expect(zonesDiffer("Europe/Paris", "Europe/Berlin")).toBe(false);
     expect(zonesDiffer("Europe/London", "Europe/Berlin")).toBe(true);
+  });
+
+  it("finds a zone from a city name", () => {
+    expect(zoneForCityName("London")).toBe("Europe/London");
+    expect(zoneForCityName(" new york ")).toBe("America/New_York");
+    expect(zoneForCityName("Wien")).toBe("Europe/Vienna");
+    expect(zoneForCityName("Tempodrom")).toBeUndefined();
+    expect(zoneForCityName("Ro")).toBeUndefined();
   });
 });

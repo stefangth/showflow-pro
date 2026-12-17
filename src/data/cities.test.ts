@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { createFakeSupabase } from "@/test/supabaseFake";
-import { CITY_NAME_REQUIRED, createCity, fetchCities, fetchCitiesForLinking, linkCityAirtableKey, importCitiesFromOptions, mergeCities, updateCity } from "./cities";
+import { CITY_NAME_REQUIRED, createCity, fetchCities, fetchCitiesForLinking, linkCityAirtableKey, importCitiesFromOptions, mergeCities, setCityTimeZone, updateCity } from "./cities";
 
 describe("cities data-access", () => {
   it("fetchCitiesForLinking selects link fields for the org", async () => {
@@ -84,6 +84,23 @@ describe("cities data-access", () => {
     await linkCityAirtableKey(fake as never, "c1", "Berlin");
     expect(fake.calls).toContainEqual({ table: "cities", method: "update", args: [{ airtable_city_key: "Berlin" }] });
     expect(fake.calls).toContainEqual({ table: "cities", method: "eq", args: ["id", "c1"] });
+  });
+
+  it("setCityTimeZone writes the zone, and null to follow the workspace", async () => {
+    const fake = createFakeSupabase({ cities: { data: null, error: null } });
+    await setCityTimeZone(fake as never, "c1", "Europe/London");
+    await setCityTimeZone(fake as never, "c1", null);
+    expect(fake.calls).toContainEqual({ table: "cities", method: "update", args: [{ time_zone: "Europe/London" }] });
+    expect(fake.calls).toContainEqual({ table: "cities", method: "update", args: [{ time_zone: null }] });
+    expect(fake.calls).toContainEqual({ table: "cities", method: "eq", args: ["id", "c1"] });
+  });
+
+  it("createCity stores a time zone only when given", async () => {
+    const fake = createFakeSupabase({ cities: { data: { id: "c9", name: "London" }, error: null } });
+    await createCity(fake as never, { name: "London", orgId: "org-1", timeZone: "Europe/London" });
+    await createCity(fake as never, { name: "Hamburg", orgId: "org-1" });
+    expect(fake.calls).toContainEqual({ table: "cities", method: "insert", args: [{ name: "London", org_id: "org-1", time_zone: "Europe/London" }] });
+    expect(fake.calls).toContainEqual({ table: "cities", method: "insert", args: [{ name: "Hamburg", org_id: "org-1" }] });
   });
 
   it("updateCity updates the trimmed name on the row and returns it", async () => {
