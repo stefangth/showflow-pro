@@ -315,7 +315,7 @@ export const VISIBILITY_MATRIX: MatrixRow[] = [
     artist: {
       value: "Dates you are booked on",
       tone: "gated",
-      note: "Only if your organisation turns on run of show and artist access. You read it all, linked artists' names too.",
+      note: "Only if run of show and artist access are on. You read it all, linked names and the live row.",
     },
   },
   {
@@ -339,7 +339,7 @@ export const VISIBILITY_MATRIX: MatrixRow[] = [
     admin: {
       value: "Create and revoke",
       tone: "gated",
-      note: "Only if your organisation turns on run of show. Holders read the link's chosen columns, never linked artists.",
+      note: "Only if run of show is on. Holders read chosen columns and the live row. Timer links: titles only.",
     },
     producer: {
       value: "With right",

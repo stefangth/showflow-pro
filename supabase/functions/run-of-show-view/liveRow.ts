@@ -4,6 +4,7 @@
 //
 // Only these columns are read: never caller_user_id, step_seq, keep_times or run_id,
 // so none of them can reach a snapshot by accident.
+import type { TypedClient } from "../_shared/deps.ts";
 import type { RunOfShowLiveState } from "../_shared/runOfShow/live.ts";
 
 export const LIVE_ROW_COLUMNS =
@@ -51,29 +52,13 @@ export function liveStateFromRow(row: LiveDbRow | null, sheetId: string): RunOfS
   };
 }
 
-/**
- * run_of_show_live (B1, 20261217010000) is not in the generated types yet. Narrow local
- * cast; delete it at the next `supabase gen types` regeneration.
- */
-type LiveRowClient = {
-  from: (table: "run_of_show_live") => {
-    select: (columns: string) => {
-      eq: (column: "sheet_id", value: string) => {
-        eq: (column: "org_id", value: string) => {
-          maybeSingle: () => PromiseLike<{ data: unknown; error: { message: string } | null }>;
-        };
-      };
-    };
-  };
-};
-
 /** The sheet's live row, scoped to its org; `row` is null when the sheet never went live. */
 export async function readLiveRow(
-  admin: unknown,
+  admin: TypedClient,
   sheetId: string,
   orgId: string,
 ): Promise<{ row: LiveDbRow | null; error: { message: string } | null }> {
-  const { data, error } = await (admin as LiveRowClient)
+  const { data, error } = await admin
     .from("run_of_show_live")
     .select(LIVE_ROW_COLUMNS)
     .eq("sheet_id", sheetId)

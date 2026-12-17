@@ -49,22 +49,11 @@ export function bucketKey(name: BucketName, p: ThrottleSubject, serviceRoleKey: 
   return throttleKey(PREFIX[name], message, serviceRoleKey);
 }
 
-/**
- * claim_public_link_slot is service-role-only and not in the generated types.
- * Narrow local cast; delete it at the next `supabase gen types` regeneration.
- */
-type ClaimSlotRpc = {
-  rpc: (
-    fn: "claim_public_link_slot",
-    args: { p_bucket: string; p_limit: number; p_window_seconds: number },
-  ) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
-};
-
 /** Claims in order, stops at the first refusal; true when every claim passed or the throttle failed open. */
 export async function claimAll(deps: Deps, claims: { name: BucketName; key: string }[]): Promise<boolean> {
   for (const { name, key } of claims) {
     try {
-      const { data, error } = await (deps.admin as unknown as ClaimSlotRpc).rpc("claim_public_link_slot", {
+      const { data, error } = await deps.admin.rpc("claim_public_link_slot", {
         p_bucket: key,
         p_limit: LIMITS[name],
         p_window_seconds: THROTTLE_WINDOW_SECONDS,
