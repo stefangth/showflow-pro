@@ -376,7 +376,7 @@ describe("RunOfShowPage live show calling", () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     setup({ live: liveState() });
     fireEvent.click(within(liveBar()!).getByRole("button", { name: "Open timer" }));
-    expect(open).toHaveBeenCalledWith("/run-of-show/sd-1/timer", "run-of-show-timer-s1", "noopener");
+    expect(open).toHaveBeenCalledWith("/run-of-show/sd-1/timer", "run-of-show-timer-s1");
     open.mockRestore();
   });
 

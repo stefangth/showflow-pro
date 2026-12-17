@@ -256,7 +256,7 @@ function ShareRunOfShowDialog({
               {kind === 'timer' && (
                 <div className="space-y-1" data-testid="share-timer-note">
                   <p className="m-0 text-control text-muted-foreground">
-                    {t(titleHidden ? 'share.timerNoteCountdownOnly' : 'share.timerNote')}
+                    {t('share.timerNote')}
                   </p>
                   <p className="m-0 text-control text-muted-foreground">
                     {t(titleHidden ? 'share.timerShowsCountdownOnly' : 'share.timerShows')}

@@ -362,15 +362,13 @@ describe("ShareRunOfShowDialog", () => {
       const sheet = within(group).getByRole("radio", { name: /Sheet/ });
       expect(sheet).toBeChecked();
       expect(within(group).getByText("Rows and visible columns")).toBeInTheDocument();
-      expect(within(group).getByText("Countdown and next title only")).toBeInTheDocument();
+      expect(within(group).getByText("Countdown, titles and pace. No cells.")).toBeInTheDocument();
       expect(screen.getAllByRole("switch").length).toBeGreaterThan(0);
       fireEvent.click(within(group).getByRole("radio", { name: /Timer/ }));
       expect(screen.queryAllByRole("switch")).toHaveLength(0);
-      expect(
-        screen.getByText(
-          "For a presenter or stage monitor. It shows the current and next title and the countdown. No cells, no artists.",
-        ),
-      ).toBeInTheDocument();
+      expect(screen.getByText("For a presenter or stage monitor.")).toBeInTheDocument();
+      // Each fact once: "no cells, no artists" is stated by one sentence only.
+      expect(screen.getByTestId("share-timer-note").textContent?.match(/No cells/g)).toHaveLength(1);
       expect(screen.getByRole("button", { name: "Create timer link" })).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Create link" })).not.toBeInTheDocument();
     });

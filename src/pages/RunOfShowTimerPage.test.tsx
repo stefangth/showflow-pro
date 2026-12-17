@@ -1,10 +1,10 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import type { RunOfShowLiveState } from "@/lib/runOfShow/live";
 
-vi.mock("@/hooks/useEntitlements", () => ({ useFeature: () => true }));
+vi.mock("@/hooks/useEntitlements", () => ({ useFeature: () => true, useEntitlements: vi.fn() }));
 vi.mock("@/features/auth/AuthContext", () => ({ useAuth: vi.fn(), useEffectiveUserId: vi.fn() }));
 vi.mock("@/hooks/useRunOfShowDate", () => ({ useRunOfShowDate: vi.fn() }));
 vi.mock("@/hooks/useMyBookingStatusOnDate", () => ({ useMyBookingStatusOnDate: vi.fn() }));
@@ -18,7 +18,11 @@ vi.mock("@/hooks/useRunOfShow", () => ({
 vi.mock("@/hooks/useRunOfShowLive", () => ({ useRunOfShowLive: vi.fn(), useServerNow: vi.fn() }));
 vi.mock("@/hooks/useRunOfShowFollow", () => ({ useRunOfShowFollow: vi.fn() }));
 
+import i18n from "@/i18n";
+import { STORAGE_KEY } from "@/i18n/config";
+import { VOCABULARY } from "@/lib/orgKind";
 import { useAuth } from "@/features/auth/AuthContext";
+import { useEntitlements } from "@/hooks/useEntitlements";
 import { useRunOfShowDate } from "@/hooks/useRunOfShowDate";
 import { useMyBookingStatusOnDate } from "@/hooks/useMyBookingStatusOnDate";
 import { useRunOfShowAccess } from "@/hooks/useRunOfShowAccess";
@@ -84,9 +88,16 @@ function setup(opts: {
   sheet?: Record<string, unknown>;
   now?: number;
   reconnecting?: boolean;
+  org?: { org_kind: "production" | "staffing" } | null;
+  features?: string[];
+  entitlementsLoading?: boolean;
 } = {}) {
   const role = opts.role ?? "producer";
-  vi.mocked(useAuth).mockReturnValue({ hasRole: (r: string) => r === role } as never);
+  vi.mocked(useAuth).mockReturnValue({ hasRole: (r: string) => r === role, currentOrg: opts.org ?? null } as never);
+  vi.mocked(useEntitlements).mockReturnValue({
+    features: new Set(opts.features ?? []),
+    isLoading: opts.entitlementsLoading ?? false,
+  } as never);
   vi.mocked(useRunOfShowDate).mockReturnValue({ data: DATE, isLoading: false, isError: false } as never);
   vi.mocked(useMyBookingStatusOnDate).mockReturnValue({ status: role === "artist" ? "confirmed" : null, isLoading: false } as never);
   vi.mocked(useRunOfShowAccess).mockReturnValue({ pending: false, canView: opts.canView ?? true, canEdit: false });
@@ -107,13 +118,22 @@ function setup(opts: {
     updatedAt: new Date(NOW),
     tracking: false,
   });
-  return renderWithProviders(
+  return renderWithProviders(ui());
+}
+
+function ui() {
+  return (
     <MemoryRouter initialEntries={["/run-of-show/sd-1/timer"]}>
       <Routes>
         <Route path="/run-of-show/:showDateId/timer" element={<RunOfShowTimerPage />} />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
   );
+}
+
+/** Entitlements finish loading after the first render, as they do in the app. */
+function entitlementsLoad(features: string[]) {
+  vi.mocked(useEntitlements).mockReturnValue({ features: new Set(features), isLoading: false } as never);
 }
 
 const timer = () => screen.queryByRole("timer", { name: "Speaker timer" });
@@ -121,6 +141,36 @@ const timer = () => screen.queryByRole("timer", { name: "Speaker timer" });
 describe("RunOfShowTimerPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterEach(async () => {
+    localStorage.removeItem(STORAGE_KEY);
+    await i18n.changeLanguage("en");
+  });
+
+  it("renders English when German is stored but the org lacks language_packages", async () => {
+    localStorage.setItem(STORAGE_KEY, "de");
+    await i18n.changeLanguage("de");
+    const { rerender } = setup({ org: { org_kind: "production" }, entitlementsLoading: true });
+    // While entitlements load the stored language is left alone.
+    await waitFor(() => expect(i18n.language).toBe("de"));
+    entitlementsLoad([]);
+    rerender(ui());
+    await waitFor(() => expect(i18n.language).toBe("en"));
+    expect(timer()).toHaveAccessibleName("Speaker timer");
+    expect(localStorage.getItem(STORAGE_KEY)).toBe("de");
+  });
+
+  it("keeps German when the org is entitled and uses the org's vocabulary", async () => {
+    localStorage.setItem(STORAGE_KEY, "de");
+    await i18n.changeLanguage("de");
+    const { rerender, unmount } = setup({ org: { org_kind: "staffing" }, entitlementsLoading: true });
+    entitlementsLoad(["language_packages"]);
+    rerender(ui());
+    await waitFor(() => expect(i18n.language).toBe("de"));
+    expect(i18n.options.interpolation?.defaultVariables).toBe(VOCABULARY.staffing.de);
+    unmount();
+    expect(i18n.options.interpolation?.defaultVariables).toBe(VOCABULARY.production.de);
   });
 
   it("a viewer without the view right sees the not-found screen and nothing is read", () => {

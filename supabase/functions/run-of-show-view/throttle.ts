@@ -8,8 +8,8 @@
 //   live    1,200       ros-view-live:  HMAC(tokenHash|ip)                a valid link whose sheet is live
 //   token   3,000       ros-view-token: HMAC(tokenHash)                   every valid link, across all IPs
 //
-// "Live" is run_of_show_live_running after normaliseAbandoned (B2 Decision 9): live or
-// paused with activity in the last 12 hours. A request is charged in bucket order and
+// "Live" is run_of_show_live_running after followState (B2 Decision 9; followState applies
+// normaliseAbandoned): live or paused with activity in the last 12 hours. A request is charged in bucket order and
 // stops at the first refusal, so a 429 from one bucket never charges a later one.
 //
 // The raw token never reaches this module: callers pass hashShareToken(token), and the
@@ -17,8 +17,7 @@
 // The throttle fails open (an RPC error, no data, no service role key): it protects
 // availability and is not an access check.
 import type { Deps } from "../_shared/deps.ts";
-import { isRunning, normaliseAbandoned } from "../_shared/runOfShow/live.ts";
-import { type LiveDbRow, liveStateFromRow } from "./liveRow.ts";
+import { isRunning, type RunOfShowLiveState } from "../_shared/runOfShow/live.ts";
 import { throttleKey } from "./snapshot.ts";
 
 export type { LiveDbRow } from "./liveRow.ts";
@@ -102,7 +101,10 @@ export async function charge(deps: Deps, names: BucketName[], subject: ThrottleS
   return claimAll(deps, claims);
 }
 
-/** True when the sheet counts as live for the throttle: running after normaliseAbandoned. */
-export function isLiveForThrottle(row: LiveDbRow | null, nowMs: number): boolean {
-  return isRunning(normaliseAbandoned(liveStateFromRow(row, ""), nowMs));
+/**
+ * The per link and IP bucket for a valid link, from the state the handler already followed
+ * (followState, so an abandoned run is ended and charged as not live).
+ */
+export function linkBucket(followed: Pick<RunOfShowLiveState, "state">): "live" | "link" {
+  return isRunning(followed) ? "live" : "link";
 }

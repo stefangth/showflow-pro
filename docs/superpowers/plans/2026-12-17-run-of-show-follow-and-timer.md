@@ -120,7 +120,8 @@ Out of B2: actual vs planned and export with actual times (B3), prompter (skippe
 16. **(decision)** The in-app timer page is open to anyone who can view the sheet
     (`useRunOfShowAccess().canView`), because the tab mockup offers Open timer to booked artists too.
     It renders without `AppLayout` (full screen, no chrome) and is opened with
-    `window.open(path, 'run-of-show-timer-<sheetId>', 'noopener')`. Hidden Title hides titles there
+    `window.open(path, 'run-of-show-timer-<sheetId>')`, with no `noopener` (it would make the
+    browser ignore the name and stack windows; the page is same-origin). Hidden Title hides titles there
     too (one rule for both timers).
 17. **(decision)** Timer last minute is `0 < remaining <= 60`; over time is `remaining < 0`, shown
     as `+m:ss` counting up. The coloured ring of the mockup is a new `ring` class on each `TONES`
@@ -641,7 +642,7 @@ Each item ships the proposal in brackets only after approval; the owning task na
     state, an artist the follow RPC; no `AppLayout` chrome; titles empty when the sheet hides Title.
   - `LiveBar`: "Open timer" is a secondary button that calls `onOpenTimer` (replaces B1's "does
     not offer Open timer" test); `RunOfShowPage` passes a handler that calls
-    `window.open(runOfShowTimerPath(id), 'run-of-show-timer-<sheetId>', 'noopener')`; `CallerPhone`
+    `window.open(runOfShowTimerPath(id), 'run-of-show-timer-<sheetId>')`; `CallerPhone`
     stays without it.
   - share page with a timer snapshot renders `SpeakerTimer` full screen (no `TopBar`, no table),
     polls 5 s while live, keeps `noindex` and `no-referrer`; refusals render the existing empty states.

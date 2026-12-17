@@ -440,7 +440,7 @@ Recorded from the B2 plan (`docs/superpowers/plans/2026-12-17-run-of-show-follow
 13. Timer links store `columns = ["title"]`; `columns` on a timer link and `kind` on `link_update` are 400.
 14. The date tab shows a window: last done row, current row, next two, all visible columns, no Follow switch (the mockup has none).
 15. "Your next moment" is the viewer's next row at or after the current one, at its projected start.
-16. The in-app timer page is open to anyone who can view the sheet, renders without chrome and opens in its own window.
+16. The in-app timer page is open to anyone who can view the sheet, renders without chrome and opens in its own named window (`run-of-show-timer-<sheetId>`, no `noopener`, so a second click reuses it).
 17. Last minute is `0 < remaining <= 60`; over time counts up as `+m:ss`; the ring is a `ring` class on each `TONES` entry.
 18. The countdown uses one new `timer` fontSize token, documented in `docs/ui-conventions.md` as the stage-display exception.
 19. The share route is defined before the timer route, so `/run-of-show/share/timer` renders the share page; a routing test pins it (ruling F10 replaced the planned `runOfShowRoutes()` helper).

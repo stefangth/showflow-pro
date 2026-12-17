@@ -10,7 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import i18n from "@/i18n";
 import { runOfShowErrorKey, type RunOfShowErrorKey } from "@/lib/runOfShow/errors";
 import { setRunOfShowLiveNotesColumn } from "@/data/runOfShowLive";
-import { pollIntervalMs } from "@/lib/runOfShow/live";
+import { IDLE_POLL_SECONDS, pollIntervalMs } from "@/lib/runOfShow/live";
 import { useServerOffset } from "@/hooks/useServerOffset";
 import {
   fetchRunOfShow,
@@ -234,7 +234,7 @@ export const useUpdateRunOfShowShareLink = () =>
 export const useRevokeRunOfShowShareLink = () =>
   useRunOfShowMutation((a: Args<typeof revokeRunOfShowShareLink>) => revokeRunOfShowShareLink(supabase, a));
 
-export const PUBLIC_SNAPSHOT_POLL_MS = 30_000;
+export const PUBLIC_SNAPSHOT_POLL_MS = IDLE_POLL_SECONDS * 1000;
 
 /**
  * A refresh was rate limited while a good snapshot is cached. Thrown so the query keeps that
@@ -280,7 +280,8 @@ interface PublicCache {
  * The public page's snapshot (a sheet or a timer link). Polls on publicSnapshotIntervalMs; stops
  * once the link is not_found, revoked or expired. A rate limited or failed refresh keeps the last
  * good snapshot and sets `reconnecting`; the next good answer clears it. `offsetMs` is the server
- * clock offset, measured from the body's `live.serverNow` (see useServerOffset).
+ * clock offset, measured from the body's `live.serverNow` (see useServerOffset); 0 when the body
+ * has none (a cached v3 body).
  */
 export function useRunOfShowPublicSnapshot(
   token: string | null | undefined,
@@ -306,8 +307,10 @@ export function useRunOfShowPublicSnapshot(
     },
   });
   const result = query.data?.result;
+  // A v3 body carries no server clock (serverNow null): pass null, so the offset stays 0 rather
+  // than being measured from some other timestamp.
   const serverNow = result?.ok ? result.snapshot.live.serverNow : null;
-  const midpointMs = result?.ok ? query.data!.midpointMs : null;
+  const midpointMs = serverNow !== null ? query.data!.midpointMs : null;
   const offsetMs = useServerOffset(serverNow, midpointMs);
   const reconnecting = query.isError && result?.ok === true;
   // Not a spread: that would read every field and defeat TanStack's tracked props. Inherit from

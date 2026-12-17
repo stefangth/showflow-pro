@@ -3,11 +3,12 @@ import { clampColumnWidth, type RunOfShowViewRow } from './viewModel';
 import { BUILTIN_DEFAULT_WIDTH, type BuiltinLabels, type DisplayColumn } from './columns';
 import { dateKeyIn } from '@/lib/timeZones';
 import { computeTimeline, isUntimed } from './timing';
+import { IDLE_POLL_SECONDS, LIVE_POLL_SECONDS } from './live';
 
 /** The public page polls this often (seconds) while the sheet is not live or paused. */
-export const PUBLIC_POLL_SECONDS = 30;
+export const PUBLIC_POLL_SECONDS = IDLE_POLL_SECONDS;
 /** The public page polls this often (seconds) while the sheet is live or paused. */
-export const PUBLIC_LIVE_POLL_SECONDS = 5;
+export const PUBLIC_LIVE_POLL_SECONDS = LIVE_POLL_SECONDS;
 /** The view function lets a browser reuse an answer this long (seconds). */
 export const PUBLIC_CACHE_SECONDS = 15;
 /**

@@ -338,7 +338,7 @@ describe("RunOfShowTab", () => {
       const open = vi.spyOn(window, "open").mockReturnValue(null);
       renderLive();
       fireEvent.click(screen.getByRole("button", { name: "Open timer" }));
-      expect(open).toHaveBeenCalledWith("/run-of-show/sd-1/timer", "run-of-show-timer-s1", "noopener");
+      expect(open).toHaveBeenCalledWith("/run-of-show/sd-1/timer", "run-of-show-timer-s1");
       open.mockRestore();
     });
 

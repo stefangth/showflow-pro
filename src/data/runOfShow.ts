@@ -598,8 +598,11 @@ export interface RunOfShowPublicLive {
   plannedEndAt: string | null;
   /** ISO; ended only (an abandoned run: its last activity). */
   endedAt: string | null;
-  /** ISO; the server clock when the body was built. */
-  serverNow: string;
+  /**
+   * ISO; the server clock when the body was built. Null when the body carries none (a cached v3
+   * body): the clock offset is then unknown and taken as 0, never guessed from another timestamp.
+   */
+  serverNow: string | null;
 }
 
 /** A sheet link's snapshot (v4): the v3 sheet plus its kind, the date's zone and the live block. */
@@ -645,7 +648,7 @@ function numberOrNull(v: unknown): number | null {
 }
 
 /** Reads the live block field by field; anything missing or unknown reads as idle or null. */
-function normalisePublicLive(raw: unknown, nowIso: string): RunOfShowPublicLive {
+function normalisePublicLive(raw: unknown): RunOfShowPublicLive {
   const l = raw !== null && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const state = typeof l.state === "string" && LIVE_STATE_NAMES.includes(l.state) ? (l.state as LiveStateName) : "idle";
   return {
@@ -658,21 +661,18 @@ function normalisePublicLive(raw: unknown, nowIso: string): RunOfShowPublicLive 
     plannedStartAt: stringOrNull(l.plannedStartAt),
     plannedEndAt: stringOrNull(l.plannedEndAt),
     endedAt: stringOrNull(l.endedAt),
-    serverNow: stringOrNull(l.serverNow) ?? nowIso,
+    serverNow: stringOrNull(l.serverNow),
   };
 }
 
 /**
  * The snapshot as the pages read it. A cached v3 body (no `kind`) reads as a sheet with an idle
- * live block, the workspace default zone, and `nowIso` as its server clock.
+ * live block, the workspace default zone, and an unknown (null) server clock. Not `updatedAt`:
+ * that is when the sheet last changed, possibly hours ago, and would skew the clock offset.
  */
-export function normalisePublicSnapshot(
-  raw: unknown,
-  nowIso?: string,
-): RunOfShowPublicSheet | RunOfShowPublicTimer {
+export function normalisePublicSnapshot(raw: unknown): RunOfShowPublicSheet | RunOfShowPublicTimer {
   const r = (raw ?? {}) as Record<string, unknown>;
-  // A stable fallback (the snapshot's own updatedAt) keeps structural sharing across refetches.
-  const live = normalisePublicLive(r.live, nowIso ?? stringOrNull(r.updatedAt) ?? new Date().toISOString());
+  const live = normalisePublicLive(r.live);
   const timeZone = typeof r.timeZone === "string" && r.timeZone ? r.timeZone : DEFAULT_TIME_ZONE;
   if (r.kind === "timer") return { ...(r as unknown as RunOfShowPublicTimer), kind: "timer", timeZone, live };
   return { ...(r as unknown as RunOfShowPublicSnapshot), kind: "sheet", timeZone, live };
@@ -685,7 +685,8 @@ export function normalisePublicSnapshot(
  * The block carries no last activity, but the server already normalised an abandoned run
  * (Decision 3) when it built the body at `serverNow`. So `serverNow` stands in for the last
  * activity: client code that runs followState on this (the timer) must not read a run the
- * server just reported live as abandoned for want of a timestamp.
+ * server just reported live as abandoned for want of a timestamp. A body without `serverNow` is
+ * only the v3 fallback, which is idle, so a null last activity changes nothing there.
  */
 export function publicLiveToState(live: RunOfShowPublicLive): RunOfShowLiveState {
   return {

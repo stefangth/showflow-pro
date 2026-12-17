@@ -753,7 +753,7 @@ describe("share links", () => {
       expect(res.snapshot.timeZone).toBe("Europe/Berlin");
       expect(res.snapshot.live.state).toBe("idle");
       expect(res.snapshot.live.currentPosition).toBeNull();
-      expect(typeof res.snapshot.live.serverNow).toBe("string");
+      expect(res.snapshot.live.serverNow).toBeNull();
       expect(res.snapshot.rows).toEqual(SHEET_V4.rows);
     });
 
@@ -787,7 +787,6 @@ describe("share links", () => {
     it("reads an unknown live state or missing fields as idle with nulls", () => {
       const snap = normalisePublicSnapshot(
         { ...SHEET_V4, live: { state: "bogus", serverNow: "2026-12-20T19:00:00.000Z" } },
-        "2026-12-20T18:00:00.000Z",
       );
       expect(snap.live).toEqual({
         state: "idle",
@@ -803,10 +802,12 @@ describe("share links", () => {
       });
     });
 
-    it("uses the given clock as serverNow for a v3 body", () => {
-      const v3 = { ...SHEET_V4 } as Record<string, unknown>;
+    it("marks the server clock unknown for a v3 body, never its updatedAt", () => {
+      const v3 = { ...SHEET_V4, updatedAt: "2026-12-20T09:00:00.000Z" } as Record<string, unknown>;
       delete v3.live;
-      expect(normalisePublicSnapshot(v3, "2026-12-20T18:00:00.000Z").live.serverNow).toBe("2026-12-20T18:00:00.000Z");
+      const snap = normalisePublicSnapshot(v3);
+      expect(snap.live.state).toBe("idle");
+      expect(snap.live.serverNow).toBeNull();
     });
   });
 

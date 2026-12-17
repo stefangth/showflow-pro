@@ -74,7 +74,7 @@ import {
   MAX_PUBLIC_ROWS,
 } from "./snapshot.ts";
 import { liveStateFromRow, readLiveRow } from "./liveRow.ts";
-import { charge, isLiveForThrottle, THROTTLE_WINDOW_SECONDS } from "./throttle.ts";
+import { charge, linkBucket, THROTTLE_WINDOW_SECONDS } from "./throttle.ts";
 
 export { THROTTLE_WINDOW_SECONDS };
 
@@ -207,8 +207,13 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   // running, else the link limit), then per link across every IP.
   const { row: liveRow, error: liveErr } = await readLiveRow(admin, link.sheet_id, org);
   if (liveErr) return readFailed("live state", liveErr.message);
-  const bucket = isLiveForThrottle(liveRow, deps.now().getTime()) ? "live" : "link";
-  if (!(await charge(deps, [bucket, "token"], { ip, tokenHash }))) return rateLimited();
+  // The followed state (abandoned reads as ended, ended over 12 h as idle), computed once: it
+  // picks the throttle bucket here and goes in the ETag below, so those flips reach open pages
+  // although no row changed (Decision 3).
+  const nowMs = deps.now().getTime();
+  const followed = followState(liveStateFromRow(liveRow, link.sheet_id), nowMs);
+  const running = isRunning(followed);
+  if (!(await charge(deps, [linkBucket(followed), "token"], { ip, tokenHash }))) return rateLimited();
 
   const { data: sheetData, error: sheetErr } = await admin
     .from("run_of_show_sheets")
@@ -251,11 +256,6 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     return readFailed("time zone", e instanceof Error ? e.message : String(e));
   }
 
-  // The followed state (abandoned reads as ended, ended over 12 h as idle). It is in
-  // the ETag, so those flips reach open pages although no row changed (Decision 3).
-  const nowMs = deps.now().getTime();
-  const followed = followState(liveStateFromRow(liveRow, link.sheet_id), nowMs);
-  const running = isRunning(followed);
   // A timer link ignores the link's columns (Decision 12), so they are not in its ETag.
   const etagColumns = kind === "timer" ? [] : linkColumns;
 

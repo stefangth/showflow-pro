@@ -303,7 +303,14 @@ export function followWindow(rows: LiveRow[], currentId: string | null): string[
   return [...before, rows[index], ...after].map((r) => r.id);
 }
 
-/** 5 s while the sheet is live or paused, 30 s otherwise. */
-export function pollIntervalMs(s: Pick<RunOfShowLiveState, 'state'> | null): 5000 | 30000 {
-  return s && isRunning(s) ? 5000 : 30000;
+/**
+ * Poll cadence (seconds) of the follow read and the public page: the one source of truth. The
+ * public page's PUBLIC_POLL_SECONDS and PUBLIC_LIVE_POLL_SECONDS (publicView.ts) are these.
+ */
+export const LIVE_POLL_SECONDS = 5;
+export const IDLE_POLL_SECONDS = 30;
+
+/** LIVE_POLL_SECONDS while the sheet is live or paused, IDLE_POLL_SECONDS otherwise. */
+export function pollIntervalMs(s: Pick<RunOfShowLiveState, 'state'> | null): number {
+  return (s && isRunning(s) ? LIVE_POLL_SECONDS : IDLE_POLL_SECONDS) * 1000;
 }

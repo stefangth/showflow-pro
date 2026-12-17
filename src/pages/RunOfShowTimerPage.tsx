@@ -5,6 +5,9 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SpeakerTimer } from '@/components/runOfShow/timer/SpeakerTimer';
 import { toLiveRow } from '@/components/runOfShow/follow/followTiming';
+import { useAuth } from '@/features/auth/AuthContext';
+import { usePublicVocabulary } from '@/features/i18n/usePublicVocabulary';
+import { useEntitlements } from '@/hooks/useEntitlements';
 import { useMyBookingStatusOnDate } from '@/hooks/useMyBookingStatusOnDate';
 import { useRunOfShowAccess } from '@/hooks/useRunOfShowAccess';
 import { useRunOfShowBackLink } from '@/hooks/useRunOfShowBackLink';
@@ -76,6 +79,15 @@ export default function RunOfShowTimerPage() {
   const { showDateId = '' } = useParams<{ showDateId: string }>();
   const { t } = useTranslation('runOfShow');
   const navigate = useNavigate();
+  // This window has no AppLayout, so neither its language_packages gate nor its VocabularyBridge
+  // runs here. The public share page's hook does both: the org's vocabulary, and English unless
+  // the org is entitled to German. Both wait (null) until the org and its entitlements load.
+  const { currentOrg } = useAuth();
+  const entitlements = useEntitlements();
+  usePublicVocabulary(
+    currentOrg?.org_kind ?? null,
+    currentOrg && !entitlements.isLoading ? entitlements.features.has('language_packages') : null,
+  );
   const back = useRunOfShowBackLink();
   const orgZone = useWorkspaceZone();
   const viewerZone = useViewerZone();

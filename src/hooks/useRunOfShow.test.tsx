@@ -537,6 +537,23 @@ describe("share link hooks", () => {
       }
     });
 
+    it("keeps the offset at 0 for a v3 body with no server clock, whatever its updatedAt", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(Date.parse("2026-12-20T20:01:46.000Z"));
+        const v3 = { ...sheet("idle"), updatedAt: "2026-12-20T09:00:00.000Z" } as Record<string, unknown>;
+        delete v3.live;
+        delete v3.kind;
+        useFakeFns({ data: { ok: true, snapshot: v3 }, error: null });
+        const { result } = renderHookWithProviders(() => useRunOfShowPublicSnapshot("tok"));
+        await waitFor(() => expect(result.current.isSuccess).toBe(true));
+        expect(result.current.data?.ok && result.current.data.snapshot.live.serverNow).toBeNull();
+        expect(result.current.offsetMs).toBe(0);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("gives a second observer of the same token the same offset, and a remount does not re-measure", async () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       try {

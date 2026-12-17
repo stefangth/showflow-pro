@@ -5,11 +5,13 @@ import {
   bucketKey,
   charge,
   claimAll,
-  isLiveForThrottle,
   LIMITS,
+  linkBucket,
   type LiveDbRow,
   THROTTLE_WINDOW_SECONDS,
 } from "./throttle.ts";
+import { followState } from "../_shared/runOfShow/live.ts";
+import { liveStateFromRow } from "./liveRow.ts";
 
 const IP = "203.0.113.9";
 const KEY = "service-key";
@@ -156,18 +158,21 @@ function liveRow(o: Partial<LiveDbRow> = {}): LiveDbRow {
   };
 }
 
-Deno.test("live for the throttle means running after normaliseAbandoned", () => {
-  assertEquals(isLiveForThrottle(liveRow(), NOW), true);
-  assertEquals(isLiveForThrottle(liveRow({ state: "paused", paused_at: "2026-06-01T11:59:30Z" }), NOW), true);
-  assertEquals(isLiveForThrottle(liveRow({ state: "idle" }), NOW), false);
-  assertEquals(isLiveForThrottle(liveRow({ state: "ended", ended_at: "2026-06-01T11:59:00Z" }), NOW), false);
-  assertEquals(isLiveForThrottle(null, NOW), false);
-  assertEquals(isLiveForThrottle(liveRow({ state: "bogus" }), NOW), false);
+/** The bucket the handler picks: from the state it followed once after readLiveRow. */
+const bucketFor = (row: LiveDbRow | null) => linkBucket(followState(liveStateFromRow(row, "s1"), NOW));
+
+Deno.test("live for the throttle means running after followState (abandoned is not live)", () => {
+  assertEquals(bucketFor(liveRow()), "live");
+  assertEquals(bucketFor(liveRow({ state: "paused", paused_at: "2026-06-01T11:59:30Z" })), "live");
+  assertEquals(bucketFor(liveRow({ state: "idle" })), "link");
+  assertEquals(bucketFor(liveRow({ state: "ended", ended_at: "2026-06-01T11:59:00Z" })), "link");
+  assertEquals(bucketFor(null), "link");
+  assertEquals(bucketFor(liveRow({ state: "bogus" })), "link");
   // Abandoned: no activity for 12 hours or more, or none recorded.
-  assertEquals(isLiveForThrottle(liveRow({ last_activity_at: "2026-05-31T23:00:00Z" }), NOW), false);
-  assertEquals(isLiveForThrottle(liveRow({ last_activity_at: "2026-06-01T00:00:00Z" }), NOW), false);
-  assertEquals(isLiveForThrottle(liveRow({ last_activity_at: "2026-06-01T00:00:01Z" }), NOW), true);
-  assertEquals(isLiveForThrottle(liveRow({ last_activity_at: null }), NOW), false);
+  assertEquals(bucketFor(liveRow({ last_activity_at: "2026-05-31T23:00:00Z" })), "link");
+  assertEquals(bucketFor(liveRow({ last_activity_at: "2026-06-01T00:00:00Z" })), "link");
+  assertEquals(bucketFor(liveRow({ last_activity_at: "2026-06-01T00:00:01Z" })), "live");
+  assertEquals(bucketFor(liveRow({ last_activity_at: null })), "link");
 });
 
 Deno.test("charge fails open when deriving a key throws: logs, claims nothing, allows", async () => {
