@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useWorkspaceZone } from "@/hooks/useWorkspaceZone";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -219,8 +220,9 @@ export function ShowDateFormDialog({
   // bookingFlowPending: scheduleChangeNote already treats a false entitlement as "no
   // note", but gating here too keeps the condition self-documenting and symmetric with the
   // flowTimes check right next to it.
+  const orgZone = useWorkspaceZone();
   const changeNote = mode === "edit" && !synced && flowTimes !== undefined && !bookingFlowPending
-    ? scheduleChangeNote(bookingFlowEnabled, flow, flowTimes.confirmationDigestHour)
+    ? scheduleChangeNote(bookingFlowEnabled, flow, flowTimes.confirmationDigestHour, orgZone)
     : null;
   // A dialog gets ONE DialogDescription: Radix wires it to the dialog's aria-describedby, and
   // two would emit two ids. changeNote is edit-only and DATE_SOURCE_NOTE create-only, so at

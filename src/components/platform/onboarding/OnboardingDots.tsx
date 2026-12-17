@@ -16,7 +16,7 @@ export function OnboardingDots({ progress }: { progress: OrgProgress }) {
       {progress.steps.map((s) => {
         const label = stepLabel(s.key, progress.row.org_kind);
         const detail =
-          s.state === "done" ? stepDateText(s.at!)
+          s.state === "done" ? stepDateText(s.at!, progress.row.time_zone ?? undefined)
           : s.state === "current" ? `waiting ${daysText(progress.daysStuck ?? 0)}`
           : s.state === "off" ? "not in use"
           : "not yet";

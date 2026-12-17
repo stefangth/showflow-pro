@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useWorkspaceZone } from "@/hooks/useWorkspaceZone";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchBookingCountsByDate } from "@/data/bookings";
@@ -68,6 +69,7 @@ export function useNeedsYouCount(args: {
 
   // Queue-relevant date ids, via the same shared predicate the Dates page uses
   // (`needsYouCandidateDateIds`), so the two cannot drift.
+  const orgZone = useWorkspaceZone();
   const dateIds = useMemo(() => needsYouCandidateDateIds(entries), [entries]);
 
   const peopleQ = useBookingsWithArtist(on ? orgId : null, dateIds, { staleTime: BADGE_STALE_MS });
@@ -79,6 +81,7 @@ export function useNeedsYouCount(args: {
       people: peopleQ.data ?? [],
       readyIds: new Set(readyQ.data?.readyIds ?? []),
       now: new Date(),
+      orgZone,
     }).totalItems;
-  }, [on, showDatesQ.data, entries, peopleQ.data, readyQ.data]);
+  }, [on, showDatesQ.data, entries, peopleQ.data, readyQ.data, orgZone]);
 }
