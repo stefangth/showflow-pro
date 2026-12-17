@@ -295,7 +295,21 @@
     "columnsTitleUnnamed": "Link, der am {{dateLabel}} abläuft",
     "columnsLag": "Änderungen erreichen geöffnete Seiten innerhalb von {{seconds}} Sekunden.",
     "save": "Speichern",
-    "columnsSaved": "Spalten gespeichert."
+    "columnsSaved": "Spalten gespeichert.",
+    "kindLabel": "Was der Link zeigt",
+    "kindSheet": "Ablauf",
+    "kindSheetHint": "Zeilen und sichtbare Spalten",
+    "kindTimer": "Timer",
+    "kindTimerHint": "Countdown, Titel und Tempo. Keine Zellen.",
+    "timerNote": "Für Moderation oder einen Bühnenmonitor.",
+    "timerWarning": "$t(runOfShow:share.timerWarning_{{kind}})",
+    "timerWarning_production": "Jeder mit dem Link kann den Namen der {{Show}}, das Datum, die Titel der getimten Zeilen und den Countdown sehen.",
+    "timerWarning_staffing": "Jeder mit dem Link kann den Namen des {{Show}}s, das Datum, die Titel der getimten Zeilen und den Countdown sehen.",
+    "timerShows": "$t(runOfShow:share.timerShows_{{kind}})",
+    "timerShows_production": "Er zeigt den Namen der {{Show}}, das Datum, die Titel der getimten Zeilen und den Countdown. Keine Zellen und keine {{artists}}.",
+    "timerShows_staffing": "Er zeigt den Namen des {{Show}}s, das Datum, die Titel der getimten Zeilen und den Countdown. Keine Zellen und keine {{artists}}.",
+    "timerShowsCountdownOnly": "In diesem Ablauf ist Titel ausgeblendet, deshalb zeigt der Link nur den Countdown.",
+    "createTimer": "Timer-Link erstellen"
   },
   "public": {
     "notFound": "Diesen Link gibt es nicht.",
@@ -342,7 +356,7 @@
     "barLabel": "Live",
     "stateLive": "Live",
     "statePaused": "Pausiert",
-    "calledBy": "Calling: {{name}}",
+    "calledBy": "Ansage: {{name}}",
     "notesLine": "{{label}}: {{notes}}",
     "projectedEnd": "Voraussichtliches Ende {{time}}",
     "plannedEnd": "Geplantes Ende {{time}}",
@@ -394,6 +408,34 @@
     },
     "venueTime": "Zeit in {{city}}",
     "yourTime": "{{time}} bei dir"
+  },
+  "follow": {
+    "live": "Live",
+    "left": "noch {{duration}}",
+    "endsAbout": "Endet gegen {{time}}",
+    "follow": "Folgen",
+    "updated": "Aktualisiert {{time}}",
+    "jumpToNow": "Zu jetzt springen",
+    "pausedAt": "Pausiert bei {{title}}",
+    "ended": "Beendet {{time}} · {{duration}}",
+    "endedPlain": "Beendet",
+    "openTimer": "Timer öffnen",
+    "openFullView": "Ganze Ansicht öffnen",
+    "nextMoment": "Dein nächster Moment: {{title}} gegen {{time}}",
+    "reconnecting": "Verbindung wird wiederhergestellt"
+  },
+  "timer": {
+    "label": "Sprecher-Timer",
+    "progress": "Verbrauchte Zeit",
+    "wrapUp": "Zum Ende kommen",
+    "overTime": "Überzogen",
+    "paused": "Pausiert",
+    "waiting": "Warten auf die Ansage",
+    "startsAt": "Beginnt um {{time}}",
+    "countingDown": "Countdown bis zum geplanten Beginn",
+    "next": "Als Nächstes: {{title}}",
+    "notLive": "Noch nicht live",
+    "ended": "Beendet"
   },
   "more": {
     "label": "Weitere Aktionen"

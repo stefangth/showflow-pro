@@ -347,7 +347,48 @@ describe("share link hooks", () => {
   });
 
   describe("useRunOfShowPublicSnapshot", () => {
-    const snap = { date: "2026-12-20" };
+    const liveBlock = (state: "idle" | "live" | "paused" | "ended", serverNow = "2026-12-20T19:45:00.000Z") => ({
+      state,
+      currentPosition: state === "live" || state === "paused" ? 1 : null,
+      currentStartedAt: null,
+      pausedAt: null,
+      pausedSeconds: null,
+      showStartedAt: null,
+      plannedStartAt: null,
+      plannedEndAt: null,
+      endedAt: null,
+      serverNow,
+    });
+    const sheet = (state: "idle" | "live" | "paused" | "ended" = "idle", serverNow?: string) => ({
+      kind: "sheet",
+      show: { program: "Revue", subProgram: null },
+      date: "2026-12-20",
+      timeZone: "Europe/Berlin",
+      venue: null,
+      sessions: [],
+      columns: [],
+      rows: [],
+      live: liveBlock(state, serverNow),
+      updatedAt: "2026-12-20T10:00:00.000Z",
+      orgKind: "production",
+      allowGerman: false,
+    });
+    const snap = sheet();
+    const rateLimited = (retryAfter?: string) => ({
+      data: null,
+      error: {
+        context: {
+          status: 429,
+          headers: new Headers(retryAfter ? { "Retry-After": retryAfter } : {}),
+          json: async () => ({ ok: false, reason: "rate_limited" }),
+        },
+      },
+    });
+    const liveInterval = (queryClient: ReturnType<typeof renderHookWithProviders>["queryClient"]) => {
+      const query = queryClient.getQueryCache().getAll()[0];
+      const fn = query.observers[0].options.refetchInterval as (q: unknown) => number | false;
+      return fn(query);
+    };
     const refusal = (reason: string, status: number) => ({
       data: null,
       error: { context: { status, json: async () => ({ ok: false, reason }) } },
@@ -361,7 +402,7 @@ describe("share link hooks", () => {
       const fn = query.observers[0].options.refetchInterval as (q: {
         state: { data: unknown; status: string };
       }) => number | false;
-      return fn({ state: { data, status } });
+      return fn({ state: { data: data === undefined ? undefined : { result: data, midpointMs: 0 }, status } });
     };
 
     it("stays disabled without a token and uses the public key", () => {
@@ -416,6 +457,156 @@ describe("share link hooks", () => {
       useFakeFns(refusal("rate_limited", 429));
       const { result } = renderHookWithProviders(() => useRunOfShowPublicSnapshot("tok"));
       await waitFor(() => expect(result.current.data).toEqual({ ok: false, reason: "rate_limited" }));
+      expect(result.current.reconnecting).toBe(false);
+    });
+
+    it("polls every 5 s while live or paused and every 30 s otherwise", async () => {
+      useFakeFns({ data: { ok: true, snapshot: snap }, error: null });
+      const { result, queryClient } = renderHookWithProviders(() => useRunOfShowPublicSnapshot("tok"));
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      for (const state of ["live", "paused"] as const) {
+        expect(interval(queryClient, { ok: true, snapshot: sheet(state) })).toBe(5_000);
+      }
+      for (const state of ["idle", "ended"] as const) {
+        expect(interval(queryClient, { ok: true, snapshot: sheet(state) })).toBe(30_000);
+      }
+      expect(interval(queryClient, { ok: true, snapshot: { ...sheet("live"), kind: "timer" } })).toBe(5_000);
+    });
+
+    it("waits Retry-After before the next poll when rate limited with no earlier snapshot", async () => {
+      useFakeFns(rateLimited("60"));
+      const { result, queryClient } = renderHookWithProviders(() => useRunOfShowPublicSnapshot("tok"));
+      await waitFor(() =>
+        expect(result.current.data).toEqual({ ok: false, reason: "rate_limited", retryAfterSeconds: 60 }),
+      );
+      expect(liveInterval(queryClient)).toBe(60_000);
+    });
+
+    it("keeps a live snapshot when rate limited, sets reconnecting and waits Retry-After, then clears it", async () => {
+      const live = sheet("live");
+      const invoke = useFakeFns({ data: { ok: true, snapshot: live }, error: null });
+      const { result, queryClient } = renderHookWithProviders(() => useRunOfShowPublicSnapshot("tok"));
+      await waitFor(() => expect(result.current.data).toEqual({ ok: true, snapshot: live }));
+      expect(result.current.reconnecting).toBe(false);
+      expect(liveInterval(queryClient)).toBe(5_000);
+
+      invoke.mockResolvedValue(rateLimited("60"));
+      await act(async () => {
+        await result.current.refetch();
+      });
+      expect(invoke).toHaveBeenCalledTimes(2);
+      await waitFor(() => expect(result.current.reconnecting).toBe(true));
+      expect(result.current.data).toEqual({ ok: true, snapshot: live });
+      expect(liveInterval(queryClient)).toBe(60_000);
+
+      invoke.mockResolvedValue({ data: { ok: true, snapshot: live }, error: null });
+      await act(async () => {
+        await result.current.refetch();
+      });
+      await waitFor(() => expect(result.current.reconnecting).toBe(false));
+      expect(liveInterval(queryClient)).toBe(5_000);
+    });
+
+    it("keeps the data and sets reconnecting on a network error after a good answer", async () => {
+      const invoke = useFakeFns({ data: { ok: true, snapshot: snap }, error: null });
+      const { result } = renderHookWithProviders(() => useRunOfShowPublicSnapshot("tok"));
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      invoke.mockResolvedValue({ data: null, error: new Error("offline") });
+      await act(async () => {
+        await result.current.refetch();
+      });
+      await waitFor(() => expect(result.current.reconnecting).toBe(true), { timeout: 4_000 });
+      expect(result.current.data).toEqual({ ok: true, snapshot: snap });
+      invoke.mockResolvedValue({ data: { ok: true, snapshot: snap }, error: null });
+      await act(async () => {
+        await result.current.refetch();
+      });
+      await waitFor(() => expect(result.current.reconnecting).toBe(false));
+    });
+
+    it("measures the server clock offset from serverNow and the request midpoint", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(Date.parse("2026-12-20T20:01:46.000Z"));
+        useFakeFns({ data: { ok: true, snapshot: sheet("live", "2026-12-20T20:03:16.000Z") }, error: null });
+        const { result } = renderHookWithProviders(() => useRunOfShowPublicSnapshot("tok"));
+        await waitFor(() => expect(result.current.isSuccess).toBe(true));
+        expect(result.current.offsetMs).toBe(90_000);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("keeps the offset at 0 for a v3 body with no server clock, whatever its updatedAt", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(Date.parse("2026-12-20T20:01:46.000Z"));
+        const v3 = { ...sheet("idle"), updatedAt: "2026-12-20T09:00:00.000Z" } as Record<string, unknown>;
+        delete v3.live;
+        delete v3.kind;
+        useFakeFns({ data: { ok: true, snapshot: v3 }, error: null });
+        const { result } = renderHookWithProviders(() => useRunOfShowPublicSnapshot("tok"));
+        await waitFor(() => expect(result.current.isSuccess).toBe(true));
+        expect(result.current.data?.ok && result.current.data.snapshot.live.serverNow).toBeNull();
+        expect(result.current.offsetMs).toBe(0);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("gives a second observer of the same token the same offset, and a remount does not re-measure", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(Date.parse("2026-12-20T20:01:46.000Z"));
+        const invoke = useFakeFns({
+          data: { ok: true, snapshot: sheet("live", "2026-12-20T20:03:16.000Z") },
+          error: null,
+        });
+        const first = renderHookWithProviders(() => useRunOfShowPublicSnapshot("tok"));
+        await waitFor(() => expect(first.result.current.isSuccess).toBe(true));
+        expect(first.result.current.offsetMs).toBe(90_000);
+
+        // Time moves on; a second observer and a remount read the cached body.
+        vi.setSystemTime(Date.parse("2026-12-20T20:09:00.000Z"));
+        const second = renderHookWithProviders(() => useRunOfShowPublicSnapshot("tok"), {
+          queryClient: first.queryClient,
+        });
+        expect(second.result.current.offsetMs).toBe(90_000);
+        first.unmount();
+        second.unmount();
+        const remount = renderHookWithProviders(() => useRunOfShowPublicSnapshot("tok"), {
+          queryClient: first.queryClient,
+        });
+        expect(remount.result.current.offsetMs).toBe(90_000);
+        // The mount refetch returns the same serverNow at a later midpoint: no re-measure.
+        await waitFor(() => expect(invoke.mock.calls.length).toBeGreaterThanOrEqual(2));
+        await act(async () => {
+          await new Promise((r) => setTimeout(r, 50));
+        });
+        expect(remount.result.current.offsetMs).toBe(90_000);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("re-measures the offset from the second request's midpoint when serverNow changes", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(Date.parse("2026-12-20T20:01:46.000Z"));
+        const invoke = useFakeFns({ data: { ok: true, snapshot: sheet("live", "2026-12-20T20:03:16.000Z") }, error: null });
+        const { result } = renderHookWithProviders(() => useRunOfShowPublicSnapshot("tok"));
+        await waitFor(() => expect(result.current.isSuccess).toBe(true));
+        expect(result.current.offsetMs).toBe(90_000);
+        // Same offset basis, but a new serverNow: only part of the body is equal.
+        vi.setSystemTime(Date.parse("2026-12-20T20:02:00.000Z"));
+        invoke.mockResolvedValue({ data: { ok: true, snapshot: sheet("live", "2026-12-20T20:02:30.000Z") }, error: null });
+        await act(async () => {
+          await result.current.refetch();
+        });
+        await waitFor(() => expect(result.current.offsetMs).toBe(30_000));
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 });

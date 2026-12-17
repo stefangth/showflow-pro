@@ -112,4 +112,12 @@ describe("run of show route", () => {
     expect(runOfShowPath("abc-123")).toBe("/run-of-show/abc-123");
     expect(requiredFeatureForPath(runOfShowPath("abc-123"))).toBe("run_of_show");
   });
+
+  it("has a timer route gated like the editor, with a concrete path helper", async () => {
+    const { ROUTES, ROUTE_FEATURES, runOfShowTimerPath, requiredFeatureForPath } = await import("./app.config");
+    expect(ROUTES.RUN_OF_SHOW_TIMER).toBe("/run-of-show/:showDateId/timer");
+    expect(ROUTE_FEATURES[ROUTES.RUN_OF_SHOW_TIMER]).toBe("run_of_show");
+    expect(runOfShowTimerPath("abc 123")).toBe("/run-of-show/abc%20123/timer");
+    expect(requiredFeatureForPath(runOfShowTimerPath("abc-123"))).toBe("run_of_show");
+  });
 });

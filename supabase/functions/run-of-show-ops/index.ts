@@ -8,14 +8,17 @@
 //    default: the org's run_of_show_defaults.share_expiry option, else the day after the
 //    show date, see expiry.ts) and answers
 //    `{ ok, link: { id, token, name, columns, kind, expires_at } }`.
-//    `columns` omitted: the keys visible on the sheet (visibleLinkKeys), so an older
-//    client keeps working. At most MAX_ACTIVE_LINKS unrevoked, unexpired links per
+//    `kind` is "sheet" (default) or "timer". `columns` omitted: the keys visible on the
+//    sheet (visibleLinkKeys), so an older client keeps working. A timer link always
+//    stores columns ["title"] and ignores the link column choice, so `kind: "timer"`
+//    with a `columns` field is 400 invalid_columns. At most MAX_ACTIVE_LINKS unrevoked, unexpired links per
 //    sheet. When the effective run_of_show_share_links setting is false it answers
 //    403 share_links_disabled.
 //  - `link_update { link_id, name?, columns?, share_files?, kind? }` changes the name,
 //    the columns or share_files (at least one) of a live link and answers
 //    `{ ok, link: { id, name, columns, kind, expires_at } }`. A revoked or expired link
-//    is 409 link_inactive. Expiry never changes here and any kind is 400 invalid_kind. Same gate as create.
+//    is 409 link_inactive. Expiry never changes here and any kind is 400 invalid_kind.
+//    `columns` on a timer link is 400 invalid_columns. Same gate as create.
 //  - `link_revoke { link_id }` stamps `revoked_at`. Idempotent: an already revoked
 //    link still answers `{ ok: true }`.
 //
@@ -26,7 +29,7 @@
 //
 // Body checks, before auth and before any table read: 400 bad_request (shape, or
 // share_files true until C5), 400 invalid_kind (any kind present that is not in
-// ENABLED_LINK_KINDS, "timer" included until B2), 400 invalid_name (over
+// ENABLED_LINK_KINDS), 400 invalid_name (over
 // LINK_NAME_MAX after trim), 400 invalid_columns (not an array of strings, "artists",
 // over LINK_COLUMNS_MAX). Names are trimmed; blank is stored as null. Columns are
 // normalized against the sheet (normalizeLinkColumns) once it is read.
@@ -78,7 +81,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isUuid = (v: unknown): v is string => typeof v === "string" && UUID.test(v);
 
 type Parsed =
-  | { action: "link_create"; sheetId: string; expiresOn: string | null; name: string | null; columns: string[] | null }
+  | { action: "link_create"; sheetId: string; expiresOn: string | null; name: string | null; columns: string[] | null; kind: "sheet" | "timer" }
   | { action: "link_update"; linkId: string; name?: string | null; columns?: string[]; shareFiles?: false }
   | { action: "link_revoke"; linkId: string };
 
@@ -92,7 +95,7 @@ const fail = (error: ParseError): ParseResult => ({ ok: false, error });
  * A blank name is null. share_files may only be false until C5.
  */
 function parseLinkFields(b: Record<string, unknown>):
-  | { ok: true; name?: string | null; columns?: string[]; shareFiles?: false }
+  | { ok: true; name?: string | null; columns?: string[]; shareFiles?: false; kind?: "sheet" | "timer" }
   | { ok: false; error: ParseError } {
   if (b.kind !== undefined && !(typeof b.kind === "string" && ENABLED_LINK_KINDS.includes(b.kind))) {
     return { ok: false, error: "invalid_kind" };
@@ -118,6 +121,7 @@ function parseLinkFields(b: Record<string, unknown>):
     ...(name !== undefined ? { name } : {}),
     ...(columns !== undefined ? { columns } : {}),
     ...(b.share_files === false ? { shareFiles: false as const } : {}),
+    ...(b.kind !== undefined ? { kind: b.kind as "sheet" | "timer" } : {}),
   };
 }
 
@@ -133,10 +137,13 @@ function parseBody(body: unknown): ParseResult {
     }
     const fields = parseLinkFields(b);
     if (!fields.ok) return fields;
+    // A timer link ignores the column choice: refuse one rather than ignore it.
+    if (fields.kind === "timer" && fields.columns !== undefined) return fail("invalid_columns");
     return {
       ok: true,
       value: {
         action: "link_create",
+        kind: fields.kind ?? "sheet",
         sheetId: b.sheet_id,
         expiresOn,
         name: fields.name ?? null,
@@ -153,7 +160,7 @@ function parseBody(body: unknown): ParseResult {
     if (fields.name === undefined && fields.columns === undefined && fields.shareFiles === undefined) {
       return fail("bad_request");
     }
-    const { ok: _ok, ...rest } = fields;
+    const { ok: _ok, kind: _kind, ...rest } = fields;
     return { ok: true, value: { action: "link_update", linkId: b.link_id, ...rest } };
   }
   if (b.action === "link_revoke") {
@@ -171,7 +178,7 @@ interface LinkInsert {
   token_hash: string;
   name: string | null;
   columns: string[];
-  kind: "sheet";
+  kind: "sheet" | "timer";
 }
 interface LinkUpdate { name?: string | null; columns?: string[]; share_files?: false }
 interface LinkAnswerRow { id: string; name: string | null; columns: string[]; kind: string; expires_at: string }
@@ -296,7 +303,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
     // Columns: the caller's choice normalized against the sheet, else every key
     // visible on the sheet. null only when adding "title" overflows LINK_COLUMNS_MAX.
-    const columns = parsed.columns === null
+    const columns = parsed.kind === "timer"
+      ? ["title"]
+      : parsed.columns === null
       ? visibleLinkKeys(sheet.columns, sheet.builtin_columns)
       : normalizeLinkColumns(parsed.columns, sheet.columns);
     if (columns === null) return json({ error: "invalid_columns" }, 400);
@@ -312,7 +321,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       token_hash: await hashShareToken(token),
       name: parsed.name,
       columns,
-      kind: "sheet",
+      kind: parsed.kind,
     };
     const { data: inserted, error: insErr } = await admin
       .from("run_of_show_share_links")
@@ -333,14 +342,14 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (parsed.action === "link_update") {
     const { data: rowData, error: rowErr } = await admin
       .from("run_of_show_share_links")
-      .select("org_id, sheet_id, revoked_at, expires_at")
+      .select("org_id, sheet_id, revoked_at, expires_at, kind")
       .eq("id", parsed.linkId)
       .maybeSingle();
     if (rowErr) {
       console.error("run-of-show-ops: link lookup failed", { error: rowErr.message });
       return json({ error: "lookup_failed" }, 500);
     }
-    const row = rowData as { org_id: string; sheet_id: string; revoked_at: string | null; expires_at: string } | null;
+    const row = rowData as { org_id: string; sheet_id: string; revoked_at: string | null; expires_at: string; kind: string } | null;
     if (!row) return json({ error: "not_found" }, 404);
 
     const auth = await gate(deps, req, row.org_id);
@@ -358,6 +367,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (row.revoked_at !== null || new Date(row.expires_at).getTime() <= now.getTime()) {
       return json({ error: "link_inactive" }, 409);
     }
+
+    // A timer link's columns are fixed at ["title"].
+    if (parsed.columns !== undefined && row.kind === "timer") return json({ error: "invalid_columns" }, 400);
 
     const patch: LinkUpdate = {};
     if (parsed.name !== undefined) patch.name = parsed.name;

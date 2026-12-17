@@ -420,3 +420,30 @@ Recorded from the B1 plan (`docs/superpowers/plans/2026-12-16-run-of-show-live.m
 12. Presence is advisory only: the server never reads it; it only decides when the amber banner shows. A private channel with a `realtime.messages` policy is the upgrade path.
 
 Also built: a step that meets a row being moved or deleted is refused with `busy` (the RPC does not wait on the row lock), and the client retries it once after 300 ms, and only while the step sequence is unchanged so a retry can never step twice.
+
+## B2 decisions
+
+Recorded from the B2 plan (`docs/superpowers/plans/2026-12-17-run-of-show-follow-and-timer.md` header) as built.
+
+1. The edge shares the live math by mirroring (`timing.ts`, `live.ts` through `scripts/mirrors.manifest.json`); the view uses `normaliseAbandoned`, `plannedEndMs` and `followState` from the mirror.
+2. The public live block names the current row by `position`, never by id.
+3. A run ended more than 12 hours ago reads as idle; an abandoned run reads as ended at its last activity (ruling F1). The ETag includes this state, so both flips reach open pages with no row change.
+4. Follow views never show actual times: done rows show their planned length. "Actual times" means the per-row live log; the show's start and end and the current row's start may appear (ruling F4).
+5. "Done" is position based: callable rows before the current one.
+6. While the sheet is live or paused the view answers `Cache-Control: private, no-cache`, otherwise `private, max-age=15`.
+7. The client offset to the server clock is recomputed only when `serverNow` changes, so a 304 cannot skew countdowns.
+8. Booked artists read live state through the narrowed `run_of_show_follow_state(p_sheet)` RPC (no caller, run id, step sequence or `keep_times`), polled 5 s live and 30 s otherwise; staff follow over realtime.
+9. Five throttle buckets (1,500 per IP; 30 per IP for unknown or dead tokens; 120 per link and IP idle; 1,200 live; 3,000 per link), charged in order and stopping at the first refusal, keyed by keyed hashes of the IP and token hash, never the raw token.
+10. A 429 carries `Access-Control-Expose-Headers: Retry-After`; the value stays 60 seconds.
+11. A link hiding Time and Length gets a live block with all seven timing fields null (ruling F3).
+12. A timer link ignores the column choice: show name, date, zone, session starts and timed rows as `{ position, title, durationSeconds }`, empty titles when Title is hidden.
+13. Timer links store `columns = ["title"]`; `columns` on a timer link and `kind` on `link_update` are 400.
+14. The date tab shows a window: last done row, current row, next two, all visible columns, no Follow switch (the mockup has none).
+15. "Your next moment" is the viewer's next row at or after the current one, at its projected start.
+16. The in-app timer page is open to anyone who can view the sheet, renders without chrome and opens in its own named window (`run-of-show-timer-<sheetId>`, no `noopener`, so a second click reuses it).
+17. Last minute is `0 < remaining <= 60`; over time counts up as `+m:ss`; the ring is a `ring` class on each `TONES` entry.
+18. The countdown uses one new `timer` fontSize token, documented in `docs/ui-conventions.md` as the stage-display exception.
+19. The share route is defined before the timer route, so `/run-of-show/share/timer` renders the share page; a routing test pins it (ruling F10 replaced the planned `runOfShowRoutes()` helper).
+20. Help ids: B2 takes `P4.18` (producer) and `R3.8` (artist); B3 reserves `P4.19`.
+
+Approval items A to E (Reconnecting state, timer idle, timer ended, timer link row in the share dialog, follow footer on the desktop full view) are built as proposed and await Stefan's approval from screenshots of the real screens (ruling F9).

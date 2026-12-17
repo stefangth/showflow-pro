@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act as rtlAct, fireEvent, screen } from "@testing-library/react";
+import { act as rtlAct, fireEvent, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import type { RunOfShowLiveState } from "@/lib/runOfShow/live";
@@ -128,6 +128,7 @@ function mockLive(live: RunOfShowLiveState | null, over: Partial<LiveHook> = {})
     log: live?.currentRowId ? [{ rowId: live.currentRowId, startedAt: live.currentStartedAt!, endedAt: null, pausedSeconds: 0 }] : [],
     act: actSpy as unknown as LiveHook["act"],
     pending: false,
+    realtime: { status: null, everSubscribed: false, lastEventAt: 0 },
     ...over,
   };
   vi.mocked(useRunOfShowLive).mockImplementation(() => liveHook);
@@ -369,6 +370,20 @@ describe("RunOfShowPage live show calling", () => {
     expect(screen.getByTestId("grid")).toBeInTheDocument();
     expect(liveBar()).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "View sheet" })).not.toBeInTheDocument();
+  });
+
+  it("the live bar's Open timer opens the timer page in its own named window", () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    setup({ live: liveState() });
+    fireEvent.click(within(liveBar()!).getByRole("button", { name: "Open timer" }));
+    expect(open).toHaveBeenCalledWith("/run-of-show/sd-1/timer", "run-of-show-timer-s1");
+    open.mockRestore();
+  });
+
+  it("the caller's phone layout does not offer Open timer", () => {
+    setup({ live: liveState(), mobile: true });
+    expect(screen.getByRole("button", { name: "View sheet" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Open timer" })).not.toBeInTheDocument();
   });
 
   it("a non-caller on a phone sees the normal page", () => {

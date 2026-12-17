@@ -1,4 +1,4 @@
-import { computeTimeline, isUntimed, totalSeconds } from './timing';
+import { computeTimeline, isUntimed, totalSeconds } from './timing.ts';
 
 export type LiveStateName = 'idle' | 'live' | 'paused' | 'ended';
 
@@ -56,7 +56,7 @@ function plannedSeconds(row: LiveRow): number {
   return isCallable(row) ? (row.durationSeconds ?? 0) : 0;
 }
 
-function isRunning(s: RunOfShowLiveState): boolean {
+export function isRunning(s: Pick<RunOfShowLiveState, 'state'>): boolean {
   return s.state === 'live' || s.state === 'paused';
 }
 
@@ -231,4 +231,86 @@ export function planStrip(input: {
     timedRows: input.rows.filter(isCallable).length,
     timedTotalSeconds,
   };
+}
+
+/**
+ * What a follow view shows. An abandoned run reads as ended at its last activity (B1 decision 11,
+ * via normaliseAbandoned). A run that was ended explicitly reads as idle for good once the end is
+ * more than 12 hours old; an abandoned run never takes that second step.
+ */
+export function followState(s: RunOfShowLiveState, serverNowMs: number): RunOfShowLiveState {
+  const normalised = normaliseAbandoned(s, serverNowMs);
+  if (s.state === 'ended' && s.endedAt && serverNowMs - Date.parse(s.endedAt) > ABANDONED_AFTER_MS) {
+    return {
+      ...normalised,
+      state: 'idle',
+      currentRowId: null,
+      currentStartedAt: null,
+      pausedAt: null,
+      pausedSeconds: 0,
+      showStartedAt: null,
+      endedAt: null,
+    };
+  }
+  return normalised;
+}
+
+/** Callable rows before the current one (Decision 5). Empty when there is no current row in `rows`. */
+export function derivedPlayedIds(rows: LiveRow[], currentId: string | null): Set<string> {
+  const out = new Set<string>();
+  const index = currentId === null ? -1 : rows.findIndex((r) => r.id === currentId);
+  if (index === -1) return out;
+  for (let i = 0; i < index; i++) if (isCallable(rows[i])) out.add(rows[i].id);
+  return out;
+}
+
+/** Row statuses for a follow view, where done is position based because the log is not readable. */
+export function followStatuses(rows: LiveRow[], s: RunOfShowLiveState): Map<string, RowLiveStatus> {
+  return rowLiveStatuses(rows, s, derivedPlayedIds(rows, isRunning(s) ? s.currentRowId : null));
+}
+
+/**
+ * When `rowId` starts if everything runs to plan: now plus the current row's remaining time (never
+ * negative) plus the planned length of the rows strictly between. The current row itself returns
+ * its recorded start; rows before it, unknown rows and a run that is not live or paused return null.
+ */
+export function projectedStartMs(
+  s: RunOfShowLiveState,
+  rows: LiveRow[],
+  rowId: string,
+  nowMs: number,
+): number | null {
+  if (!isRunning(s)) return null;
+  const remaining = itemRemainingSeconds(s, rows, nowMs);
+  if (remaining === null) return null;
+  const currentIndex = rows.findIndex((r) => r.id === s.currentRowId);
+  const targetIndex = rows.findIndex((r) => r.id === rowId);
+  if (targetIndex === -1 || targetIndex < currentIndex) return null;
+  if (targetIndex === currentIndex) return s.currentStartedAt ? Date.parse(s.currentStartedAt) : null;
+  const between = rows.slice(currentIndex + 1, targetIndex).reduce((sum, r) => sum + plannedSeconds(r), 0);
+  return nowMs + (Math.max(remaining, 0) + between) * 1000;
+}
+
+/**
+ * The tab window (Decision 14): the last done callable row, the current row and the next two
+ * callable rows. With no current row, the first three callable rows.
+ */
+export function followWindow(rows: LiveRow[], currentId: string | null): string[] {
+  const index = currentId === null ? -1 : rows.findIndex((r) => r.id === currentId);
+  if (index === -1) return rows.filter(isCallable).slice(0, 3).map((r) => r.id);
+  const before = rows.slice(0, index).filter(isCallable).slice(-1);
+  const after = rows.slice(index + 1).filter(isCallable).slice(0, 2);
+  return [...before, rows[index], ...after].map((r) => r.id);
+}
+
+/**
+ * Poll cadence (seconds) of the follow read and the public page: the one source of truth. The
+ * public page's PUBLIC_POLL_SECONDS and PUBLIC_LIVE_POLL_SECONDS (publicView.ts) are these.
+ */
+export const LIVE_POLL_SECONDS = 5;
+export const IDLE_POLL_SECONDS = 30;
+
+/** LIVE_POLL_SECONDS while the sheet is live or paused, IDLE_POLL_SECONDS otherwise. */
+export function pollIntervalMs(s: Pick<RunOfShowLiveState, 'state'> | null): number {
+  return (s && isRunning(s) ? LIVE_POLL_SECONDS : IDLE_POLL_SECONDS) * 1000;
 }

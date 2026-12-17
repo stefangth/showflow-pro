@@ -36,6 +36,20 @@ const liveLogPrefix = (sheetId: string | null) => ["run-of-show", "live-log", sh
 
 type LiveClient = Pick<typeof supabase, "rpc" | "from" | "channel" | "removeChannel">;
 
+/** The realtime channel's last reported status, as supabase-js names it; null before the first. */
+export type LiveChannelStatus = "SUBSCRIBED" | "TIMED_OUT" | "CLOSED" | "CHANNEL_ERROR";
+
+/** How the realtime channel is doing, for a view that shows its own liveness (the follow footer). */
+export type LiveRealtime = {
+  status: LiveChannelStatus | null;
+  /** The channel reached SUBSCRIBED at least once for this sheet. */
+  everSubscribed: boolean;
+  /** When the last change event arrived (ms, local clock), 0 before the first. */
+  lastEventAt: number;
+};
+
+const NO_REALTIME: LiveRealtime = { status: null, everSubscribed: false, lastEventAt: 0 };
+
 /**
  * True when `a` is a later state of the same sheet's live row than `b`. step_seq only ever grows
  * (start and every step, pause, resume, end and take over bump it, and a new run continues the
@@ -78,6 +92,8 @@ export function useRunOfShowLive(
   sheetId: string | null,
   enabled: boolean,
   client: LiveClient = supabase,
+  /** withLog: false skips the log read (a view that never shows it). Default true. */
+  options: { withLog?: boolean } = {},
 ): {
   live: RunOfShowLiveState | null;
   offsetMs: number;
@@ -87,6 +103,10 @@ export function useRunOfShowLive(
   log: LiveLogEntry[];
   act: (a: LiveAction) => Promise<LiveRpcResult | null>;
   pending: boolean;
+  /** When the state was last read (ms, local clock), 0 before the first read. */
+  dataUpdatedAt?: number;
+  /** The realtime channel's status for this sheet. */
+  realtime: LiveRealtime;
 } {
   const qc = useQueryClient();
   const db = client as typeof supabase;
@@ -108,13 +128,22 @@ export function useRunOfShowLive(
   const runId = stateQuery.data?.state.runId ?? null;
   const logQuery = useQuery({
     queryKey: [...liveLogPrefix(sheetId), runId],
-    enabled: on && !!runId,
+    enabled: on && !!runId && options.withLog !== false,
     queryFn: () => fetchRunOfShowLiveLog(db, { sheetId: sheetId!, runId: runId! }),
   });
 
+  // Keyed by sheet, so a stale status never carries over to another sheet.
+  const [rt, setRt] = useState<{ sheetId: string | null } & LiveRealtime>({ sheetId: null, ...NO_REALTIME });
   useEffect(() => {
     if (!on) return;
+    // Each channel starts with no status (cleanup clears it); callbacks after cleanup
+    // (removeChannel reports CLOSED) are ignored, so tearing a channel down never reads as a drop.
+    let active = true;
+    const patch = (p: Partial<LiveRealtime>) => {
+      if (active) setRt((prev) => ({ ...(prev.sheetId === sheetId ? prev : { sheetId, ...NO_REALTIME }), ...p }));
+    };
     const refetch = () => {
+      patch({ lastEventAt: Date.now() });
       void qc.invalidateQueries({ queryKey: liveKey(sheetId) });
       void qc.invalidateQueries({ queryKey: liveLogPrefix(sheetId) });
     };
@@ -123,8 +152,13 @@ export function useRunOfShowLive(
       .channel(`rt-run-of-show-live-${sheetId}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "run_of_show_live", filter }, refetch)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "run_of_show_live", filter }, refetch)
-      .subscribe();
+      .subscribe((status: string) => {
+        if (status === "SUBSCRIBED") patch({ status, everSubscribed: true });
+        else if (status === "TIMED_OUT" || status === "CLOSED" || status === "CHANNEL_ERROR") patch({ status });
+      });
     return () => {
+      active = false;
+      setRt({ sheetId: null, ...NO_REALTIME });
       void client.removeChannel(channel);
     };
   }, [on, sheetId, client, qc]);
@@ -192,6 +226,8 @@ export function useRunOfShowLive(
     log: (on ? logQuery.data : undefined) ?? [],
     act,
     pending: mutation.isPending,
+    dataUpdatedAt: on ? stateQuery.dataUpdatedAt : 0,
+    realtime: on && rt.sheetId === sheetId ? { status: rt.status, everSubscribed: rt.everSubscribed, lastEventAt: rt.lastEventAt } : NO_REALTIME,
   };
 }
 

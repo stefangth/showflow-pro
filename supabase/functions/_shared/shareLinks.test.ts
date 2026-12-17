@@ -12,7 +12,7 @@ import {
 
 Deno.test("shareLinks: constants match the table checks", () => {
   assertEquals([...LINK_KINDS], ["sheet", "timer"]);
-  assertEquals([...ENABLED_LINK_KINDS], ["sheet"]);
+  assertEquals([...ENABLED_LINK_KINDS], ["sheet", "timer"]);
   assertEquals(LINK_NAME_MAX, 60);
   assertEquals(LINK_COLUMNS_MAX, 16);
 });

@@ -295,7 +295,17 @@
     "columnsTitleUnnamed": "Link that expires {{dateLabel}}",
     "columnsLag": "Changes reach open pages within {{seconds}} seconds.",
     "save": "Save",
-    "columnsSaved": "Columns saved."
+    "columnsSaved": "Columns saved.",
+    "kindLabel": "What the link shows",
+    "kindSheet": "Sheet",
+    "kindSheetHint": "Rows and visible columns",
+    "kindTimer": "Timer",
+    "kindTimerHint": "Countdown, titles and pace. No cells.",
+    "timerNote": "For a presenter or stage monitor.",
+    "timerWarning": "Anyone with the link can see the {{show}} name, the date, the titles of the timed rows and the countdown.",
+    "timerShows": "It includes the {{show}} name, the date, the titles of the timed rows and the countdown. No cells and no {{artists}}.",
+    "timerShowsCountdownOnly": "This sheet hides Title, so the link shows the countdown only.",
+    "createTimer": "Create timer link"
   },
   "public": {
     "notFound": "This link does not exist.",
@@ -392,6 +402,34 @@
     },
     "venueTime": "{{city}} time",
     "yourTime": "{{time}} your time"
+  },
+  "follow": {
+    "live": "Live",
+    "left": "{{duration}} left",
+    "endsAbout": "Ends about {{time}}",
+    "follow": "Follow",
+    "updated": "Updated {{time}}",
+    "jumpToNow": "Jump to now",
+    "pausedAt": "Paused at {{title}}",
+    "ended": "Ended {{time}} · {{duration}}",
+    "endedPlain": "Ended",
+    "openTimer": "Open timer",
+    "openFullView": "Open full view",
+    "nextMoment": "Your next moment: {{title}} at about {{time}}",
+    "reconnecting": "Reconnecting"
+  },
+  "timer": {
+    "label": "Speaker timer",
+    "progress": "Time used",
+    "wrapUp": "Wrap up",
+    "overTime": "Over time",
+    "paused": "Paused",
+    "waiting": "Waiting for the caller",
+    "startsAt": "Starts at {{time}}",
+    "countingDown": "Counting down to the planned start",
+    "next": "Next: {{title}}",
+    "notLive": "Not live yet",
+    "ended": "Ended"
   },
   "more": {
     "label": "More actions"

@@ -6,6 +6,8 @@ import type {
   SetRunOfShowRowKindArgs,
 } from "../../supabase/functions/_shared/rows.ts";
 import type { OrgKind } from "@/lib/orgKind";
+import type { LiveStateName, RunOfShowLiveState } from "@/lib/runOfShow/live";
+import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
 import { normalizeBuiltinColumns, type BuiltinColumnKey, type RunOfShowBuiltinColumns } from "@/lib/runOfShow/columns";
 import type {
   RunOfShowColumn,
@@ -573,6 +575,141 @@ export interface RunOfShowPublicSnapshot {
   allowGerman: boolean;
 }
 
+/**
+ * Snapshot v4 live block, mirrored from PublicLive in run-of-show-view/snapshot.ts. The current
+ * row is named by its position only. `idle`: every field null but `state` and `serverNow`. A
+ * link with Time and Length both hidden: the seven timing fields are null.
+ */
+export interface RunOfShowPublicLive {
+  state: LiveStateName;
+  /** Position of the current row; null unless live or paused and the row is in the snapshot. */
+  currentPosition: number | null;
+  /** ISO; live or paused only. */
+  currentStartedAt: string | null;
+  /** ISO; paused only. */
+  pausedAt: string | null;
+  /** Live or paused only. */
+  pausedSeconds: number | null;
+  /** ISO; live, paused or ended. */
+  showStartedAt: string | null;
+  /** ISO; live, paused or ended. */
+  plannedStartAt: string | null;
+  /** ISO; planned start plus the date's planned minutes, else plus the timed total. */
+  plannedEndAt: string | null;
+  /** ISO; ended only (an abandoned run: its last activity). */
+  endedAt: string | null;
+  /**
+   * ISO; the server clock when the body was built. Null when the body carries none (a cached v3
+   * body): the clock offset is then unknown and taken as 0, never guessed from another timestamp.
+   */
+  serverNow: string | null;
+}
+
+/** A sheet link's snapshot (v4): the v3 sheet plus its kind, the date's zone and the live block. */
+export interface RunOfShowPublicSheet extends RunOfShowPublicSnapshot {
+  kind: "sheet";
+  /** IANA zone of the date. */
+  timeZone: string;
+  live: RunOfShowPublicLive;
+}
+
+/**
+ * A timer link's snapshot, mirrored from RunOfShowTimerSnapshot in run-of-show-view/snapshot.ts.
+ * Ignores the link's columns: no venue, no cells, no artists, no sections, notes or untimed rows.
+ */
+export interface RunOfShowPublicTimer {
+  kind: "timer";
+  show: { program: string | null; subProgram: string | null };
+  /** YYYY-MM-DD */
+  date: string;
+  /** IANA zone of the date. */
+  timeZone: string;
+  /** Every set session, whatever the columns. `start` is the Postgres time, e.g. "19:30:00". */
+  sessions: { number: 1 | 2 | 3; start: string }[];
+  /** show_dates.duration_minutes. */
+  plannedMinutes: number | null;
+  /** Timed items in position order. Titles are "" when the sheet hides Title; a null length is 0. */
+  rows: { position: number; title: string; durationSeconds: number }[];
+  /** Always carries timing. */
+  live: RunOfShowPublicLive;
+  updatedAt: string;
+  orgKind: OrgKind;
+  allowGerman: boolean;
+}
+
+const LIVE_STATE_NAMES: readonly string[] = ["idle", "live", "paused", "ended"];
+
+function stringOrNull(v: unknown): string | null {
+  return typeof v === "string" ? v : null;
+}
+
+function numberOrNull(v: unknown): number | null {
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
+}
+
+/** Reads the live block field by field; anything missing or unknown reads as idle or null. */
+function normalisePublicLive(raw: unknown): RunOfShowPublicLive {
+  const l = raw !== null && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const state = typeof l.state === "string" && LIVE_STATE_NAMES.includes(l.state) ? (l.state as LiveStateName) : "idle";
+  return {
+    state,
+    currentPosition: numberOrNull(l.currentPosition),
+    currentStartedAt: stringOrNull(l.currentStartedAt),
+    pausedAt: stringOrNull(l.pausedAt),
+    pausedSeconds: numberOrNull(l.pausedSeconds),
+    showStartedAt: stringOrNull(l.showStartedAt),
+    plannedStartAt: stringOrNull(l.plannedStartAt),
+    plannedEndAt: stringOrNull(l.plannedEndAt),
+    endedAt: stringOrNull(l.endedAt),
+    serverNow: stringOrNull(l.serverNow),
+  };
+}
+
+/**
+ * The snapshot as the pages read it. A cached v3 body (no `kind`) reads as a sheet with an idle
+ * live block, the workspace default zone, and an unknown (null) server clock. Not `updatedAt`:
+ * that is when the sheet last changed, possibly hours ago, and would skew the clock offset.
+ */
+export function normalisePublicSnapshot(raw: unknown): RunOfShowPublicSheet | RunOfShowPublicTimer {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const live = normalisePublicLive(r.live);
+  const timeZone = typeof r.timeZone === "string" && r.timeZone ? r.timeZone : DEFAULT_TIME_ZONE;
+  if (r.kind === "timer") return { ...(r as unknown as RunOfShowPublicTimer), kind: "timer", timeZone, live };
+  return { ...(r as unknown as RunOfShowPublicSnapshot), kind: "sheet", timeZone, live };
+}
+
+/**
+ * The public block as a RunOfShowLiveState, so the B1 live math runs on it. The current row is
+ * `p<position>` (publicViewRows ids rows that way); there is no sheet id, caller, run or step.
+ *
+ * The block carries no last activity, but the server already normalised an abandoned run
+ * (Decision 3) when it built the body at `serverNow`. So `serverNow` stands in for the last
+ * activity: client code that runs followState on this (the timer) must not read a run the
+ * server just reported live as abandoned for want of a timestamp. A body without `serverNow` is
+ * only the v3 fallback, which is idle, so a null last activity changes nothing there.
+ */
+export function publicLiveToState(live: RunOfShowPublicLive): RunOfShowLiveState {
+  return {
+    sheetId: "",
+    state: live.state,
+    currentRowId: live.currentPosition === null ? null : `p${live.currentPosition}`,
+    currentStartedAt: live.currentStartedAt,
+    pausedAt: live.pausedAt,
+    pausedSeconds: live.pausedSeconds ?? 0,
+    showStartedAt: live.showStartedAt,
+    plannedStartAt: live.plannedStartAt,
+    endedAt: live.endedAt,
+    callerUserId: null,
+    stepSeq: 0,
+    keepTimes: false,
+    runId: null,
+    session: null,
+    lastActivityAt: live.serverNow,
+    updatedAt: null,
+    callerName: null,
+  };
+}
+
 /** Mirrors LINK_KINDS in supabase/functions/_shared/shareLinks.ts (the table check). */
 export type RunOfShowShareLinkKind = "sheet" | "timer";
 
@@ -664,20 +801,29 @@ async function throwOpsError(error: unknown): Promise<never> {
 /**
  * `expiresOn` is a YYYY-MM-DD day (Europe/Berlin, end of day) or null for the server default.
  * `name` is trimmed by the server (blank stores null). `columns` omitted: the server uses the
- * sheet's visible columns. The answer carries the raw token, the only time it is ever sent.
+ * sheet's visible columns. `kind` defaults to "sheet"; a timer link never sends `columns` (the
+ * server stores ["title"] and answers 400 invalid_columns if it gets any). The answer carries
+ * the raw token, the only time it is ever sent.
  */
 export async function createRunOfShowShareLink(
   client: SupabaseClient<Database>,
-  args: { sheetId: string; expiresOn?: string | null; name?: string | null; columns?: string[] },
+  args: {
+    sheetId: string;
+    kind?: RunOfShowShareLinkKind;
+    expiresOn?: string | null;
+    name?: string | null;
+    columns?: string[];
+  },
 ): Promise<CreatedRunOfShowShareLink> {
+  const kind: RunOfShowShareLinkKind = args.kind ?? "sheet";
   const body: Record<string, unknown> = {
     action: "link_create",
     sheet_id: args.sheetId,
     expires_on: args.expiresOn ?? null,
     name: args.name ?? null,
-    kind: "sheet",
+    kind,
   };
-  if (args.columns !== undefined) body.columns = args.columns;
+  if (kind === "sheet" && args.columns !== undefined) body.columns = args.columns;
   const { data, error } = await client.functions.invoke("run-of-show-ops", { body });
   if (error) return throwOpsError(error);
   const link = (data as { link?: ShareLinkRow & { token?: unknown } } | null)?.link;
@@ -713,14 +859,28 @@ export async function revokeRunOfShowShareLink(
 export type RunOfShowPublicRefusal = "not_found" | "revoked" | "expired" | "rate_limited";
 
 export type RunOfShowPublicResult =
-  | { ok: true; snapshot: RunOfShowPublicSnapshot }
-  | { ok: false; reason: RunOfShowPublicRefusal };
+  | { ok: true; snapshot: RunOfShowPublicSheet | RunOfShowPublicTimer }
+  | { ok: false; reason: RunOfShowPublicRefusal; retryAfterSeconds?: number };
 
 const REFUSALS: readonly string[] = ["not_found", "revoked", "expired", "rate_limited"];
 
+/** Whole seconds from a Retry-After header on the error's Response, or undefined. */
+function retryAfterOf(error: unknown): number | undefined {
+  const headers = (error as { context?: { headers?: unknown } } | null)?.context?.headers;
+  let raw: unknown;
+  if (headers && typeof (headers as Headers).get === "function") raw = (headers as Headers).get("Retry-After");
+  else if (headers && typeof headers === "object") {
+    const h = headers as Record<string, unknown>;
+    raw = h["Retry-After"] ?? h["retry-after"];
+  }
+  const n = typeof raw === "string" ? Number.parseInt(raw, 10) : typeof raw === "number" ? raw : NaN;
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+}
+
 /**
  * The public view is a GET so the browser's HTTP cache revalidates it with the ETag on its own:
- * never set If-None-Match here (the function's CORS preflight does not allow it).
+ * never set If-None-Match here (the function's CORS preflight does not allow it). A 429 carries
+ * Retry-After (exposed by the function), returned as `retryAfterSeconds`.
  */
 export async function fetchRunOfShowPublicSnapshot(
   client: SupabaseClient<Database>,
@@ -734,12 +894,17 @@ export async function fetchRunOfShowPublicSnapshot(
     // 404 not_found, 410 revoked|expired and 429 rate_limited carry {ok:false, reason}.
     const body = await errorBody(error);
     const reason = body && typeof body.reason === "string" ? body.reason : null;
-    if (reason && REFUSALS.includes(reason)) return { ok: false, reason: reason as RunOfShowPublicRefusal };
+    if (reason && REFUSALS.includes(reason)) {
+      const refusal: RunOfShowPublicResult = { ok: false, reason: reason as RunOfShowPublicRefusal };
+      const retryAfterSeconds = reason === "rate_limited" ? retryAfterOf(error) : undefined;
+      if (retryAfterSeconds !== undefined) refusal.retryAfterSeconds = retryAfterSeconds;
+      return refusal;
+    }
     throw error;
   }
-  const body = data as { ok?: boolean; snapshot?: RunOfShowPublicSnapshot } | null;
+  const body = data as { ok?: boolean; snapshot?: unknown } | null;
   if (!body?.ok || !body.snapshot) throw new Error("run_of_show_view_failed");
-  return { ok: true, snapshot: body.snapshot };
+  return { ok: true, snapshot: normalisePublicSnapshot(body.snapshot) };
 }
 
 /** An upcoming date the viewing artist is booked on whose run of show has at least one row. */

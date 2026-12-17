@@ -14,6 +14,8 @@ import { VOCABULARY } from "@/lib/orgKind";
 const ALLOW: Record<string, string> = {
   "runOfShow.live.rehearsal.body":
     "the verb in 'shows the live row to everyone following the sheet', not the show entity",
+  "runOfShow.share.kindLabel": "the verb 'shows', not the show entity",
+  "runOfShow.share.timerShowsCountdownOnly": "the verb 'shows', not the show entity",
   "settingsHireOrders.numberingCard.description":
     "documents the {cast} and {cast|seq} numbering placeholders, machine tokens",
   "settingsHireOrders.letterheadFields.legalNamePlaceholder":

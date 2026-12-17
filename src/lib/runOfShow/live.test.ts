@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   actualSeconds,
+  derivedPlayedIds,
   elapsedSeconds,
+  followState,
+  followStatuses,
+  followWindow,
+  pollIntervalMs,
+  projectedStartMs,
   isAbandoned,
   isCallable,
   itemRemainingSeconds,
@@ -306,6 +312,147 @@ describe('normaliseAbandoned', () => {
       currentStartedAt: null,
       pausedAt: null,
       endedAt: iso('20:01:00'),
+    });
+  });
+});
+
+describe('follow math', () => {
+  const rows: LiveRow[] = [
+    item('welcome', 120),
+    section('act1'),
+    item('opening', 510),
+    item('mirror', 360),
+    item('duet', 270),
+    item('main', 2700),
+    section('interval-head'),
+    item('interval', 1200),
+    item('finale', 260),
+  ];
+  const base: RunOfShowLiveState = {
+    sheetId: 's1',
+    state: 'live',
+    currentRowId: 'duet',
+    currentStartedAt: iso('20:00:00'),
+    pausedAt: null,
+    pausedSeconds: 0,
+    showStartedAt: iso('19:30:00'),
+    plannedStartAt: iso('19:30:00'),
+    endedAt: null,
+    callerUserId: null,
+    stepSeq: 3,
+    keepTimes: true,
+    runId: 'r1',
+    session: 1,
+    updatedAt: iso('20:00:00'),
+    lastActivityAt: iso('20:00:00'),
+    callerName: null,
+  };
+  const HOUR = 3600 * 1000;
+
+  describe('followState', () => {
+    it('shows an abandoned run as ended at its last activity, not idle', () => {
+      const now = at('20:00:00') + 13 * HOUR;
+      const out = followState(base, now);
+      expect(out.state).toBe('ended');
+      expect(out.endedAt).toBe(base.lastActivityAt);
+      expect(out.currentRowId).toBeNull();
+    });
+    it('keeps an abandoned run ended even long after 12 hours (only an explicit end goes idle)', () => {
+      const out = followState(base, at('20:00:00') + 40 * HOUR);
+      expect(out.state).toBe('ended');
+    });
+    it('reads an explicitly ended run idle once the end is more than 12 hours old', () => {
+      const ended: RunOfShowLiveState = { ...base, state: 'ended', currentRowId: null, endedAt: iso('22:00:00') };
+      expect(followState(ended, at('22:00:00') + 12 * HOUR + 1000).state).toBe('idle');
+    });
+    it('keeps an explicitly ended run ended at 11 hours and at exactly 12 hours', () => {
+      const ended: RunOfShowLiveState = { ...base, state: 'ended', currentRowId: null, endedAt: iso('22:00:00') };
+      expect(followState(ended, at('22:00:00') + 11 * HOUR).state).toBe('ended');
+      expect(followState(ended, at('22:00:00') + 12 * HOUR).state).toBe('ended');
+    });
+    it('returns a fresh live run and an idle run unchanged', () => {
+      expect(followState(base, at('20:05:00'))).toBe(base);
+      const idle: RunOfShowLiveState = { ...base, state: 'idle', currentRowId: null };
+      expect(followState(idle, at('20:05:00'))).toBe(idle);
+    });
+  });
+
+  describe('derivedPlayedIds and followStatuses', () => {
+    it('derives done as the callable rows before the current one', () => {
+      expect([...derivedPlayedIds(rows, 'duet')]).toEqual(['welcome', 'opening', 'mirror']);
+    });
+    it('derives nothing without a current row', () => {
+      expect(derivedPlayedIds(rows, null).size).toBe(0);
+      expect(derivedPlayedIds(rows, 'gone').size).toBe(0);
+    });
+    it('marks done, current, next, upcoming and passive', () => {
+      const m = followStatuses(rows, base);
+      expect(m.get('welcome')).toBe('done');
+      expect(m.get('mirror')).toBe('done');
+      expect(m.get('duet')).toBe('current');
+      expect(m.get('main')).toBe('next');
+      expect(m.get('interval')).toBe('upcoming');
+      expect(m.get('act1')).toBe('passive');
+    });
+    it('has no done and no current without a current row', () => {
+      const m = followStatuses(rows, { ...base, currentRowId: null });
+      expect([...m.values()]).not.toContain('done');
+      expect([...m.values()]).not.toContain('current');
+    });
+  });
+
+  describe('projectedStartMs', () => {
+    const now = at('20:03:16');
+    const live: RunOfShowLiveState = { ...base, currentStartedAt: iso('20:01:00') }; // 136 s elapsed, 134 s left
+    it('projects the next row at now plus the remaining time', () => {
+      expect(projectedStartMs(live, rows, 'main', now)).toBe(at('20:05:30'));
+    });
+    it('adds the planned length of the rows in between', () => {
+      expect(projectedStartMs(live, rows, 'interval', now)).toBe(at('20:50:30'));
+      expect(projectedStartMs(live, rows, 'finale', now)).toBe(now + (134 + 2700 + 1200) * 1000);
+    });
+    it('gives the current row its own start and null for rows before it', () => {
+      expect(projectedStartMs(live, rows, 'duet', now)).toBe(at('20:01:00'));
+      expect(projectedStartMs(live, rows, 'mirror', now)).toBeNull();
+      expect(projectedStartMs(live, rows, 'unknown', now)).toBeNull();
+    });
+    it('counts an overrun row as zero left', () => {
+      expect(projectedStartMs(live, rows, 'main', at('20:10:00'))).toBe(at('20:10:00'));
+    });
+    it('freezes the remaining part while paused', () => {
+      const paused: RunOfShowLiveState = { ...live, state: 'paused', pausedAt: iso('20:03:16') };
+      const later = at('20:20:00');
+      expect(projectedStartMs(paused, rows, 'main', later)).toBe(later + 134 * 1000);
+    });
+    it('is null when not running or with no current row', () => {
+      expect(projectedStartMs({ ...live, state: 'idle' }, rows, 'main', now)).toBeNull();
+      expect(projectedStartMs({ ...live, currentRowId: null }, rows, 'main', now)).toBeNull();
+    });
+  });
+
+  describe('followWindow', () => {
+    it('shows the last done row, the current row and the next two callable rows', () => {
+      expect(followWindow(rows, 'duet')).toEqual(['mirror', 'duet', 'main', 'interval']);
+    });
+    it('starts at the current row when it is first', () => {
+      expect(followWindow(rows, 'welcome')).toEqual(['welcome', 'opening', 'mirror']);
+    });
+    it('ends early near the end', () => {
+      expect(followWindow(rows, 'finale')).toEqual(['interval', 'finale']);
+    });
+    it('shows the first three callable rows with no current row', () => {
+      expect(followWindow(rows, null)).toEqual(['welcome', 'opening', 'mirror']);
+      expect(followWindow(rows, 'gone')).toEqual(['welcome', 'opening', 'mirror']);
+    });
+  });
+
+  describe('pollIntervalMs', () => {
+    it('polls every 5 s while live or paused and every 30 s otherwise', () => {
+      expect(pollIntervalMs({ state: 'live' })).toBe(5000);
+      expect(pollIntervalMs({ state: 'paused' })).toBe(5000);
+      expect(pollIntervalMs({ state: 'idle' })).toBe(30000);
+      expect(pollIntervalMs({ state: 'ended' })).toBe(30000);
+      expect(pollIntervalMs(null)).toBe(30000);
     });
   });
 });

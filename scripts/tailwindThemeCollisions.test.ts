@@ -213,6 +213,13 @@ describe("design-system type scale", () => {
     expect(findColorNameCollisions(scaleKeys(REAL, "fontSize"), colorNames(REAL))).toEqual([]);
   });
 
+  it("exposes the timer size, and it collides with no text utility or colour", () => {
+    expect(scaleKeys(REAL, "fontSize")).toContain("timer");
+    expect(resolvedTheme(REAL).fontSize?.timer).toBe("clamp(96px, 18vw, 240px)");
+    expect(findReservedCollisions(["timer"], RESERVED_TEXT_KEYS)).toEqual([]);
+    expect(findColorNameCollisions(["timer"], colorNames(REAL))).toEqual([]);
+  });
+
   it("catches a static text-utility name injected into a synthetic scale", () => {
     const probe = withExtend({ fontSize: { center: "13px" } });
     expect(findReservedCollisions(scaleKeys(probe, "fontSize"), RESERVED_TEXT_KEYS)).toEqual([

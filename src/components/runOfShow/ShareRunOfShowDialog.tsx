@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Share2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import {
@@ -17,9 +18,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Metric } from '@/components/ui/metric';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { RadioCardItem, RadioGroup } from '@/components/ui/radio-group';
 import { Token } from '@/components/ui/token';
 import { runOfShowSharePath } from '@/config/app.config';
-import type { CreatedRunOfShowShareLink, RunOfShowShareLink } from '@/data/runOfShow';
+import type { CreatedRunOfShowShareLink, RunOfShowShareLink, RunOfShowShareLinkKind } from '@/data/runOfShow';
 import { useBuiltinColumnLabels } from '@/hooks/useBuiltinColumnLabels';
 import {
   useCreateRunOfShowShareLink,
@@ -141,13 +143,15 @@ function ShareRunOfShowDialog({
   const [picked, setPicked] = useState<string | null>(null);
   const expiresOn = picked ?? defaultDay;
   const [name, setName] = useState('');
+  const [kind, setKind] = useState<RunOfShowShareLinkKind>('sheet');
+  const titleHidden = all.some((c) => c.key === 'title' && !c.visible);
   const [chosen, setChosen] = useState<string[]>(() => defaultLinkChoice(all));
   const [tokens, setTokens] = useState<Record<string, string>>({});
   const [freshId, setFreshId] = useState<string | null>(null);
   const [columnsFor, setColumnsFor] = useState<RunOfShowShareLink | null>(null);
 
   const createLink = (
-    args: { expiresOn: string; name: string | null; columns: string[] },
+    args: { expiresOn: string; name: string | null; kind: RunOfShowShareLinkKind; columns?: string[] },
     onCreated?: () => void,
   ) => {
     create.mutate(
@@ -166,8 +170,10 @@ function ShareRunOfShowDialog({
   };
 
   const onCreate = () => {
-    createLink({ expiresOn, name: name.trim() || null, columns: chosen }, () => {
+    const base = { expiresOn, name: name.trim() || null };
+    createLink(kind === 'timer' ? { ...base, kind } : { ...base, kind, columns: chosen }, () => {
       setName('');
+      setKind('sheet');
       setChosen(defaultLinkChoice(all));
     });
   };
@@ -176,7 +182,8 @@ function ShareRunOfShowDialog({
   const onMakeNew = (link: RunOfShowShareLink) => {
     const day = lastDay(link.expiresAt, venueZone);
     const inRange = day >= range.min && day <= range.max;
-    createLink({ expiresOn: inRange ? day : defaultDay, name: link.name, columns: link.columns });
+    const base = { expiresOn: inRange ? day : defaultDay, name: link.name };
+    createLink(link.kind === 'timer' ? { ...base, kind: 'timer' } : { ...base, kind: 'sheet', columns: link.columns });
   };
 
   const onCopy = async (token: string) => {
@@ -228,6 +235,37 @@ function ShareRunOfShowDialog({
             </div>
 
             <div className="space-y-2">
+              <Eyebrow>{t('share.kindLabel')}</Eyebrow>
+              <RadioGroup
+                value={kind}
+                onValueChange={(v) => setKind(v === 'timer' ? 'timer' : 'sheet')}
+                aria-label={t('share.kindLabel')}
+                className="grid-cols-2"
+              >
+                {(['sheet', 'timer'] as const).map((k) => (
+                  <RadioCardItem key={k} value={k}>
+                    <span className="block text-body font-semibold text-foreground">
+                      {t(k === 'timer' ? 'share.kindTimer' : 'share.kindSheet')}
+                    </span>
+                    <span className="mt-0.5 block text-control text-muted-foreground">
+                      {t(k === 'timer' ? 'share.kindTimerHint' : 'share.kindSheetHint')}
+                    </span>
+                  </RadioCardItem>
+                ))}
+              </RadioGroup>
+              {kind === 'timer' && (
+                <div className="space-y-1" data-testid="share-timer-note">
+                  <p className="m-0 text-control text-muted-foreground">
+                    {t('share.timerNote')}
+                  </p>
+                  <p className="m-0 text-control text-muted-foreground">
+                    {t(titleHidden ? 'share.timerShowsCountdownOnly' : 'share.timerShows')}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2">
               <Eyebrow>{t('share.expires')}</Eyebrow>
               <Popover>
                 <PopoverTrigger asChild>
@@ -257,14 +295,16 @@ function ShareRunOfShowDialog({
               <p className="m-0 text-control text-muted-foreground">{t('share.expiresHint', { city: zoneCity(venueZone) })}</p>
             </div>
 
-            <ShareLinkColumnsList
-              all={all}
-              chosen={chosen}
-              onToggle={(key, on) => setChosen((c) => toggleLinkColumn(c, key, on))}
-            />
+            {kind === 'sheet' && (
+              <ShareLinkColumnsList
+                all={all}
+                chosen={chosen}
+                onToggle={(key, on) => setChosen((c) => toggleLinkColumn(c, key, on))}
+              />
+            )}
 
             <div className="space-y-3">
-              <p className="m-0 text-control text-foreground">{t('share.warning')}</p>
+              <p className="m-0 text-control text-foreground">{t(kind === 'timer' ? 'share.timerWarning' : 'share.warning')}</p>
               <p className="m-0 text-control text-muted-foreground">
                 {t('share.revokeNote', { seconds: PUBLIC_REVOKE_LAG_SECONDS })}
               </p>
@@ -302,7 +342,7 @@ function ShareRunOfShowDialog({
                 {t('share.cancel')}
               </Button>
               <Button type="button" disabled={create.isPending} onClick={onCreate}>
-                {t('share.create')}
+                {t(kind === 'timer' ? 'share.createTimer' : 'share.create')}
               </Button>
             </DialogFooter>
           </>
@@ -361,22 +401,34 @@ function ShareLinkRow({
   const { t } = useTranslation('runOfShow');
   const dateLabel = formatDateWithWeekday(lastDay(link.expiresAt, venueZone));
   const { shown, total } = linkColumnCount(all, link.columns);
+  const isTimer = link.kind === 'timer';
   const name = link.name;
   return (
     <li className="space-y-1" data-testid="share-link">
       <div className="flex flex-wrap items-center gap-2">
         <div className="min-w-0 flex-1">
-          <p className="m-0 truncate text-control font-medium text-foreground" data-testid="share-link-title">
-            {name ?? <ExpiresText dateLabel={dateLabel} />}
-          </p>
+          <div className="flex min-w-0 items-center gap-2">
+            <p className="m-0 truncate text-control font-medium text-foreground" data-testid="share-link-title">
+              {name ?? <ExpiresText dateLabel={dateLabel} />}
+            </p>
+            {isTimer && (
+              <Badge variant="neutral" data-testid="share-link-timer-badge">
+                {t('share.kindTimer')}
+              </Badge>
+            )}
+          </div>
           <p className="m-0 text-control text-muted-foreground" data-testid="share-link-summary">
-            <Trans
-              i18nKey="share.linkSummary"
-              ns="runOfShow"
-              count={total}
-              values={{ shown, dateLabel }}
-              components={{ m: <Metric size="body">{null}</Metric> }}
-            />
+            {isTimer ? (
+              <ExpiresText dateLabel={dateLabel} />
+            ) : (
+              <Trans
+                i18nKey="share.linkSummary"
+                ns="runOfShow"
+                count={total}
+                values={{ shown, dateLabel }}
+                components={{ m: <Metric size="body">{null}</Metric> }}
+              />
+            )}
           </p>
         </div>
         {token ? (
@@ -401,15 +453,17 @@ function ShareLinkRow({
             {t('share.makeNew')}
           </Button>
         )}
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          aria-label={name ? t('share.columnsLabelNamed', { name }) : t('share.columnsLabel', { dateLabel })}
-          onClick={onColumns}
-        >
-          {t('share.columns')}
-        </Button>
+        {!isTimer && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            aria-label={name ? t('share.columnsLabelNamed', { name }) : t('share.columnsLabel', { dateLabel })}
+            onClick={onColumns}
+          >
+            {t('share.columns')}
+          </Button>
+        )}
         <Button
           type="button"
           variant="secondary"

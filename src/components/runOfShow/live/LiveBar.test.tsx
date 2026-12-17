@@ -313,10 +313,34 @@ describe("LiveBar", () => {
     expect(onTakeOver).toHaveBeenCalled();
   });
 
-  it("does not offer Open timer", () => {
+  it("does not offer Open timer without a handler", () => {
     setup();
     expect(screen.queryByRole("button", { name: "Open timer" })).not.toBeInTheDocument();
     expect(screen.queryByText("Open timer")).not.toBeInTheDocument();
+  });
+
+  it("offers Open timer between Pause and End show, styled like the band's other buttons", () => {
+    const onOpenTimer = vi.fn();
+    const { act, bar } = setup({ onOpenTimer });
+    const names = within(bar)
+      .getAllByRole("button")
+      .map((b) => b.textContent?.trim());
+    expect(names.indexOf("Open timer")).toBe(names.indexOf("Pause") + 1);
+    expect(names.indexOf("End show")).toBe(names.indexOf("Open timer") + 1);
+    const button = within(bar).getByRole("button", { name: "Open timer" });
+    expect(button.className).toContain("border-accent-700");
+    expect(button.className).toContain("bg-transparent");
+    fireEvent.click(button);
+    expect(onOpenTimer).toHaveBeenCalledTimes(1);
+    expect(act).not.toHaveBeenCalled();
+  });
+
+  it("offers Open timer to a non-caller too", () => {
+    const onOpenTimer = vi.fn();
+    setup({ isCaller: false, onOpenTimer });
+    fireEvent.click(screen.getByRole("button", { name: "Open timer" }));
+    expect(onOpenTimer).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Take over calling" })).toBeInTheDocument();
   });
 
   it("shows the key hints and the editing line", () => {

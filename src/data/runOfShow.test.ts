@@ -2,6 +2,7 @@ import { describe, it, expect, expectTypeOf, vi } from "vitest";
 import type { Database } from "@/integrations/supabase/types";
 import type { RunOfShowSheet, RunOfShowRow, RunOfShowRowArtist, RunOfShowColumn } from "@/types";
 import { createFakeSupabase } from "@/test/supabaseFake";
+import { followState, isAbandoned } from "@/lib/runOfShow/live";
 import {
   fetchRunOfShow,
   ensureRunOfShowSheet,
@@ -32,6 +33,9 @@ import {
   updateRunOfShowShareLink,
   revokeRunOfShowShareLink,
   fetchRunOfShowPublicSnapshot,
+  normalisePublicSnapshot,
+  publicLiveToState,
+  type RunOfShowPublicLive,
   fetchMyRunOfShowDates,
   setRunOfShowRowTimed,
   fetchRunOfShowSheetSummaries,
@@ -600,6 +604,30 @@ describe("share links", () => {
     expect(link).toMatchObject({ name: null, columns: ["title"], kind: "sheet" });
   });
 
+  it("sends kind timer and no columns for a timer link", async () => {
+    const fake = createFakeSupabase({
+      "fn:run-of-show-ops": {
+        data: { ok: true, link: { id: "l2", token: "tt", name: null, columns: ["title"], kind: "timer", expires_at: "x" } },
+        error: null,
+      },
+    });
+    const link = await createRunOfShowShareLink(asClient(fake), { sheetId: "s1", kind: "timer", columns: ["title", "light"] });
+    expect(fake.calls[0].args).toEqual([
+      { action: "link_create", sheet_id: "s1", expires_on: null, name: null, kind: "timer" },
+    ]);
+    expect(link).toMatchObject({ kind: "timer", columns: ["title"], token: "tt" });
+  });
+
+  it("sends kind sheet when the kind is given as sheet", async () => {
+    const fake = createFakeSupabase({
+      "fn:run-of-show-ops": { data: { ok: true, link: { id: "l1", token: "abc", expires_at: "x" } }, error: null },
+    });
+    await createRunOfShowShareLink(asClient(fake), { sheetId: "s1", kind: "sheet", columns: ["title"] });
+    expect(fake.calls[0].args).toEqual([
+      { action: "link_create", sheet_id: "s1", expires_on: null, name: null, kind: "sheet", columns: ["title"] },
+    ]);
+  });
+
   it("throws when the create answer carries no link or no token", async () => {
     const fake = createFakeSupabase({
       "fn:run-of-show-ops": { data: { ok: true, link: { id: "l1", expires_at: "x" } }, error: null },
@@ -686,10 +714,52 @@ describe("share links", () => {
     };
 
     it("GETs the function with the encoded token and no body", async () => {
-      const { client, invoke } = stub({ data: { ok: true, snapshot: { date: "2026-12-20" } }, error: null });
+      const { client, invoke } = stub({ data: { ok: true, snapshot: SHEET_V4 }, error: null });
       const res = await fetchRunOfShowPublicSnapshot(asClient(client), { token: "a b/c" });
       expect(invoke).toHaveBeenCalledWith("run-of-show-view?token=a%20b%2Fc", { method: "GET" });
-      expect(res).toEqual({ ok: true, snapshot: { date: "2026-12-20" } });
+      expect(res).toEqual({ ok: true, snapshot: SHEET_V4 });
+    });
+
+    it("reads Retry-After from a 429 into retryAfterSeconds", async () => {
+      const headers = new Headers({ "Retry-After": "60" });
+      const { client } = stub({
+        data: null,
+        error: { context: { status: 429, headers, json: async () => ({ ok: false, reason: "rate_limited" }) } },
+      });
+      expect(await fetchRunOfShowPublicSnapshot(asClient(client), { token: "t" })).toEqual({
+        ok: false,
+        reason: "rate_limited",
+        retryAfterSeconds: 60,
+      });
+    });
+
+    it("leaves retryAfterSeconds out when the 429 carries no readable Retry-After", async () => {
+      const { client } = stub({
+        data: null,
+        error: { context: { status: 429, headers: new Headers(), json: async () => ({ ok: false, reason: "rate_limited" }) } },
+      });
+      expect(await fetchRunOfShowPublicSnapshot(asClient(client), { token: "t" })).toEqual({ ok: false, reason: "rate_limited" });
+    });
+
+    it("normalises a cached v3 body (no kind) to an idle sheet in the workspace default zone", async () => {
+      const v3 = { ...SHEET_V4 } as Record<string, unknown>;
+      delete v3.kind;
+      delete v3.timeZone;
+      delete v3.live;
+      const { client } = stub({ data: { ok: true, snapshot: v3 }, error: null });
+      const res = await fetchRunOfShowPublicSnapshot(asClient(client), { token: "t" });
+      if (!res.ok || res.snapshot.kind !== "sheet") throw new Error("expected a sheet");
+      expect(res.snapshot.kind).toBe("sheet");
+      expect(res.snapshot.timeZone).toBe("Europe/Berlin");
+      expect(res.snapshot.live.state).toBe("idle");
+      expect(res.snapshot.live.currentPosition).toBeNull();
+      expect(res.snapshot.live.serverNow).toBeNull();
+      expect(res.snapshot.rows).toEqual(SHEET_V4.rows);
+    });
+
+    it("passes a timer body through", async () => {
+      const { client } = stub({ data: { ok: true, snapshot: TIMER_V4 }, error: null });
+      expect(await fetchRunOfShowPublicSnapshot(asClient(client), { token: "t" })).toEqual({ ok: true, snapshot: TIMER_V4 });
     });
 
     it.each([
@@ -712,7 +782,114 @@ describe("share links", () => {
       await expect(fetchRunOfShowPublicSnapshot(asClient(c.client), { token: "t" })).rejects.toBeDefined();
     });
   });
+
+  describe("normalisePublicSnapshot", () => {
+    it("reads an unknown live state or missing fields as idle with nulls", () => {
+      const snap = normalisePublicSnapshot(
+        { ...SHEET_V4, live: { state: "bogus", serverNow: "2026-12-20T19:00:00.000Z" } },
+      );
+      expect(snap.live).toEqual({
+        state: "idle",
+        currentPosition: null,
+        currentStartedAt: null,
+        pausedAt: null,
+        pausedSeconds: null,
+        showStartedAt: null,
+        plannedStartAt: null,
+        plannedEndAt: null,
+        endedAt: null,
+        serverNow: "2026-12-20T19:00:00.000Z",
+      });
+    });
+
+    it("marks the server clock unknown for a v3 body, never its updatedAt", () => {
+      const v3 = { ...SHEET_V4, updatedAt: "2026-12-20T09:00:00.000Z" } as Record<string, unknown>;
+      delete v3.live;
+      const snap = normalisePublicSnapshot(v3);
+      expect(snap.live.state).toBe("idle");
+      expect(snap.live.serverNow).toBeNull();
+    });
+  });
+
+  describe("publicLiveToState", () => {
+    it("maps the public block to a live state with p<position> as the current row", () => {
+      expect(publicLiveToState(LIVE_BLOCK)).toEqual({
+        sheetId: "",
+        state: "live",
+        currentRowId: "p3",
+        currentStartedAt: "2026-12-20T19:40:00.000Z",
+        pausedAt: null,
+        pausedSeconds: 30,
+        showStartedAt: "2026-12-20T19:30:00.000Z",
+        plannedStartAt: "2026-12-20T19:30:00.000Z",
+        endedAt: null,
+        callerUserId: null,
+        stepSeq: 0,
+        keepTimes: false,
+        runId: null,
+        session: null,
+        lastActivityAt: "2026-12-20T19:45:00.000Z",
+        updatedAt: null,
+        callerName: null,
+      });
+    });
+
+    it("never reads a run the server reported live as abandoned (serverNow stands in for the last activity)", () => {
+      const s = publicLiveToState(LIVE_BLOCK);
+      const serverNow = Date.parse(LIVE_BLOCK.serverNow);
+      expect(isAbandoned(s, serverNow)).toBe(false);
+      expect(followState(s, serverNow + 60_000).state).toBe("live");
+    });
+
+    it("has no current row without a position and reads a null pausedSeconds as 0", () => {
+      const s = publicLiveToState({ ...LIVE_BLOCK, currentPosition: null, pausedSeconds: null });
+      expect(s.currentRowId).toBeNull();
+      expect(s.pausedSeconds).toBe(0);
+    });
+  });
 });
+
+const LIVE_BLOCK: RunOfShowPublicLive = {
+  state: "live",
+  currentPosition: 3,
+  currentStartedAt: "2026-12-20T19:40:00.000Z",
+  pausedAt: null,
+  pausedSeconds: 30,
+  showStartedAt: "2026-12-20T19:30:00.000Z",
+  plannedStartAt: "2026-12-20T19:30:00.000Z",
+  plannedEndAt: "2026-12-20T21:45:00.000Z",
+  endedAt: null,
+  serverNow: "2026-12-20T19:45:00.000Z",
+};
+
+const SHEET_V4 = {
+  kind: "sheet" as const,
+  show: { program: "Revue", subProgram: null },
+  date: "2026-12-20",
+  timeZone: "Europe/London",
+  venue: "Hall",
+  sessions: [{ number: 1 as const, start: "19:30:00" }],
+  columns: [{ key: "title", kind: "title" as const, label: null, width: 240 }],
+  rows: [{ position: 1, kind: "item" as const, title: "Opening", durationSeconds: 300, timed: true, cells: {} }],
+  live: LIVE_BLOCK,
+  updatedAt: "2026-12-20T10:00:00.000Z",
+  orgKind: "production" as const,
+  allowGerman: false,
+};
+
+const TIMER_V4 = {
+  kind: "timer" as const,
+  show: { program: "Revue", subProgram: null },
+  date: "2026-12-20",
+  timeZone: "Europe/London",
+  sessions: [{ number: 1 as const, start: "19:30:00" }],
+  plannedMinutes: 135,
+  rows: [{ position: 1, title: "Opening", durationSeconds: 300 }],
+  live: LIVE_BLOCK,
+  updatedAt: "2026-12-20T10:00:00.000Z",
+  orgKind: "production" as const,
+  allowGerman: false,
+};
 
 describe("fetchMyRunOfShowDates", () => {
   const sd = (id: string, date: string, session_1: string | null = "19:30:00") => ({

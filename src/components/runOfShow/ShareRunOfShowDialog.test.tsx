@@ -167,7 +167,7 @@ describe("ShareRunOfShowDialog", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Audio" }));
     fireEvent.click(screen.getByRole("button", { name: "Create link" }));
     expect(createMutate).toHaveBeenCalledWith(
-      { sheetId: "sh-1", expiresOn: "2026-12-21", name: "Lighting desk", columns: ["time", "duration", "title"] },
+      { sheetId: "sh-1", expiresOn: "2026-12-21", name: "Lighting desk", kind: "sheet", columns: ["time", "duration", "title"] },
       expect.anything(),
     );
   });
@@ -265,7 +265,7 @@ describe("ShareRunOfShowDialog", () => {
     createMutate.mockImplementation((_a, opts) => opts.onSuccess(created("tok-again", { name: "Lighting desk" })));
     fireEvent.click(screen.getByRole("button", { name: "Make a new link like Lighting desk" }));
     expect(createMutate).toHaveBeenCalledWith(
-      { sheetId: "sh-1", expiresOn: "2026-12-21", name: "Lighting desk", columns: ["title", "audio"] },
+      { sheetId: "sh-1", expiresOn: "2026-12-21", name: "Lighting desk", kind: "sheet", columns: ["title", "audio"] },
       expect.anything(),
     );
     await waitFor(() => expect(screen.getByTestId("share-copy-now")).toHaveTextContent(url("tok-again")));
@@ -353,5 +353,74 @@ describe("ShareRunOfShowDialog", () => {
     const day = (key: string) => document.querySelector(`[data-day="${key}"]`);
     expect(day(outside)).toHaveAttribute("data-disabled", "true");
     expect(day(inside)).not.toHaveAttribute("data-disabled", "true");
+  });
+
+  describe("link type", () => {
+    it("offers Sheet (checked) and Timer, and Timer swaps the columns for its note and button", () => {
+      setup();
+      const group = screen.getByRole("radiogroup", { name: "What the link shows" });
+      const sheet = within(group).getByRole("radio", { name: /Sheet/ });
+      expect(sheet).toBeChecked();
+      expect(within(group).getByText("Rows and visible columns")).toBeInTheDocument();
+      expect(within(group).getByText("Countdown, titles and pace. No cells.")).toBeInTheDocument();
+      expect(screen.getAllByRole("switch").length).toBeGreaterThan(0);
+      fireEvent.click(within(group).getByRole("radio", { name: /Timer/ }));
+      expect(screen.queryAllByRole("switch")).toHaveLength(0);
+      expect(screen.getByText("For a presenter or stage monitor.")).toBeInTheDocument();
+      // Each fact once: "no cells, no artists" is stated by one sentence only.
+      expect(screen.getByTestId("share-timer-note").textContent?.match(/No cells/g)).toHaveLength(1);
+      expect(screen.getByRole("button", { name: "Create timer link" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Create link" })).not.toBeInTheDocument();
+    });
+
+    it("creating a timer link sends kind timer and no columns", () => {
+      setup();
+      fireEvent.click(screen.getByRole("radio", { name: /Timer/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Create timer link" }));
+      expect(createMutate).toHaveBeenCalledTimes(1);
+      const args = createMutate.mock.calls[0][0];
+      expect(args).toMatchObject({ sheetId: "sh-1", kind: "timer", name: null });
+      expect(args).not.toHaveProperty("columns");
+    });
+
+    it("lists the titles and countdown, or only the countdown when the sheet hides Title", () => {
+      setup();
+      fireEvent.click(screen.getByRole("radio", { name: /Timer/ }));
+      expect(screen.getByTestId("share-timer-note")).toHaveTextContent(/titles of the timed rows and the countdown/);
+      expect(screen.getByText(/Anyone with the link can see the .* name, the date/)).toBeInTheDocument();
+      expect(screen.queryByText(/phone numbers/)).not.toBeInTheDocument();
+    });
+
+    it("says countdown only when Title is hidden", () => {
+      mockHooks();
+      renderWithProviders(
+        <ShareRunOfShowButton
+          venueZone="Europe/Berlin"
+          sheet={{ ...SHEET, builtin_columns: { title: { visible: false } } } as never}
+          dateIso="2026-12-20"
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Share" }));
+      fireEvent.click(screen.getByRole("radio", { name: /Timer/ }));
+      expect(screen.getByText(/shows the countdown only/)).toBeInTheDocument();
+    });
+
+    it("a timer link in Active links has a Timer badge, no Columns action, and Make a new link keeps the kind", () => {
+      setup([link({ id: "t1", name: "Stage monitor", kind: "timer", columns: ["title"] })]);
+      const row = screen.getByTestId("share-link");
+      expect(within(row).getByTestId("share-link-timer-badge")).toHaveTextContent("Timer");
+      expect(within(row).queryByRole("button", { name: /columns/i })).not.toBeInTheDocument();
+      fireEvent.click(within(row).getByRole("button", { name: "Make a new link like Stage monitor" }));
+      const args = createMutate.mock.calls[0][0];
+      expect(args).toMatchObject({ sheetId: "sh-1", kind: "timer", name: "Stage monitor" });
+      expect(args).not.toHaveProperty("columns");
+    });
+
+    it("a sheet link has no Timer badge and keeps its Columns action", () => {
+      setup([link()]);
+      const row = screen.getByTestId("share-link");
+      expect(within(row).queryByTestId("share-link-timer-badge")).not.toBeInTheDocument();
+      expect(within(row).getByRole("button", { name: /^Columns of/ })).toBeInTheDocument();
+    });
   });
 });
