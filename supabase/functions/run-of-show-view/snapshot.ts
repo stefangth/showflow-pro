@@ -296,7 +296,16 @@ const utf8 = (s: string): ArrayBuffer => new TextEncoder().encode(s).buffer as A
  * subkey is HMAC-SHA-256(serviceRoleKey, "public-link-throttle"). The raw IP never
  * leaves this function; rotating the service role key only resets the counters.
  */
-export async function throttleBucket(ip: string, serviceRoleKey: string): Promise<string> {
+export function throttleBucket(ip: string, serviceRoleKey: string): Promise<string> {
+  return throttleKey("ros-view", ip, serviceRoleKey);
+}
+
+/**
+ * Any throttle bucket: `<prefix>:` + HMAC-SHA-256(subkey, message), with the same
+ * subkey as throttleBucket. The message (an IP, a token hash, or both) never leaves
+ * this function. throttle.ts builds the per-bucket messages.
+ */
+export async function throttleKey(prefix: string, message: string, serviceRoleKey: string): Promise<string> {
   const subkey = await hmac(utf8(serviceRoleKey), "public-link-throttle");
-  return `ros-view:${hex(await hmac(subkey, ip))}`;
+  return `${prefix}:${hex(await hmac(subkey, message))}`;
 }
