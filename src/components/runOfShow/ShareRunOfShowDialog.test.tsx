@@ -388,7 +388,9 @@ describe("ShareRunOfShowDialog", () => {
     it("lists the titles and countdown, or only the countdown when the sheet hides Title", () => {
       setup();
       fireEvent.click(screen.getByRole("radio", { name: /Timer/ }));
-      expect(screen.getByText(/titles of the timed rows and the countdown/)).toBeInTheDocument();
+      expect(screen.getByTestId("share-timer-note")).toHaveTextContent(/titles of the timed rows and the countdown/);
+      expect(screen.getByText(/Anyone with the link can see the .* name, the date/)).toBeInTheDocument();
+      expect(screen.queryByText(/phone numbers/)).not.toBeInTheDocument();
     });
 
     it("says countdown only when Title is hidden", () => {

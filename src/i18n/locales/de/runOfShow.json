@@ -302,7 +302,9 @@
     "kindTimer": "Timer",
     "kindTimerHint": "Nur Countdown und nächster Titel",
     "timerNote": "Für Moderation oder einen Bühnenmonitor. Er zeigt den aktuellen und den nächsten Titel und den Countdown. Keine Zellen, keine {{artists}}.",
-    "timerShows": "Er listet die Titel der getimten Zeilen und den Countdown. Sonst nichts aus dem Ablauf.",
+    "timerNoteCountdownOnly": "Für Moderation oder einen Bühnenmonitor. Er zeigt den Countdown. Keine Zellen, keine {{artists}}.",
+    "timerWarning": "Jeder mit dem Link kann den Namen der {{Show}}, das Datum, die Titel der getimten Zeilen und den Countdown sehen.",
+    "timerShows": "Er zeigt den Namen der {{Show}}, das Datum, die Titel der getimten Zeilen und den Countdown. Keine Zellen und keine {{artists}}.",
     "timerShowsCountdownOnly": "In diesem Ablauf ist Titel ausgeblendet, deshalb zeigt der Link nur den Countdown.",
     "createTimer": "Timer-Link erstellen"
   },

@@ -302,7 +302,9 @@
     "kindTimer": "Timer",
     "kindTimerHint": "Countdown and next title only",
     "timerNote": "For a presenter or stage monitor. It shows the current and next title and the countdown. No cells, no {{artists}}.",
-    "timerShows": "It lists the titles of the timed rows and the countdown. Nothing else from the sheet.",
+    "timerNoteCountdownOnly": "For a presenter or stage monitor. It shows the countdown. No cells, no {{artists}}.",
+    "timerWarning": "Anyone with the link can see the {{show}} name, the date, the titles of the timed rows and the countdown.",
+    "timerShows": "It includes the {{show}} name, the date, the titles of the timed rows and the countdown. No cells and no {{artists}}.",
     "timerShowsCountdownOnly": "This sheet hides Title, so the link shows the countdown only.",
     "createTimer": "Create timer link"
   },
