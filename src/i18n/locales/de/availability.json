@@ -78,7 +78,8 @@
       "headerShow": "{{Production}}",
       "headerSession": "Session",
       "headerMyStatus": "Mein Status",
-      "hireOrder": "{{HireOrder}}"
+      "hireOrder": "{{HireOrder}}",
+      "runOfShowOnAt": "dran um"
     },
     "shared": {
       "blockDate": "Termin sperren"

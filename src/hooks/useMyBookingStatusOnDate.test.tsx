@@ -34,14 +34,14 @@ describe("useMyBookingStatusOnDate", () => {
   it("is loading until the artist link and the status have both arrived", async () => {
     setRole("artist");
     const { result } = renderHookWithProviders(() => useMyBookingStatusOnDate("sd-1"));
-    expect(result.current).toEqual({ status: null, isLoading: true });
-    await waitFor(() => expect(result.current).toEqual({ status: "confirmed", isLoading: false }));
+    expect(result.current).toEqual({ status: null, isLoading: true, artistId: null });
+    await waitFor(() => expect(result.current).toEqual({ status: "confirmed", isLoading: false, artistId: "a1" }));
   });
 
   it("is never loading for staff and fetches nothing", async () => {
     setRole("admin");
     const { result } = renderHookWithProviders(() => useMyBookingStatusOnDate("sd-1"));
-    expect(result.current).toEqual({ status: null, isLoading: false });
+    expect(result.current).toEqual({ status: null, isLoading: false, artistId: null });
     expect(client.calls as unknown[]).toHaveLength(0);
   });
 });

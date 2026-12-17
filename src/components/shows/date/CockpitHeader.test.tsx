@@ -26,6 +26,12 @@ describe("CockpitHeader", () => {
     expect(onWorkflowCta).toHaveBeenCalledOnce();
   });
 
+  it("keeps the your-time sentence in one flex item, so no gap opens before the comma", () => {
+    render(<CockpitHeader {...base} yourTime={{ times: "15:00", text: "\u0000, your time in New York" }} />);
+    const sentence = screen.getByText((_, el) => el?.textContent === "15:00, your time in New York" && el.tagName === "SPAN" && !!el.parentElement?.className.includes("inline-flex"));
+    expect(sentence.parentElement?.children).toHaveLength(2);
+  });
+
   it("hides tabs marked hidden (hire order off)", () => {
     render(<CockpitHeader {...base} />);
     expect(screen.queryByRole("button", { name: /hire order/i })).not.toBeInTheDocument();

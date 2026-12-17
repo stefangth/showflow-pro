@@ -7,6 +7,7 @@ import { dfLocale, isPastDate } from '@/lib/dates';
 import { sessionLabel } from '@/lib/calendar/time';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { ArtistRunOfShowLink } from './ArtistRunOfShowLink';
 
 interface AllDatesHeader {
   label: string;
@@ -31,7 +32,8 @@ interface AllDatesLensProps {
  * call-time field, so it shows `session1`)/My status/action columns. The
  * trailing action column is row-specific: a confirmed date with an issued
  * hire order links to it (`hireOrderHref`); an unanswered future date gets
- * a Block-date button (`onBlock`); every other row has no action. Rows
+ * a Block-date button (`onBlock`); a booked date with a run of show also
+ * links to it (`entry.runOfShow`); every other row has no action. Rows
  * reflow to stacked cards below the `md:` breakpoint (768px, matching
  * `useIsMobile`) via responsive classes — the fixed-column header hides
  * entirely (a table header reads oddly once the columns stack), the
@@ -53,7 +55,7 @@ export function AllDatesLens({ entries, onBlock, hireOrderHref, statusLabels, to
     // model a separate call time, so it shows the entry's session_1 instead.
     { label: t('calendar.allDates.headerSession'), className: 'w-[52px] shrink-0' },
     { label: t('calendar.allDates.headerMyStatus'), className: 'w-[104px] shrink-0' },
-    { label: '', className: 'w-[150px] shrink-0' },
+    { label: '', className: 'w-[190px] shrink-0' },
   ];
 
   return (
@@ -118,7 +120,7 @@ export function AllDatesLens({ entries, onBlock, hireOrderHref, statusLabels, to
             >
               {artistStatusLabel(entry.myStatus, statusLabels)}
             </span>
-            <div className="flex w-full justify-start md:w-[150px] md:shrink-0 md:justify-end">
+            <div className="flex w-full flex-col items-start gap-1 md:w-[190px] md:shrink-0 md:items-end">
               {showLink && (
                 <a
                   href={hireOrderHref(entry.hireOrderId!)}
@@ -128,6 +130,13 @@ export function AllDatesLens({ entries, onBlock, hireOrderHref, statusLabels, to
                   <Ticket className="h-3 w-3" />
                   {t('calendar.allDates.hireOrder')}
                 </a>
+              )}
+              {entry.runOfShow && (
+                <ArtistRunOfShowLink
+                  dateId={entry.id}
+                  onAt={entry.runOfShow.onAt}
+                  testId={`all-dates-run-of-show-${entry.id}`}
+                />
               )}
               {showBlock && (
                 <Button

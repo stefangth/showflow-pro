@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RunOfShowArtistChips } from './RunOfShowArtistChips';
 import { Metric } from '@/components/ui/metric';
@@ -16,6 +16,8 @@ import type { DisplayColumn } from '@/lib/runOfShow/columns';
 import { formatDuration } from '@/lib/runOfShow/timing';
 import { notTimedHostKey, type RunOfShowViewRow } from '@/lib/runOfShow/viewModel';
 import { cn } from '@/lib/utils';
+import { pinnedLefts } from '@/lib/runOfShow/pinnedColumns';
+import { PIN_CELL, PIN_EDGE } from './gridLayout';
 import type { FollowRowProps } from './follow/followTiming';
 
 export type { FollowRowProps };
@@ -39,6 +41,8 @@ type Props = {
   rowRef?: (id: string) => (el: HTMLElement | null) => void;
   /** Hide the column header row from view (kept for screen readers): the follow tab window. */
   hideHeader?: boolean;
+  /** The viewer's own rows (a booked artist): marked with an accent edge on the left. */
+  mineIds?: ReadonlySet<string>;
 };
 
 type FollowMark = 'done' | 'current' | undefined;
@@ -126,34 +130,90 @@ function columnValue(row: RunOfShowViewRow, col: DisplayColumn, countdown: numbe
 }
 
 /**
+ * The left offset of each pinned header cell: the measured widths of the pinned cells before it,
+ * since a table spreads spare width over its columns and the saved widths are only a floor.
+ * Re-measured on every render and resize.
+ */
+function usePinnedLefts(count: number) {
+  const cells = useRef<(HTMLElement | null)[]>([]);
+  const [values, setValues] = useState<number[]>([]);
+  const measure = useCallback(() => {
+    let left = 0;
+    const next = cells.current.slice(0, count).map((el) => {
+      const at = left;
+      left += el?.offsetWidth ?? 0;
+      return at;
+    });
+    setValues((prev) => (prev.length === next.length && prev.every((v, i) => v === next[i]) ? prev : next));
+  }, [count]);
+  // Every render: a column shown, hidden or renamed moves the offsets.
+  useLayoutEffect(() => measure());
+  useLayoutEffect(() => {
+    const table = cells.current[0]?.closest('table');
+    if (!table || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(table);
+    return () => ro.disconnect();
+  }, [measure]);
+  return { values, ref: (i: number) => (el: HTMLElement | null) => { cells.current[i] = el; } };
+}
+
+/** A section or note band's text: kept in view while the table scrolls sideways. */
+function BandText({ pinned, children }: { pinned: boolean; children: ReactNode }) {
+  return pinned ? <span className="md:sticky md:left-4 md:inline-block">{children}</span> : <>{children}</>;
+}
+
+/**
  * Read-only run of show table, in the sheet's column order and labels, so the read-only mode,
  * the date tab, the share page and the editor match. Sections and notes are full-width bands
  * whatever columns are shown. Clock times when the sheet has an anchor, otherwise offsets from
  * the start. An item left out of timing keeps A0's look: clock and length dimmed, the length
  * struck through, plus a pill under the length (or the next column in line when Length is hidden).
  */
-export function RunOfShowReadTable({ view, columns, useColumnWidths = false, follow, rowRef, hideHeader = false }: Props) {
+export function RunOfShowReadTable({ view, columns, useColumnWidths = false, follow, rowRef, hideHeader = false, mineIds }: Props) {
   const span = Math.max(1, columns.length);
   const markerKey = notTimedHostKey(columns);
+  // Time and Title stay put while the table scrolls sideways (not in the header-less tab window).
+  const pinnedKeys = hideHeader ? [] : [...pinnedLefts(columns, 0).keys()];
+  const pinnedEdge = pinnedKeys[pinnedKeys.length - 1] ?? null;
+  const lefts = usePinnedLefts(pinnedKeys.length);
+  const pin = (key: string) => {
+    const i = pinnedKeys.indexOf(key);
+    return i < 0
+      ? null
+      : { className: cn(PIN_CELL, key === pinnedEdge && PIN_EDGE), style: { left: lefts.values[i] ?? 0 } };
+  };
+  // The current row's countdown fill sits in the first cell that is not pinned: a pinned cell
+  // is positioned, so a fill inside it would only span that cell.
+  const fillIndex = Math.max(0, columns.findIndex((c) => !pinnedKeys.includes(c.key)));
 
   return (
     <Table>
       <TableHeader className={cn(hideHeader && 'sr-only')}>
-        <TableRow>
-          {columns.map((c) => (
-            <TableHead key={c.key} style={useColumnWidths ? { width: c.width, minWidth: c.width } : undefined}>
-              {c.label}
-            </TableHead>
-          ))}
+        <TableRow className="pin-wash-well">
+          {columns.map((c) => {
+            const p = pin(c.key);
+            return (
+              <TableHead
+                key={c.key}
+                ref={p ? lefts.ref(pinnedKeys.indexOf(c.key)) : undefined}
+                data-pinned={p ? 'true' : undefined}
+                className={p?.className}
+                style={{ ...(useColumnWidths ? { width: c.width, minWidth: c.width } : {}), ...p?.style }}
+              >
+                {c.label}
+              </TableHead>
+            );
+          })}
         </TableRow>
       </TableHeader>
       <TableBody>
         {view.rows.map((row) => {
           if (row.kind === 'section') {
             return (
-              <TableRow key={row.id} ref={rowRef?.(row.id)} className="bg-well-tint">
+              <TableRow key={row.id} ref={rowRef?.(row.id)} className="bg-well-tint pin-wash-well">
                 <TableCell colSpan={span} className="font-semibold text-foreground">
-                  {row.title}
+                  <BandText pinned={pinnedKeys.length > 0}>{row.title}</BandText>
                 </TableCell>
               </TableRow>
             );
@@ -162,7 +222,7 @@ export function RunOfShowReadTable({ view, columns, useColumnWidths = false, fol
             return (
               <TableRow key={row.id} ref={rowRef?.(row.id)}>
                 <TableCell colSpan={span} className="text-muted-foreground">
-                  {row.title}
+                  <BandText pinned={pinnedKeys.length > 0}>{row.title}</BandText>
                 </TableCell>
               </TableRow>
             );
@@ -174,22 +234,28 @@ export function RunOfShowReadTable({ view, columns, useColumnWidths = false, fol
               key={row.id}
               ref={rowRef?.(row.id)}
               data-live={mark}
+              data-mine={mineIds?.has(row.id) ? 'true' : undefined}
               className={cn(
-                mark === 'done' && 'bg-well-tint',
+                mark === 'done' && 'bg-well-tint pin-wash-well',
                 mark === 'current' && (highlight ? 'bg-accent-tint' : 'relative isolate'),
+                mark === 'current' && 'pin-wash-accent',
               )}
             >
               {columns.map((c, i) => (
                 <TableCell
                   key={c.key}
+                  data-pinned={pin(c.key) ? 'true' : undefined}
+                  style={pin(c.key)?.style}
                   className={cn(
+                    pin(c.key)?.className,
+                    i === 0 && mineIds?.has(row.id) && 'border-l-2 border-l-primary',
                     c.kind === 'title' && 'text-foreground',
                     c.kind === 'cell' && 'whitespace-pre-wrap',
                     mark === 'done' && 'text-muted-foreground',
                     mark === 'current' && c.kind === 'title' && 'font-semibold',
                   )}
                 >
-                  {mark === 'current' && !highlight && i === 0 && <FollowFill progress={follow?.progress ?? 0} />}
+                  {mark === 'current' && !highlight && i === fillIndex && <FollowFill progress={follow?.progress ?? 0} />}
                   {columnValue(row, c, countdown)}
                   {!row.timed && c.key === markerKey && <NotTimedPill />}
                 </TableCell>

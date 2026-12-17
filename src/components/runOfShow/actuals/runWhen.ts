@@ -5,10 +5,21 @@ import type { ActualRun } from '@/lib/runOfShow/actuals';
 import { clockIn, dateKeyIn } from '@/lib/timeZones';
 
 /** "Fri 19 Dec, 19:31": the run's first start in the date's zone. Shared by the run picker and the export. */
-export function runWhenLabel(run: ActualRun, zone: string): string {
+export function runWhenLabel(run: ActualRun, zone: string, seconds = false): string {
   const at = new Date(run.startedAt);
   const day = format(parseDateOnly(dateKeyIn(zone, at)), 'EEE d MMM', { locale: dfLocale() });
-  return `${day}, ${clockIn(zone, at)}`;
+  return `${day}, ${clockIn(zone, at, seconds)}`;
+}
+
+/**
+ * The run picker's time labels, one per run in the same order. Two runs of the same kind
+ * that started in the same minute would read the same, so those get seconds.
+ */
+export function runWhenLabels(runs: ActualRun[], zone: string): string[] {
+  const minute = runs.map((r) => `${r.kind}|${runWhenLabel(r, zone)}`);
+  return runs.map((r, i) =>
+    runWhenLabel(r, zone, minute.some((m, j) => j !== i && m === minute[i])),
+  );
 }
 
 /** The calendar day the run started on, in the date's zone (YYYY-MM-DD). */

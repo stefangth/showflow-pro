@@ -23,6 +23,13 @@ describe("data/platform", () => {
     expect(fake.calls).toContainEqual({ table: "organizations", method: "order", args: ["name"] });
   });
 
+  it("fetchAllOrgs reads each org's time zone, as the member org list does", async () => {
+    const fake = createFakeSupabase({ organizations: { data: [], error: null } });
+    await fetchAllOrgs(fake as never);
+    const select = fake.calls.find((c) => c.table === "organizations" && c.method === "select");
+    expect(String(select?.args[0]).split(",").map((s) => s.trim())).toContain("time_zone");
+  });
+
   it("fetchPlatformOrgStats calls the rpc", async () => {
     const stats = [{ org_id: "o1", name: "A", slug: "a", status: "active", member_count: 1, active_artist_count: 0, bookings_30d: 0, last_activity_at: null }];
     const fake = createFakeSupabase({ "rpc:platform_org_stats": { data: stats, error: null } });

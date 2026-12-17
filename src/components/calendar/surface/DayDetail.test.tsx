@@ -248,6 +248,19 @@ describe('DayDetail', () => {
     expect(container.firstElementChild).toHaveClass('mobile-sheet');
   });
 
+  it('artist: a booked date with a run of show links to it from the day card', () => {
+    render(
+      <DayDetail
+        role="artist"
+        day={new Date(2026, 7, 20)}
+        artistEntries={[artistEntry({ id: 'ae-ros', myStatus: 'confirmed', runOfShow: { onAt: '20:05' } })]}
+      />
+    );
+    const link = screen.getByTestId('day-rail-run-of-show-ae-ros');
+    expect(link).toHaveAttribute('href', '/run-of-show/ae-ros');
+    expect(link).toHaveTextContent('Run of show · on at 20:05');
+  });
+
   describe('run of show status line', () => {
     const day = new Date(2026, 7, 20);
 

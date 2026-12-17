@@ -178,6 +178,32 @@ describe("RunOfShowGrid", () => {
     });
   });
 
+  it("pins Time and Title, with the row handle, while the grid scrolls sideways", () => {
+    renderGrid();
+    const pinned = screen
+      .getAllByRole("columnheader")
+      .filter((h) => h.dataset.pinned === "true")
+      .map((h) => h.textContent?.replace(/\s+/g, " ").trim());
+    expect(pinned).toHaveLength(2);
+    expect(pinned[0]).toMatch(/^Time/);
+    expect(pinned[1]).toMatch(/^Title/);
+    const title = screen.getAllByRole("columnheader").find((h) => h.textContent?.startsWith("Title")) as HTMLElement;
+    expect(title).toHaveClass("md:sticky");
+    // Time (80) after the handle gutter (56).
+    expect(title.style.left).toBe("136px");
+    const firstRow = screen.getAllByRole("row")[1];
+    const cells = within(firstRow).getAllByRole("gridcell");
+    expect(cells[0]).toHaveClass("md:sticky");
+    expect(cells.filter((c) => c.dataset.pinned === "true")).toHaveLength(2);
+  });
+
+  it("shows a header's column menu arrow on hover or focus only, over the label", () => {
+    renderGrid();
+    const trigger = screen.getByRole("button", { name: "Options for column Time" });
+    const wrapper = trigger.closest("[data-column-menu]") as HTMLElement;
+    expect(wrapper).toHaveClass("absolute", "opacity-0", "group-hover/col:opacity-100", "focus-within:opacity-100");
+  });
+
   it("hidden columns are not rendered", () => {
     renderGrid();
     expect(screen.queryByText("Light")).not.toBeInTheDocument();

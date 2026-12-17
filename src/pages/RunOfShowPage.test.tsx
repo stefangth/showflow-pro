@@ -136,6 +136,7 @@ function setup(opts: {
   vi.mocked(useMyBookingStatusOnDate).mockReturnValue({
     status: opts.myStatus ?? null,
     isLoading: opts.statusLoading ?? false,
+    artistId: null,
   });
   vi.mocked(useRunOfShow).mockReturnValue({ data: opts.sheetData, isLoading: false, isError: false } as never);
   vi.mocked(useRunOfShowArtistNames).mockReturnValue({ data: [] } as never);

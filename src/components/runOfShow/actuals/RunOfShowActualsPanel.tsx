@@ -7,7 +7,7 @@ import { useRunOfShowActuals } from '@/hooks/useRunOfShowActuals';
 import { buildActuals, runPlannedStartMs, type ActualRun } from '@/lib/runOfShow/actuals';
 import type { LiveRow } from '@/lib/runOfShow/live';
 import { ExportActualsMenu } from './ExportActualsMenu';
-import { runWhenLabel } from './runWhen';
+import { runDayKey, runWhenLabels } from './runWhen';
 import { ActualsSummary } from './ActualsSummary';
 import { ActualsTable } from './ActualsTable';
 
@@ -18,6 +18,8 @@ export type ActualsPanel = {
   active: boolean;
   /** The Plan / Actual vs plan switch and the run picker; null when there is nothing to switch to. */
   controls: ReactNode;
+  /** The Actual vs plan download menu for the toolbar's action group; null unless active. */
+  exportControl: ReactNode;
   /** The summary and the table of the chosen run; null unless active. */
   content: ReactNode;
   /** "called by Anna K." for the latest run, appended to the header sub-line; null otherwise. */
@@ -26,7 +28,7 @@ export type ActualsPanel = {
 
 /**
  * Actual vs plan for the run of show page (admins and the production team only). The page mounts
- * the pieces: `controls` in the header actions, `content` in place of the editor, `callerLabel` on
+ * the pieces: `controls` in the header's view group, `exportControl` in its action group, `content` in place of the editor, `callerLabel` on
  * the header sub-line. Read only; the view is page state and starts on Plan.
  */
 export function useRunOfShowActualsPanel(a: {
@@ -78,10 +80,11 @@ export function useRunOfShowActualsPanel(a: {
     return buildActuals({ run, sheetRows: a.sheetRows, plannedStartMs, plannedMinutes: a.plannedMinutes });
   }, [active, run, latest, a.showDate, a.zone, a.sessions, a.sheetRows, a.plannedMinutes]);
 
-  const label = (r: ActualRun) =>
+  const whenLabels = runWhenLabels(runs, a.zone);
+  const label = (r: ActualRun, i: number) =>
     t('actuals.runLabel', {
       runKind: r.kind === 'show' ? t('actuals.runShow') : t('actuals.runRehearsal'),
-      when: runWhenLabel(r, a.zone),
+      when: whenLabels[i],
     });
 
   const callerLabel =
@@ -91,20 +94,6 @@ export function useRunOfShowActualsPanel(a: {
 
   const controls = available ? (
     <>
-      {runs.length > 1 && run && (
-        <Select value={run.runId} onValueChange={setPickedRunId}>
-          <SelectTrigger aria-label={t('actuals.runPicker')} className="h-9 w-auto min-w-48 text-control">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {runs.map((r) => (
-              <SelectItem key={r.runId} value={r.runId}>
-                {label(r)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      )}
       <SegmentedControl<View>
         value={view}
         onChange={setView}
@@ -113,28 +102,50 @@ export function useRunOfShowActualsPanel(a: {
           { value: 'actual', label: t('actuals.switchActual') },
         ]}
       />
-      {active && built && run && (
-        <ExportActualsMenu
-          showTitle={a.showTitle}
-          dateIso={a.showDate}
-          venue={a.venue}
-          run={run}
-          rows={built.rows}
-          summary={built.summary}
-          zone={a.zone}
-          calledBy={callerLabel}
-        />
+      {runs.length > 1 && run && (
+        <Select value={run.runId} onValueChange={setPickedRunId}>
+          <SelectTrigger aria-label={t('actuals.runPicker')} className="h-9 w-auto min-w-48 text-control">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {runs.map((r, i) => (
+              <SelectItem key={r.runId} value={r.runId}>
+                {label(r, i)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       )}
     </>
   ) : null;
 
+  const exportControl =
+    active && built && run ? (
+      <ExportActualsMenu
+        showTitle={a.showTitle}
+        dateIso={a.showDate}
+        venue={a.venue}
+        run={run}
+        rows={built.rows}
+        summary={built.summary}
+        zone={a.zone}
+        calledBy={callerLabel}
+        sharesDay={runs.some((r) => r.runId !== run.runId && runDayKey(r, a.zone) === runDayKey(run, a.zone))}
+      />
+    ) : null;
+
   const content =
     active && built ? (
       <div className="space-y-4">
-        <ActualsSummary summary={built.summary} venueZone={a.zone} viewerZone={a.viewerZone} />
+        <ActualsSummary
+          summary={built.summary}
+          venueZone={a.zone}
+          viewerZone={a.viewerZone}
+          runKind={run?.kind}
+        />
         <ActualsTable rows={built.rows} venueZone={a.zone} />
       </div>
     ) : null;
 
-  return { active, controls, content, callerLabel };
+  return { active, controls, exportControl, content, callerLabel };
 }

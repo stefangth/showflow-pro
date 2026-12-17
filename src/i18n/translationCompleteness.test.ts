@@ -190,6 +190,7 @@ const IDENTICAL_OK: Record<string, string> = {
   'onboarding.stageChain.artist.hireName': 'whole value is one vocabulary variable, so both languages carry the same token and the noun resolves per language at runtime',
   'onboarding.stageChain.org.datesName': 'whole value is one vocabulary variable, so both languages carry the same token and the noun resolves per language at runtime',
   'runOfShow.editor.session': 'Session is the established loanword for a show session, kept in German (matches runOfShow.tab.sessionCaption)',
+  'runOfShow.editor.sessions': 'Sessions is the established loanword, the plural of runOfShow.editor.session',
   'runOfShow.live.barLabel': '"Live" is the established loanword in German (matches runOfShow.live.goLive "Live gehen")',
   'runOfShow.live.stateLive': '"Live" is the established loanword in German (matches runOfShow.live.goLive "Live gehen")',
   'runOfShow.follow.live': '"Live" is the established loanword in German (matches runOfShow.live.stateLive)',

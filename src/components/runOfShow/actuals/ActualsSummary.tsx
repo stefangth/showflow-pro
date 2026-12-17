@@ -39,10 +39,13 @@ export function ActualsSummary({
   summary,
   venueZone,
   viewerZone,
+  runKind = 'show',
 }: {
   summary: ActualSummary;
   venueZone: string;
   viewerZone: string;
+  /** The run's kind: a rehearsal's length tile says so. */
+  runKind?: 'show' | 'rehearsal';
 }) {
   const { t } = useTranslation('runOfShow');
   const differs = zonesDiffer(venueZone, viewerZone, new Date(summary.startedMs));
@@ -71,7 +74,7 @@ export function ActualsSummary({
         extra={differs ? yourTime(summary.endedMs) : undefined}
       />
       <Cell
-        label={t('actuals.length')}
+        label={runKind === 'rehearsal' ? t('actuals.lengthRehearsal') : t('actuals.length')}
         value={big(formatDuration(summary.lengthSeconds))}
         sub={planned(formatDuration(summary.plannedLengthSeconds))}
       />

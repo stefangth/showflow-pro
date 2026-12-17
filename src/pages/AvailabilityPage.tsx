@@ -21,7 +21,9 @@ import { useMyHireOrders } from '@/hooks/useHireOrders';
 import { UnlinkedArtistCard } from '@/components/artists/UnlinkedArtistCard';
 import { AvailabilityFirstRun } from '@/components/availability/AvailabilityFirstRun';
 import { CalendarSurface } from '@/components/calendar/surface/CalendarSurface';
-import { toArtistEntries, type ArtistBookingStatus } from '@/lib/calendar/artistData';
+import { toArtistEntries, withRunOfShow, type ArtistBookingStatus } from '@/lib/calendar/artistData';
+import { useMyRunOfShowDates } from '@/hooks/useMyRunOfShowDates';
+import { viewForMyDate } from '@/lib/runOfShow/myMoments';
 import type { ArtistDateEntry, ArtistStatus } from '@/lib/calendar/types';
 import { respondToOffer } from '@/data/bookings';
 import { fetchMyActiveBookedDates } from '@/data/artists';
@@ -237,11 +239,28 @@ function ArtistAvailability() {
     [activeBookedDates, hireOrderByDateId]
   );
 
+  // Booked dates whose run of show the artist may open, mapped to the first clock time
+  // they are on (null when on no timed row). The hook applies the run_of_show module
+  // gate and the org's artist-access setting, so this stays empty when either is off.
+  const { data: myRunOfShowDates, artistId: runOfShowArtistId } = useMyRunOfShowDates({ enabled: bookingFlowEnabled });
+  const runOfShowOnAtByDateId = useMemo(() => {
+    const m = new Map<string, string | null>();
+    if (!runOfShowArtistId) return m;
+    myRunOfShowDates?.forEach((date) => {
+      const { moments } = viewForMyDate(date, runOfShowArtistId);
+      m.set(date.showDateId, moments[0]?.startClock ?? null);
+    });
+    return m;
+  }, [myRunOfShowDates, runOfShowArtistId]);
+
   const artistEntries = useMemo(() => {
     const eligibleEntries = toArtistEntries(eligibleDates ?? [], statusByDateId, blockedSet, hireOrderByDateId);
     const seen = new Set(eligibleEntries.map((e) => e.id));
-    return [...eligibleEntries, ...pastBookedEntries.filter((e) => !seen.has(e.id))];
-  }, [eligibleDates, statusByDateId, blockedSet, hireOrderByDateId, pastBookedEntries]);
+    return withRunOfShow(
+      [...eligibleEntries, ...pastBookedEntries.filter((e) => !seen.has(e.id))],
+      runOfShowOnAtByDateId,
+    );
+  }, [eligibleDates, statusByDateId, blockedSet, hireOrderByDateId, pastBookedEntries, runOfShowOnAtByDateId]);
 
   // Auto-confirm on accept when the org's flow skips producer confirmation —
   // mirrors OfferResponseButtons' derivation (same default-true fallback).

@@ -39,6 +39,8 @@ export type RunOfShowMoreMenuProps = {
   /** The sheet's total length and department column count, for the Save as template summary. */
   totalSeconds: number;
   columnCount: number;
+  /** True while the sheet is live or paused: Clear is greyed out (the server refuses it too). */
+  live?: boolean;
 };
 
 /**
@@ -56,6 +58,7 @@ export function RunOfShowMoreMenu({
   showTitle,
   totalSeconds,
   columnCount,
+  live = false,
 }: RunOfShowMoreMenuProps) {
   const { t } = useTranslation('runOfShow');
   const clear = useClearRunOfShow();
@@ -76,22 +79,24 @@ export function RunOfShowMoreMenu({
             {t('templates.saveAction')}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem className="text-destructive" onSelect={() => setConfirming(true)}>
+          <DropdownMenuItem className="text-destructive" disabled={live} onSelect={() => setConfirming(true)}>
             <Trash2 className="h-4 w-4" />
             {t('clear.action')}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <p className="px-2 pb-1 pt-1.5 text-xs text-muted-foreground">{t('clear.menuNote')}</p>
+          <p className="px-2 pb-1 pt-1.5 text-xs text-muted-foreground">
+            {live ? t('clear.liveNote') : t('clear.menuNote')}
+          </p>
         </DropdownMenuContent>
       </DropdownMenu>
-      <AlertDialog open={confirming} onOpenChange={(open) => !open && !clear.isPending && setConfirming(false)}>
+      <AlertDialog open={confirming && !live} onOpenChange={(open) => !open && !clear.isPending && setConfirming(false)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t('clear.title', { count: rowCount })}</AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-2">
                 <p>{t('clear.body', { dateLabel: formatDateWithWeekday(dateIso) })}</p>
-                <p>{t('clear.irreversible')}</p>
+                <p>{t('clear.undoable')}</p>
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>

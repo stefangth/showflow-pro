@@ -110,6 +110,22 @@ describe("ShareRunOfShowDialog", () => {
     expect(screen.getByText("No active links.")).toBeInTheDocument();
   });
 
+  it("says nothing about links while they load, rather than claiming there are none", () => {
+    mockHooks();
+    vi.mocked(useRunOfShowShareLinks).mockReturnValue({ data: undefined, isLoading: true } as never);
+    open();
+    expect(screen.queryByText("No active links.")).toBeNull();
+    expect(screen.getByTestId("share-links-loading")).toBeInTheDocument();
+  });
+
+  it("says the links could not be loaded when the read fails", () => {
+    mockHooks();
+    vi.mocked(useRunOfShowShareLinks).mockReturnValue({ data: undefined, isError: true } as never);
+    open();
+    expect(screen.queryByText("No active links.")).toBeNull();
+    expect(screen.getByText("The links could not be loaded.")).toBeInTheDocument();
+  });
+
   it("name optional with placeholder", () => {
     setup();
     const name = screen.getByRole("textbox", { name: "Name" });

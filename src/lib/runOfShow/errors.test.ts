@@ -70,6 +70,7 @@ describe('runOfShowErrorKey', () => {
   it.each([
     ['run_of_show_version_is_current', 'errors.versionIsCurrent'],
     ['run_of_show_live', 'errors.versionLive'],
+    ['run_of_show_clear_while_live', 'errors.clearWhileLive'],
     ['run_of_show_version_label', 'errors.versionLabel'],
     ['run_of_show_version_limit', 'errors.versionLimit'],
     ['run_of_show_version_not_found', 'errors.versionGone'],

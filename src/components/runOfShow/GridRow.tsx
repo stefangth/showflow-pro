@@ -16,7 +16,7 @@ import type { RowLiveStatus } from "@/lib/runOfShow/live";
 import { formatDuration } from "@/lib/runOfShow/timing";
 import type { RunOfShowViewRow } from "@/lib/runOfShow/viewModel";
 import { cn } from "@/lib/utils";
-import { GRID_WIDTH } from "./gridLayout";
+import { GRID_WIDTH, HANDLE_PX, MENU_PX, PIN_CELL, PIN_EDGE } from "./gridLayout";
 import { bandCol } from "./gridKeyboard";
 import { EditableCell } from "./EditableCell";
 import { MARK, WithMetric } from "./live/WithMetric";
@@ -62,6 +62,8 @@ type Props = {
   picked: boolean;
   /** Any row is picked: checkboxes stay shown and dragging is paused. */
   selecting: boolean;
+  /** Pinned columns and their left offsets (pinnedLefts); empty pins nothing, the handle included. */
+  pinned?: ReadonlyMap<string, number>;
 } & GridRowHandlers;
 
 const normalizeDuration = (text: string) => {
@@ -71,7 +73,10 @@ const normalizeDuration = (text: string) => {
 const validateDuration = (text: string) =>
   parseDurationInput(text) === null ? "grid.badDuration" : null;
 
+const NO_PINS: ReadonlyMap<string, number> = new Map();
+
 export function GridRow({
+  pinned = NO_PINS,
   row,
   index,
   count,
@@ -119,6 +124,7 @@ export function GridRow({
       : live === "next"
         ? t("live.chipNext")
         : null;
+  const pinnedEdge = [...pinned.keys()].pop() ?? null;
   const fillPercent =
     live === "current" ? Math.min(1, Math.max(0, progress)) * 100 : null;
   const doneDiff =
@@ -255,16 +261,34 @@ export function GridRow({
       <div
         key={c.key}
         role="gridcell"
+        data-pinned={pinned.has(c.key) ? "true" : undefined}
         // Positioned so the cell paints above the live fill.
-        className={cn("shrink-0", fillPercent !== null && "relative")}
-        style={{ width: c.width }}
+        className={cn(
+          "shrink-0",
+          fillPercent !== null && "relative",
+          pinned.has(c.key) && PIN_CELL,
+          c.key === pinnedEdge && PIN_EDGE,
+        )}
+        style={{ width: c.width, left: pinned.get(c.key) }}
       >
         {itemCell(c)}
       </div>
     ))
   ) : (
     <div role="gridcell" className="min-w-0 flex-1">
-      {titleCell(bandLabel, bandCol(nav))}
+      {pinned.size > 0 ? (
+        // The band title stays in view while the grid scrolls sideways, as wide as the visible
+        // part of the grid (PinnedScroll sets --pin-view) less the handle and row menu.
+        <div
+          data-band-pinned=""
+          className="md:sticky"
+          style={{ left: HANDLE_PX, maxWidth: `calc(var(--pin-view, 100%) - ${HANDLE_PX + MENU_PX}px)` }}
+        >
+          {titleCell(bandLabel, bandCol(nav))}
+        </div>
+      ) : (
+        titleCell(bandLabel, bandCol(nav))
+      )}
     </div>
   );
 
@@ -289,6 +313,10 @@ export function GridRow({
         row.kind === "section" && "bg-well-tint",
         isDone && "text-muted-foreground",
         picked && "bg-accent-tint",
+        // The wash pinned cells paint over their opaque surface. A live row's fill runs under
+        // the pinned cells, so they take the fill's wash whole.
+        row.kind === "section" && "pin-wash-well",
+        (picked || fillPercent !== null) && "pin-wash-accent",
       )}
     >
       {fillPercent !== null && (
@@ -303,9 +331,11 @@ export function GridRow({
         role="gridcell"
         className={cn(
           GRID_WIDTH.handle,
-          "flex shrink-0 items-center justify-end gap-0.5 py-2 pl-1",
+          "flex shrink-0 items-start justify-end gap-0.5 py-2 pl-1",
           fillPercent !== null && "relative",
+          pinned.size > 0 && PIN_CELL,
         )}
+        style={pinned.size > 0 ? { left: 0 } : undefined}
       >
         {/* Shown on hover or focus, always once a row is picked, always on touch. */}
         <Checkbox

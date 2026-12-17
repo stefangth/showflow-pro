@@ -151,7 +151,7 @@ function setup(opts: {
   vi.mocked(useEffectiveUserId).mockReturnValue(opts.me ?? "me");
   vi.mocked(useRunOfShowDate).mockReturnValue({ data: DATE, isLoading: false, isError: false } as never);
   vi.mocked(useRunOfShowAccess).mockReturnValue({ pending: false, canView: true, canEdit });
-  vi.mocked(useMyBookingStatusOnDate).mockReturnValue({ status: null, isLoading: false });
+  vi.mocked(useMyBookingStatusOnDate).mockReturnValue({ status: null, isLoading: false, artistId: null });
   vi.mocked(useRunOfShow).mockReturnValue({
     data: { sheet: opts.sheet ?? SHEET, rows: ROWS },
     isLoading: false,
@@ -202,6 +202,13 @@ describe("RunOfShowPage live show calling", () => {
     expect(liveBar()).not.toBeInTheDocument();
     expect(lastGridProps().live).toBeUndefined();
     expect(useRunOfShowLive).toHaveBeenLastCalledWith("s1", true);
+  });
+
+  it("puts Go live last in the toolbar's action group", () => {
+    setup();
+    const group = screen.getByTestId("run-of-show-toolbar-actions");
+    const buttons = Array.from(group.querySelectorAll("button"));
+    expect(buttons[buttons.length - 1]).toHaveAccessibleName("Go live");
   });
 
   it("tells an editor when the live state could not be loaded, instead of silently dropping Go live", () => {

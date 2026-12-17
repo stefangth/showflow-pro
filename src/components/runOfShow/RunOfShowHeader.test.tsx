@@ -50,17 +50,45 @@ describe("RunOfShowHeader", () => {
     expect(screen.queryByText(/Copied from/)).toBeNull();
   });
 
-  it("puts the session switch and the extra actions in one container", () => {
-    render({ sessions: [1, 2], extraActions: <button type="button">Extra</button> });
-    const extra = screen.getByRole("button", { name: "Extra" });
-    const tab = screen.getAllByRole("tab")[0];
-    const container = extra.parentElement as HTMLElement;
-    expect(container).toContainElement(tab);
-    expect(container.className).toContain("flex");
+  it("puts the toolbar row under the title, with view controls left and actions right", () => {
+    render({
+      sessions: [1, 2],
+      viewControls: <button type="button">Plan</button>,
+      actions: <button type="button">Share</button>,
+    });
+    const toolbar = screen.getByTestId("run-of-show-toolbar");
+    const title = screen.getByRole("heading", { name: "Gala Night" });
+    // The toolbar follows the title block, so the title gets the full width.
+    expect(title.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(toolbar).not.toContainElement(title);
+    const left = screen.getByTestId("run-of-show-toolbar-view");
+    const right = screen.getByTestId("run-of-show-toolbar-actions");
+    expect(left).toContainElement(screen.getAllByRole("tab")[0]);
+    expect(left).toContainElement(screen.getByRole("button", { name: "Plan" }));
+    expect(right).toContainElement(screen.getByRole("button", { name: "Share" }));
+    expect(right.className).toContain("ml-auto");
   });
 
-  it("renders extra actions without a session switch", () => {
-    render({ extraActions: <button type="button">Extra</button> });
+  it("keeps the toolbar on one line that scrolls sideways", () => {
+    render({ actions: <button type="button">Share</button> });
+    const toolbar = screen.getByTestId("run-of-show-toolbar");
+    expect(toolbar.className).toContain("overflow-x-auto");
+    expect(toolbar.className).not.toContain("flex-wrap");
+  });
+
+  it("renders no toolbar when there is nothing to put in it", () => {
+    render();
+    expect(screen.queryByTestId("run-of-show-toolbar")).toBeNull();
+  });
+
+  it("names the session switch for screen readers", () => {
+    render({ sessions: [1, 2] });
+    expect(screen.getByRole("tablist", { name: "Sessions" })).toBeInTheDocument();
+  });
+
+  it("renders actions without a session switch", () => {
+    render({ actions: <button type="button">Extra</button> });
     expect(screen.getByRole("button", { name: "Extra" })).toBeInTheDocument();
+    expect(screen.queryByTestId("run-of-show-toolbar-view")).toBeNull();
   });
 });

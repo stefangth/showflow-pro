@@ -207,7 +207,7 @@ export async function fetchEmailHealth(
 export async function fetchAllOrgs(client: SupabaseClient<Database>): Promise<Organization[]> {
   const { data, error } = await client
     .from("organizations")
-    .select("id, name, slug, status, is_demo, org_kind, org_kind_set_at, sample_kind, sample_lang")
+    .select("id, name, slug, status, is_demo, org_kind, org_kind_set_at, sample_kind, sample_lang, time_zone")
     .order("name");
   if (error) throw error;
   return ((data ?? []) as unknown as Organization[]).map((row) => ({

@@ -25,6 +25,7 @@ export const RUN_OF_SHOW_ERROR_KEYS = [
   'errors.shareLinkInactive',
   'errors.versionIsCurrent',
   'errors.versionLive',
+  'errors.clearWhileLive',
   'errors.versionLabel',
   'errors.versionLimit',
   'errors.versionGone',
@@ -74,6 +75,8 @@ const MESSAGE_MAP: [string, RunOfShowErrorKey][] = [
   // C1 (run_of_show_history migration).
   ['run_of_show_version_is_current', 'errors.versionIsCurrent'],
   ['run_of_show_live', 'errors.versionLive'],
+  // Clear, and replace from a date or a template, while live (run_of_show_live_clear_guard).
+  ['run_of_show_clear_while_live', 'errors.clearWhileLive'],
   ['run_of_show_version_label', 'errors.versionLabel'],
   ['run_of_show_version_limit', 'errors.versionLimit'],
   ['run_of_show_version_not_found', 'errors.versionGone'],

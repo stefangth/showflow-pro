@@ -40,6 +40,16 @@ describe("RunOfShowMoreMenu", () => {
     expect(screen.getByText("Columns, share links and settings stay.")).toBeInTheDocument();
   });
 
+  it("while the sheet is live, Clear all rows is greyed out and says why", () => {
+    renderWithProviders(<RunOfShowMoreMenu sheetId="sh-1" dateIso="2027-01-09" rowCount={14} live {...EXTRA} />);
+    fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
+    const item = screen.getByRole("menuitem", { name: "Clear all rows" });
+    expect(item).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByText("You can clear the rows once the sheet is no longer live.")).toBeInTheDocument();
+    fireEvent.click(item);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
   it("lists Save as template above Clear all rows", () => {
     renderWithProviders(<RunOfShowMoreMenu sheetId="sh-1" dateIso="2027-01-09" rowCount={14} {...EXTRA} />);
     fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
@@ -69,7 +79,7 @@ describe("RunOfShowMoreMenu", () => {
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
     expect(screen.getByText("Clear all 14 rows?")).toBeInTheDocument();
     expect(screen.getByText(/Every row on .*9.* goes, with its cell text and linked/)).toBeInTheDocument();
-    expect(screen.getByText("This cannot be undone.")).toBeInTheDocument();
+    expect(screen.getByText("The rows are saved in History first, so you can undo this.")).toBeInTheDocument();
     expect(mutate).not.toHaveBeenCalled();
   });
 

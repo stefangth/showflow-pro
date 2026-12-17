@@ -40,7 +40,7 @@
         },
         {
           "title": "Artists see when they are on",
-          "description": "A booked artist's dashboard shows the next running order with the time they are on and their later moments. On Availability each booked date with a running order has a link to it, and opening the date goes straight to its running order."
+          "description": "A booked artist's dashboard shows the next running order with the time they are on and their later moments. On Availability each booked date with a running order has a link to it that says when they are on, in the All dates list and on the day they pick in the calendar."
         },
         {
           "title": "Call the show live",

@@ -30,6 +30,7 @@ import { useServerNow } from "@/hooks/useRunOfShowLive";
 import { nextSessionStartMs, timerFace, timerRowsToLiveRows } from "@/lib/runOfShow/timer";
 import { useViewerZone } from "@/hooks/useWorkspaceZone";
 import { isRunning } from "@/lib/runOfShow/live";
+import { PinnedScroll } from "@/components/runOfShow/PinnedScroll";
 
 function TopBar() {
   return (
@@ -213,7 +214,7 @@ export default function RunOfShowSharePage() {
         {rows.length === 0 ? (
           <EmptyState title={t("public.empty")} body={t("public.emptyReason")} reason={t("public.emptyReason")} />
         ) : following ? (
-          <div className={phone ? undefined : "overflow-x-auto"}>
+          <PinnedScroll>
             <FollowRows
               live={following}
               view={{ rows }}
@@ -224,13 +225,13 @@ export default function RunOfShowSharePage() {
               list={phone}
               useColumnWidths
             />
-          </div>
+          </PinnedScroll>
         ) : phone ? (
           <RunOfShowReadList view={{ rows }} columns={columns} />
         ) : (
-          <div className="overflow-x-auto">
+          <PinnedScroll>
             <RunOfShowReadTable view={{ rows }} columns={columns} useColumnWidths />
-          </div>
+          </PinnedScroll>
         )}
         {following && rows.length > 0 && (
           <FollowStickyFooter

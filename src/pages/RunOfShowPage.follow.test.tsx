@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import type { RunOfShowLiveState } from "@/lib/runOfShow/live";
@@ -38,6 +38,7 @@ vi.mock("@/hooks/useRunOfShow", () => ({
 }));
 vi.mock("@/hooks/useRunOfShowLive", () => ({ useRunOfShowLive: vi.fn(), useServerNow: vi.fn() }));
 vi.mock("@/hooks/useRunOfShowFollow", () => ({ useRunOfShowFollow: vi.fn() }));
+vi.mock("@/components/runOfShow/timer/openRunOfShowTimer", () => ({ openRunOfShowTimer: vi.fn() }));
 vi.mock("@/hooks/useLiveCallerPresence", () => ({ useLiveCallerPresence: vi.fn() }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: vi.fn() }));
 vi.mock("@/components/runOfShow/live/useStaleStepToast", () => ({ useStaleStepToast: vi.fn() }));
@@ -55,6 +56,7 @@ import { useRunOfShowFollow } from "@/hooks/useRunOfShowFollow";
 import { useLiveCallerPresence } from "@/hooks/useLiveCallerPresence";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useStaleStepToast } from "@/components/runOfShow/live/useStaleStepToast";
+import { openRunOfShowTimer } from "@/components/runOfShow/timer/openRunOfShowTimer";
 import RunOfShowPage from "./RunOfShowPage";
 
 /** 20:02:00 Berlin. */
@@ -80,7 +82,7 @@ const SHEET = { id: "s1", columns: [], live_notes_column: null };
 const ROWS = [
   row({ id: "r1", title: "Opening", duration_seconds: 600 }),
   row({ id: "r2", title: "Aerial duet", duration_seconds: 270 }),
-  row({ id: "r3", title: "Finale", duration_seconds: 1200 }),
+  row({ id: "r3", title: "Finale", duration_seconds: 1200, artistIds: ["a1"] }),
 ];
 
 function liveState(over: Partial<RunOfShowLiveState> = {}): RunOfShowLiveState {
@@ -112,7 +114,11 @@ function setup(opts: { canEdit: boolean; role?: "admin" | "producer" | "artist";
   vi.mocked(useEffectiveUserId).mockReturnValue("me");
   vi.mocked(useRunOfShowDate).mockReturnValue({ data: DATE, isLoading: false, isError: false } as never);
   vi.mocked(useRunOfShowAccess).mockReturnValue({ pending: false, canView: true, canEdit: opts.canEdit });
-  vi.mocked(useMyBookingStatusOnDate).mockReturnValue({ status: role === "artist" ? "confirmed" : null, isLoading: false } as never);
+  vi.mocked(useMyBookingStatusOnDate).mockReturnValue({
+    status: role === "artist" ? "confirmed" : null,
+    isLoading: false,
+    artistId: role === "artist" ? "a1" : null,
+  });
   vi.mocked(useRunOfShow).mockReturnValue({
     data: { sheet: SHEET, rows: ROWS },
     isLoading: false,
@@ -182,6 +188,32 @@ describe("RunOfShowPage follow view (full view for readers)", () => {
     setup({ canEdit: false, role: "artist" });
     expect(useRunOfShowFollow).toHaveBeenLastCalledWith({ sheetId: "s1", staff: false, enabled: true });
     expect(followSwitch()).toBeInTheDocument();
+  });
+
+  it("a booked artist sees their next moment and can open the timer", () => {
+    setup({ canEdit: false, role: "artist" });
+    // Finale starts after the 2:14 left on Aerial duet: about 20:04 Berlin.
+    expect(screen.getByTestId("artist-next-moment")).toHaveTextContent("Your next moment: Finale at about 20:04");
+    fireEvent.click(screen.getByRole("button", { name: "Open timer" }));
+    expect(openRunOfShowTimer).toHaveBeenCalledWith("sd-1", "s1");
+    expect(document.querySelector('tr[data-mine="true"]')).toHaveTextContent("Finale");
+    expect(document.querySelectorAll('tr[data-mine="true"]')).toHaveLength(1);
+  });
+
+  it("staff following never get the next moment line", () => {
+    setup({ canEdit: false, role: "producer" });
+    expect(screen.queryByTestId("artist-next-moment")).not.toBeInTheDocument();
+  });
+
+  it("before the show a booked artist sees when they are on and can narrow to their rows", () => {
+    setup({ canEdit: false, role: "artist", follow: null });
+    expect(screen.getByTestId("artist-first-moment")).toHaveTextContent("You are on at 19:44 in Finale.");
+    const table = () => within(screen.getByRole("table"));
+    expect(table().getByText("Opening")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Only my rows" }));
+    expect(table().queryByText("Opening")).not.toBeInTheDocument();
+    expect(table().getByText("Finale")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "All rows" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("shows Jump to now once the viewer scrolls away, and it turns Follow back on", () => {

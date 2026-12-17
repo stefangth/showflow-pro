@@ -15,6 +15,7 @@ import { Eyebrow } from '@/components/ui/eyebrow';
 import { HireOrderStatusBadge } from '@/components/hireOrders/HireOrderStatusBadge';
 import { runOfShowKindFor, type RunOfShowCardContext } from '@/lib/calendar/runOfShowAction';
 import { FillMeter } from './FillMeter';
+import { ArtistRunOfShowLink } from './ArtistRunOfShowLink';
 import { RunOfShowButton, RunOfShowStatusLine } from './RunOfShowCardParts';
 
 export interface DayDetailProps {
@@ -264,6 +265,14 @@ function ArtistDayCard({ entry, statusLabels }: { entry: ArtistDateEntry; status
       </div>
       {entry.venue && <p className="mt-0.5 text-xs text-muted-foreground">{entry.venue}</p>}
       <p className={cn('mt-1.5 text-xs', TONE_TEXT[toneSpec.tone])}>{artistStatusLabel(entry.myStatus, statusLabels)}</p>
+      {entry.runOfShow && (
+        <ArtistRunOfShowLink
+          dateId={entry.id}
+          onAt={entry.runOfShow.onAt}
+          testId={`day-rail-run-of-show-${entry.id}`}
+          className="mt-1.5"
+        />
+      )}
     </div>
   );
 }

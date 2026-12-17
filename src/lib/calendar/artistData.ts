@@ -59,6 +59,23 @@ export function toArtistEntries(
   });
 }
 
+const RUN_OF_SHOW_STATUSES: ReadonlySet<ArtistStatus> = new Set<ArtistStatus>(['confirmed', 'soft_booked']);
+
+/** Marks the booked entries whose date has a run of show the artist may open.
+ *  `onAtByDateId` maps a show date id to the artist's first clock time on its
+ *  sheet (null when they are on no timed row); only dates with a sheet are keys
+ *  (see `useMyRunOfShowDates`). Offers and other statuses stay unmarked. */
+export function withRunOfShow(
+  entries: ArtistDateEntry[],
+  onAtByDateId: ReadonlyMap<string, string | null>,
+): ArtistDateEntry[] {
+  return entries.map((e) =>
+    RUN_OF_SHOW_STATUSES.has(e.myStatus) && onAtByDateId.has(e.id)
+      ? { ...e, runOfShow: { onAt: onAtByDateId.get(e.id) ?? null } }
+      : e,
+  );
+}
+
 /** Status-only cell flag: 'answer' (accent) nudges toward a pending offer,
  *  'blocked' (destructive) surfaces a self-declared block. Any other status
  *  gets no flag. When a day somehow carries multiple entries, a suggested

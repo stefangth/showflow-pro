@@ -53,6 +53,10 @@ export interface ArtistDateEntry {
    *  keep compiling; drives the mobile day-sheet's "Expires" info tile, which
    *  simply hides while this is absent/null. */
   offerExpiresAt?: string | null;
+  /** Present when the artist is booked on this date and its run of show has rows:
+   *  `onAt` is the clock time of the artist's first timed row, or null when the
+   *  sheet does not put them on a timed row. Set by `withRunOfShow`. */
+  runOfShow?: { onAt: string | null };
 }
 
 /** Capability-gating for the producer action buttons (Confirm holds /

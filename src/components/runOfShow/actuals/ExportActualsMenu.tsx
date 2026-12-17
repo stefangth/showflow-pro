@@ -28,6 +28,8 @@ export type ExportActualsMenuProps = {
   zone: string;
   /** "called by Anna K." for the latest run, else null. */
   calledBy: string | null;
+  /** Another kept run started on the same day: the file name gets this run's start time too. */
+  sharesDay?: boolean;
 };
 
 /**
@@ -43,7 +45,11 @@ export function ExportActualsMenu(props: ExportActualsMenuProps) {
   // A run that started on another day than the show date (a rehearsal) gets that day in its file
   // name, so exports of several runs of one date do not overwrite each other.
   const runDay = runDayKey(props.run, props.zone);
-  const runToken = runDay !== props.dateIso ? runDay : null;
+  // Two runs on one day (an afternoon run through and the evening show) also get the start time.
+  const runToken =
+    [runDay !== props.dateIso ? runDay : null, props.sharesDay ? clockIn(props.zone, new Date(props.run.startedAt)).replace(':', '') : null]
+      .filter(Boolean)
+      .join('-') || null;
 
   const fileName = (ext: 'csv' | 'pdf') =>
     exportFileName({

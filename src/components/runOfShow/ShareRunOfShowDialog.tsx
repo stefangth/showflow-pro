@@ -19,6 +19,7 @@ import { Label } from '@/components/ui/label';
 import { Metric } from '@/components/ui/metric';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { RadioCardItem, RadioGroup } from '@/components/ui/radio-group';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Token } from '@/components/ui/token';
 import { runOfShowSharePath } from '@/config/app.config';
 import type { CreatedRunOfShowShareLink, RunOfShowShareLink, RunOfShowShareLinkKind } from '@/data/runOfShow';
@@ -312,7 +313,11 @@ function ShareRunOfShowDialog({
 
             <div className="space-y-2">
               <Eyebrow>{t('share.activeLinks')}</Eyebrow>
-              {active.length === 0 ? (
+              {links.isLoading ? (
+                <Skeleton className="h-10 w-full" data-testid="share-links-loading" />
+              ) : links.isError ? (
+                <p className="m-0 text-control text-destructive">{t('share.loadError')}</p>
+              ) : active.length === 0 ? (
                 <p className="m-0 text-control text-muted-foreground">{t('share.none')}</p>
               ) : (
                 <ul className="m-0 list-none space-y-3 p-0">

@@ -430,6 +430,8 @@ export interface RunOfShowDate {
   session_3: string | null;
   duration_minutes: number | null;
   venue: string | null;
+  /** The date's show, for its default template. */
+  show_id: string | null;
   show: { program: string | null; sub_program: string | null } | null;
   city: { id: string; name: string; time_zone?: string | null } | null;
 }
@@ -442,7 +444,7 @@ export async function fetchRunOfShowDate(
   const { data, error } = await client
     .from("show_dates")
     .select(
-      "id, date, session_1, session_2, session_3, duration_minutes, venue, show:shows(program, sub_program), city:cities(id, name, time_zone)",
+      "id, date, session_1, session_2, session_3, duration_minutes, venue, show_id, show:shows(program, sub_program), city:cities(id, name, time_zone)",
     )
     .eq("id", args.showDateId)
     .maybeSingle();
@@ -1040,6 +1042,9 @@ export interface RunOfShowVersionSummary {
   columns_added?: number;
   columns_removed?: number;
   columns_renamed?: number;
+  columns_hidden?: number;
+  columns_shown?: number;
+  columns_moved?: number;
   renamed?: string[];
   moved?: string[];
 }
