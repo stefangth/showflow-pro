@@ -528,5 +528,48 @@
       "confirm": "Speichern",
       "done": "Version gespeichert"
     }
+  },
+  "actuals": {
+    "switchPlan": "Plan",
+    "switchActual": "Ist gegen Plan",
+    "summary": "Zusammenfassung",
+    "started": "Begonnen",
+    "ended": "Beendet",
+    "length": "$t(runOfShow:actuals.length_{{kind}})",
+    "length_production": "Länge der {{Show}}",
+    "length_staffing": "Länge des {{Show}}s",
+    "longest": "Längste Überziehung",
+    "planned": "geplant {{time}}",
+    "yourTime": "{{time}} bei dir",
+    "col": {
+      "title": "Titel",
+      "planned": "Geplant",
+      "started": "Begonnen",
+      "length": "Länge",
+      "took": "Gedauert",
+      "diff": "Abweichung"
+    },
+    "late": "+{{duration}}",
+    "early": "{{duration}} früher",
+    "onTime": "Pünktlich",
+    "footnote": "Die Zeiten wurden erfasst, als auf Weiter gedrückt wurde.",
+    "export": "Mit Ist-Zeiten exportieren",
+    "calledBy": "Ansage: {{name}}",
+    "runLabel": "{{runKind}}, {{when}}",
+    "runShow": "{{Show}}",
+    "runRehearsal": "Probe",
+    "runPicker": "Durchlauf",
+    "notPlayed": "Nicht gespielt",
+    "removed": "Entfernt",
+    "none": "Keine",
+    "exportCol": {
+      "plannedStart": "Geplanter Beginn",
+      "actualStart": "Tatsächlicher Beginn",
+      "plannedLength": "Geplante Länge",
+      "actualLength": "Tatsächliche Länge",
+      "difference": "Abweichung",
+      "early": "früher"
+    },
+    "summaryLine": "Begonnen {{started}} · Beendet {{ended}} · {{length}} · geplant {{planned}}"
   }
 }

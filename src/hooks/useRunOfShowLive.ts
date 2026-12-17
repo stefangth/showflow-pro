@@ -32,7 +32,7 @@ type LiveCache = { state: RunOfShowLiveState; offsetMs: number };
 export const LIVE_BUSY_RETRY_MS = 300;
 
 const liveKey = (sheetId: string | null) => ["run-of-show", "live", sheetId] as const;
-const liveLogPrefix = (sheetId: string | null) => ["run-of-show", "live-log", sheetId] as const;
+export const liveLogPrefix = (sheetId: string | null) => ["run-of-show", "live-log", sheetId] as const;
 
 type LiveClient = Pick<typeof supabase, "rpc" | "from" | "channel" | "removeChannel">;
 

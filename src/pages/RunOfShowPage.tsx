@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useFeature } from '@/hooks/useEntitlements';
 import { useAuth, useEffectiveUserId } from '@/features/auth/AuthContext';
 import { useLanguage } from '@/features/i18n/LanguageContext';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -59,6 +60,7 @@ import { GoLiveButton } from '@/components/runOfShow/live/GoLiveButton';
 import { useViewerZone, useWorkspaceZone } from '@/hooks/useWorkspaceZone';
 import { zoneForDate } from '@/lib/timeZones';
 import { LiveBar } from '@/components/runOfShow/live/LiveBar';
+import { useRunOfShowActualsPanel } from '@/components/runOfShow/actuals/RunOfShowActualsPanel';
 import { CallerBanner } from '@/components/runOfShow/live/CallerBanner';
 import { CallerPhone } from '@/components/runOfShow/live/CallerPhone';
 import { useStaleStepToast } from '@/components/runOfShow/live/useStaleStepToast';
@@ -132,7 +134,7 @@ export default function RunOfShowPage() {
   const orgZone = useWorkspaceZone();
   const viewerZone = useViewerZone();
   const { lang } = useLanguage();
-  const { currentOrg } = useAuth();
+  const { currentOrg, hasRole } = useAuth();
   const orgId = currentOrg?.id ?? null;
   const dateQuery = useRunOfShowDate(showDateId);
   const date = dateQuery.data ?? null;
@@ -217,12 +219,31 @@ export default function RunOfShowPage() {
     },
     [act, live, staleToast],
   );
+  // Actual vs plan: admins and the production team only, never while the sheet is live or paused.
+  const actualsOn = useFeature('run_of_show') && (hasRole('admin') || hasRole('producer'));
+  const actualSessions = useMemo(
+    () => [date?.session_1 ?? null, date?.session_2 ?? null, date?.session_3 ?? null],
+    [date],
+  );
+  const actuals = useRunOfShowActualsPanel({
+    sheetId: sheet?.id ?? null,
+    enabled: actualsOn,
+    running: !!running,
+    showDate: date?.date ?? '',
+    showTitle: date ? showIdentityLabel(date.show) : '',
+    venue: date?.venue ?? null,
+    sessions: actualSessions,
+    zone: date ? zoneForDate(date, orgZone) : orgZone,
+    viewerZone,
+    sheetRows: liveRows,
+    plannedMinutes: date?.duration_minutes ?? null,
+  });
   const takeOver = useCallback(() => void act({ kind: 'takeOver' }), [act]);
 
   // History (editors only). The list refetches as the sheet changes; a preview is keyed by
   // the entry's id, so it stays on the chosen version while others keep editing.
   const [historyOpenRaw, setHistoryOpen] = useState(false);
-  const historyOpen = historyOpenRaw && canEdit && !!sheet;
+  const historyOpen = historyOpenRaw && canEdit && !!sheet && !actuals.active;
   // The selection is an id: the entry is read from the current list, so hasAfter follows a
   // newer edit, and an entry that leaves the list (pruned) ends the preview.
   const versions = useRunOfShowVersions(historyOpen ? (sheet?.id ?? null) : null, sheet?.updated_at);
@@ -370,7 +391,9 @@ export default function RunOfShowPage() {
   );
 
   let body: React.ReactNode;
-  if (sheetQuery.isLoading) {
+  if (actuals.active) {
+    body = actuals.content;
+  } else if (sheetQuery.isLoading) {
     body = <Skeleton className="h-40 w-full" data-testid="run-of-show-loading" />;
   } else if (sheetQuery.isError) {
     body = (
@@ -435,6 +458,7 @@ export default function RunOfShowPage() {
   return (
     <div className="min-w-0 space-y-4 p-6">
       <RunOfShowHeader
+        hidePlanStrip={actuals.active}
         showTitle={showTitle}
         dateIso={date.date}
         venue={date.venue}
@@ -462,8 +486,12 @@ export default function RunOfShowPage() {
               : t('editor.readOnly')
             : undefined
         }
+        callerLabel={actuals.callerLabel ?? undefined}
         extraActions={
-          canEdit && sheet ? (
+          actuals.controls || (canEdit && sheet) ? (
+          <>
+            {actuals.controls}
+            {canEdit && sheet && !actuals.active ? (
             <>
               {!previewing && canGoLive && (
                 <GoLiveButton
@@ -528,6 +556,8 @@ export default function RunOfShowPage() {
                 />
               )}
             </>
+            ) : null}
+          </>
           ) : undefined
         }
       />

@@ -128,8 +128,13 @@ export function exportFileName(args: {
   showTitle: string;
   session?: number | null;
   ext: 'csv' | 'pdf';
+  /** 'actual' marks the export with actual times: "...-actual.csv". */
+  variant?: 'actual';
+  /** Tells runs of one date apart, e.g. "rehearsal-2026-12-18": "...-s2-rehearsal-2026-12-18-actual.csv". */
+  run?: string | null;
 }): string {
-  const suffix = `${args.session ? `-s${args.session}` : ''}.${args.ext}`;
+  const run = args.run ? slug(args.run) : '';
+  const suffix = `${args.session ? `-s${args.session}` : ''}${run ? `-${run}` : ''}${args.variant ? `-${args.variant}` : ''}.${args.ext}`;
   const head = [slug(args.stem), slug(args.dateIso)].filter(Boolean).join('-');
   const title = slug(args.showTitle);
   const room = MAX_FILE_NAME - head.length - suffix.length - 1;

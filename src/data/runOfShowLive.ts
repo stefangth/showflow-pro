@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { LiveLogEntry, LiveStateName, RunOfShowLiveState } from "@/lib/runOfShow/live";
+import type { RunLogEntry } from "@/lib/runOfShow/actuals";
 
 /**
  * Run of show live show calling (B1). The table and RPCs come from
@@ -186,4 +187,53 @@ export async function setRunOfShowLiveNotesColumn(
 ): Promise<void> {
   const { error } = await client.rpc("set_run_of_show_live_notes_column", { p_sheet: a.sheetId, p_key: a.key });
   if (error) throw error;
+}
+
+/** Rows read for the actual vs plan view; far above any real sheet's plays across kept runs. */
+export const RUN_LOG_FETCH_LIMIT = 5000;
+/** One request's worth of rows: at or below PostgREST's default max-rows of 1000. */
+export const RUN_LOG_PAGE_SIZE = 1000;
+
+type RunLogRow = {
+  run_id: string;
+  row_id: string | null;
+  title: string;
+  planned_seconds: number;
+  started_at: string;
+  ended_at: string | null;
+  paused_seconds: number;
+};
+
+/** Every kept run's plays for a sheet, oldest first (RLS: admins and producers of the org). */
+export async function fetchRunOfShowRunLog(client: SupabaseClient<Database>, sheetId: string): Promise<RunLogEntry[]> {
+  // PostgREST clamps a single read to its max-rows (1000 by default), so read in pages up to the cap.
+  let rows: RunLogRow[] = [];
+  for (let from = 0; from < RUN_LOG_FETCH_LIMIT; from += RUN_LOG_PAGE_SIZE) {
+    const { data, error } = await client
+      .from("run_of_show_live_log")
+      .select("run_id, row_id, title, planned_seconds, started_at, ended_at, paused_seconds")
+      .eq("sheet_id", sheetId)
+      // Newest first so the cap, if ever hit, drops the oldest plays; id keeps pages stable on equal starts.
+      .order("started_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + RUN_LOG_PAGE_SIZE - 1);
+    if (error) throw error;
+    const page = data ?? [];
+    rows = rows.concat(page);
+    if (page.length < RUN_LOG_PAGE_SIZE) break;
+  }
+  // At the cap the oldest fetched run may have lost its first plays: leave it out rather than show it as complete.
+  if (rows.length >= RUN_LOG_FETCH_LIMIT) {
+    const cutRun = rows[rows.length - 1].run_id;
+    rows = rows.filter((r) => r.run_id !== cutRun);
+  }
+  return [...rows].reverse().map((r) => ({
+    runId: r.run_id,
+    rowId: r.row_id,
+    title: r.title,
+    plannedSeconds: r.planned_seconds,
+    startedAt: r.started_at,
+    endedAt: r.ended_at,
+    pausedSeconds: r.paused_seconds,
+  }));
 }

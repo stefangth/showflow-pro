@@ -13,6 +13,9 @@ vi.mock("@/components/runOfShow/ExportRunOfShowMenu", () => ({
   ),
 }));
 vi.mock("@/hooks/useEntitlements", () => ({ useFeature: () => true }));
+vi.mock("@/hooks/useRunOfShowActuals", () => ({
+  useRunOfShowActuals: () => ({ runs: [], latest: null, isLoading: false, isError: false }),
+}));
 vi.mock("@/features/auth/AuthContext", () => ({ useAuth: vi.fn(), useEffectiveUserId: () => "user-1" }));
 vi.mock("@/hooks/useRunOfShowDate", () => ({ useRunOfShowDate: vi.fn() }));
 vi.mock("@/hooks/useMyBookingStatusOnDate", () => ({ useMyBookingStatusOnDate: vi.fn() }));
