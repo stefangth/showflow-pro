@@ -37,6 +37,8 @@ type Props = {
   follow?: FollowRowProps;
   /** Hands each row's element to the caller (useFollowScroll). */
   rowRef?: (id: string) => (el: HTMLElement | null) => void;
+  /** Hide the column header row from view (kept for screen readers): the follow tab window. */
+  hideHeader?: boolean;
 };
 
 type FollowMark = 'done' | 'current' | undefined;
@@ -130,13 +132,13 @@ function columnValue(row: RunOfShowViewRow, col: DisplayColumn, countdown: numbe
  * the start. An item left out of timing keeps A0's look: clock and length dimmed, the length
  * struck through, plus a pill under the length (or the next column in line when Length is hidden).
  */
-export function RunOfShowReadTable({ view, columns, useColumnWidths = false, follow, rowRef }: Props) {
+export function RunOfShowReadTable({ view, columns, useColumnWidths = false, follow, rowRef, hideHeader = false }: Props) {
   const span = Math.max(1, columns.length);
   const markerKey = notTimedHostKey(columns);
 
   return (
     <Table>
-      <TableHeader>
+      <TableHeader className={cn(hideHeader && 'sr-only')}>
         <TableRow>
           {columns.map((c) => (
             <TableHead key={c.key} style={useColumnWidths ? { width: c.width, minWidth: c.width } : undefined}>
@@ -205,7 +207,7 @@ export function RunOfShowReadTable({ view, columns, useColumnWidths = false, fol
  * other columns as label and value pairs in the sheet's order (empty values left out).
  * Sections and notes stay bands, whatever columns are shown.
  */
-export function RunOfShowReadList({ view, columns, follow, rowRef }: Omit<Props, 'useColumnWidths'>) {
+export function RunOfShowReadList({ view, columns, follow, rowRef }: Omit<Props, 'useColumnWidths' | 'hideHeader'>) {
   const { t } = useTranslation('runOfShow');
   const time = columns.find((c) => c.kind === 'time');
   const title = columns.find((c) => c.kind === 'title');

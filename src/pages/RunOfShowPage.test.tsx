@@ -58,6 +58,7 @@ vi.mock("@/hooks/useRunOfShow", () => ({
 vi.mock("@/hooks/useRunOfShowLive", () => ({
   useRunOfShowLive: () => ({
     live: null, offsetMs: 0, isLoading: false, isError: false, log: [], act: vi.fn(), pending: false,
+    realtime: { status: null, everSubscribed: false, lastEventAt: 0 },
   }),
   useServerNow: () => Date.now(),
 }));

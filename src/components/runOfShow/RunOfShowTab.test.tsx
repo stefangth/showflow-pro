@@ -293,6 +293,8 @@ describe("RunOfShowTab", () => {
       expect(titles[2]).toContain("Act one main block");
       expect(titles[3]).toContain("Interval");
       expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toContain("Notes");
+      // The tab window shows no header row; it stays for screen readers.
+      expect(table.querySelector("thead")).toHaveClass("sr-only");
       expect(within(table).getByText("Mirror flown in")).toBeInTheDocument();
       const current = table.querySelector('[data-live="current"]')!;
       expect(current).toHaveTextContent("Aerial duet");

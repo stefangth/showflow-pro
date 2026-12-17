@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchRunOfShowFollowState } from "@/data/runOfShowFollow";
 import { followState, pollIntervalMs, type RunOfShowLiveState } from "@/lib/runOfShow/live";
@@ -11,6 +11,8 @@ type FollowClient = Pick<typeof supabase, "rpc" | "from" | "channel" | "removeCh
 type FollowCache = { state: RunOfShowLiveState; serverNow: string; midpointMs: number };
 
 const FOLLOW_CLOCK_MS = 60_000;
+/** While a staff viewer's channel is healthy, "Updated" re-reads the clock this often. */
+export const FOLLOW_LIVENESS_MS = 5_000;
 
 const followKey = (sheetId: string | null) => ["run-of-show", "follow", sheetId] as const;
 
@@ -20,8 +22,12 @@ const followKey = (sheetId: string | null) => ["run-of-show", "follow", sheetId]
  * run_of_show_follow_state read: 5 s while live or paused, 30 s otherwise; it carries no caller,
  * run or step. `live` is passed through followState (an abandoned run reads as ended at its last
  * activity, an explicit end more than 12 hours old reads as idle). Nothing fetches while
- * `enabled` is false or there is no sheet. `updatedAt` is when the state was last read (the
- * follow footer's "Updated"), null before the first read.
+ * `enabled` is false or there is no sheet. `updatedAt` is the follow footer's "Updated", null
+ * before the first read: for artists, when the state was last read; for staff, the clock (re-read
+ * every 5 s) while the realtime channel is SUBSCRIBED, else the last event or read. `reconnecting` is
+ * true once a read fails with a state on screen, and for staff also while a channel that had
+ * subscribed is down (CHANNEL_ERROR, TIMED_OUT, CLOSED); when it comes back the state is reread,
+ * since events sent while it was down are lost.
  */
 export function useRunOfShowFollow(
   a: { sheetId: string | null; staff: boolean; enabled: boolean },
@@ -33,7 +39,31 @@ export function useRunOfShowFollow(
   reconnecting: boolean;
   updatedAt: Date | null;
 } {
-  const staffLive = useRunOfShowLive(a.sheetId, a.enabled && a.staff, client);
+  const staffOn = a.enabled && a.staff && !!a.sheetId;
+  // The follow view never shows B1's log, so staff skip reading it.
+  const staffLive = useRunOfShowLive(a.sheetId, a.enabled && a.staff, client, { withLog: false });
+  const rt = staffLive.realtime;
+  const channelDown = staffOn && rt.everSubscribed && rt.status !== null && rt.status !== "SUBSCRIBED";
+  const channelUp = staffOn && rt.status === "SUBSCRIBED";
+
+  // Back from a drop: reread the state, the events sent meanwhile are gone.
+  const qc = useQueryClient();
+  const wasDown = useRef(false);
+  useEffect(() => {
+    if (channelDown) wasDown.current = true;
+    else if (channelUp && wasDown.current) {
+      wasDown.current = false;
+      void qc.invalidateQueries({ queryKey: ["run-of-show", "live", a.sheetId] });
+    }
+  }, [channelDown, channelUp, qc, a.sheetId]);
+
+  // A healthy channel means the state is current as of now.
+  const [staffNow, setStaffNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!channelUp) return;
+    const id = setInterval(() => setStaffNow(Date.now()), FOLLOW_LIVENESS_MS);
+    return () => clearInterval(id);
+  }, [channelUp]);
   const polling = a.enabled && !a.staff && !!a.sheetId;
   const db = client as typeof supabase;
 
@@ -67,8 +97,17 @@ export function useRunOfShowFollow(
   const live = useMemo(() => (raw ? followState(raw, localNow + offsetMs) : null), [raw, offsetMs, localNow]);
 
   const isError = a.staff ? staffLive.isError : polling && query.isError;
-  const reconnecting = isError && raw !== null;
-  const readAt = a.staff ? (staffLive.dataUpdatedAt ?? 0) : polling ? query.dataUpdatedAt : 0;
+  const reconnecting = raw !== null && (isError || channelDown);
+  // Up: the clock (from the first tick on; until then the last event or read). Down: the last
+  // event or read, so "Updated" stops when the channel does.
+  const heardAt = Math.max(rt.lastEventAt, staffLive.dataUpdatedAt ?? 0);
+  const readAt = a.staff
+    ? channelUp
+      ? Math.max(staffNow, heardAt)
+      : heardAt
+    : polling
+      ? query.dataUpdatedAt
+      : 0;
   const updatedAt = useMemo(() => (raw && readAt > 0 ? new Date(readAt) : null), [raw, readAt]);
   return { live, offsetMs, isError, reconnecting, updatedAt };
 }

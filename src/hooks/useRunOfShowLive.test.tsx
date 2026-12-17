@@ -53,6 +53,7 @@ function makeClient(answers: Record<string, unknown[]>) {
   const removed: unknown[] = [];
   const rpcCalls: { fn: string; args: Json }[] = [];
   const logReads: Json[] = [];
+  const statusCbs: ((status: string) => void)[] = [];
   const rpc = vi.fn(async (fn: string, args: Json) => {
     rpcCalls.push({ fn, args });
     const queue = answers[fn] ?? [];
@@ -85,7 +86,8 @@ function makeClient(answers: Record<string, unknown[]>) {
           subs.push({ config, fire: cb });
           return chan;
         },
-        subscribe() {
+        subscribe(cb?: (status: string) => void) {
+          if (cb) statusCbs.push(cb);
           return chan;
         },
       };
@@ -93,10 +95,13 @@ function makeClient(answers: Record<string, unknown[]>) {
     },
     removeChannel(ch: unknown) {
       removed.push(ch);
+      // supabase-js reports CLOSED to the channel's callback as it is removed.
+      statusCbs.forEach((cb) => cb("CLOSED"));
       return Promise.resolve("ok" as const);
     },
   };
-  return { client: asSupabase(client), subs, channels, removed, rpcCalls, logReads };
+  const status = (st: string) => act(() => statusCbs.forEach((cb) => cb(st)));
+  return { client: asSupabase(client), subs, channels, removed, rpcCalls, logReads, status };
 }
 
 const stateCalls = (calls: { fn: string }[]) => calls.filter((c) => c.fn === "run_of_show_live_state").length;
@@ -167,6 +172,36 @@ describe("useRunOfShowLive", () => {
     await waitFor(() => expect(stateCalls(f.rpcCalls)).toBe(statesBefore + 2));
     unmount();
     expect(f.removed).toHaveLength(1);
+  });
+
+  it("skips the log read with withLog: false and reads it by default", async () => {
+    const f = makeClient({ run_of_show_live_state: [rpcResult(true, null, stateJson())] });
+    const { result } = renderHookWithProviders(() => useRunOfShowLive("s1", true, f.client, { withLog: false }));
+    await waitFor(() => expect(result.current.live?.runId).toBe("run1"));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(f.logReads).toHaveLength(0);
+    expect(result.current.log).toEqual([]);
+  });
+
+  it("reports the channel status, when it first joined, and the last event", async () => {
+    const f = makeClient({ run_of_show_live_state: [rpcResult(true, null, stateJson())] });
+    let on = true;
+    const { result, rerender } = renderHookWithProviders(() => useRunOfShowLive("s1", on, f.client));
+    await waitFor(() => expect(result.current.live).not.toBeNull());
+    expect(result.current.realtime).toEqual({ status: null, everSubscribed: false, lastEventAt: 0 });
+    f.status("SUBSCRIBED");
+    expect(result.current.realtime).toMatchObject({ status: "SUBSCRIBED", everSubscribed: true });
+    f.status("CHANNEL_ERROR");
+    expect(result.current.realtime).toMatchObject({ status: "CHANNEL_ERROR", everSubscribed: true });
+    act(() => f.subs[1].fire());
+    expect(result.current.realtime.lastEventAt).toBeGreaterThan(0);
+    // Tearing the channel down (CLOSED from removeChannel) is not a drop, and a new channel starts fresh.
+    on = false;
+    rerender();
+    expect(result.current.realtime).toEqual({ status: null, everSubscribed: false, lastEventAt: 0 });
+    on = true;
+    rerender();
+    expect(result.current.realtime).toEqual({ status: null, everSubscribed: false, lastEventAt: 0 });
   });
 
   it("act step sends the current step_seq and adopts the returned state", async () => {

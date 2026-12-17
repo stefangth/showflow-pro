@@ -103,7 +103,7 @@ export function FollowTabBand({
         />
       </div>
       <div className="py-1.5">
-        <RunOfShowReadTable view={{ rows: windowRows }} columns={columns} follow={follow} />
+        <RunOfShowReadTable view={{ rows: windowRows }} columns={columns} follow={follow} hideHeader />
       </div>
       {next && (
         <p className="m-0 border-t border-border bg-well-tint px-4 py-2.5 text-control text-muted-foreground">

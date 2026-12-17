@@ -158,7 +158,6 @@ export default function RunOfShowPage() {
   const followQuery = useRunOfShowFollow({ sheetId: sheet?.id ?? null, staff: isStaff, enabled: canView && !canEdit });
   const followLive = canEdit ? null : followQuery.live;
   const following = followLive && isRunning(followLive) ? followLive : null;
-  const followScroll = useFollowScroll(following?.currentRowId ?? null, !!following);
 
   const [replaceSource, setReplaceSource] = useState<RunOfShowCopySource | null>(null);
   const [replaceTemplate, setReplaceTemplate] = useState<RunOfShowTemplate | null>(null);
@@ -261,6 +260,12 @@ export default function RunOfShowPage() {
   // the live sheet behind the "Read only" banner, so they step aside and Export follows it.
   const previewing = !!bannerVersion?.hasAfter;
   const exportSource = previewing ? preview : { view, columns };
+  // A history preview (or its loading) replaces the plain read table, so the follow view, its
+  // scroll and the ended pill step aside for it.
+  const historyShown = !!preview || !!selected?.hasAfter;
+  // The follow view only stands in for the plain read table.
+  const followView = following && sheet && !historyShown ? following : null;
+  const followScroll = useFollowScroll(followView?.currentRowId ?? null, !!followView);
 
   if (dateQuery.isLoading || pending || myBooking.isLoading) {
     return (
@@ -330,8 +335,6 @@ export default function RunOfShowPage() {
     </div>
   ) : undefined;
   const canGoLive = canEdit && !!sheet && !running && !liveQuery.isLoading && !liveQuery.isError;
-  // The follow view only stands in for the plain read table (not a history preview).
-  const followView = following && sheet && !preview && !selected?.hasAfter ? following : null;
   const followBand = followView ? (
     <FollowPageHeader
       live={followView}
@@ -551,7 +554,7 @@ export default function RunOfShowPage() {
               <AlertDescription>{t('live.loadError')}</AlertDescription>
             </Alert>
           )}
-          {!canEdit && followLive?.state === 'ended' && (
+          {!canEdit && !historyShown && followLive?.state === 'ended' && (
             <FollowStatePill live={followLive} currentTitle={null} venueZone={venueZone} />
           )}
           <div className="overflow-x-auto">{body}</div>

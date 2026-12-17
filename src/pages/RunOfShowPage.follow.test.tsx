@@ -130,6 +130,7 @@ function setup(opts: { canEdit: boolean; role?: "admin" | "producer" | "artist";
     log: [],
     act: vi.fn(),
     pending: false,
+    realtime: { status: null, everSubscribed: false, lastEventAt: 0 },
   } as never);
   vi.mocked(useRunOfShowFollow).mockReturnValue({
     live: opts.follow === undefined ? liveState() : opts.follow,

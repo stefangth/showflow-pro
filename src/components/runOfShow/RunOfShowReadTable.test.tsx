@@ -41,6 +41,16 @@ const ROWS: RunOfShowViewRow[] = [
 ];
 
 describe("RunOfShowReadTable columns", () => {
+  it("shows its header row by default and hides it from view (not from screen readers) with hideHeader", () => {
+    const { unmount } = renderWithProviders(<RunOfShowReadTable view={{ rows: ROWS }} columns={display()} />);
+    expect(screen.getByRole("table").querySelector("thead")).not.toHaveClass("sr-only");
+    unmount();
+    renderWithProviders(<RunOfShowReadTable view={{ rows: ROWS }} columns={display()} hideHeader />);
+    const table = screen.getByRole("table");
+    expect(table.querySelector("thead")).toHaveClass("sr-only");
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toContain("Notes");
+  });
+
   it("read table follows order and renamed labels", () => {
     renderWithProviders(
       <RunOfShowReadTable

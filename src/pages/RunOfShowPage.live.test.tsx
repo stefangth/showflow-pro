@@ -128,6 +128,7 @@ function mockLive(live: RunOfShowLiveState | null, over: Partial<LiveHook> = {})
     log: live?.currentRowId ? [{ rowId: live.currentRowId, startedAt: live.currentStartedAt!, endedAt: null, pausedSeconds: 0 }] : [],
     act: actSpy as unknown as LiveHook["act"],
     pending: false,
+    realtime: { status: null, everSubscribed: false, lastEventAt: 0 },
     ...over,
   };
   vi.mocked(useRunOfShowLive).mockImplementation(() => liveHook);

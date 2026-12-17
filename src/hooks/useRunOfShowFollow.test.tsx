@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { waitFor } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { renderHookWithProviders } from "@/test/renderWithProviders";
 import { asSupabase } from "@/test/castHelpers";
-import { useRunOfShowFollow } from "./useRunOfShowFollow";
+import { FOLLOW_LIVENESS_MS, useRunOfShowFollow } from "./useRunOfShowFollow";
 
 type Json = Record<string, unknown>;
 
@@ -44,6 +44,8 @@ function liveJson(over: Json = {}): Json {
 function makeClient(answers: Record<string, unknown>) {
   const rpcCalls: string[] = [];
   const channels: string[] = [];
+  const tableReads: string[] = [];
+  const statusCbs: ((status: string) => void)[] = [];
   const client = {
     rpc: vi.fn(async (fn: string) => {
       rpcCalls.push(fn);
@@ -51,7 +53,8 @@ function makeClient(answers: Record<string, unknown>) {
       if (typeof a === "function") return (a as () => unknown)();
       return a ?? { data: null, error: null };
     }),
-    from() {
+    from(table: string) {
+      tableReads.push(table);
       const q = {
         select: () => q,
         eq: () => q,
@@ -62,12 +65,20 @@ function makeClient(answers: Record<string, unknown>) {
     },
     channel(name: string) {
       channels.push(name);
-      const chan = { on: () => chan, subscribe: () => chan };
+      const chan = {
+        on: () => chan,
+        subscribe: (cb?: (status: string) => void) => {
+          if (cb) statusCbs.push(cb);
+          return chan;
+        },
+      };
       return chan;
     },
     removeChannel: () => Promise.resolve("ok" as const),
   };
-  return { client: asSupabase(client), rpcCalls, channels };
+  /** Reports a channel status to every subscribed channel, as supabase-js would. */
+  const status = (st: string) => act(() => statusCbs.forEach((cb) => cb(st)));
+  return { client: asSupabase(client), rpcCalls, channels, tableReads, status };
 }
 
 const followAnswer = (state: Json, serverNow = iso(NOW)) => ({ data: { state, server_now: serverNow }, error: null });
@@ -212,5 +223,67 @@ describe("useRunOfShowFollow", () => {
     vi.setSystemTime(NOW + 5_000);
     await artist.queryClient.refetchQueries({ queryKey: ["run-of-show", "follow", "s1"] });
     await waitFor(() => expect(artist.result.current.updatedAt?.getTime()).toBe(NOW + 5_000));
+  });
+
+  it("staff never read B1's live log", async () => {
+    const f = makeClient({
+      run_of_show_live_state: { data: { ok: true, reason: null, state: liveJson(), server_now: iso(NOW) }, error: null },
+    });
+    const { result } = renderHookWithProviders(() => useRunOfShowFollow({ sheetId: "s1", staff: true, enabled: true }, f.client));
+    await waitFor(() => expect(result.current.live).not.toBeNull());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(f.tableReads).toEqual([]);
+  });
+
+  it("staff: Updated follows the clock while the channel is subscribed", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    const f = makeClient({
+      run_of_show_live_state: { data: { ok: true, reason: null, state: liveJson(), server_now: iso(NOW) }, error: null },
+    });
+    const { result } = renderHookWithProviders(() => useRunOfShowFollow({ sheetId: "s1", staff: true, enabled: true }, f.client));
+    await waitFor(() => expect(result.current.live).not.toBeNull());
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    vi.setSystemTime(NOW + 60_000);
+    f.status("SUBSCRIBED");
+    expect(result.current.reconnecting).toBe(false);
+    act(() => {
+      vi.advanceTimersByTime(FOLLOW_LIVENESS_MS);
+    });
+    expect(result.current.updatedAt?.getTime()).toBe(NOW + 60_000 + FOLLOW_LIVENESS_MS);
+    act(() => {
+      vi.advanceTimersByTime(FOLLOW_LIVENESS_MS);
+    });
+    expect(result.current.updatedAt?.getTime()).toBe(NOW + 60_000 + 2 * FOLLOW_LIVENESS_MS);
+  });
+
+  it("staff: a dropped channel reads as reconnecting, stops Updated, and rereads on return", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    const f = makeClient({
+      run_of_show_live_state: { data: { ok: true, reason: null, state: liveJson(), server_now: iso(NOW) }, error: null },
+    });
+    const { result } = renderHookWithProviders(() => useRunOfShowFollow({ sheetId: "s1", staff: true, enabled: true }, f.client));
+    await waitFor(() => expect(result.current.live).not.toBeNull());
+    // A status other than SUBSCRIBED before the first join is not a drop.
+    f.status("TIMED_OUT");
+    expect(result.current.reconnecting).toBe(false);
+
+    vi.setSystemTime(NOW + 30_000);
+    f.status("SUBSCRIBED");
+    vi.setSystemTime(NOW + 90_000);
+    for (const st of ["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"]) {
+      f.status(st);
+      expect(result.current.reconnecting).toBe(true);
+      // The last read stands, not the clock.
+      expect(result.current.updatedAt?.getTime()).toBe(NOW);
+    }
+    expect(result.current.live?.state).toBe("live");
+
+    const reads = f.rpcCalls.filter((c) => c === "run_of_show_live_state").length;
+    f.status("SUBSCRIBED");
+    expect(result.current.reconnecting).toBe(false);
+    await waitFor(() => expect(f.rpcCalls.filter((c) => c === "run_of_show_live_state").length).toBe(reads + 1));
   });
 });
