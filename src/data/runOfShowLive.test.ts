@@ -221,6 +221,26 @@ describe("fetchRunOfShowRunLog", () => {
     ]);
   });
 
+  it("drops the oldest run when the cap is hit, since its first plays may be cut off", async () => {
+    const rows = Array.from({ length: RUN_LOG_FETCH_LIMIT }, (_, i) => ({
+      ...ROW,
+      run_id: i < RUN_LOG_FETCH_LIMIT - 2 ? "newer" : "oldest",
+      started_at: new Date(Date.UTC(2026, 11, 19, 18) - i * 1000).toISOString(),
+    }));
+    const fake = createFakeSupabase({ run_of_show_live_log: { data: rows, error: null } });
+    const res = await fetchRunOfShowRunLog(asSupabase(fake), "s1");
+    expect(res).toHaveLength(RUN_LOG_FETCH_LIMIT - 2);
+    expect(res.every((e) => e.runId === "newer")).toBe(true);
+  });
+
+  it("keeps every run when the log is under the cap", async () => {
+    const fake = createFakeSupabase({
+      run_of_show_live_log: { data: [ROW, { ...ROW, run_id: "run0", started_at: "2026-12-18T18:30:00+00:00" }], error: null },
+    });
+    const res = await fetchRunOfShowRunLog(asSupabase(fake), "s1");
+    expect(res.map((e) => e.runId)).toEqual(["run0", "run1"]);
+  });
+
   it("rethrows an error", async () => {
     const err = { message: "denied" };
     const fake = createFakeSupabase({ run_of_show_live_log: { data: null, error: err } });

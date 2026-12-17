@@ -202,7 +202,13 @@ export async function fetchRunOfShowRunLog(client: SupabaseClient<Database>, she
     .order("started_at", { ascending: false })
     .limit(RUN_LOG_FETCH_LIMIT);
   if (error) throw error;
-  return [...(data ?? [])].reverse().map((r) => ({
+  let rows = data ?? [];
+  // At the cap the oldest fetched run may have lost its first plays: leave it out rather than show it as complete.
+  if (rows.length >= RUN_LOG_FETCH_LIMIT) {
+    const cutRun = rows[rows.length - 1].run_id;
+    rows = rows.filter((r) => r.run_id !== cutRun);
+  }
+  return [...rows].reverse().map((r) => ({
     runId: r.run_id,
     rowId: r.row_id,
     title: r.title,
