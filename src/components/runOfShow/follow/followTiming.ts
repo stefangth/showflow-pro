@@ -18,6 +18,12 @@ export type FollowRowProps = {
   progress: number;
   /** Seconds left on the current row (negative when over time), or null with no countdown. */
   currentRemaining: number | null;
+  /**
+   * How the current row looks. `progress` (default, the phone artboard): a fill as wide as its
+   * progress and its countdown as the length. `highlight` (the date tab artboard): a full-width
+   * accent tint and its planned length, no fill, no countdown.
+   */
+  currentStyle?: 'progress' | 'highlight';
 };
 
 export type FollowTiming = {

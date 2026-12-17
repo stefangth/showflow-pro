@@ -195,6 +195,8 @@ describe("RunOfShowReadTable follow", () => {
     );
     const [, doors, section, duet, note, main] = screen.getAllByRole("row");
     expect(doors).toHaveAttribute("data-live", "done");
+    expect(doors.className).toContain("bg-well-tint");
+    expect(duet.className).not.toContain("bg-accent-tint");
     for (const cell of within(doors).getAllByRole("cell")) expect(cell.className).toContain("text-muted-foreground");
     expect(within(doors).getByText("10:00")).toBeInTheDocument();
 
@@ -210,6 +212,39 @@ describe("RunOfShowReadTable follow", () => {
     expect(section).not.toHaveAttribute("data-live");
     expect(within(section).getByRole("cell")).toHaveAttribute("colspan", "3");
     expect(note).not.toHaveAttribute("data-live");
+  });
+
+  it("highlight: tints the whole current row and keeps its planned length, no fill, no countdown", () => {
+    renderWithProviders(
+      <RunOfShowReadTable
+        view={{ rows: FOLLOW_ROWS }}
+        columns={display({ columns: [] })}
+        follow={{ ...follow, currentStyle: "highlight" }}
+      />,
+    );
+    const [, doors, , duet] = screen.getAllByRole("row");
+    expect(duet).toHaveAttribute("data-live", "current");
+    expect(duet.className).toContain("bg-accent-tint");
+    expect(duet.querySelector("[data-follow-fill]")).toBeNull();
+    expect(within(duet).getByText("4:30")).toBeInTheDocument();
+    expect(within(duet).queryByText("2:14")).not.toBeInTheDocument();
+    expect(within(duet).getByText("Aerial duet").className).toContain("font-semibold");
+    expect(doors.className).toContain("bg-well-tint");
+  });
+
+  it("highlight: the phone list tints the current item the same way", () => {
+    renderWithProviders(
+      <RunOfShowReadList
+        view={{ rows: FOLLOW_ROWS }}
+        columns={display({ columns: [] })}
+        follow={{ ...follow, currentStyle: "highlight" }}
+      />,
+    );
+    const duet = screen.getByText("Aerial duet").closest("li")!;
+    expect(duet.className).toContain("bg-accent-tint");
+    expect(duet.querySelector("[data-follow-fill]")).toBeNull();
+    expect(within(duet).getByText("4:30")).toBeInTheDocument();
+    expect(within(duet).queryByText("2:14")).not.toBeInTheDocument();
   });
 
   it("shows over time as +m:ss in the risk tone", () => {
@@ -265,8 +300,10 @@ describe("RunOfShowReadTable follow", () => {
     const doors = screen.getByText("Doors").closest("li")!;
     expect(doors).toHaveAttribute("data-live", "done");
     expect(doors.className).toContain("text-muted-foreground");
+    expect(doors.className).toContain("bg-well-tint");
     expect(within(doors).getByText("10:00")).toBeInTheDocument();
     const duet = screen.getByText("Aerial duet").closest("li")!;
+    expect(duet.className).not.toContain("bg-accent-tint");
     expect(duet).toHaveAttribute("data-live", "current");
     expect((duet.querySelector("[data-follow-fill]") as HTMLElement).style.width).toBe("50%");
     expect(within(duet).getByText("2:14")).toBeInTheDocument();

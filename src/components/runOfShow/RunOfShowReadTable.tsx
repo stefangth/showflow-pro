@@ -30,8 +30,9 @@ type Props = {
   /** Apply each column's saved width (the public page, where the table scrolls sideways). */
   useColumnWidths?: boolean;
   /**
-   * Follow view marks: done rows muted with their planned length (never an actual time,
-   * Decision 4), the current row filled by its progress with its countdown as the length.
+   * Follow view marks: done rows muted on a well tint with their planned length (never an
+   * actual time, Decision 4). The current row is filled by its progress with its countdown as
+   * the length, or with `currentStyle: 'highlight'` tinted full width with its planned length.
    */
   follow?: FollowRowProps;
   /** Hands each row's element to the caller (useFollowScroll). */
@@ -44,6 +45,13 @@ type FollowMark = 'done' | 'current' | undefined;
 function followMark(follow: FollowRowProps | undefined, id: string): FollowMark {
   const status = follow?.statuses.get(id);
   return status === 'done' || status === 'current' ? status : undefined;
+}
+
+/** How the current row looks: the full-width highlight, or the progress fill with its countdown. */
+function currentLook(follow: FollowRowProps | undefined, mark: FollowMark): { highlight: boolean; countdown: number | null } {
+  if (mark !== 'current' || !follow) return { highlight: false, countdown: null };
+  if (follow.currentStyle === 'highlight') return { highlight: true, countdown: null };
+  return { highlight: false, countdown: follow.currentRemaining };
 }
 
 /** The current row's countdown, or +m:ss in the risk tone once over time. */
@@ -158,13 +166,16 @@ export function RunOfShowReadTable({ view, columns, useColumnWidths = false, fol
             );
           }
           const mark = followMark(follow, row.id);
-          const countdown = mark === 'current' ? (follow?.currentRemaining ?? null) : null;
+          const { highlight, countdown } = currentLook(follow, mark);
           return (
             <TableRow
               key={row.id}
               ref={rowRef?.(row.id)}
               data-live={mark}
-              className={cn(mark === 'current' && 'relative isolate')}
+              className={cn(
+                mark === 'done' && 'bg-well-tint',
+                mark === 'current' && (highlight ? 'bg-accent-tint' : 'relative isolate'),
+              )}
             >
               {columns.map((c, i) => (
                 <TableCell
@@ -176,7 +187,7 @@ export function RunOfShowReadTable({ view, columns, useColumnWidths = false, fol
                     mark === 'current' && c.kind === 'title' && 'font-semibold',
                   )}
                 >
-                  {mark === 'current' && i === 0 && <FollowFill progress={follow?.progress ?? 0} />}
+                  {mark === 'current' && !highlight && i === 0 && <FollowFill progress={follow?.progress ?? 0} />}
                   {columnValue(row, c, countdown)}
                   {!row.timed && c.key === markerKey && <NotTimedPill />}
                 </TableCell>
@@ -218,7 +229,7 @@ export function RunOfShowReadList({ view, columns, follow, rowRef }: Omit<Props,
           );
         }
         const mark = followMark(follow, row.id);
-        const countdown = mark === 'current' ? (follow?.currentRemaining ?? null) : null;
+        const { highlight, countdown } = currentLook(follow, mark);
         const pairs = details
           .map((c) => ({ col: c, value: columnValue(row, c, countdown) }))
           .filter((p) => p.value !== null);
@@ -230,11 +241,11 @@ export function RunOfShowReadList({ view, columns, follow, rowRef }: Omit<Props,
             data-live={mark}
             className={cn(
               'border-b border-border px-4 py-2.5 last:border-b-0',
-              mark === 'done' && 'text-muted-foreground',
-              mark === 'current' && 'relative isolate',
+              mark === 'done' && 'bg-well-tint text-muted-foreground',
+              mark === 'current' && (highlight ? 'bg-accent-tint' : 'relative isolate'),
             )}
           >
-            {mark === 'current' && <FollowFill progress={follow?.progress ?? 0} />}
+            {mark === 'current' && !highlight && <FollowFill progress={follow?.progress ?? 0} />}
             {(time || titleText || !row.timed) && (
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                 {time && (

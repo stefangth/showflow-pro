@@ -11,11 +11,16 @@ import { FollowStatePill } from './FollowStatePill';
 import { followTiming } from './followTiming';
 
 /**
- * The top of a follow view: the state (Live, or the paused or ended pill), the current title,
- * its countdown, the pace against the plan and when the show ends about, in the venue zone
- * (plus "your time" when the viewer's zone differs). Never shows a per-row actual time.
+ * The top of a follow view, in one of the two approved artboards. Never shows a per-row
+ * actual time.
+ * - `tab` (the date tab): the state pill, the current title, its countdown, the pace and the
+ *   actions. No end time.
+ * - `page` (the public phone page and the full view): the state pill, the pace and when the
+ *   show ends about, in the venue zone (plus "your time" when the viewer's zone differs). The
+ *   current title is announced to screen readers only; the countdown lives in the current row.
  */
 export function FollowHeader({
+  variant,
   live,
   rows,
   plannedEndMs,
@@ -24,6 +29,7 @@ export function FollowHeader({
   viewerZone,
   actions,
 }: {
+  variant: 'tab' | 'page';
   live: RunOfShowLiveState;
   rows: LiveRow[];
   plannedEndMs: number | null;
@@ -35,7 +41,8 @@ export function FollowHeader({
   const { t } = useTranslation('runOfShow');
   const { current, remaining, projectedEnd, pace } = followTiming(live, rows, nowMs, plannedEndMs);
   const over = remaining !== null && remaining < 0;
-  const differ = projectedEnd !== null && zonesDiffer(venueZone, viewerZone, new Date(projectedEnd));
+  const tab = variant === 'tab';
+  const differ = !tab && projectedEnd !== null && zonesDiffer(venueZone, viewerZone, new Date(projectedEnd));
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-control">
@@ -47,11 +54,14 @@ export function FollowHeader({
         <FollowStatePill live={live} currentTitle={current?.title || null} venueZone={venueZone} />
       )}
       {live.state === 'live' && current && current.title !== '' && (
-        <span aria-live="polite" className="min-w-0 truncate text-body font-semibold text-foreground">
+        <span
+          aria-live="polite"
+          className={cn(tab ? 'min-w-0 truncate text-body font-semibold text-foreground' : 'sr-only')}
+        >
           {current.title}
         </span>
       )}
-      {remaining !== null && (
+      {tab && remaining !== null && (
         <span className={cn('text-muted-foreground', over && TONES.risk.fg)}>
           {over ? (
             <WithMetric text={t('live.late', { duration: MARK })} value={formatDuration(-remaining)} />
@@ -73,18 +83,18 @@ export function FollowHeader({
           )}
         </StatusPill>
       )}
-      {projectedEnd !== null && (
-        <span className="text-muted-foreground">
+      {!tab && projectedEnd !== null && (
+        <span className="text-caption text-muted-foreground">
           <WithMetric text={t('follow.endsAbout', { time: MARK })} value={clockIn(venueZone, new Date(projectedEnd))} />
           {differ && <> {t('live.venueTime', { city: zoneCity(venueZone) })}</>}
         </span>
       )}
       {differ && projectedEnd !== null && (
-        <span className="text-muted-foreground">
+        <span className="text-caption text-muted-foreground">
           <WithMetric text={t('live.yourTime', { time: MARK })} value={clockIn(viewerZone, new Date(projectedEnd))} />
         </span>
       )}
-      {actions && <span className="ml-auto flex flex-wrap gap-2">{actions}</span>}
+      {tab && actions && <span className="ml-auto flex flex-wrap gap-2">{actions}</span>}
     </div>
   );
 }
