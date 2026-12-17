@@ -48,10 +48,21 @@ vi.mock("@/hooks/useRunOfShow", () => ({
   useMoveRunOfShowColumn: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useRemoveRunOfShowColumn: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useSetRowArtists: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
+  useSetRunOfShowLiveNotesColumn: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useRunOfShowVersions: vi.fn(),
   useRunOfShowVersionState: vi.fn(),
   useSaveRunOfShowVersion: () => ({ mutate: vi.fn(), isPending: false }),
   useRestoreRunOfShowVersion: vi.fn(),
+}));
+// Live show calling is covered in RunOfShowPage.live.test.tsx: here the sheet is never live.
+vi.mock("@/hooks/useRunOfShowLive", () => ({
+  useRunOfShowLive: () => ({
+    live: null, offsetMs: 0, isLoading: false, isError: false, log: [], act: vi.fn(), pending: false,
+  }),
+  useServerNow: () => Date.now(),
+}));
+vi.mock("@/hooks/useLiveCallerPresence", () => ({
+  useLiveCallerPresence: () => ({ callerOnline: false, absentSeconds: null }),
 }));
 vi.mock("@/hooks/useRunOfShowRealtime", () => ({ useRunOfShowRealtime: vi.fn() }));
 
@@ -175,9 +186,10 @@ describe("RunOfShowPage", () => {
   it("switching sessions shifts clock times and leaves rows unchanged", () => {
     vi.resetAllMocks();
     setup({ date: { ...DATE, session_2: "21:00:00" }, sheetData: withRows });
-    expect(screen.getByText("19:30")).toBeInTheDocument();
+    // The plan strip and the first row both show the session start.
+    expect(screen.getAllByText("19:30")).toHaveLength(2);
     fireEvent.click(screen.getAllByRole("tab")[1]);
-    expect(screen.getByText("21:00")).toBeInTheDocument();
+    expect(screen.getAllByText("21:00")).toHaveLength(2);
     expect(screen.queryByText("19:30")).not.toBeInTheDocument();
     expect(screen.getByText("Opening")).toBeInTheDocument();
     expect(screen.getByText("Act one")).toBeInTheDocument();
@@ -185,7 +197,7 @@ describe("RunOfShowPage", () => {
 
   it("defaults to the first non-empty session", () => {
     setup({ date: { ...DATE, session_1: null, session_2: "21:00:00", session_3: "22:30:00" }, sheetData: withRows });
-    expect(screen.getByText("21:00")).toBeInTheDocument();
+    expect(screen.getAllByText("21:00")).toHaveLength(2);
   });
 
   it("counts relative times from 0:00 when the date has no sessions", () => {

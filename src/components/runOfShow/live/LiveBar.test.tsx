@@ -1,0 +1,345 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act as rtlAct, fireEvent, screen, within } from "@testing-library/react";
+
+import { renderWithProviders } from "@/test/renderWithProviders";
+import { TONES } from "@/components/ui/tones";
+import type { LiveRpcResult } from "@/data/runOfShowLive";
+import type { LiveRow, RunOfShowLiveState } from "@/lib/runOfShow/live";
+import { LiveBar } from "./LiveBar";
+
+// 20:03:16 in Berlin (CET, UTC+1) on the show day.
+const NOW = Date.parse("2026-12-16T19:03:16Z");
+const iso = (secondsBeforeNow: number) => new Date(NOW - secondsBeforeNow * 1000).toISOString();
+
+const rows: LiveRow[] = [
+  { id: "doors", kind: "item", timed: true, durationSeconds: 600, title: "Doors" },
+  { id: "duet", kind: "item", timed: true, durationSeconds: 270, title: "Aerial duet" },
+  { id: "act1", kind: "section", timed: true, durationSeconds: null, title: "Act one" },
+  { id: "main", kind: "item", timed: true, durationSeconds: 2700, title: "Act one main block" },
+  { id: "loose", kind: "item", timed: false, durationSeconds: 300, title: "Loose end" },
+  { id: "finale", kind: "item", timed: true, durationSeconds: 3350, title: "Finale" },
+];
+
+const baseLive: RunOfShowLiveState = {
+  sheetId: "sheet-1",
+  state: "live",
+  currentRowId: "duet",
+  currentStartedAt: iso(136),
+  pausedAt: null,
+  pausedSeconds: 0,
+  showStartedAt: iso(1100),
+  // 19:45:00 Berlin; with 120 planned minutes the planned end is 21:45:00.
+  plannedStartAt: "2026-12-16T18:45:00Z",
+  endedAt: null,
+  callerUserId: "u-anna",
+  stepSeq: 4,
+  keepTimes: true,
+  runId: "run-1",
+  session: 1,
+  updatedAt: iso(136),
+  lastActivityAt: iso(136),
+  callerName: "Anna K.",
+};
+
+const cells = new Map<string, Record<string, string>>([["duet", { dept_notes: "Rig check done, haze low" }]]);
+
+function setup(extra: Partial<React.ComponentProps<typeof LiveBar>> = {}) {
+  const act = vi.fn().mockResolvedValue({ ok: true } as unknown as LiveRpcResult);
+  const onTakeOver = vi.fn();
+  renderWithProviders(
+    <LiveBar
+      showTitle="Moonlight Revue"
+      live={baseLive}
+      rows={rows}
+      cellsByRow={cells}
+      notesKey="dept_notes"
+      plannedMinutes={120}
+      offsetMs={0}
+      isCaller
+      act={act}
+      pending={false}
+      onTakeOver={onTakeOver}
+      {...extra}
+    />,
+  );
+  return { act, onTakeOver, bar: screen.getByRole("region", { name: "Live" }) };
+}
+
+/** The innermost element whose whole text is `text` (text split across Metric spans included). */
+function byText(text: string): HTMLElement {
+  return screen.getByText((_, el) => {
+    if (!el || el.textContent?.trim() !== text) return false;
+    return Array.from(el.children).every((c) => c.textContent?.trim() !== text);
+  });
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: NOW, toFake: ["Date", "setInterval", "clearInterval"] });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("LiveBar", () => {
+  it("shows the top line: state, title, session, caller and the three clocks", () => {
+    const { bar } = setup();
+    expect(within(bar).getByText("Live")).toBeInTheDocument();
+    expect(within(bar).getByText("Moonlight Revue · Session 1 · called by Anna K.")).toBeInTheDocument();
+    expect(byText("Projected end 21:46:20")).toBeInTheDocument();
+    expect(byText("Planned end 21:45:00")).toBeInTheDocument();
+    expect(byText("Now 20:03:16")).toBeInTheDocument();
+  });
+
+  it("shows Paused instead of Live while paused", () => {
+    const { bar } = setup({ live: { ...baseLive, state: "paused", pausedAt: iso(0) } });
+    expect(within(bar).getByText("Paused")).toBeInTheDocument();
+    expect(within(bar).queryByText("Live")).not.toBeInTheDocument();
+  });
+
+  it("counts down the current item with its title and notes", () => {
+    setup();
+    expect(byText("2:14")).toBeInTheDocument();
+    expect(byText("Now, left of 4:30")).toBeInTheDocument();
+    expect(screen.getByText("Aerial duet")).toBeInTheDocument();
+    expect(screen.getByText("Rig check done, haze low")).toBeInTheDocument();
+    rtlAct(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(byText("2:13")).toBeInTheDocument();
+  });
+
+  it("announces the title politely but not the ticking countdown", () => {
+    setup();
+    expect(screen.getByText("Aerial duet").closest("[aria-live]")).toHaveAttribute("aria-live", "polite");
+    expect(byText("2:14").closest("[aria-live]")).toBeNull();
+  });
+
+  it("shows no notes line without a notes column or with an empty cell", () => {
+    setup({ notesKey: null });
+    expect(screen.queryByText("Rig check done, haze low")).not.toBeInTheDocument();
+  });
+
+  it("shows no notes line when the current row's cell is empty", () => {
+    setup({ cellsByRow: new Map([["duet", { dept_notes: "" }]]) });
+    expect(screen.queryByText("Rig check done, haze low")).not.toBeInTheDocument();
+  });
+
+  it("shows running behind in the waiting tone", () => {
+    setup();
+    expect(byText("1:20 behind").closest(`.${CSS.escape(TONES.waiting.fg)}`)).not.toBeNull();
+  });
+
+  it("shows running ahead in the confirmed tone", () => {
+    setup({ plannedMinutes: 125 });
+    expect(byText("3:40 ahead").closest(`.${CSS.escape(TONES.confirmed.fg)}`)).not.toBeNull();
+  });
+
+  it("counts up past the item's time in the risk tone", () => {
+    setup({ live: { ...baseLive, currentStartedAt: iso(282) } });
+    const over = byText("+0:12");
+    expect(over.closest(`.${CSS.escape(TONES.risk.fg)}`)).not.toBeNull();
+    rtlAct(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(byText("+0:13")).toBeInTheDocument();
+  });
+
+  it("shows the next callable row", () => {
+    setup();
+    expect(byText("Up next: Act one main block, 45:00")).toBeInTheDocument();
+  });
+
+  it("shows no Up next on the last callable row", () => {
+    setup({ live: { ...baseLive, currentRowId: "finale" } });
+    expect(screen.queryByText(/Up next/)).not.toBeInTheDocument();
+  });
+
+  it("says no row is current when the current row is gone, and keeps the clock", () => {
+    setup({ live: { ...baseLive, currentRowId: null } });
+    expect(screen.getByText("No row is current")).toBeInTheDocument();
+    expect(byText("Now 20:03:16")).toBeInTheDocument();
+  });
+
+  it("gives the caller Back, Pause, End and Next", () => {
+    const { act } = setup();
+    expect(screen.getByRole("button", { name: "Back" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Pause" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "End show" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(act).toHaveBeenCalledWith({ kind: "step", dir: "next" });
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(act).toHaveBeenCalledWith({ kind: "step", dir: "back" });
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(act).toHaveBeenCalledWith({ kind: "pause" });
+  });
+
+  it("offers Resume while paused", () => {
+    const { act } = setup({ live: { ...baseLive, state: "paused", pausedAt: iso(0) } });
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+    expect(act).toHaveBeenCalledWith({ kind: "resume" });
+  });
+
+  it("disables Next on the last callable row and Back on the first", () => {
+    setup({ live: { ...baseLive, currentRowId: "finale" } });
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Back" })).toBeEnabled();
+  });
+
+  it("disables Back on the first callable row", () => {
+    setup({ live: { ...baseLive, currentRowId: "doors" } });
+    expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Next" })).toBeEnabled();
+  });
+
+  it("marks the controls aria-disabled and inert while a call is pending", () => {
+    const { act } = setup({ pending: true });
+    const next = screen.getByRole("button", { name: "Next" });
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    expect(next).toBeEnabled();
+    fireEvent.click(next);
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(act).not.toHaveBeenCalled();
+  });
+
+  it("keeps focus on Next across a pending step and keeps the keys working afterwards", () => {
+    const act = vi.fn().mockResolvedValue({ ok: true } as unknown as LiveRpcResult);
+    const props = {
+      showTitle: "Moonlight Revue",
+      live: baseLive,
+      rows,
+      cellsByRow: cells,
+      notesKey: "dept_notes",
+      plannedMinutes: 120,
+      offsetMs: 0,
+      isCaller: true,
+      act,
+      onTakeOver: vi.fn(),
+    };
+    const { rerender } = renderWithProviders(<LiveBar {...props} pending={false} />);
+    const next = screen.getByRole("button", { name: "Next" });
+    next.focus();
+    fireEvent.click(next);
+    expect(act).toHaveBeenCalledTimes(1);
+    rerender(<LiveBar {...props} pending />);
+    expect(next).toHaveFocus();
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(next);
+    fireEvent.keyDown(next, { key: "ArrowRight" });
+    expect(act).toHaveBeenCalledTimes(1);
+    rerender(<LiveBar {...props} pending={false} />);
+    expect(next).toHaveFocus();
+    fireEvent.keyDown(next, { key: "ArrowRight" });
+    expect(act).toHaveBeenLastCalledWith({ kind: "step", dir: "next" });
+    expect(act).toHaveBeenCalledTimes(2);
+  });
+
+  it("prefixes the notes with the column label when one is given", () => {
+    setup({ notesLabel: "Notes" });
+    expect(screen.getByText("Notes: Rig check done, haze low")).toBeInTheDocument();
+  });
+
+  describe("keys", () => {
+    it("steps with Space and the arrows and pauses with P while focus is in the bar", () => {
+      const { act, bar } = setup();
+      bar.focus();
+      fireEvent.keyDown(bar, { key: " " });
+      expect(act).toHaveBeenLastCalledWith({ kind: "step", dir: "next" });
+      fireEvent.keyDown(bar, { key: "ArrowRight" });
+      expect(act).toHaveBeenLastCalledWith({ kind: "step", dir: "next" });
+      fireEvent.keyDown(bar, { key: "ArrowLeft" });
+      expect(act).toHaveBeenLastCalledWith({ kind: "step", dir: "back" });
+      fireEvent.keyDown(bar, { key: "p" });
+      expect(act).toHaveBeenLastCalledWith({ kind: "pause" });
+      expect(act).toHaveBeenCalledTimes(4);
+    });
+
+    it("resumes with P while paused", () => {
+      const { act, bar } = setup({ live: { ...baseLive, state: "paused", pausedAt: iso(0) } });
+      fireEvent.keyDown(bar, { key: "P" });
+      expect(act).toHaveBeenCalledWith({ kind: "resume" });
+    });
+
+    it("does nothing for a key outside the bar", () => {
+      const { act } = setup();
+      fireEvent.keyDown(document.body, { key: " " });
+      fireEvent.keyDown(document.body, { key: "ArrowRight" });
+      expect(act).not.toHaveBeenCalled();
+    });
+
+    it("leaves a key inside an input in the bar to the input", () => {
+      const { act, bar } = setup();
+      const input = document.createElement("input");
+      bar.appendChild(input);
+      fireEvent.keyDown(input, { key: " " });
+      fireEvent.keyDown(input, { key: "ArrowRight" });
+      fireEvent.keyDown(input, { key: "p" });
+      expect(act).not.toHaveBeenCalled();
+    });
+
+    it("leaves Space on a focused button to that button", () => {
+      const { act } = setup();
+      const pause = screen.getByRole("button", { name: "Pause" });
+      pause.focus();
+      fireEvent.keyDown(pause, { key: " " });
+      fireEvent.click(pause);
+      expect(act).toHaveBeenCalledTimes(1);
+      expect(act).toHaveBeenCalledWith({ kind: "pause" });
+    });
+
+    it("does not step past the last callable row", () => {
+      const { act, bar } = setup({ live: { ...baseLive, currentRowId: "finale" } });
+      fireEvent.keyDown(bar, { key: "ArrowRight" });
+      expect(act).not.toHaveBeenCalled();
+    });
+
+    it("does nothing for a non-caller", () => {
+      const { act, bar } = setup({ isCaller: false });
+      fireEvent.keyDown(bar, { key: "ArrowRight" });
+      fireEvent.keyDown(bar, { key: "p" });
+      expect(act).not.toHaveBeenCalled();
+    });
+  });
+
+  it("shows a non-caller no controls and offers to take over", () => {
+    const { onTakeOver } = setup({ isCaller: false });
+    for (const name of ["Next", "Back", "Pause", "End show"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Take over calling" }));
+    expect(onTakeOver).toHaveBeenCalled();
+  });
+
+  it("does not offer Open timer", () => {
+    setup();
+    expect(screen.queryByRole("button", { name: "Open timer" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Open timer")).not.toBeInTheDocument();
+  });
+
+  it("shows the key hints and the editing line", () => {
+    setup();
+    expect(byText("Space or → next")).toBeInTheDocument();
+    expect(byText("← back")).toBeInTheDocument();
+    expect(byText("P pause")).toBeInTheDocument();
+    expect(screen.getByText("Editing stays on. Changes reach the crew right away.")).toBeInTheDocument();
+  });
+
+  it("asks before ending, and only the dialog's End show ends", async () => {
+    const { act } = setup();
+    fireEvent.click(screen.getByRole("button", { name: "End show" }));
+    expect(act).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("alertdialog");
+    expect(within(dialog).getByText("End the show?")).toBeInTheDocument();
+    await rtlAct(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "End show" }));
+    });
+    expect(act).toHaveBeenCalledTimes(1);
+    expect(act).toHaveBeenCalledWith({ kind: "end" });
+  });
+
+  it("calls nothing when the end dialog is cancelled", () => {
+    const { act } = setup();
+    fireEvent.click(screen.getByRole("button", { name: "End show" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
+    expect(act).not.toHaveBeenCalled();
+  });
+});

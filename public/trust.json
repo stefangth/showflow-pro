@@ -385,6 +385,11 @@
       "basis": "Applied by the database: a sheet is deleted with its show date, once its running order is cleared, or with the organisation. No scheduled job deletes it."
     },
     {
+      "item": "Run of show live log",
+      "period": "Life of the show date",
+      "basis": "Applied by the database: the times recorded while a show is live are deleted with the sheet, and the log of a rehearsal that does not keep its times is deleted when it ends, or at the next Go live if it was left running. No scheduled job deletes them. Row titles are kept as typed, so a name typed into a title is not removed when that person's record is deleted."
+    },
+    {
       "item": "Run of show edit history",
       "period": "90 days · Life of the sheet",
       "basis": "Applied by the database: a nightly job deletes edits 90 days after the last one. Checkpoints and named versions go with the sheet, its show date or the organisation. A deleted artist is removed from it; names typed into titles or cells stay as written."

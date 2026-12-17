@@ -47,6 +47,19 @@
     "section": "Abschnitt",
     "note": "Notiz"
   },
+  "plan": {
+    "start": "Geplanter Beginn",
+    "length": "Geplante Länge",
+    "end": "Geplantes Ende",
+    "rows": "Zeilen",
+    "timedRows": "{{count}} mit Zeit",
+    "notSet": "Nicht gesetzt",
+    "addsUp": "Zeilen ergeben {{duration}}",
+    "under": "{{duration}} unter Plan",
+    "over": "{{duration}} über Plan",
+    "on": "Im Plan",
+    "noPlan": "Keine geplante Länge"
+  },
   "total": {
     "over": "{{duration}} über Plan",
     "under": "{{duration}} unter Plan",
@@ -97,7 +110,9 @@
     "builtinHint": "fest eingebaut",
     "hiddenCount_one": "{{count}} ausgeblendet",
     "hiddenCount_other": "{{count}} ausgeblendet",
-    "show": "{{column}} einblenden"
+    "show": "{{column}} einblenden",
+    "liveNotes": "Beim Calling zeigen",
+    "liveNotesStop": "Beim Calling nicht mehr zeigen"
   },
   "artists": {
     "noLongerBooked": "An diesem Termin nicht gebucht",
@@ -312,6 +327,71 @@
     "timed": "Gezählt",
     "yes": "ja",
     "no": "nein"
+  },
+  "live": {
+    "goLive": "Live gehen",
+    "cancel": "Abbrechen",
+    "rehearsal": {
+      "title": "Live gehen für eine Probe?",
+      "body": "$t(runOfShow:live.rehearsal.body_{{kind}})",
+      "body_production": "Diese {{show}} ist am {{date}}. Wenn Du heute live gehst, startet die Uhr jetzt, Zeiten werden erfasst und alle, die dem Ablauf folgen, sehen die aktuelle Zeile.",
+      "body_staffing": "Dieses {{show}} ist am {{date}}. Wenn Du heute live gehst, startet die Uhr jetzt, Zeiten werden erfasst und alle, die dem Ablauf folgen, sehen die aktuelle Zeile.",
+      "dontKeep": "Zeiten dieses Durchlaufs nicht behalten",
+      "confirm": "Jetzt live gehen"
+    },
+    "barLabel": "Live",
+    "stateLive": "Live",
+    "statePaused": "Pausiert",
+    "calledBy": "Calling: {{name}}",
+    "notesLine": "{{label}}: {{notes}}",
+    "projectedEnd": "Voraussichtliches Ende {{time}}",
+    "plannedEnd": "Geplantes Ende {{time}}",
+    "now": "Jetzt {{time}}",
+    "leftOf": "Jetzt, übrig von {{duration}}",
+    "noCurrent": "Keine Zeile ist aktuell",
+    "upNext": "Als Nächstes: {{title}}, {{duration}}",
+    "running": {
+      "behind": "{{duration}} hinter Plan",
+      "ahead": "{{duration}} vor Plan",
+      "on": "Im Zeitplan"
+    },
+    "back": "Zurück",
+    "pause": "Pausieren",
+    "resume": "Fortsetzen",
+    "next": "Weiter",
+    "end": "{{Show}} beenden",
+    "takeOver": "Calling übernehmen",
+    "loadError": "Der Live-Status konnte nicht geladen werden. Lade die Seite neu, um es noch einmal zu versuchen.",
+    "callerGone": "Der Bildschirm von {{name}} antwortet seit {{seconds}} s nicht.",
+    "callerGoneSr": "Der Bildschirm von {{name}} antwortet nicht mehr.",
+    "callerGoneOn": "Aktuell läuft noch {{title}}.",
+    "callerNow": "{{name}} macht jetzt das Calling. Bitte um Rückgabe oder folge einfach mit.",
+    "keys": {
+      "next": "<kbd>Leertaste</kbd> oder <kbd>→</kbd> weiter",
+      "back": "<kbd>←</kbd> zurück",
+      "pause": "<kbd>P</kbd> Pause"
+    },
+    "editingOn": "Bearbeiten bleibt an. Änderungen sind sofort bei der Crew.",
+    "endConfirm": {
+      "title": "{{Show}} beenden?",
+      "body": "Der Countdown stoppt für alle, die dem Ablauf folgen."
+    },
+    "chipNow": "Jetzt",
+    "chipNext": "Als Nächstes",
+    "early": "{{duration}} früher",
+    "late": "+{{duration}}",
+    "stale": {
+      "message": "{{name}} ist kurz vor Dir zu {{title}} gesprungen. Dein Klick wurde nicht gezählt.",
+      "undo": "Diesen Schritt rückgängig machen",
+      "someone": "Jemand"
+    },
+    "notesFallback": "Notizen",
+    "phone": {
+      "running": "Zeitplan",
+      "projectedEnd": "Voraussichtliches Ende",
+      "leftOfStarted": "Übrig von {{duration}} · gestartet {{time}}",
+      "viewSheet": "Ablauf ansehen"
+    }
   },
   "more": {
     "label": "Weitere Aktionen"

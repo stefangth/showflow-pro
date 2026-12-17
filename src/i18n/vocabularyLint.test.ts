@@ -12,6 +12,8 @@ import { VOCABULARY } from "@/lib/orgKind";
  * `VOCAB_REPORT=1 npx vitest run src/i18n/vocabularyLint.test.ts` prints every remaining hit.
  */
 const ALLOW: Record<string, string> = {
+  "runOfShow.live.rehearsal.body":
+    "the verb in 'shows the live row to everyone following the sheet', not the show entity",
   "settingsHireOrders.numberingCard.description":
     "documents the {cast} and {cast|seq} numbering placeholders, machine tokens",
   "settingsHireOrders.letterheadFields.legalNamePlaceholder":
@@ -37,6 +39,14 @@ const SKIP_PATHS = [
   // holds the sub-program. Reviewed and kept verbatim; carry it into the Task 14 allowlist.
   "getRunningV3.body.map.sheet.fields.subProgram",
 ];
+
+describe("vocabulary scan: verb exceptions", () => {
+  it("passes the verb 'Show while calling' but still flags 'End show' and other bare nouns", () => {
+    expect(scanBareNouns([["a", "Show while calling"]], [])).toEqual([]);
+    expect(scanBareNouns([["a", "End show"]], []).map((h) => h.path)).toEqual(["a"]);
+    expect(scanBareNouns([["a", "Show while calling a show"]], []).map((h) => h.path)).toEqual(["a"]);
+  });
+});
 
 describe("vocabulary ratchet", () => {
   const sources = englishSources();

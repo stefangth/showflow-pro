@@ -41,6 +41,11 @@ export type RunOfShowSheet = Omit<Database['public']['Tables']['run_of_show_shee
    */
   builtin_columns?: unknown;
   column_order?: unknown;
+  /**
+   * Key of the department column shown to the caller while calling (B1, run_of_show_live
+   * migration). Optional until types.ts is regenerated; drop this field at the next types regen.
+   */
+  live_notes_column?: string | null;
 };
 export type RunOfShowRow = Omit<Database['public']['Tables']['run_of_show_rows']['Row'], 'cells' | 'kind'> & {
   kind: RunOfShowRowKind;

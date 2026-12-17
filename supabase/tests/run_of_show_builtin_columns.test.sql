@@ -507,7 +507,7 @@ SELECT is(
 -- clears it when copy_run_of_show sets copied_from_sheet_id.
 SELECT columns_are('public', 'run_of_show_sheets', ARRAY[
   'builtin_columns', 'column_order', 'columns', 'copied_from_sheet_id', 'copied_from_template_id', 'created_at',
-  'created_by', 'id', 'org_id', 'show_date_id', 'updated_at'],
+  'created_by', 'id', 'live_notes_column', 'org_id', 'show_date_id', 'updated_at'],
   'run_of_show_sheets columns are the ones copy_run_of_show was written for');
 
 SELECT * FROM finish();

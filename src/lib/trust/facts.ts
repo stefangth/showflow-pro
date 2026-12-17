@@ -700,6 +700,18 @@ export const RETENTION: RetentionRow[] = [
       "Applied by the database: a sheet is deleted with its show date, once its running order is cleared, or with the organisation. No scheduled job deletes it.",
   },
   {
+    // Section 7's run of show live log bullet. public.run_of_show_live_log
+    // (20261217010000_run_of_show_live.sql) cascades from its sheet and organisation
+    // (ON DELETE CASCADE); end_run_of_show_live deletes the run's log rows when the run
+    // did not keep its times (a rehearsal, Decision 6), and start_run_of_show_live does the
+    // same for a run abandoned for 12 hours (Decision 11). It holds no user ids; title is a
+    // copy of the row title as typed. No cron job touches the table.
+    item: "Run of show live log",
+    period: "Life of the show date",
+    basis:
+      "Applied by the database: the times recorded while a show is live are deleted with the sheet, and the log of a rehearsal that does not keep its times is deleted when it ends, or at the next Go live if it was left running. No scheduled job deletes them. Row titles are kept as typed, so a name typed into a title is not removed when that person's record is deleted.",
+  },
+  {
     // Section 7's run of show edit history bullet. Migration
     // 20261216230000_run_of_show_history.sql: the nightly pg_cron job
     // prune-run-of-show-versions ('23 3 * * *') deletes run_of_show_versions rows of kind

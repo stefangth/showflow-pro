@@ -5,9 +5,17 @@ import { createFakeSupabase } from "@/test/supabaseFake";
 import type { RunOfShowRowWithArtists } from "@/data/runOfShow";
 import type { RunOfShowSheet } from "@/types";
 import { buildRunOfShowView } from "@/lib/runOfShow/viewModel";
+import { TONES } from "@/components/ui/tones";
+import type { RowLiveStatus } from "@/lib/runOfShow/live";
 import { RunOfShowGrid } from "./RunOfShowGrid";
 import { partialMock } from "@/test/castHelpers";
 import type { Organization } from "@/data/orgs";
+
+type GridLive = {
+  statuses: Map<string, RowLiveStatus>;
+  progress: number;
+  actual: Map<string, number>;
+};
 
 vi.mock("@/hooks/useEntitlements", () => ({ useFeature: () => true }));
 vi.mock("sonner", () => ({
@@ -63,6 +71,8 @@ function renderGrid(
     columns?: RunOfShowSheet["columns"];
     builtin?: unknown;
     order?: unknown;
+    live?: GridLive;
+    liveNotes?: string | null;
     /** Mounts the auth context (the library panel reads the active org). */
     orgId?: string;
   } = {},
@@ -70,6 +80,7 @@ function renderGrid(
   fake = createFakeSupabase({
     "rpc:insert_run_of_show_row": { data: "new", error: null },
     "rpc:add_run_of_show_column": { data: "col_abcd1234", error: null },
+    "rpc:set_run_of_show_live_notes_column": { data: null, error: null },
     "rpc:save_run_of_show_segment": { data: "seg-1", error: null },
     run_of_show_segments: { data: [], error: null },
   });
@@ -78,9 +89,15 @@ function renderGrid(
     ...sheet,
     builtin_columns: opts.builtin ?? {},
     column_order: opts.order ?? [],
+    live_notes_column: opts.liveNotes ?? null,
   };
   const grid = (columns: RunOfShowSheet["columns"]) => (
-    <RunOfShowGrid sheet={s} view={view(opts.rows)} columns={columns} />
+    <RunOfShowGrid
+      sheet={s}
+      view={view(opts.rows)}
+      columns={columns}
+      live={opts.live}
+    />
   );
   const result = renderWithProviders(
     grid(opts.columns ?? sheet.columns),
@@ -380,6 +397,22 @@ describe("RunOfShowGrid columns", () => {
       p_key: "audio",
       p_patch: { label: "Sound" },
     });
+  });
+
+  it("Show while calling picks the column through the setter RPC", async () => {
+    renderGrid();
+    openCol("Audio");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Show while calling" }));
+    await waitFor(() => expect(call("rpc:set_run_of_show_live_notes_column")).toHaveLength(1));
+    expect(call("rpc:set_run_of_show_live_notes_column")[0].args[0]).toEqual({ p_sheet: "s1", p_key: "audio" });
+  });
+
+  it("the picked column stops showing with a null key", async () => {
+    renderGrid({ liveNotes: "audio" });
+    openCol("Audio");
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Stop showing while calling/ }));
+    await waitFor(() => expect(call("rpc:set_run_of_show_live_notes_column")).toHaveLength(1));
+    expect(call("rpc:set_run_of_show_live_notes_column")[0].args[0]).toEqual({ p_sheet: "s1", p_key: null });
   });
 
   it("hide sets visible false", async () => {
@@ -754,6 +787,139 @@ describe("RunOfShowGrid built-in columns", () => {
       rows: [row({ id: "r1", title: "Walk in", timed: false })],
     });
     expect(screen.getByText("Not timed")).toBeInTheDocument();
+  });
+});
+
+describe("RunOfShowGrid live row states", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const LIVE_ROWS = [
+    row({ id: "walk", title: "Walk in music", duration_seconds: 900 }),
+    row({ id: "open", title: "Opening number", duration_seconds: 510 }),
+    row({ id: "act", kind: "section", title: "Act one", duration_seconds: null }),
+    row({ id: "duet", title: "Aerial duet", duration_seconds: 270 }),
+    row({ id: "loose", title: "Loose end", duration_seconds: 300, timed: false }),
+    row({ id: "hold", kind: "note", title: "Hold", duration_seconds: null }),
+    row({ id: "main", title: "Main block", duration_seconds: 2700 }),
+    row({ id: "finale", title: "Finale", duration_seconds: 260 }),
+  ];
+  const LIVE: GridLive = {
+    statuses: new Map<string, RowLiveStatus>([
+      ["walk", "done"],
+      ["open", "done"],
+      ["act", "passive"],
+      ["duet", "current"],
+      ["loose", "passive"],
+      ["hold", "passive"],
+      ["main", "next"],
+      ["finale", "upcoming"],
+    ]),
+    progress: 0.5,
+    actual: new Map([
+      ["walk", 940],
+      ["open", 495],
+      ["duet", 135],
+    ]),
+  };
+  // rows[0] is the header.
+  const gridRow = (n: number) => screen.getAllByRole("row")[n];
+  // The one element whose whole text is `text` (a sentence with a Metric inside it).
+  const exact = (container: HTMLElement, text: string) =>
+    within(container).getByText(
+      (_, el) =>
+        el?.textContent === text &&
+        !Array.from(el.children).some((c) => c.textContent === text),
+    );
+
+  it("done rows are marked, muted and show the actual length and the difference", () => {
+    renderGrid({ rows: LIVE_ROWS, live: LIVE });
+    const walk = gridRow(1);
+    expect(walk).toHaveAttribute("data-live", "done");
+    expect(walk.className).toContain("text-muted-foreground");
+    expect(walk).toHaveTextContent("15:40 · +0:40");
+    expect(exact(walk, "+0:40").className).toContain(
+      TONES.waiting.fg,
+    );
+    const open = gridRow(2);
+    expect(open).toHaveAttribute("data-live", "done");
+    expect(open).toHaveTextContent("8:15 · 0:15 early");
+    expect(exact(open, "0:15 early").className).toContain(
+      TONES.confirmed.fg,
+    );
+  });
+
+  it("the current row has a Now chip and a fill as wide as the progress", () => {
+    renderGrid({ rows: LIVE_ROWS, live: LIVE });
+    const duet = gridRow(4);
+    expect(duet).toHaveAttribute("data-live", "current");
+    expect(within(duet).getByText("Now")).toBeInTheDocument();
+    const fill = duet.querySelector("[data-live-fill]") as HTMLElement;
+    expect(fill).not.toBeNull();
+    expect(fill.style.width).toBe("50%");
+    expect(fill.className).toContain("pointer-events-none");
+    expect(fill.className).toContain("absolute");
+    expect(fill).toHaveAttribute("aria-hidden", "true");
+    // The current row shows no actual-length line yet.
+    expect(duet).not.toHaveTextContent("2:15");
+  });
+
+  it("the next callable row has an Up next chip", () => {
+    renderGrid({ rows: LIVE_ROWS, live: LIVE });
+    const main = gridRow(7);
+    expect(main).toHaveAttribute("data-live", "next");
+    expect(within(main).getByText("Up next")).toBeInTheDocument();
+    expect(screen.getAllByText("Up next")).toHaveLength(1);
+    expect(screen.getAllByText("Now")).toHaveLength(1);
+  });
+
+  it("sections, notes, untimed and upcoming rows show no chip and no fill", () => {
+    renderGrid({ rows: LIVE_ROWS, live: LIVE });
+    for (const n of [3, 5, 6, 8]) {
+      const r = gridRow(n);
+      expect(within(r).queryByText("Now")).not.toBeInTheDocument();
+      expect(within(r).queryByText("Up next")).not.toBeInTheDocument();
+      expect(r.querySelector("[data-live-fill]")).toBeNull();
+    }
+  });
+
+  it("an untimed or section row never gets a chip, even if a status says so", () => {
+    renderGrid({
+      rows: LIVE_ROWS,
+      live: {
+        ...LIVE,
+        statuses: new Map<string, RowLiveStatus>([
+          ["loose", "current"],
+          ["act", "next"],
+          ["hold", "done"],
+        ]),
+        actual: new Map([["hold", 60]]),
+      },
+    });
+    expect(screen.queryByText("Now")).not.toBeInTheDocument();
+    expect(screen.queryByText("Up next")).not.toBeInTheDocument();
+    expect(document.querySelector("[data-live-fill]")).toBeNull();
+    expect(gridRow(6)).not.toHaveTextContent("1:00");
+  });
+
+  it("editing a cell in the current row still works", async () => {
+    renderGrid({ rows: LIVE_ROWS, live: LIVE });
+    edit("Title, row 4", "Aerial trio");
+    await waitFor(() =>
+      expect(call("run_of_show_rows", "update")).toHaveLength(1),
+    );
+    expect(call("run_of_show_rows", "update")[0].args[0]).toEqual({
+      title: "Aerial trio",
+    });
+  });
+
+  it("without live the rows carry no live marks", () => {
+    renderGrid({ rows: LIVE_ROWS });
+    for (const r of screen.getAllByRole("row")) {
+      expect(r).not.toHaveAttribute("data-live");
+    }
+    expect(document.querySelector("[data-live-fill]")).toBeNull();
+    expect(screen.queryByText("Now")).not.toBeInTheDocument();
+    expect(screen.queryByText("Up next")).not.toBeInTheDocument();
   });
 });
 

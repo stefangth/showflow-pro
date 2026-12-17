@@ -47,6 +47,19 @@
     "section": "Section",
     "note": "Note"
   },
+  "plan": {
+    "start": "Planned start",
+    "length": "Planned length",
+    "end": "Planned end",
+    "rows": "Rows",
+    "timedRows": "{{count}} timed",
+    "notSet": "Not set",
+    "addsUp": "Rows add up to {{duration}}",
+    "under": "{{duration}} under plan",
+    "over": "{{duration}} over plan",
+    "on": "On plan",
+    "noPlan": "No planned length"
+  },
   "total": {
     "over": "{{duration}} over plan",
     "under": "{{duration}} under plan",
@@ -97,7 +110,9 @@
     "builtinHint": "built in",
     "hiddenCount_one": "{{count}} hidden",
     "hiddenCount_other": "{{count}} hidden",
-    "show": "Unhide {{column}}"
+    "show": "Unhide {{column}}",
+    "liveNotes": "Show while calling",
+    "liveNotesStop": "Stop showing while calling"
   },
   "artists": {
     "noLongerBooked": "Not booked on this date",
@@ -312,6 +327,69 @@
     "timed": "Timed",
     "yes": "yes",
     "no": "no"
+  },
+  "live": {
+    "goLive": "Go live",
+    "cancel": "Cancel",
+    "rehearsal": {
+      "title": "Go live for a rehearsal?",
+      "body": "This {{show}} is on {{date}}. Going live today starts the clock now, records times and shows the live row to everyone following the sheet.",
+      "dontKeep": "Don't keep the times from this run",
+      "confirm": "Go live now"
+    },
+    "barLabel": "Live",
+    "stateLive": "Live",
+    "statePaused": "Paused",
+    "calledBy": "called by {{name}}",
+    "notesLine": "{{label}}: {{notes}}",
+    "projectedEnd": "Projected end {{time}}",
+    "plannedEnd": "Planned end {{time}}",
+    "now": "Now {{time}}",
+    "leftOf": "Now, left of {{duration}}",
+    "noCurrent": "No row is current",
+    "upNext": "Up next: {{title}}, {{duration}}",
+    "running": {
+      "behind": "{{duration}} behind",
+      "ahead": "{{duration}} ahead",
+      "on": "On time"
+    },
+    "back": "Back",
+    "pause": "Pause",
+    "resume": "Resume",
+    "next": "Next",
+    "end": "End {{show}}",
+    "takeOver": "Take over calling",
+    "loadError": "The live state could not be loaded. Reload the page to try again.",
+    "callerGone": "{{name}}'s screen stopped answering {{seconds}} s ago.",
+    "callerGoneSr": "{{name}}'s screen stopped answering.",
+    "callerGoneOn": "The {{show}} is still on {{title}}.",
+    "callerNow": "{{name}} is calling the {{show}} now. Ask them to hand back, or follow along.",
+    "keys": {
+      "next": "<kbd>Space</kbd> or <kbd>→</kbd> next",
+      "back": "<kbd>←</kbd> back",
+      "pause": "<kbd>P</kbd> pause"
+    },
+    "editingOn": "Editing stays on. Changes reach the crew right away.",
+    "endConfirm": {
+      "title": "End the {{show}}?",
+      "body": "The countdown stops for everyone following the sheet."
+    },
+    "chipNow": "Now",
+    "chipNext": "Up next",
+    "early": "{{duration}} early",
+    "late": "+{{duration}}",
+    "stale": {
+      "message": "{{name}} moved to {{title}} a moment before you. Your press was not counted.",
+      "undo": "Undo that step",
+      "someone": "Someone"
+    },
+    "notesFallback": "Notes",
+    "phone": {
+      "running": "Running",
+      "projectedEnd": "Projected end",
+      "leftOfStarted": "Left of {{duration}} · started {{time}}",
+      "viewSheet": "View sheet"
+    }
   },
   "more": {
     "label": "More actions"

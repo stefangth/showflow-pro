@@ -4,6 +4,7 @@ import { GripVertical } from "lucide-react";
 import { Metric } from "@/components/ui/metric";
 import { Checkbox } from "@/components/ui/checkbox";
 import { StatusPill } from "@/components/ui/status-pill";
+import { TONES } from "@/components/ui/tones";
 import type { RunOfShowRowKind } from "@/data/runOfShow";
 import type { DisplayColumn } from "@/lib/runOfShow/columns";
 import {
@@ -11,12 +12,14 @@ import {
   parseDurationInput,
 } from "@/lib/runOfShow/durationInput";
 import { RUN_OF_SHOW_LIMITS } from "@/lib/runOfShow/limits";
+import type { RowLiveStatus } from "@/lib/runOfShow/live";
 import { formatDuration } from "@/lib/runOfShow/timing";
 import type { RunOfShowViewRow } from "@/lib/runOfShow/viewModel";
 import { cn } from "@/lib/utils";
 import { GRID_WIDTH } from "./gridLayout";
 import { bandCol } from "./gridKeyboard";
 import { EditableCell } from "./EditableCell";
+import { MARK, WithMetric } from "./live/WithMetric";
 import { RowMenu } from "./RowMenu";
 import { RowArtistsCell } from "./RowArtistsCell";
 import type { BookedArtist } from "@/data/runOfShow";
@@ -49,6 +52,12 @@ type Props = {
   booked: BookedArtist[];
   bookingFlowOn: boolean;
   atLimit: boolean;
+  /** Set only while the sheet is live or paused. Untimed items, sections and notes ignore it. */
+  liveStatus?: RowLiveStatus;
+  /** 0..1 through the current row's planned length: the width of its fill. */
+  progress?: number;
+  /** Played length of a done row (sum of its plays), shown under the planned length. */
+  actualSeconds?: number | null;
   /** This row is picked for Save as segment. */
   picked: boolean;
   /** Any row is picked: checkboxes stay shown and dragging is paused. */
@@ -72,6 +81,9 @@ export function GridRow({
   booked,
   bookingFlowOn,
   atLimit,
+  liveStatus,
+  progress = 0,
+  actualSeconds = null,
   picked,
   selecting,
   onTitle,
@@ -98,6 +110,21 @@ export function GridRow({
     row.artists.length > 0 ||
     Object.values(row.cells).some((v) => v !== "");
   const time = row.startClock ?? formatDuration(row.offsetSeconds);
+  // Only a timed item takes part in the live show (A0): everything else stays as it is.
+  const live = isItem && !untimed ? liveStatus : undefined;
+  const isDone = live === "done";
+  const chip =
+    live === "current"
+      ? t("live.chipNow")
+      : live === "next"
+        ? t("live.chipNext")
+        : null;
+  const fillPercent =
+    live === "current" ? Math.min(1, Math.max(0, progress)) * 100 : null;
+  const doneDiff =
+    isDone && actualSeconds !== null
+      ? actualSeconds - (row.durationSeconds ?? 0)
+      : null;
 
   // Editor only: a row inserted from a library segment, until someone edits it.
   const libraryTag = row.sourceSegmentId ? (
@@ -155,6 +182,30 @@ export function GridRow({
                 untimed && "text-muted-foreground line-through",
               )}
             />
+            {doneDiff !== null && actualSeconds !== null && (
+              <div className="px-2 pb-2">
+                <Metric>{formatDuration(actualSeconds)}</Metric>
+                {doneDiff !== 0 && " · "}
+                {doneDiff > 0 && (
+                  <span className={TONES.waiting.fg}>
+                    <WithMetric
+                      size="inline"
+                      text={t("live.late", { duration: MARK })}
+                      value={formatDuration(doneDiff)}
+                    />
+                  </span>
+                )}
+                {doneDiff < 0 && (
+                  <span className={TONES.confirmed.fg}>
+                    <WithMetric
+                      size="inline"
+                      text={t("live.early", { duration: MARK })}
+                      value={formatDuration(doneDiff)}
+                    />
+                  </span>
+                )}
+              </div>
+            )}
             {untimed && (
               <div className="px-2 pb-2">
                 <StatusPill tone="neutral">{t("grid.notTimed")}</StatusPill>
@@ -163,7 +214,16 @@ export function GridRow({
           </>
         );
       case "title":
-        return titleCell(c.label, col);
+        return chip ? (
+          <div className="flex items-start">
+            <div className="min-w-0 flex-1">{titleCell(c.label, col)}</div>
+            <div className="shrink-0 py-2 pr-2">
+              <StatusPill tone="accent">{chip}</StatusPill>
+            </div>
+          </div>
+        ) : (
+          titleCell(c.label, col)
+        );
       case "artists":
         return (
           <div className="px-2 py-2 text-control">
@@ -195,7 +255,8 @@ export function GridRow({
       <div
         key={c.key}
         role="gridcell"
-        className="shrink-0"
+        // Positioned so the cell paints above the live fill.
+        className={cn("shrink-0", fillPercent !== null && "relative")}
         style={{ width: c.width }}
       >
         {itemCell(c)}
@@ -220,19 +281,30 @@ export function GridRow({
       dragListener={false}
       dragControls={controls}
       onDragEnd={onDragEnd}
+      data-live={liveStatus && (live ?? "passive")}
       aria-selected={selecting ? picked : undefined}
       className={cn(
         rowClass,
         "group relative bg-background",
         row.kind === "section" && "bg-well-tint",
+        isDone && "text-muted-foreground",
         picked && "bg-accent-tint",
       )}
     >
+      {fillPercent !== null && (
+        <span
+          aria-hidden="true"
+          data-live-fill=""
+          className="pointer-events-none absolute inset-y-0 left-0 bg-accent-tint"
+          style={{ width: `${fillPercent}%` }}
+        />
+      )}
       <div
         role="gridcell"
         className={cn(
           GRID_WIDTH.handle,
           "flex shrink-0 items-center justify-end gap-0.5 py-2 pl-1",
+          fillPercent !== null && "relative",
         )}
       >
         {/* Shown on hover or focus, always once a row is picked, always on touch. */}
@@ -270,7 +342,14 @@ export function GridRow({
         </button>
       </div>
       {body}
-      <div role="gridcell" className={cn(GRID_WIDTH.menu, "ml-auto shrink-0")}>
+      <div
+        role="gridcell"
+        className={cn(
+          GRID_WIDTH.menu,
+          "ml-auto shrink-0",
+          fillPercent !== null && "relative",
+        )}
+      >
         <RowMenu
           rowNumber={n}
           kind={row.kind}

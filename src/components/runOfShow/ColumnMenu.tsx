@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, Columns3, Lock } from "lucide-react";
+import { Check, ChevronDown, Columns3, Lock } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -106,11 +106,21 @@ type ColumnMenuBase = {
 
 type ColumnMenuProps = ColumnMenuBase &
   (
-    | { builtin?: undefined; onRemove: () => void }
+    | {
+        builtin?: undefined;
+        onRemove: () => void;
+        /** Is this the column picked for "Show while calling"? Department columns only. */
+        isLiveNotes?: boolean;
+        /** Toggle the pick. Given only for visible department columns; without it the item is absent. */
+        onToggleLiveNotes?: () => void;
+      }
     | {
         /** A built-in column (Time, Length, Title, Artists): reset instead of remove. */
         builtin: { defaultLabel: string; renamed: boolean; onReset: () => void };
         onRemove?: undefined;
+        /** Accepted but ignored: a built-in is never offered "Show while calling". */
+        isLiveNotes?: boolean;
+        onToggleLiveNotes?: () => void;
       }
   );
 
@@ -128,6 +138,8 @@ export function ColumnMenu({
   onMove,
   builtin,
   onRemove,
+  isLiveNotes = false,
+  onToggleLiveNotes,
 }: ColumnMenuProps) {
   const { t } = useTranslation("runOfShow");
   const [renaming, setRenaming] = useState(false);
@@ -176,6 +188,12 @@ export function ColumnMenu({
           <DropdownMenuItem disabled={isLast} onSelect={() => onMove(1)}>
             {t("columns.moveRight")}
           </DropdownMenuItem>
+          {onToggleLiveNotes && !builtin && (
+            <DropdownMenuItem onSelect={onToggleLiveNotes}>
+              {isLiveNotes ? t("columns.liveNotesStop") : t("columns.liveNotes")}
+              {isLiveNotes && <Check className="ml-auto h-4 w-4" aria-hidden="true" />}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuSeparator />
           {builtin ? (
             <p className="m-0 flex max-w-60 items-start gap-1.5 px-2 py-1.5 text-caption text-muted-foreground">

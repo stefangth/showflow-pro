@@ -22,6 +22,7 @@ import {
   useDeleteRunOfShowRow,
   useMoveRunOfShowColumn,
   useRemoveRunOfShowColumn,
+  useSetRunOfShowLiveNotesColumn,
   useUpdateRunOfShowBuiltinColumn,
   useUpdateRunOfShowColumn,
   useInsertRunOfShowRow,
@@ -39,6 +40,7 @@ import {
   moveKey,
   type DisplayColumn,
 } from "@/lib/runOfShow/columns";
+import type { RowLiveStatus } from "@/lib/runOfShow/live";
 import type { RunOfShowViewRow } from "@/lib/runOfShow/viewModel";
 import { cn } from "@/lib/utils";
 import { ColumnMenu, ColumnsMenu } from "./ColumnMenu";
@@ -58,7 +60,7 @@ type Props = {
   /** `builtin_columns` and `column_order` set the built-ins and the order of every column. */
   sheet: Pick<
     RunOfShowSheet,
-    "id" | "show_date_id" | "builtin_columns" | "column_order"
+    "id" | "show_date_id" | "builtin_columns" | "column_order" | "live_notes_column"
   >;
   view: { rows: RunOfShowViewRow[] };
   /** Department columns. Hidden ones are skipped. */
@@ -68,6 +70,16 @@ type Props = {
   booked?: BookedArtist[];
   /** Length of a new item row (Settings > Run of show > New rows). */
   defaultItemSeconds?: number;
+  /**
+   * While the sheet is live or paused: each row's live status (rowLiveStatuses), how far the
+   * current row is through its planned length (0..1), and each played row's actual length in
+   * seconds (actualSeconds). Without it the grid renders no live marks.
+   */
+  live?: {
+    statuses: Map<string, RowLiveStatus>;
+    progress: number;
+    actual: Map<string, number>;
+  };
 };
 
 /**
@@ -85,6 +97,7 @@ export function RunOfShowGrid({
   showArtists = true,
   booked = NO_BOOKED,
   defaultItemSeconds = RUN_OF_SHOW_LIMITS.defaultItemSeconds,
+  live,
 }: Props) {
   const { t } = useTranslation("runOfShow");
   // A column being dragged shows its live width until the saved width arrives (or the save fails).
@@ -142,6 +155,7 @@ export function RunOfShowGrid({
   const addColumn = useAddRunOfShowColumn();
   const moveColumn = useMoveRunOfShowColumn();
   const removeColumn = useRemoveRunOfShowColumn();
+  const setLiveNotes = useSetRunOfShowLiveNotesColumn();
 
   // One dispatcher: built-ins and department columns are stored apart. A null label resets
   // a built-in to its default name.
@@ -359,6 +373,15 @@ export function RunOfShowGrid({
               onRemove={() =>
                 removeColumn.mutate({ sheetId: sheet.id, key: c.key })
               }
+              // Only visible department columns are rendered here. One column at a time:
+              // picking another replaces the pick, picking the picked one stops showing.
+              isLiveNotes={sheet.live_notes_column === c.key}
+              onToggleLiveNotes={() =>
+                setLiveNotes.mutate({
+                  sheetId: sheet.id,
+                  key: sheet.live_notes_column === c.key ? null : c.key,
+                })
+              }
             />
           ) : (
             <ColumnMenu
@@ -410,7 +433,18 @@ export function RunOfShowGrid({
     </div>
   );
 
+  const liveProps = (rowId: string) => {
+    if (!live) return {};
+    const liveStatus = live.statuses.get(rowId);
+    return {
+      liveStatus,
+      progress: liveStatus === "current" ? live.progress : undefined,
+      actualSeconds: live.actual.get(rowId) ?? null,
+    };
+  };
+
   const rowProps = (row: RunOfShowViewRow, index: number) => ({
+    ...liveProps(row.id),
     row,
     index,
     count,
