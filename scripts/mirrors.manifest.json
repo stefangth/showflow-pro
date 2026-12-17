@@ -104,6 +104,12 @@
       "start": "// >>> ORG KIND REGISTRY MIRROR (keep byte-identical with the twin file) >>>",
       "end": "// <<< ORG KIND REGISTRY MIRROR <<<",
       "why": "Workspace-type registry + vocabulary tables. Emails and PDFs substitute {{noun}} variables from the same tables the app UI uses; the edge file adds the DB-backed resolveOrgKind below the block."
+    },
+    {
+      "mode": "file",
+      "source": "src/lib/timeZones.ts",
+      "target": "supabase/functions/_shared/timeZones.ts",
+      "why": "Time zone helpers (venue zone, wall clock to instant, daily send hour). App and edge functions must agree on the same conversion."
     }
   ]
 }
