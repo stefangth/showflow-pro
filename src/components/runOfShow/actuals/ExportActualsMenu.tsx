@@ -17,7 +17,6 @@ import { csvDelimiterFor, downloadBlob, exportFileName } from '@/lib/runOfShow/e
 import { formatDuration } from '@/lib/runOfShow/timing';
 import { clockIn } from '@/lib/timeZones';
 import { runDayKey, runWhenLabel } from './runWhen';
-import { clockIn } from '@/lib/timeZones';
 
 export type ExportActualsMenuProps = {
   showTitle: string;
