@@ -51,7 +51,7 @@ Deno.test("link and live are per token hash and IP; token is per token hash only
   const t = await bucketKey("token", { ip: IP, tokenHash: TOKEN_HASH }, KEY);
   assertEquals(t, await bucketKey("token", { ip: "203.0.113.10", tokenHash: TOKEN_HASH }, KEY));
   assertEquals(t === await bucketKey("token", { ip: IP, tokenHash: other }, KEY), false);
-  // Same message, different buckets: never the same key.
+  // Same message, so the digests are equal; the buckets still differ by prefix.
   assertEquals(
     (await bucketKey("link", { ip: IP, tokenHash: TOKEN_HASH }, KEY)).split(":")[1] ===
       (await bucketKey("live", { ip: IP, tokenHash: TOKEN_HASH }, KEY)).split(":")[1],
@@ -168,4 +168,29 @@ Deno.test("live for the throttle means running after normaliseAbandoned", () => 
   assertEquals(isLiveForThrottle(liveRow({ last_activity_at: "2026-06-01T00:00:00Z" }), NOW), false);
   assertEquals(isLiveForThrottle(liveRow({ last_activity_at: "2026-06-01T00:00:01Z" }), NOW), true);
   assertEquals(isLiveForThrottle(liveRow({ last_activity_at: null }), NOW), false);
+});
+
+Deno.test("charge fails open when deriving a key throws: logs, claims nothing, allows", async () => {
+  const f = makeFakeDeps({ envVars: { SUPABASE_SERVICE_ROLE_KEY: KEY } });
+  bindFakeRpc(f.client);
+  const lines: string[] = [];
+  const orig = console.error;
+  console.error = (...args: unknown[]) => { lines.push(args.map((a) => typeof a === "string" ? a : JSON.stringify(a)).join(" ")); };
+  try {
+    // A token bucket with no token hash makes bucketKey reject.
+    assertEquals(await charge(f.deps, ["ip", "token"], { ip: IP }), true);
+    // crypto.subtle failing outright fails open too.
+    const subtle = crypto.subtle;
+    Object.defineProperty(crypto, "subtle", { value: { importKey: () => { throw new Error("no crypto"); } }, configurable: true });
+    try {
+      assertEquals(await charge(f.deps, ["ip"], { ip: IP }), true);
+    } finally {
+      Object.defineProperty(crypto, "subtle", { value: subtle, configurable: true });
+    }
+  } finally {
+    console.error = orig;
+  }
+  assertEquals(f.calls.some((c) => c.table === "rpc:claim_public_link_slot"), false);
+  assertEquals(lines.filter((l) => l.includes("throttle failed open")).length, 2);
+  assertEquals(lines.some((l) => l.includes(IP)), false);
 });

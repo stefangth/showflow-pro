@@ -1,14 +1,33 @@
-// Pure helpers for run-of-show-view: the curated public snapshot, its ETag, the
-// If-None-Match check, the client IP and the keyed throttle bucket.
+// Pure helpers for run-of-show-view: the curated public snapshots, the public live
+// block, the ETag, the If-None-Match check, the client IP and the keyed throttle bucket.
 //
-// The snapshot is the whole public surface of a share link. It is built from an
-// explicit allow-list: never spread a row. The payload guard test in
-// snapshot.test.ts pins every key; read its comment before adding one.
+// A snapshot is the whole public surface of a share link. It is built from an
+// explicit allow-list: never spread a row. The payload guard tests in
+// snapshot.test.ts pin every key; read their comment before adding one.
+//
+// Two shapes, by the link's kind:
+//   - sheet (RunOfShowPublicSnapshot): the link's chosen visible columns, the rows
+//     and their cells, the date's zone and the live block.
+//   - timer (RunOfShowTimerSnapshot, B2 Decision 12): show name, date, zone, every
+//     set session start, the planned length, the callable rows (timed items) as
+//     { position, title, durationSeconds } and the live block. It ignores the
+//     link's columns; titles are empty when the sheet hides Title. No venue, no
+//     cells, no sections, notes or untimed rows.
+//
+// The live block (PublicLive) names the current row by position only (Decision 2).
+// It never carries a row id, the caller, the run id, the step sequence, keep_times
+// or anything from the per-row live log (actual times, ruling F4). The state is
+// followState from the mirrored live math: an abandoned run reads as ended at its
+// last activity, an explicitly ended run as idle once the end is 12 hours old
+// (Decision 3, ruling F1). With Time and Length both hidden every timing field is
+// null (Decision 11, ruling F3).
 import type { OrgKind } from "../_shared/orgKind.ts";
+import { followState, isRunning, type LiveRow, plannedEndMs } from "../_shared/runOfShow/live.ts";
 import { type BuiltinColumnKey, effectiveOrder, isBuiltinKey } from "./columnOrder.ts";
+import { type LiveDbRow, liveStateFromRow } from "./liveRow.ts";
 
 /** Bump whenever the snapshot shape changes, so cached ETags stop matching. */
-export const SNAPSHOT_VERSION = "3";
+export const SNAPSHOT_VERSION = "4";
 
 /** At most this many visible department (`cell`) columns leave the server. */
 export const MAX_PUBLIC_COLUMNS = 12;
@@ -26,13 +45,36 @@ export const MAX_PUBLIC_ROWS = 300;
 export type PublicRowKind = "item" | "section" | "note";
 
 /**
- * The public run of show snapshot. Mirrored by hand in src/data/runOfShow.ts.
+ * The public live state. Mirrored by hand in src/data/runOfShow.ts (B2 Task 6).
+ * Times are ISO instants. `currentPosition` is the current row's position, null when
+ * nothing is running or the row is not in the snapshot (deleted, or past the row cap).
+ * Idle carries nothing but `state` and `serverNow`.
+ */
+export interface PublicLive {
+  state: "idle" | "live" | "paused" | "ended";
+  currentPosition: number | null;
+  currentStartedAt: string | null;
+  pausedAt: string | null;
+  pausedSeconds: number | null;
+  showStartedAt: string | null;
+  plannedStartAt: string | null;
+  plannedEndAt: string | null;
+  endedAt: string | null;
+  /** The server's clock when the body was built. */
+  serverNow: string;
+}
+
+/**
+ * The public run of show snapshot of a sheet link. Mirrored by hand in src/data/runOfShow.ts.
  * No ids of any kind, no artist names, no planned duration, no city, no token.
  */
 export interface RunOfShowPublicSnapshot {
+  kind: "sheet";
   show: { program: string | null; subProgram: string | null };
   /** YYYY-MM-DD */
   date: string;
+  /** The date's IANA zone (SQL show_date_time_zone). */
+  timeZone: string;
   venue: string | null;
   /** Only set sessions, in order; empty when Time is hidden. `start` is the Postgres time, e.g. "19:30:00". Row durations are null when Time and Length are both hidden. */
   sessions: { number: 1 | 2 | 3; start: string }[];
@@ -56,10 +98,31 @@ export interface RunOfShowPublicSnapshot {
     /** Visible column keys only, string values only. */
     cells: Record<string, string>;
   }[];
+  live: PublicLive;
   /** run_of_show_sheets.updated_at */
   updatedAt: string;
   orgKind: OrgKind;
   /** The language_packages entitlement. */
+  allowGerman: boolean;
+}
+
+/** The public snapshot of a timer link (B2 Decision 12). Mirrored by hand in src/data/runOfShow.ts. */
+export interface RunOfShowTimerSnapshot {
+  kind: "timer";
+  show: { program: string | null; subProgram: string | null };
+  /** YYYY-MM-DD */
+  date: string;
+  timeZone: string;
+  /** Every set session, in order, whatever the sheet or the link shows. */
+  sessions: { number: 1 | 2 | 3; start: string }[];
+  /** show_dates.duration_minutes */
+  plannedMinutes: number | null;
+  /** Timed items only, in position order. `title` is "" when the sheet hides Title; a null length is 0. */
+  rows: { position: number; title: string; durationSeconds: number }[];
+  live: PublicLive;
+  /** run_of_show_sheets.updated_at */
+  updatedAt: string;
+  orgKind: OrgKind;
   allowGerman: boolean;
 }
 
@@ -74,6 +137,8 @@ export interface SnapshotInput {
   };
   show: { program: string | null; sub_program: string | null };
   rows: Array<{
+    /** Read only to find the current row's position; never sent. */
+    id?: string;
     position: number;
     kind: string;
     title: string;
@@ -91,6 +156,9 @@ export interface SnapshotInput {
    */
   linkColumns: string[];
 }
+
+/** What buildPublicSnapshot needs on top of the shared input. */
+export type SheetSnapshotInput = SnapshotInput & { timeZone: string; live: PublicLive };
 
 const ROW_KINDS: readonly PublicRowKind[] = ["item", "section", "note"];
 const isRowKind = (v: unknown): v is PublicRowKind => ROW_KINDS.includes(v as PublicRowKind);
@@ -157,14 +225,151 @@ function publicColumns(sheet: SnapshotInput["sheet"], linkColumns: string[]): Ru
   return out;
 }
 
-export function buildPublicSnapshot(input: SnapshotInput): RunOfShowPublicSnapshot {
+/**
+ * Whether a sheet link may carry durations: Time or Length shown on it. Length hidden
+ * while Time shows keeps durations, since the start times are built from them (and
+ * any two neighbouring start times give a duration away anyway).
+ */
+export function linkDurationsShown(sheet: SnapshotInput["sheet"], linkColumns: string[]): boolean {
+  return publicColumns(sheet, linkColumns).some((c) => c.kind === "time" || c.kind === "duration");
+}
+
+const TIMING_FIELDS = [
+  "currentStartedAt", "pausedAt", "pausedSeconds", "plannedStartAt", "plannedEndAt", "showStartedAt", "endedAt",
+] as const;
+
+/** The live block with every timing field null (Decision 11, ruling F3): state, position and server clock stay. */
+function withoutTiming(live: PublicLive): PublicLive {
+  const out = { ...live };
+  for (const f of TIMING_FIELDS) out[f] = null;
+  return out;
+}
+
+/** Only the explicit PublicLive keys, whatever object was handed in. */
+function publicLiveOf(l: PublicLive): PublicLive {
+  return {
+    state: l.state,
+    currentPosition: l.currentPosition,
+    currentStartedAt: l.currentStartedAt,
+    pausedAt: l.pausedAt,
+    pausedSeconds: l.pausedSeconds,
+    showStartedAt: l.showStartedAt,
+    plannedStartAt: l.plannedStartAt,
+    plannedEndAt: l.plannedEndAt,
+    endedAt: l.endedAt,
+    serverNow: l.serverNow,
+  };
+}
+
+/** Input rows the snapshots keep, as the live math's rows. */
+function liveRowsOf(rows: SnapshotInput["rows"]): (LiveRow & { position: number })[] {
+  const out: (LiveRow & { position: number })[] = [];
+  for (const r of rows) {
+    if (!isRowKind(r.kind)) continue;
+    out.push({
+      // A row read without its id can never be the current one (currentRowId is a uuid or null).
+      id: typeof r.id === "string" ? r.id : "",
+      position: r.position,
+      kind: r.kind,
+      timed: r.kind !== "item" || r.timed !== false,
+      durationSeconds: typeof r.duration_seconds === "number" ? r.duration_seconds : null,
+      title: "",
+    });
+  }
+  return out.sort((a, b) => a.position - b.position);
+}
+
+const isoOrNull = (ms: number | null): string | null => (ms === null || !Number.isFinite(ms) ? null : new Date(ms).toISOString());
+
+/**
+ * The public live block for a live row (null when the sheet never went live). The
+ * row is read through liveStateFromRow, so only its allow-listed columns are seen,
+ * then followState decides what a follower sees. `rows` are the rows the snapshot
+ * carries (capped): a current row outside them gives `currentPosition: null`.
+ */
+export function buildPublicLive(input: {
+  live: LiveDbRow | null;
+  rows: SnapshotInput["rows"];
+  plannedMinutes: number | null;
+  durationsShown: boolean;
+  nowMs: number;
+}): PublicLive {
+  const s = followState(liveStateFromRow(input.live, ""), input.nowMs);
+  const serverNow = new Date(input.nowMs).toISOString();
+  if (s.state === "idle") {
+    return {
+      state: "idle", currentPosition: null, currentStartedAt: null, pausedAt: null, pausedSeconds: null,
+      showStartedAt: null, plannedStartAt: null, plannedEndAt: null, endedAt: null, serverNow,
+    };
+  }
+  const rows = liveRowsOf(input.rows);
+  const running = isRunning(s);
+  const current = running && s.currentRowId !== null ? rows.find((r) => r.id === s.currentRowId) : undefined;
+  const plannedStartMs = s.plannedStartAt ? Date.parse(s.plannedStartAt) : null;
+  const live: PublicLive = {
+    state: s.state,
+    currentPosition: current ? current.position : null,
+    currentStartedAt: running ? s.currentStartedAt : null,
+    pausedAt: s.state === "paused" ? s.pausedAt : null,
+    pausedSeconds: running ? s.pausedSeconds : null,
+    showStartedAt: s.showStartedAt,
+    plannedStartAt: s.plannedStartAt,
+    plannedEndAt: isoOrNull(plannedEndMs(plannedStartMs !== null && Number.isFinite(plannedStartMs) ? plannedStartMs : null, input.plannedMinutes, rows)),
+    endedAt: s.state === "ended" ? s.endedAt : null,
+    serverNow,
+  };
+  return input.durationsShown ? live : withoutTiming(live);
+}
+
+/** Every set session start, in order. */
+function setSessions(sd: SnapshotInput["showDate"]): { number: 1 | 2 | 3; start: string }[] {
+  const out: { number: 1 | 2 | 3; start: string }[] = [];
+  ([[1, sd.session_1], [2, sd.session_2], [3, sd.session_3]] as const).forEach(([number, start]) => {
+    if (typeof start === "string" && start !== "") out.push({ number, start });
+  });
+  return out;
+}
+
+/**
+ * The timer link's snapshot (Decision 12). The link's columns are ignored: choosing
+ * the Timer type is the owner's opt-in to show names, the date, every session start
+ * and the timed rows' titles and lengths.
+ */
+export function buildTimerSnapshot(
+  input: SnapshotInput & { plannedMinutes: number | null; timeZone: string; live: PublicLive },
+): RunOfShowTimerSnapshot {
+  const titleShown = builtinColumn(input.sheet.builtin_columns, "title").visible;
+  const rows: RunOfShowTimerSnapshot["rows"] = [];
+  for (const r of [...input.rows].sort((a, b) => a.position - b.position)) {
+    if (r.kind !== "item" || r.timed === false) continue;
+    rows.push({
+      position: r.position,
+      title: titleShown && typeof r.title === "string" ? r.title : "",
+      durationSeconds: typeof r.duration_seconds === "number" ? r.duration_seconds : 0,
+    });
+  }
+  return {
+    kind: "timer",
+    show: { program: input.show.program, subProgram: input.show.sub_program },
+    date: input.showDate.date,
+    timeZone: input.timeZone,
+    sessions: setSessions(input.showDate),
+    plannedMinutes: input.plannedMinutes,
+    rows,
+    live: publicLiveOf(input.live),
+    updatedAt: input.sheet.updated_at,
+    orgKind: input.orgKind,
+    allowGerman: input.allowGerman,
+  };
+}
+
+export function buildPublicSnapshot(input: SheetSnapshotInput): RunOfShowPublicSnapshot {
   const columns = publicColumns(input.sheet, input.linkColumns);
   const visibleKeys = columns.filter((c) => c.kind === "cell").map((c) => c.key);
   // Hidden Title: item titles stay off the link. Sections and notes are bands and keep theirs.
   const titleShown = columns.some((c) => c.kind === "title");
-  // Hidden Time: no session starts. Time and Length both hidden: no durations either.
-  // Length hidden while Time shows keeps durations, since the start times are built from
-  // them (and any two neighbouring start times give a duration away anyway).
+  // Hidden Time: no session starts. Time and Length both hidden: no durations either
+  // (linkDurationsShown), and no timing in the live block.
   const timeShown = columns.some((c) => c.kind === "time");
   const durationsShown = timeShown || columns.some((c) => c.kind === "duration");
 
@@ -188,19 +393,22 @@ export function buildPublicSnapshot(input: SnapshotInput): RunOfShowPublicSnapsh
     });
   }
 
-  const sessions: RunOfShowPublicSnapshot["sessions"] = [];
   const sd = input.showDate;
-  ([[1, sd.session_1], [2, sd.session_2], [3, sd.session_3]] as const).forEach(([number, start]) => {
-    if (timeShown && typeof start === "string" && start !== "") sessions.push({ number, start });
-  });
+  const sessions: RunOfShowPublicSnapshot["sessions"] = timeShown ? setSessions(sd) : [];
+  // Defense in depth: the caller already built the block for this link, but a block
+  // with timing never leaves on a link that hides Time and Length.
+  const live = publicLiveOf(durationsShown ? input.live : withoutTiming(input.live));
 
   return {
+    kind: "sheet",
     show: { program: input.show.program, subProgram: input.show.sub_program },
     date: sd.date,
+    timeZone: input.timeZone,
     venue: sd.venue,
     sessions,
     columns,
     rows,
+    live,
     updatedAt: input.sheet.updated_at,
     orgKind: input.orgKind,
     allowGerman: input.allowGerman,
@@ -215,6 +423,14 @@ export interface EtagParts {
   allowGerman: boolean;
   /** The link's chosen column keys; order and duplicates do not change the ETag. */
   linkColumns: string[];
+  /** The link's kind: a sheet and a timer link on one sheet never share an ETag. */
+  kind: "sheet" | "timer";
+  /** The date's zone: a city zone change does not bump the show date. */
+  timeZone: string;
+  /** The followed live state (PublicLive.state), "none" with no live row. */
+  liveState: PublicLive["state"] | "none";
+  /** run_of_show_live.updated_at, null with no live row. */
+  liveUpdatedAt: string | null;
 }
 
 const hex = (buf: ArrayBuffer) =>
@@ -225,13 +441,18 @@ const hex = (buf: ArrayBuffer) =>
  * edits bump the sheet's or the show date's updated_at (Task 1 triggers), a show
  * rename bumps the show's, so rows never have to be read to answer a 304. The
  * link's columns are part of it, so a column change made through link_update reaches
- * open pages at their next poll (within PUBLIC_REVOKE_LAG_SECONDS).
+ * open pages at their next poll (within PUBLIC_REVOKE_LAG_SECONDS). Every live step
+ * bumps run_of_show_live.updated_at; the followed state is in it too, so an abandoned
+ * run turning ended, or an ended run turning idle 12 hours later, changes the ETag
+ * although no row changed (Decision 3). The server clock is not in it: a 304 keeps
+ * the old serverNow, which the client handles (Decision 7).
  * `version` exists for the test only; callers leave it at SNAPSHOT_VERSION.
  */
 export async function etagFor(p: EtagParts, version: string = SNAPSHOT_VERSION): Promise<string> {
   const material = [
     version, p.sheetUpdatedAt, p.showDateUpdatedAt, p.showUpdatedAt, p.orgKind, String(p.allowGerman),
     [...new Set(p.linkColumns)].sort().join(","),
+    p.kind, p.timeZone, p.liveState, p.liveUpdatedAt ?? "",
   ].join("|");
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(material));
   return `W/"${hex(digest).slice(0, 32)}"`;

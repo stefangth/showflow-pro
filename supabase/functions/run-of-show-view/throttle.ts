@@ -90,7 +90,8 @@ export async function claimAll(deps: Deps, claims: { name: BucketName; key: stri
 
 /**
  * Charges `names` in order for `subject` (keys from the service role key) and answers
- * whether the request may go on. With no service role key the throttle is skipped.
+ * whether the request may go on. With no service role key, or when a key cannot be
+ * derived, the throttle is skipped (fails open, logged).
  */
 export async function charge(deps: Deps, names: BucketName[], subject: ThrottleSubject): Promise<boolean> {
   const serviceRoleKey = deps.env("SUPABASE_SERVICE_ROLE_KEY");
@@ -98,7 +99,17 @@ export async function charge(deps: Deps, names: BucketName[], subject: ThrottleS
     console.error("run-of-show-view: throttle skipped, no service role key");
     return true;
   }
-  const claims = await Promise.all(names.map(async (name) => ({ name, key: await bucketKey(name, subject, serviceRoleKey) })));
+  let claims: { name: BucketName; key: string }[];
+  try {
+    claims = await Promise.all(names.map(async (name) => ({ name, key: await bucketKey(name, subject, serviceRoleKey) })));
+  } catch (e) {
+    // Fails open like a claim error: the throttle is not an access check. Never log the subject.
+    console.error("run-of-show-view: throttle failed open, bucket key derivation failed", {
+      buckets: names,
+      error: e instanceof Error ? e.message : String(e),
+    });
+    return true;
+  }
   return claimAll(deps, claims);
 }
 
