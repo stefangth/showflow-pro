@@ -6,7 +6,8 @@ import { fetchArtistCount } from "@/data/artists";
 import { fetchShowDateCount } from "@/data/showDates";
 import { fetchProducerCount } from "@/data/members";
 import { activeShows } from "@/lib/settings";
-import { toDateKey } from "@/lib/dates";
+import { dateKeyIn } from "@/lib/timeZones";
+import { useWorkspaceZone } from "@/hooks/useWorkspaceZone";
 import {
   computeBookingSetupStatus,
   type BookingSetupStatus,
@@ -43,8 +44,9 @@ export function useBookingSetupStatus(orgId: string | null): {
     queryFn: () => fetchShowsWithSlots(supabase, orgId),
   });
   // Fold the date cutoff into the key so a tab left open past midnight refetches instead of
-  // serving coverage computed against yesterday's "today".
-  const today = toDateKey(new Date());
+  // serving coverage computed against yesterday's "today". Org-wide "today": the workspace day.
+  const orgZone = useWorkspaceZone();
+  const today = dateKeyIn(orgZone, new Date());
   const coverage = useQuery({
     queryKey: ["eligibility", "ladder-coverage", orgId, today],
     enabled: !!orgId,

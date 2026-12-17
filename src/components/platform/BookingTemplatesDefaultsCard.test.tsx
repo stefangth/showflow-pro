@@ -49,8 +49,8 @@ describe("BookingTemplatesDefaultsCard", () => {
 
   it.each([
     ["Answer by (h)", "0", /window must be between 1 and 336 hours/i],
-    ["Daily send hour (Berlin, Germany)", "24", /daily send hours must be between 0 and 23/i],
-    ["Hour (Berlin, Germany)", "-1", /daily send hours must be between 0 and 23/i],
+    [/^Daily send hour/i, "24", /daily send hours must be between 0 and 23/i],
+    [/^Hour/i, "-1", /daily send hours must be between 0 and 23/i],
   ])("blocks saving an invalid %s", async (label, value, message) => {
     renderWithProviders(<BookingTemplatesDefaultsCard />);
     const input = await screen.findByLabelText(label);

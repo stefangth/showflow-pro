@@ -14,7 +14,8 @@ import { fetchLadderCoverageInputs } from "@/data/eligibility";
 import { resolveCoverage } from "@/lib/bookings/setupStatus";
 import { unfilledMainCastDates } from "@/lib/bookingCockpit";
 import { countReadyToOffer, type ReadyDateInput } from "@/lib/bookings/readyToOffer";
-import { toDateKey } from "@/lib/dates";
+import { dateKeyIn } from "@/lib/timeZones";
+import { useOrgTimeZone } from "@/hooks/useTimeZones";
 import { BOOKING_ENGINE_DEFAULTS } from "@/config/app.config";
 import type { FirstRunMetrics, FirstRunRole, FirstRunTiming } from "@/lib/dashboard/stageChain.types";
 
@@ -69,7 +70,9 @@ export function useFirstRunMetrics(role: FirstRunRole): {
   const isOrgRole = role === "admin" || role === "producer";
   const isArtist = role === "artist";
 
-  const today = toDateKey(new Date());
+  // Org-wide "today" for the onboarding counts: the workspace calendar day.
+  const orgZone = useOrgTimeZone();
+  const today = dateKeyIn(orgZone, new Date());
 
   // ---- Org-scoped reads (admin/producer only). confirmedQ and coverageQ reuse the
   // exact query keys DashboardPage/useBookingSetupStatus already use for the same
@@ -122,7 +125,8 @@ export function useFirstRunMetrics(role: FirstRunRole): {
   // response window too), org override -> platform default -> BOOKING_ENGINE_DEFAULTS. ----
   const timingQ = useFlowTimes(orgId);
   const timing: FirstRunTiming = {
-    digestHourBerlin: timingQ.data?.offerDigestHour ?? BOOKING_ENGINE_DEFAULTS.offer_digest_hour_berlin,
+    digestHour: timingQ.data?.offerDigestHour ?? BOOKING_ENGINE_DEFAULTS.offer_digest_hour_berlin,
+    zone: orgZone,
     responseWindowHours: timingQ.data?.windowHours ?? BOOKING_ENGINE_DEFAULTS.offer_response_window_hours,
   };
 

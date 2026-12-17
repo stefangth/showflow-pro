@@ -10,7 +10,7 @@
 // "@/lib/bookingFlow").
 
 import type { TFunction } from "i18next";
-import { berlinTime, type BookingFlow } from "@/lib/bookingFlow";
+import { workspaceTime, type BookingFlow } from "@/lib/bookingFlow";
 import { scheduleChangeNote } from "@/lib/notifications/scheduleChangeCopy";
 
 type ActionT = TFunction<"bookingCopy">;
@@ -39,10 +39,12 @@ export function confirmConsequenceNote(
   confirmationDigestHour: number,
   bookingFlowEnabled: boolean,
   t: ActionT,
+  /** The workspace zone the daily send hour is in (`useOrgTimeZone()`). */
+  zone: string,
 ): string {
   if (!bookingFlowEnabled || !flow || flow.active === false) return t("actionCopy.confirm.bareConsequence");
   if (flow.confirmation_digest) {
-    return t("actionCopy.confirm.withDigest", { time: berlinTime(confirmationDigestHour) });
+    return t("actionCopy.confirm.withDigest", { time: workspaceTime(confirmationDigestHour, zone) });
   }
   return t("actionCopy.confirm.appOnly");
 }
@@ -111,15 +113,17 @@ export function cancelBookingCopy(args: {
   bookingFlowEnabled: boolean;
   flow: Pick<BookingFlow, "active" | "confirmation_digest"> | null | undefined;
   confirmationDigestHour: number;
+  /** The workspace zone the daily send hour is in (`useOrgTimeZone()`). */
+  zone: string;
   t: ActionT;
 }): { title: string; understudyLine: string | null; whoHearsLine: string } {
-  const { artistName, understudyPromotionEnabled, bookingFlowEnabled, flow, confirmationDigestHour, t } = args;
+  const { artistName, understudyPromotionEnabled, bookingFlowEnabled, flow, confirmationDigestHour, zone, t } = args;
   return {
     title: t("actionCopy.cancel.title", { artistName }),
     understudyLine: understudyPromotionEnabled
       ? t("actionCopy.cancel.understudyLine", { artistName })
       : null,
     whoHearsLine:
-      scheduleChangeNote(bookingFlowEnabled, flow, confirmationDigestHour) ?? t("actionCopy.cancel.whoHearsFallback"),
+      scheduleChangeNote(bookingFlowEnabled, flow, confirmationDigestHour, zone) ?? t("actionCopy.cancel.whoHearsFallback"),
   };
 }

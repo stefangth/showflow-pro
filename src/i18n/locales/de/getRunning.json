@@ -370,7 +370,7 @@
       },
       "offerTiming": {
         "label": "Anfragezeitpunkt",
-        "value": "{{hour}} tägliche Sendung, {{hours}} Std zum Antworten"
+        "value": "Tagesversand um {{hour}}, {{hours}} Std zum Antworten"
       },
       "castCoverage": {
         "label": "Abdeckung der {{Casts}}",

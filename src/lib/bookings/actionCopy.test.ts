@@ -23,38 +23,44 @@ const digestOff = { ...classic, confirmation_digest: false };
 
 describe("confirmConsequenceNote", () => {
   it("states the app-and-digest consequence when the flow is active with the confirmation digest on", () => {
-    expect(confirmConsequenceNote(classic, 19, true, t)).toBe(
-      "Book gives them the part. The artist sees it in the app right away. The booking email goes out in the daily send at 19:00h (Berlin, Germany).",
+    expect(confirmConsequenceNote(classic, 19, true, t, "Europe/Berlin")).toBe(
+      "Book gives them the part. The artist sees it in the app right away. The booking email goes out in the daily send at 19:00 Berlin time.",
+    );
+  });
+
+  it("names the workspace zone's city for a London workspace", () => {
+    expect(confirmConsequenceNote(classic, 19, true, t, "Europe/London")).toBe(
+      "Book gives them the part. The artist sees it in the app right away. The booking email goes out in the daily send at 19:00 London time.",
     );
   });
 
   it("zero-pads a single-digit hour the same way scheduleChangeNote does", () => {
-    expect(confirmConsequenceNote(classic, 7, true, t)).toBe(
-      "Book gives them the part. The artist sees it in the app right away. The booking email goes out in the daily send at 07:00h (Berlin, Germany).",
+    expect(confirmConsequenceNote(classic, 7, true, t, "Europe/Berlin")).toBe(
+      "Book gives them the part. The artist sees it in the app right away. The booking email goes out in the daily send at 07:00 Berlin time.",
     );
   });
 
   it("drops the email clause when the confirmation digest is off", () => {
-    expect(confirmConsequenceNote(digestOff, 19, true, t)).toBe(
+    expect(confirmConsequenceNote(digestOff, 19, true, t, "Europe/Berlin")).toBe(
       "Book gives them the part and notifies the artist in the app right away.",
     );
   });
 
   it("states only the bare consequence when the flow is paused", () => {
-    expect(confirmConsequenceNote(off, 19, true, t)).toBe("Book gives them the part.");
+    expect(confirmConsequenceNote(off, 19, true, t, "Europe/Berlin")).toBe("Book gives them the part.");
     expect(off.active).toBe(false);
   });
 
   it("states only the bare consequence when the flow is unread", () => {
-    expect(confirmConsequenceNote(null, 19, true, t)).toBe("Book gives them the part.");
-    expect(confirmConsequenceNote(undefined, 19, true, t)).toBe("Book gives them the part.");
+    expect(confirmConsequenceNote(null, 19, true, t, "Europe/Berlin")).toBe("Book gives them the part.");
+    expect(confirmConsequenceNote(undefined, 19, true, t, "Europe/Berlin")).toBe("Book gives them the part.");
   });
 
   it("states only the bare consequence when the org has no booking_flow entitlement, even with the flow active and the confirmation digest on", () => {
     // Same bug class as cancelBookingCopy's who-hears line: a super-admin viewing an org
     // without the booking_flow entitlement must not see a promise about an email that
     // send-confirmation-digest (entitlement-gated) will never send.
-    expect(confirmConsequenceNote(classic, 19, false, t)).toBe("Book gives them the part.");
+    expect(confirmConsequenceNote(classic, 19, false, t, "Europe/Berlin")).toBe("Book gives them the part.");
   });
 });
 
@@ -66,6 +72,7 @@ describe("cancelBookingCopy", () => {
       bookingFlowEnabled: true,
       flow: classic,
       confirmationDigestHour: 19,
+      zone: "Europe/Berlin",
       t,
     });
     expect(copy.title).toBe("Cancel Ada Lovelace's booking?");
@@ -78,6 +85,7 @@ describe("cancelBookingCopy", () => {
       bookingFlowEnabled: true,
       flow: classic,
       confirmationDigestHour: 19,
+      zone: "Europe/Berlin",
       t,
     });
     expect(copy.understudyLine).toBe(
@@ -92,6 +100,7 @@ describe("cancelBookingCopy", () => {
       bookingFlowEnabled: true,
       flow: classic,
       confirmationDigestHour: 19,
+      zone: "Europe/Berlin",
       t,
     });
     expect(copy.understudyLine).toBeNull();
@@ -104,9 +113,10 @@ describe("cancelBookingCopy", () => {
       bookingFlowEnabled: true,
       flow: classic,
       confirmationDigestHour: 21,
+      zone: "Europe/Berlin",
       t,
     });
-    expect(copy.whoHearsLine).toContain("21:00h (Berlin, Germany)");
+    expect(copy.whoHearsLine).toContain("21:00 Berlin time");
     expect(copy.whoHearsLine).toMatch(/notified in the app/);
   });
 
@@ -117,6 +127,7 @@ describe("cancelBookingCopy", () => {
       bookingFlowEnabled: true,
       flow: off,
       confirmationDigestHour: 19,
+      zone: "Europe/Berlin",
       t,
     });
     expect(copy.whoHearsLine).toBe("The artist is notified in the app.");
@@ -129,6 +140,7 @@ describe("cancelBookingCopy", () => {
       bookingFlowEnabled: true,
       flow: null,
       confirmationDigestHour: 19,
+      zone: "Europe/Berlin",
       t,
     });
     expect(copy.whoHearsLine).toBe("The artist is notified in the app.");
@@ -141,6 +153,7 @@ describe("cancelBookingCopy", () => {
       bookingFlowEnabled: false,
       flow: classic,
       confirmationDigestHour: 19,
+      zone: "Europe/Berlin",
       t,
     });
     expect(copy.whoHearsLine).toBe("The artist is notified in the app.");
@@ -192,7 +205,7 @@ it("uses no em or en dashes in any branch or constant", () => {
   for (const flow of flows) {
     for (const hour of [7, 19, 21]) {
       for (const bookingFlowEnabled of [true, false]) {
-        expect(confirmConsequenceNote(flow, hour, bookingFlowEnabled, t)).not.toMatch(/[—–]/);
+        expect(confirmConsequenceNote(flow, hour, bookingFlowEnabled, t, "Europe/Berlin")).not.toMatch(/[—–]/);
       }
     }
   }
@@ -205,6 +218,7 @@ it("uses no em or en dashes in any branch or constant", () => {
           bookingFlowEnabled,
           flow,
           confirmationDigestHour: 19,
+      zone: "Europe/Berlin",
       t,
         });
         expect(copy.title).not.toMatch(/[—–]/);

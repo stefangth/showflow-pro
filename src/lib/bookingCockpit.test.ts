@@ -46,6 +46,14 @@ describe("computeUpNext", () => {
     const expiry = items.find((i) => i.text.includes("ask expires"));
     expect(expiry?.text).toContain("16/07/2026");
   });
+  it("shows the venue day for a London date when Berlin has already moved on", () => {
+    const items = computeUpNext({ t,
+      flow: BOOKING_FLOW_DEFAULTS, times: TIMES, pendingCount: 1,
+      nextExpiry: "2026-07-15T22:30:00Z", hasOpenTier: false, zone: "Europe/London",
+    });
+    const expiry = items.find((i) => i.text.includes("ask expires"));
+    expect(expiry?.text).toContain("15/07/2026");
+  });
   it("direct mode shows the single direct-booking pill", () => {
     const items = computeUpNext({ t,
       flow: applyPreset(BOOKING_FLOW_DEFAULTS, "direct"), times: TIMES,

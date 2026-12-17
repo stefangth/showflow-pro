@@ -41,6 +41,15 @@ describe("buildCastGroups", () => {
     expect(groups.map((g) => g.title)).toEqual(["Main team", "Standbys"]);
   });
 
+  it("stamps the confirmation day in the date's zone", () => {
+    // 23:30 UTC on 16 Dec is already 17 Dec in Berlin, still 16 Dec in London.
+    const confirmed = [b({ id: "m1", status: "confirmed", confirmed_at: "2026-12-16T23:30:00Z" })];
+    const [berlin] = buildCastGroups(confirmed, null, { ...opts(), zone: "Europe/Berlin" });
+    const [london] = buildCastGroups(confirmed, null, { ...opts(), zone: "Europe/London" });
+    expect(berlin.rows[0].meta).toBe("Tier 1 · confirmed 17 Dec");
+    expect(london.rows[0].meta).toBe("Tier 1 · confirmed 16 Dec");
+  });
+
   it("pads a group with dashed open-slot rows up to capacity", () => {
     const [main] = buildCastGroups([b({ id: "m1", status: "confirmed" })], { main_cast: 3, understudies: 0 }, opts());
     const openRows = main.rows.filter((r) => r.open);

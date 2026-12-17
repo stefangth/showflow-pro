@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { BOOKING_FLOW_TEMPLATE_DEFAULTS, type BookingFlowTemplates } from "@/lib/bookingFlow";
+// The workspace zone is read through useOrgTimeZone; held in a ref so a case can switch it.
+const zoneRef = vi.hoisted(() => ({ value: "Europe/Berlin" }));
+vi.mock("@/hooks/useTimeZones", () => ({ useOrgTimeZone: () => zoneRef.value }));
+
 import { FlowPresets } from "./FlowPresets";
 
 describe("FlowPresets", () => {
@@ -37,9 +41,19 @@ describe("FlowPresets", () => {
 
     const fastTrack = screen.getByRole("button", { name: /autopilot/i });
     expect(fastTrack).toHaveTextContent("You send each ask yourself");
-    expect(fastTrack).toHaveTextContent("07:00h (Berlin, Germany) daily send");
+    expect(fastTrack).toHaveTextContent("daily send at 07:00 Berlin time");
     expect(fastTrack).toHaveTextContent("answer by 72 h");
     expect(fastTrack).toHaveTextContent("you get the last word");
     expect(fastTrack).not.toHaveTextContent("immediate offers");
+  });
+
+  it("names the workspace zone's city in the daily send", () => {
+    zoneRef.value = "America/New_York";
+    try {
+      render(<FlowPresets active="classic" onSelect={vi.fn()} />);
+      expect(screen.getByRole("button", { name: /classic/i })).toHaveTextContent(/daily send at \d{2}:00 New York time/);
+    } finally {
+      zoneRef.value = "Europe/Berlin";
+    }
   });
 });

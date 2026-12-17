@@ -5,6 +5,7 @@
 import type { TFunction } from "i18next";
 import { hh, type BookingFlow, type FlowTimes } from "./bookingFlow";
 import { formatDateWithWeekday } from "./dates";
+import { dateKeyIn, DEFAULT_TIME_ZONE } from "./timeZones";
 
 type BookingT = TFunction<"bookingCopy">;
 
@@ -35,17 +36,6 @@ export interface UpNextItem {
   text: string;
 }
 
-// The booking engine is Berlin-anchored (digest hours, expiry windows), so the expiry
-// pill must show the Berlin-local calendar day: an offer expiring 23:30 UTC is already
-// the next day in Berlin. en-CA formats as YYYY-MM-DD, which formatDateWithWeekday
-// parses timezone-safely.
-const berlinDayKey = (iso: string): string =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Berlin",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date(iso));
 
 export function computeUpNext(args: {
   flow: BookingFlow;
@@ -54,8 +44,13 @@ export function computeUpNext(args: {
   nextExpiry: string | null;
   hasOpenTier: boolean;
   t: BookingT;
+  /** The show date's zone (`zoneForDate(date, orgZone)`): the expiry pill shows the
+   *  calendar day at the venue, since an ask expiring 23:30 UTC is already the next day in
+   *  Berlin but not in London. Optional only until ShowDateDetailSheet passes it. */
+  zone?: string;
 }): UpNextItem[] {
   const { flow, times, pendingCount, nextExpiry, hasOpenTier, t } = args;
+  const zone = args.zone ?? DEFAULT_TIME_ZONE;
   if (!flow.artist_acceptance) {
     return [{ kind: "direct", tone: "neutral", text: t("cockpit.upNext.direct") }];
   }
@@ -67,7 +62,7 @@ export function computeUpNext(args: {
     items.push({
       kind: "expiry",
       tone: "amber",
-      text: t("cockpit.upNext.expiry", { count: pendingCount, date: formatDateWithWeekday(berlinDayKey(nextExpiry)) }),
+      text: t("cockpit.upNext.expiry", { count: pendingCount, date: formatDateWithWeekday(dateKeyIn(zone, new Date(nextExpiry))) }),
     });
   }
   if (hasOpenTier) {

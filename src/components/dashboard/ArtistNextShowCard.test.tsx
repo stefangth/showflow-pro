@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { renderWithProviders } from "@/test/renderWithProviders";
-import { berlinDateKey } from "@/lib/dates";
+import { dateKeyIn } from "@/lib/timeZones";
 import { createFakeSupabase } from "@/test/supabaseFake";
 
 const { client } = vi.hoisted(() => ({ client: {} as Record<string, unknown> }));
@@ -103,7 +103,7 @@ describe("ArtistNextShowCard", () => {
 
   it("says Today by the Berlin day and shows a said-yes booking as waiting", () => {
     flags.bookingFlow = true;
-    holder.data = [date({ date: berlinDateKey(new Date()), bookingStatus: "soft_booked" })];
+    holder.data = [date({ date: dateKeyIn("Europe/Berlin", new Date()), bookingStatus: "soft_booked" })];
     renderWithProviders(<ArtistNextShowCard />);
     expect(screen.getByText(/^Today/)).toBeInTheDocument();
     expect(screen.getByText(/Said yes/)).toBeInTheDocument();

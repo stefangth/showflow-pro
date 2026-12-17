@@ -5,6 +5,7 @@
 // src/data/autopilot.ts for the data-access layer that populates TodayInput.
 
 import { parseDateOnly } from "@/lib/dates";
+import { clockIn, dateKeyIn } from "@/lib/timeZones";
 import { computeTierAttention, type TierAttentionInput, type TierAttentionItem } from "@/lib/bookingCockpit";
 import type { BookingFlow, FlowTimes } from "@/lib/bookingFlow";
 
@@ -30,7 +31,7 @@ export interface AtRiskDate {
   nextTierNumber: number | null;
   /** Offers on this date that lapsed unanswered since the feed's lookback:
    *  the usual reason a date has just turned at risk. `at` is the offer's own
-   *  deadline in Berlin `HH:mm` (the latest one when several lapsed), not when
+   *  deadline as `HH:mm` in the date's zone (the latest one when several lapsed), not when
    *  the expiry sweep happened to cancel it. Null when none lapsed. See
    *  `fetchLapsedOffers` in `src/data/autopilot.ts`. */
   lapsedOffers: { names: string[]; at: string } | null;
@@ -224,7 +225,7 @@ export interface FeedInput extends FeedRowDetail {
 export interface LapsedOffersInput {
   showDateId: string;
   names: string[];
-  at: string; // Berlin "HH:mm"
+  at: string; // "HH:mm" in the date's zone (city, else workspace)
 }
 
 /**
@@ -249,26 +250,10 @@ export interface TodayInput {
   bookedOvernight: number;
 }
 
-// The booking engine is Berlin-anchored (digest hours, expiry windows), so
-// "today" and the digest boundary must both be read in Europe/Berlin, not
-// the caller's local timezone. Same en-CA/Intl trick as bookingCockpit.ts.
-const berlinDayKey = (iso: string): string =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Berlin",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date(iso));
-
-const berlinMinutesSinceMidnight = (iso: string): number => {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/Berlin",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date(iso));
-  const hour = Number(parts.find((p) => p.type === "hour")?.value ?? "0");
-  const minute = Number(parts.find((p) => p.type === "minute")?.value ?? "0");
+// The digest functions gate on the hour in the WORKSPACE zone, so "today" and the
+// digest boundary are both read in that zone, not the caller's local timezone.
+const minutesSinceMidnightIn = (zone: string, iso: string): number => {
+  const [hour, minute] = clockIn(zone, new Date(iso)).split(":").map(Number);
   return hour * 60 + minute;
 };
 
@@ -282,7 +267,7 @@ function daysBetween(dateKey: string, fromKey: string): number {
 
 /** `dayKey` plus one calendar day, as a `yyyy-mm-dd` string. Pure Y-M-D
  *  arithmetic done in UTC so month/year rollovers are correct without any
- *  timezone involved — `dayKey` is already a Berlin calendar-day key, not an
+ *  timezone involved — `dayKey` is already a zone calendar-day key, not an
  *  instant, so there is no DST to account for here. */
 function nextDayKey(dayKey: string): string {
   const [year, month, day] = dayKey.split("-").map(Number);
@@ -306,15 +291,17 @@ export function showTitle(program: string | null, subProgram: string | null): st
  * before that day's digest hour, the boundary is that same day's digest
  * hour; if it happened at or after it (the digest for that day has already
  * run), the action rides tomorrow's digest instead, so the boundary is
- * tomorrow's digest hour. An action taken at 19:30 Berlin — after a 19:00
- * digest has already gone out — cannot have been carried by that digest; it
- * stays undoable until the NEXT one, 24h later.
+ * tomorrow's digest hour. An action taken at 19:30 workspace time, after a
+ * 19:00 digest has already gone out, cannot have been carried by that digest;
+ * it stays undoable until the NEXT one, 24h later. `zone` is the workspace zone
+ * (`useOrgTimeZone()`), the zone the digest hour is read in.
  */
 export function feedAffordance(
   row: { emailedAt: string | null; actedAt: string },
   flow: { offer_delivery: "digest" | "immediate" },
   times: { offerDigestHour: number },
   now: Date,
+  zone: string,
 ): FeedAffordance {
   if (row.emailedAt !== null) return "review";
   // Immediate delivery sends the mail the instant the action happens — there
@@ -322,17 +309,17 @@ export function feedAffordance(
   if (flow.offer_delivery === "immediate") return "review";
 
   const digestMinutes = times.offerDigestHour * 60;
-  const actedDay = berlinDayKey(row.actedAt);
-  const actedMinutes = berlinMinutesSinceMidnight(row.actedAt);
+  const actedDay = dateKeyIn(zone, new Date(row.actedAt));
+  const actedMinutes = minutesSinceMidnightIn(zone, row.actedAt);
   // The digest occurrence that actually carries this action: today's if the
   // action landed before the digest ran, otherwise tomorrow's.
   const boundaryDay = actedMinutes < digestMinutes ? actedDay : nextDayKey(actedDay);
 
   const nowIso = now.toISOString();
-  const nowDay = berlinDayKey(nowIso);
-  if (nowDay > boundaryDay) return "review"; // a later Berlin day: the carrying digest already ran
+  const nowDay = dateKeyIn(zone, now);
+  if (nowDay > boundaryDay) return "review"; // a later workspace day: the carrying digest already ran
   if (nowDay < boundaryDay) return "undo"; // still before the carrying digest's own day
-  return berlinMinutesSinceMidnight(nowIso) >= digestMinutes ? "review" : "undo";
+  return minutesSinceMidnightIn(zone, nowIso) >= digestMinutes ? "review" : "undo";
 }
 
 /**
@@ -371,8 +358,10 @@ export function fillingOnTheirOwnCount(rows: TierAttentionInput[], now: Date): n
   return Math.max(0, openDates.size - needsHumanDateIds(rows, now).length);
 }
 
-export function computeToday(input: TodayInput, now: Date): TodayModel {
-  const todayKey = berlinDayKey(now.toISOString());
+/** `zone` is the workspace zone (`useOrgTimeZone()`): the Today board's "today" is
+ *  org-wide, so `daysOut` counts from the workspace calendar day. */
+export function computeToday(input: TodayInput, now: Date, zone: string): TodayModel {
+  const todayKey = dateKeyIn(zone, now);
   const factsByDate = new Map(input.atRiskFacts.map((f) => [f.showDateId, f]));
   const lapsedByDate = new Map(input.lapsedOffers.map((l) => [l.showDateId, l]));
 
@@ -441,7 +430,7 @@ export function computeToday(input: TodayInput, now: Date): TodayModel {
     show: row.show,
     date: row.date,
     at: row.at,
-    affordance: feedAffordance({ emailedAt: row.emailedAt, actedAt: row.actedAt }, input.flow, input.times, now),
+    affordance: feedAffordance({ emailedAt: row.emailedAt, actedAt: row.actedAt }, input.flow, input.times, now, zone),
     bookingIds: row.bookingIds,
     allConfirmed: row.allConfirmed,
   }));

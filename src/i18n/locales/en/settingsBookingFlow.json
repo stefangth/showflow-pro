@@ -32,7 +32,7 @@
       "tierAuto": "The first ask goes out automatically",
       "tierManual": "You send each ask yourself",
       "deliveryImmediate": "asks go out immediately",
-      "deliveryDigest": "asks go out in the {{hour}} daily send",
+      "deliveryDigest": "asks go out in the daily send at {{hour}}",
       "confirmProducer": "you get the last word",
       "confirmInstant": "a yes books it instantly",
       "summary": "{{opening}}; {{delivery}}; answer by {{hours}} h; {{confirmation}}."
@@ -82,7 +82,8 @@
         "deliveryGroupAria": "Ask delivery",
         "dailyDigest": "Daily send · {{hour}}",
         "immediate": "Immediately",
-        "digestHourLabel": "Daily send hour (Berlin, Germany)",
+        "digestHourLabel": "Daily send hour",
+        "hourZoneSuffix": ":00, {{city}} time (the workspace time zone)",
         "responseWindowLabel": "Answer by (h)",
         "expiryReminderLabel": "Remind {{artists}} 24 h before they need to answer",
         "expiryReminderAria": "Expiry reminder",
@@ -109,7 +110,7 @@
       "confirmationDigest": {
         "title": "Confirmation send",
         "desc": "Daily summary email to newly booked {{artists}}.",
-        "hourLabel": "Hour (Berlin, Germany)",
+        "hourLabel": "Hour",
         "aria": "Confirmation send"
       },
       "understudyPromotion": {

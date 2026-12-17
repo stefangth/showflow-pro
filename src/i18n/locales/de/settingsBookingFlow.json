@@ -32,7 +32,7 @@
       "tierAuto": "Die erste Anfrage geht automatisch raus",
       "tierManual": "Du verschickst jede Anfrage selbst",
       "deliveryImmediate": "Anfragen werden sofort verschickt",
-      "deliveryDigest": "Anfragen werden im {{hour}} Tagesversand verschickt",
+      "deliveryDigest": "Anfragen werden im Tagesversand um {{hour}} verschickt",
       "confirmProducer": "du hast das letzte Wort",
       "confirmInstant": "eine Zusage bucht sofort",
       "summary": "{{opening}}; {{delivery}}; Antwort bis {{hours}} Std; {{confirmation}}."
@@ -86,7 +86,8 @@
         "deliveryGroupAria": "Anfragezustellung",
         "dailyDigest": "Tagesversand · {{hour}}",
         "immediate": "Sofort",
-        "digestHourLabel": "Uhrzeit Tagesversand (Berlin, Deutschland)",
+        "digestHourLabel": "Uhrzeit Tagesversand",
+        "hourZoneSuffix": ":00, Uhrzeit in {{city}} (Zeitzone des Arbeitsbereichs)",
         "responseWindowLabel": "Antwortfrist (Std)",
         "expiryReminderLabel": "{{Artists}} 24 Std vor Ablauf ihrer Antwortfrist erinnern",
         "expiryReminderAria": "Ablauf-Erinnerung",
@@ -117,7 +118,7 @@
       "confirmationDigest": {
         "title": "Bestätigungsversand",
         "desc": "Tägliche Zusammenfassungs-E-Mail an neu gebuchte {{Artists}}.",
-        "hourLabel": "Stunde (Berlin, Deutschland)",
+        "hourLabel": "Stunde",
         "aria": "Bestätigungsversand"
       },
       "understudyPromotion": {

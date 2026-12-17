@@ -31,7 +31,7 @@ export interface QuickStartModel {
   firstAskSent: boolean;
 }
 
-/** Earliest upcoming, non-cancelled date that has both a city and a session time. `today` is a Berlin date key. */
+/** Earliest upcoming, non-cancelled date that has both a city and a session time. `today` is the workspace day key (`dateKeyIn(orgZone, now)`). */
 export function pickTargetDate(dates: QuickStartDate[], today: string): QuickStartDate | null {
   let best: QuickStartDate | null = null;
   for (const d of dates) {

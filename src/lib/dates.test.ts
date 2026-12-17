@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import i18n from "@/i18n";
-import { parseDateOnly, formatDateDMY, formatTimestampDMY, formatTimestampLocal, formatDateWithWeekday, toDateKey, isPastDate, PAST_DATE_TINT, pastRowClassName, weekdayShort, weekdayShortLabels, weekdayNarrow, formatDayMonthShortYear, formatMonthYear, formatDayMonthYear, formatFullWeekdayDate, berlinDateKey, formatClockTime } from "./dates";
+import { parseDateOnly, formatDateDMY, formatTimestampDMY, formatTimestampLocal, formatDateWithWeekday, toDateKey, isPastDate, PAST_DATE_TINT, pastRowClassName, weekdayShort, weekdayShortLabels, weekdayNarrow, formatDayMonthShortYear, formatMonthYear, formatDayMonthYear, formatFullWeekdayDate, berlinDateKey, formatClockTime, dateKeyInZone, formatTimeIn } from "./dates";
 
 describe("parseDateOnly", () => {
   it("parses a YYYY-MM-DD string at local midnight (no UTC drift)", () => {
@@ -186,6 +186,28 @@ describe("berlinDateKey", () => {
     // runtimes agree on "today" for the booking engine's Berlin-anchored reads.
     expect(berlinDateKey(new Date("2026-01-15T05:00:00.000Z"))).toBe("2026-01-15");
     expect(berlinDateKey(new Date("2026-01-14T22:30:00.000Z"))).toBe("2026-01-14");
+  });
+});
+
+describe("dateKeyInZone", () => {
+  it("reads the calendar day in the zone it is given", () => {
+    const at = new Date("2026-12-17T00:11:00.000Z");
+    expect(dateKeyInZone(at, "Europe/Berlin")).toBe("2026-12-17");
+    expect(dateKeyInZone(at, "Europe/London")).toBe("2026-12-17");
+    expect(dateKeyInZone(at, "America/New_York")).toBe("2026-12-16");
+  });
+
+  it("agrees with the deprecated Berlin key for a Berlin workspace", () => {
+    const at = new Date("2026-06-01T23:30:00.000Z");
+    expect(dateKeyInZone(at, "Europe/Berlin")).toBe(berlinDateKey(at));
+  });
+});
+
+describe("formatTimeIn", () => {
+  it("formats the wall clock of an instant in the zone", () => {
+    expect(formatTimeIn("2026-12-16T23:30:00.000Z", "Europe/Berlin")).toBe("00:30");
+    expect(formatTimeIn("2026-12-16T23:30:00.000Z", "Europe/London")).toBe("23:30");
+    expect(formatTimeIn("2026-12-16T23:30:00.000Z", "America/New_York")).toBe("18:30");
   });
 });
 

@@ -1,6 +1,6 @@
 // What the three timing numbers actually do once the admin stops editing them.
 //
-// The setup rail's timing panel asks for a window and two Berlin hours and then falls
+// The setup rail's timing panel asks for a window and two daily send hours and then falls
 // silent, so the numbers read as configuration rather than as a schedule that runs. Two
 // sentences turn them back into the consequence: `timingScopeNote`, which is true under
 // every flow and so always renders, and `describeTonight`, which states the schedule and
@@ -13,14 +13,14 @@
 // Reading the same shapes (`BookingFlow` + `FlowTimes`) as `inPracticeRows` /
 // `flowPreviewRows` is what keeps those from contradicting each other.
 //
-// One division of labour between them: `timingScopeNote` is the SINGLE carrier of the
-// timezone. It renders under every flow and covers the three hour fields as well as the
-// sentence, so `describeTonight` states clock times bare rather than putting "Berlin" on
-// the panel a second time. Both halves of that are pinned in timingCopy.test.ts, and the
-// panel is checked for exactly one mention in TimingStep.test.tsx.
+// One division of labour between them: `timingScopeNote` says that the hour fields are
+// in the WORKSPACE time zone (the digest functions gate on `hourIn(org.time_zone, now)`),
+// and `describeTonight` states each clock time with that zone's city ("19:00 Berlin
+// time", via `workspaceTime`). Both halves are pinned in timingCopy.test.ts.
 
 import type { TFunction } from "i18next";
-import { berlinTime, type BookingFlow, type FlowTimes } from "@/lib/bookingFlow";
+import { workspaceTime, type BookingFlow, type FlowTimes } from "@/lib/bookingFlow";
+import { DEFAULT_TIME_ZONE, zoneCity } from "@/lib/timeZones";
 
 type BookingT = TFunction<"bookingCopy">;
 
@@ -31,7 +31,7 @@ export type TonightFlow = Pick<
 >;
 
 /**
- * The saveable range for the two Berlin digest hours. Exported because TimingStep's save
+ * The saveable range for the two daily send hours (workspace zone). Exported because TimingStep's save
  * guard and the sentences below have to agree: a narrative describing a schedule the org
  * cannot save, or a save that accepts hours the narrative refuses, is one bug seen from
  * two sides. A cleared input arrives as NaN, which every check here rejects.
@@ -47,22 +47,21 @@ export function timingBoundsError(t: BookingT): string {
   return t("timingCopy.boundsError");
 }
 
-/** The same fact for one hour. `BERLIN` is plural because `timingScopeNote` prints it over
- *  the panel's three hour INPUTS, which is right there and wrong on a surface that has no
- *  inputs and has just named a single clock time. See `berlinNoteFor`. */
-
 /**
- * The timezone line to append to a finished sentence, agreeing in number with the clock
- * times that sentence states, or `null` when it states none.
+ * The time zone line to append to a finished sentence on a surface with no scope note, or
+ * `null` when the sentence needs none.
  *
- * The `null` case is real rather than defensive: an immediate-delivery org with the
- * confirmation digest off is told "offers email straight away. Artists get 48 hours to
- * answer", where the only number is an elapsed duration. A timezone note there answers a
- * question the sentence never raised.
+ * `null` when the sentence states no clock time at all: an immediate-delivery org with the
+ * confirmation digest off is told "asks email straight away. Artists get 48 hours to
+ * answer", where the only number is an elapsed duration. A zone note there answers a
+ * question the sentence never raised. Also `null` when every clock time already carries the
+ * zone's city, which is what `describeTonight` produces via `workspaceTime`.
  */
-export function berlinNoteFor(line: string): string | null {
-  void line;
-  return null;
+export function zoneNoteFor(line: string, zone: string, t: BookingT): string | null {
+  if (!/\d{2}:\d{2}/.test(line)) return null;
+  const city = zoneCity(zone);
+  if (line.includes(city)) return null;
+  return t("timingCopy.zoneNote", { city });
 }
 
 /**
@@ -103,15 +102,15 @@ export function berlinNoteFor(line: string): string | null {
  * Takes no times: everything here is true of the flow alone, so it renders before the
  * org's hours have loaded and never has to guess at a value.
  *
- * Every branch names Berlin, and that is load-bearing rather than decorative: this is the
- * only line the panel always prints, so it is where the timezone for the three hour inputs
- * (and for `describeTonight`, which no longer repeats it) is established.
+ * Every branch opens with the zone line, and that is load-bearing rather than decorative:
+ * this is the only line the panel always prints, so it is where the three hour inputs are
+ * tied to the workspace time zone (the clock times in `describeTonight` name its city).
  */
 export function timingScopeNote(flow: TonightFlow | null | undefined, t: BookingT): string {
-  const BERLIN = t("timingCopy.scope.berlin");
+  const ZONE = t("timingCopy.scope.workspaceZone");
   // Unknown flow: state only the timezone. Same rule as describeTonight, which refuses to
   // narrate a flow it has not read rather than assume the classic one.
-  if (!flow) return BERLIN;
+  if (!flow) return ZONE;
   // The "off" preset. Both readers of these three keys (send-offer-digest,
   // send-confirmation-digest) `continue` past a paused org, so hours saved on this panel
   // change nothing until the flow is switched back on.
@@ -120,9 +119,9 @@ export function timingScopeNote(flow: TonightFlow | null | undefined, t: Booking
   // false and reads as the whole app to a first-run admin: hire-order issue mail, org
   // invitations and chat notifications all keep going out while the booking flow is off.
   if (flow.active === false) {
-    return `${BERLIN} ${t("timingCopy.scope.offNote")}`;
+    return `${ZONE} ${t("timingCopy.scope.offNote")}`;
   }
-  const parts = [BERLIN];
+  const parts = [ZONE];
   if (!flow.artist_acceptance) {
     // Direct book: no tier is ever opened, so two of the three fields on this panel are
     // dead settings. The third still runs, but only while the confirmation digest is on.
@@ -183,7 +182,8 @@ export function timingScopeNote(flow: TonightFlow | null | undefined, t: Booking
  *
  * A direct-book org WITH the confirmation digest on gets its own one-clause sentence. That
  * is not a courtesy: the shipped "direct" preset sets `confirmation_digest: true`, so
- * `send-confirmation-digest` mails its artists every day at `confirmation_digest_hour_berlin`,
+ * `send-confirmation-digest` mails its artists every day at `confirmation_digest_hour_berlin`
+ * (an hour in the workspace zone, despite the key name),
  * and this panel used to be the one place that never said when. The offer window and the
  * offer hour are not validated on that path, because it states neither of them.
  *
@@ -195,13 +195,17 @@ export function describeTonight(
   times: FlowTimes,
   flow: TonightFlow | null | undefined,
   t: BookingT,
+  // The workspace zone (`useOrgTimeZone()`). Optional only until AvailabilityPage and
+  // SendFirstAskStep pass it; a Berlin workspace reads the same either way.
+  zone: string = DEFAULT_TIME_ZONE,
 ): string | null {
+  const at = (hour: number) => workspaceTime(hour, zone);
   if (!flow) return null;
   if (flow.active === false) return null;
   if (!flow.artist_acceptance) {
     if (!flow.confirmation_digest) return null;
     if (!isValidDigestHour(times.confirmationDigestHour)) return null;
-    return t("timingCopy.tonight.directConfirm", { time: berlinTime(times.confirmationDigestHour) });
+    return t("timingCopy.tonight.directConfirm", { time: at(times.confirmationDigestHour) });
   }
   if (!isValidWindowHours(times.windowHours)) return null;
 
@@ -216,39 +220,41 @@ export function describeTonight(
   // correctly in either language.
   const count = times.windowHours;
   if (digest) {
-    const offerTime = berlinTime(times.offerDigestHour);
+    const offerTime = at(times.offerDigestHour);
     return flow.confirmation_digest
-      ? t("timingCopy.tonight.digestConfirm", { count, offerTime, time: berlinTime(times.confirmationDigestHour) })
+      ? t("timingCopy.tonight.digestConfirm", { count, offerTime, time: at(times.confirmationDigestHour) })
       : t("timingCopy.tonight.digestNoConfirm", { count, offerTime });
   }
   return flow.confirmation_digest
-    ? t("timingCopy.tonight.immediateConfirm", { count, time: berlinTime(times.confirmationDigestHour) })
+    ? t("timingCopy.tonight.immediateConfirm", { count, time: at(times.confirmationDigestHour) })
     : t("timingCopy.tonight.immediateNoConfirm", { count });
 }
 
 /**
  * The same sentence for a surface that does NOT print `timingScopeNote` above it.
  *
- * `describeTonight` states its clock times bare because the panel it was written for
- * always carries the scope note, which is the single place the timezone is established.
  * The setup rail prints the schedule in its own footer, where the collapsed timing row
  * would otherwise keep it hidden until someone expands it, and there is no scope note
- * there: bare "19:00" on that surface is a guess for anyone not sitting in Berlin.
+ * there: a bare "19:00" on that surface is a guess for anyone not in the workspace zone.
+ * `describeTonight` already names the zone's city on every clock time, so the note is
+ * only added when a time somehow lacks it (see `zoneNoteFor`).
  *
  * A wrapper rather than a flag on `describeTonight`, so the silence rules stay in one
  * place: this speaks exactly when that sentence speaks, and appending a timezone to
  * nothing is not a sentence.
  *
- * The note is chosen from the composed line (`berlinNoteFor`) rather than fixed, because
- * three of the four speaking flows state exactly one hour and one states none at all.
+ * The note is chosen from the composed line (`zoneNoteFor`) rather than fixed, because
+ * one of the four speaking flows states no clock time at all.
  */
 export function describeTonightStandalone(
   times: FlowTimes,
   flow: TonightFlow | null | undefined,
   t: BookingT,
+  // The workspace zone. Optional only until AvailabilityPage and SendFirstAskStep pass it.
+  zone: string = DEFAULT_TIME_ZONE,
 ): string | null {
-  const line = describeTonight(times, flow, t);
+  const line = describeTonight(times, flow, t, zone);
   if (!line) return null;
-  const note = berlinNoteFor(line);
+  const note = zoneNoteFor(line, zone, t);
   return note ? `${line} ${note}` : line;
 }

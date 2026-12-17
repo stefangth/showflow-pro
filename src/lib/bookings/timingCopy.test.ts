@@ -32,7 +32,7 @@ const times: FlowTimes = { windowHours: 48, offerDigestHour: 19, confirmationDig
 describe("describeTonight", () => {
   it("narrates the digest pipeline for the classic flow", () => {
     expect(describeTonight(times, classic, tt)).toBe(
-      "When a round opens, asks go out in the next 19:00h (Berlin, Germany) send. Artists get 48 hours to answer, and bookings mail at 20:00h (Berlin, Germany).",
+      "When a round opens, asks go out in the next daily send at 19:00 Berlin time. Artists get 48 hours to answer, and bookings mail at 20:00 Berlin time.",
     );
   });
 
@@ -40,23 +40,29 @@ describe("describeTonight", () => {
     expect(
       describeTonight({ windowHours: 24, offerDigestHour: 8, confirmationDigestHour: 17 }, classic, tt),
     ).toBe(
-      "When a round opens, asks go out in the next 08:00h (Berlin, Germany) send. Artists get 24 hours to answer, and bookings mail at 17:00h (Berlin, Germany).",
+      "When a round opens, asks go out in the next daily send at 08:00 Berlin time. Artists get 24 hours to answer, and bookings mail at 17:00 Berlin time.",
     );
   });
 
-  it("leaves the timezone to timingScopeNote rather than repeating it", () => {
-    // The panel prints timingScopeNote directly above this sentence under EVERY flow, and
-    // that note always names Berlin. Naming it here too put the word on the panel twice
-    // (worst for an immediate-delivery org, where it landed in the very next clause). The
-    // scope note is the single carrier; these two assertions are that coupling, written
-    // together so neither side can quietly drop it.
-    // `direct` is in the list because it now prints a sentence too (its confirmation hour),
-    // and that sentence sits under the same single carrier of the timezone.
+  it("names the zone's city on each clock time and leaves the scope note zone-generic", () => {
+    // The scope note says the hours are in the workspace time zone; each clock time here
+    // names that zone's city. The scope note never repeats the city, so the panel does
+    // not print it in two places for the same hour.
     const flows = [classic, fasttrack, direct, { ...classic, confirmation_digest: false }];
     for (const flow of flows) {
-      expect(describeTonight(times, flow, tt)).toMatch(/Berlin, Germany/);
+      expect(describeTonight(times, flow, tt)).toMatch(/Berlin time/);
       expect(timingScopeNote(flow, tt)).not.toMatch(/Berlin/);
     }
+  });
+
+  it("names the workspace zone, not Berlin, for a London or New York workspace", () => {
+    expect(describeTonight(times, classic, tt, "Europe/London")).toBe(
+      "When a round opens, asks go out in the next daily send at 19:00 London time. Artists get 48 hours to answer, and bookings mail at 20:00 London time.",
+    );
+    expect(describeTonight(times, direct, tt, "America/New_York")).toBe(
+      "Newly booked artists get the booking send at 20:00 New York time.",
+    );
+    expect(describeTonight(times, classic, tt, "Europe/London")).not.toMatch(/Berlin/);
   });
 
   it("says one hour, not 1 hours", () => {
@@ -70,9 +76,9 @@ describe("describeTonight", () => {
   it("never mentions a digest hour for an immediate-delivery org", () => {
     const line = describeTonight(times, immediateFlow, tt)!;
     expect(line).toBe(
-      "When a round opens, asks email straight away. Artists get 48 hours to answer, and bookings mail at 20:00h (Berlin, Germany).",
+      "When a round opens, asks email straight away. Artists get 48 hours to answer, and bookings mail at 20:00 Berlin time.",
     );
-    expect(line).not.toContain("19:00h (Berlin, Germany)");
+    expect(line).not.toContain("19:00 Berlin time");
     expect(line).not.toContain("digest");
   });
 
@@ -88,7 +94,7 @@ describe("describeTonight", () => {
     const flow = { ...classic, confirmation_digest: false };
     const line = describeTonight(times, flow, tt)!;
     expect(line).toBe(
-      "When a round opens, asks go out in the next 19:00h (Berlin, Germany) send. Artists get 48 hours to answer.",
+      "When a round opens, asks go out in the next daily send at 19:00 Berlin time. Artists get 48 hours to answer.",
     );
     expect(line).not.toContain("bookings mail");
   });
@@ -101,14 +107,14 @@ describe("describeTonight", () => {
     // note takes no times, so the org was told "confirmations still mail" and never when.
     expect(direct.confirmation_digest).toBe(true);
     expect(describeTonight(times, direct, tt)).toBe(
-      "Newly booked artists get the booking send at 20:00h (Berlin, Germany).",
+      "Newly booked artists get the booking send at 20:00 Berlin time.",
     );
   });
 
   it("names no offer window or offer hour to a direct-book org", () => {
     // No tier is ever opened there, so neither of the other two fields may appear.
     const line = describeTonight(times, direct, tt)!;
-    expect(line).not.toMatch(/round|ask|48 hours|19:00h (Berlin, Germany)/i);
+    expect(line).not.toMatch(/round|ask|48 hours|19:00 Berlin time/i);
   });
 
   it("still says nothing to a direct-book org that sends no confirmation digest", () => {
@@ -133,7 +139,7 @@ describe("describeTonight", () => {
     // The window is not stated by this branch and is not read by anything that org runs,
     // so a cleared window field must not take the one true sentence off the panel.
     expect(describeTonight({ ...times, windowHours: Number.NaN }, direct, tt)).toBe(
-      "Newly booked artists get the booking send at 20:00h (Berlin, Germany).",
+      "Newly booked artists get the booking send at 20:00 Berlin time.",
     );
   });
 
@@ -191,26 +197,27 @@ describe("describeTonightStandalone", () => {
   });
 
   it("names the timezone under every flow that says anything at all", () => {
-    // The bare hours are the whole point of the sentence: printed on a surface with no
-    // scope note, "19:00h (Berlin, Germany)" with no zone is a guess for any org not sitting in Berlin.
+    // Printed on a surface with no scope note, a bare "19:00" is a guess for anyone not
+    // in the workspace zone, so every clock time carries the zone's city.
     for (const flow of [classic, fasttrack, direct]) {
       expect(describeTonightStandalone(times, flow, tt)).toMatch(/Berlin/);
     }
   });
 
   it("agrees in number with the clock times the sentence actually states", () => {
-    // The plural is inherited from `timingScopeNote`, where it is right because that note
-    // sits over three hour INPUTS. Here there are no inputs, only the times this one
-    // sentence just named, and three of the four speaking flows name exactly one:
-    // "Newly confirmed artists get the confirmation digest at 20:00h (Berlin, Germany). Digest times include their timezone."
-    // was the panel's vocabulary printed on a surface that does not have the panel's fields.
-    expect(describeTonightStandalone(times, classic, tt)).toContain("Berlin, Germany");
+    // No trailing note about "hours": the city sits on the one clock time itself.
+    expect(describeTonightStandalone(times, classic, tt)).toContain("Berlin time");
     for (const flow of [immediateFlow, direct, { ...classic, confirmation_digest: false }]) {
       const line = describeTonightStandalone(times, flow, tt)!;
       expect(line.match(/\d{2}:\d{2}/g)).toHaveLength(1);
-      expect(line).toContain("Berlin, Germany");
+      expect(line).toContain("Berlin time");
       expect(line).not.toContain("Hours are");
     }
+  });
+
+  it("names the workspace city for a London workspace", () => {
+    const line = describeTonightStandalone(times, direct, tt, "Europe/London")!;
+    expect(line).toBe("Newly booked artists get the booking send at 20:00 London time.");
   });
 
   it("adds no timezone to a sentence that states no clock time at all", () => {
@@ -255,22 +262,25 @@ describe("describeTonightStandalone", () => {
 // timingScopeNote is what replaces it: a line that is true under every preset.
 describe("timingScopeNote", () => {
   it("states the timezone and leaves the pipeline to describeTonight", () => {
-    expect(timingScopeNote(classic, tt)).toBe("Daily send times include their timezone.");
-    expect(timingScopeNote(fasttrack, tt)).toBe("Daily send times include their timezone.");
+    expect(timingScopeNote(classic, tt)).toBe("Daily send hours are in the workspace time zone.");
+    expect(timingScopeNote(fasttrack, tt)).toBe("Daily send hours are in the workspace time zone.");
   });
 
   it("names the timezone under every flow, because nothing else on the panel does", () => {
-    // describeTonight stopped naming Berlin (it would print the word twice), and it falls
-    // silent entirely for a direct-book or paused org. That makes this line the only place
-    // the three hour fields are ever tied to a timezone, so no branch of it may drop it.
+    // describeTonight falls silent entirely for a direct-book or paused org. That makes this
+    // line the only place the three hour fields are always tied to the workspace zone, so no
+    // branch of it may drop it. The city itself stays on the clock times, never here.
     const flows = [classic, fasttrack, direct, off, { ...direct, confirmation_digest: false }, null, undefined];
-    for (const flow of flows) expect(timingScopeNote(flow, tt)).not.toMatch(/Berlin/);
+    for (const flow of flows) {
+      expect(timingScopeNote(flow, tt)).toMatch(/workspace time zone/);
+      expect(timingScopeNote(flow, tt)).not.toMatch(/Berlin/);
+    }
   });
 
   it("states only what is true while the flow is still unread", () => {
     // Same rule as describeTonight: an unknown flow may not be narrated as the classic one.
-    expect(timingScopeNote(undefined, tt)).toBe("Daily send times include their timezone.");
-    expect(timingScopeNote(null, tt)).toBe("Daily send times include their timezone.");
+    expect(timingScopeNote(undefined, tt)).toBe("Daily send hours are in the workspace time zone.");
+    expect(timingScopeNote(null, tt)).toBe("Daily send hours are in the workspace time zone.");
   });
 
   it("scopes the paused note to the three fields on this panel", () => {
@@ -280,7 +290,7 @@ describe("timingScopeNote", () => {
     // all keep sending with the booking flow off, and this panel does not read as
     // booking-scoped to someone seeing it on their first day.
     expect(timingScopeNote(off, tt)).toBe(
-      "Daily send times include their timezone. These hours change nothing while the booking flow is off.",
+      "Daily send hours are in the workspace time zone. These hours change nothing while the booking flow is off.",
     );
   });
 
@@ -306,7 +316,7 @@ describe("timingScopeNote", () => {
     //    posing a puzzle to the many direct-book orgs that never ran a tier at all.
     const line = timingScopeNote(direct, tt);
     expect(line).toBe(
-      "Daily send times include their timezone. You book artists directly, so the answer-by window and the daily send hour change nothing. Only the booking send hour is live.",
+      "Daily send hours are in the workspace time zone. You book artists directly, so the answer-by window and the daily send hour change nothing. Only the booking send hour is live.",
     );
   });
 
@@ -327,19 +337,19 @@ describe("timingScopeNote", () => {
     const live =
       "The booking send hour still runs: it sets when booked artists are notified of schedule changes in the app.";
     expect(timingScopeNote({ ...direct, confirmation_digest: false }, tt)).toBe(
-      `Daily send times include their timezone. You book artists directly, so the answer-by window and the daily send hour change nothing. ${live}`,
+      `Daily send hours are in the workspace time zone. You book artists directly, so the answer-by window and the daily send hour change nothing. ${live}`,
     );
     // Same fact from the offers side: describeTonight drops its "confirmations mail at"
     // clause when the digest is off, so without this the "Confirmations" input sat on an
     // offers org's panel with nothing anywhere saying what it still does.
     expect(timingScopeNote({ ...classic, confirmation_digest: false }, tt)).toBe(
-      `Daily send times include their timezone. ${live}`,
+      `Daily send hours are in the workspace time zone. ${live}`,
     );
   });
 
   it("leaves the confirmation hour to describeTonight while the digest is on", () => {
     // Then the sentence below this note states the hour itself ("and confirmations mail at
-    // 20:00h (Berlin, Germany)" / "the confirmation digest at 20:00h (Berlin, Germany)"), so explaining the field here too would
+    // 20:00 Berlin time" / "the confirmation digest at 20:00 Berlin time"), so explaining the field here too would
     // put the same fact on one small panel twice.
     expect(timingScopeNote(classic, tt)).not.toMatch(/booking send hour/);
     expect(timingScopeNote(fasttrack, tt)).not.toMatch(/booking send hour/);
