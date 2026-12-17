@@ -17,6 +17,8 @@ export interface Organization {
   /** Set on a shared read-only sample workspace; null or absent on a real org. */
   sample_kind?: string | null;
   sample_lang?: string | null;
+  /** Workspace IANA time zone (venue times without a city zone, daily send hours). */
+  time_zone?: string;
 }
 
 export interface Membership {
@@ -32,7 +34,7 @@ export async function fetchMyMemberships(
 ): Promise<Membership[]> {
   const { data, error } = await client
     .from("org_memberships")
-    .select("org_id, role, organizations ( id, name, slug, status, is_demo, org_kind, org_kind_set_at, sample_kind, sample_lang )")
+    .select("org_id, role, organizations ( id, name, slug, status, is_demo, org_kind, org_kind_set_at, sample_kind, sample_lang, time_zone )")
     .eq("user_id", userId);
   if (error) throw error;
   const rows = (data ?? []) as unknown as Membership[];
@@ -48,6 +50,19 @@ export async function setOrgKind(
   kind: OrgKind,
 ): Promise<void> {
   const { error } = await client.rpc("set_org_kind", { p_org: orgId, p_kind: kind });
+  if (error) throw error;
+}
+
+/**
+ * Set the workspace time zone (admin-only RPC, audited). Stored show times are not
+ * rewritten; only the zone they are read in changes.
+ */
+export async function setOrgTimeZone(
+  client: SupabaseClient<Database>,
+  orgId: string,
+  zone: string,
+): Promise<void> {
+  const { error } = await client.rpc("set_org_time_zone", { p_org: orgId, p_zone: zone });
   if (error) throw error;
 }
 

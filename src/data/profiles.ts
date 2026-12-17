@@ -5,6 +5,10 @@ export interface MyProfile {
   user_id: string;
   display_name: string | null;
   phone: string | null;
+  /** Chosen IANA zone; null means Automatic (follow the device). */
+  time_zone: string | null;
+  /** Zone the device last reported at sign-in. */
+  detected_time_zone: string | null;
 }
 
 /** The signed-in user's global profile row (or null). */
@@ -14,7 +18,7 @@ export async function fetchMyProfile(
 ): Promise<MyProfile | null> {
   const { data, error } = await client
     .from("profiles")
-    .select("user_id, display_name, phone")
+    .select("user_id, display_name, phone, time_zone, detected_time_zone")
     .eq("user_id", userId)
     .maybeSingle();
   if (error) throw error;
@@ -25,9 +29,24 @@ export async function fetchMyProfile(
 export async function updateMyProfile(
   client: SupabaseClient<Database>,
   userId: string,
-  patch: { display_name?: string | null; phone?: string | null },
+  patch: { display_name?: string | null; phone?: string | null; time_zone?: string | null },
 ): Promise<void> {
   const { error } = await client.from("profiles").update(patch).eq("user_id", userId);
+  if (error) throw error;
+}
+
+/** Record the zone this device reports, so emails and other server-side times can
+ *  use it for a person on Automatic. Only writes when it changed. */
+export async function recordDetectedTimeZone(
+  client: SupabaseClient<Database>,
+  userId: string,
+  zone: string,
+): Promise<void> {
+  const { error } = await client
+    .from("profiles")
+    .update({ detected_time_zone: zone })
+    .eq("user_id", userId)
+    .or(`detected_time_zone.is.null,detected_time_zone.neq.${zone}`);
   if (error) throw error;
 }
 
