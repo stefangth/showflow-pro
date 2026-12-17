@@ -503,7 +503,7 @@ export default function RunOfShowPage() {
                   pending={livePending}
                 />
               )}
-              {!previewing && hasRows && (replaceSources.data?.length ?? 0) > 0 && (
+              {!previewing && !running && hasRows && (replaceSources.data?.length ?? 0) > 0 && (
                 <CopySourcePicker
                   sources={replaceSources.data ?? []}
                   onPick={setReplaceSource}
@@ -553,6 +553,7 @@ export default function RunOfShowPage() {
                   showTitle={showIdentityLabel(date.show)}
                   totalSeconds={view.totalSeconds}
                   columnCount={sheet.columns.length}
+                  live={!!running}
                 />
               )}
             </>

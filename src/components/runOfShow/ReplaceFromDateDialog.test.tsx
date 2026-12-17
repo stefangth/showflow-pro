@@ -47,7 +47,7 @@ describe("ReplaceFromDateDialog", () => {
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
     expect(screen.getByText("Replace this running order?")).toBeInTheDocument();
     expect(screen.getByText(/All 7 rows of this date are replaced/)).toBeInTheDocument();
-    expect(screen.getByText(/This cannot be undone/)).toBeInTheDocument();
+    expect(screen.getByText(/saved in History first, so you can undo this/)).toBeInTheDocument();
     expect(mutate).not.toHaveBeenCalled();
   });
 
@@ -102,7 +102,7 @@ describe("ReplaceFromDateDialog", () => {
 
   it("has German plural copy for one and many rows", () => {
     const de = (count: number) => i18n.t("runOfShow:copy.replaceBody", { lng: "de", count, dateLabel: "Sa., 17.01.2026" });
-    expect(de(1)).toBe("Die 1 Zeile dieses Termins wird durch die Zeilen vom Sa., 17.01.2026 ersetzt. Das lässt sich nicht rückgängig machen.");
+    expect(de(1)).toBe("Die 1 Zeile dieses Termins wird durch die Zeilen vom Sa., 17.01.2026 ersetzt. Was jetzt da ist, wird vorher im Verlauf gesichert. So kannst Du das rückgängig machen.");
     expect(de(3)).toContain("Alle 3 Zeilen dieses Termins werden");
   });
 });
