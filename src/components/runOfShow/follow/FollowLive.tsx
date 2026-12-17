@@ -55,6 +55,7 @@ export function FollowRows({
   rowRef,
   list = false,
   useColumnWidths = false,
+  mineIds,
 }: {
   live: RunOfShowLiveState;
   view: { rows: RunOfShowViewRow[] };
@@ -64,13 +65,22 @@ export function FollowRows({
   rowRef: (id: string) => (el: HTMLElement | null) => void;
   list?: boolean;
   useColumnWidths?: boolean;
+  /** The viewer's own rows, marked in the table. */
+  mineIds?: ReadonlySet<string>;
 }) {
   const nowMs = useServerNow(offsetMs, 1000);
   const follow = followRowProps(live, liveRows, nowMs);
   return list ? (
     <RunOfShowReadList view={view} columns={columns} follow={follow} rowRef={rowRef} />
   ) : (
-    <RunOfShowReadTable view={view} columns={columns} useColumnWidths={useColumnWidths} follow={follow} rowRef={rowRef} />
+    <RunOfShowReadTable
+      view={view}
+      columns={columns}
+      useColumnWidths={useColumnWidths}
+      follow={follow}
+      rowRef={rowRef}
+      mineIds={mineIds}
+    />
   );
 }
 

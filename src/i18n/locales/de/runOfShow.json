@@ -425,6 +425,11 @@
     "openTimer": "Timer öffnen",
     "openFullView": "Ganze Ansicht öffnen",
     "nextMoment": "Dein nächster Moment: {{title}} gegen {{time}}",
+    "firstMomentOnly": "Du bist um {{time}} dran, bei {{title}}.",
+    "firstMoment_one": "Du bist um {{time}} dran, bei {{title}}, und noch 1 weiteres Mal.",
+    "firstMoment_other": "Du bist um {{time}} dran, bei {{title}}, und noch {{count}} weitere Male.",
+    "onlyMyRows": "Nur meine Zeilen",
+    "allRows": "Alle Zeilen",
     "reconnecting": "Verbindung wird wiederhergestellt"
   },
   "timer": {

@@ -39,6 +39,8 @@ type Props = {
   rowRef?: (id: string) => (el: HTMLElement | null) => void;
   /** Hide the column header row from view (kept for screen readers): the follow tab window. */
   hideHeader?: boolean;
+  /** The viewer's own rows (a booked artist): marked with an accent edge on the left. */
+  mineIds?: ReadonlySet<string>;
 };
 
 type FollowMark = 'done' | 'current' | undefined;
@@ -132,7 +134,7 @@ function columnValue(row: RunOfShowViewRow, col: DisplayColumn, countdown: numbe
  * the start. An item left out of timing keeps A0's look: clock and length dimmed, the length
  * struck through, plus a pill under the length (or the next column in line when Length is hidden).
  */
-export function RunOfShowReadTable({ view, columns, useColumnWidths = false, follow, rowRef, hideHeader = false }: Props) {
+export function RunOfShowReadTable({ view, columns, useColumnWidths = false, follow, rowRef, hideHeader = false, mineIds }: Props) {
   const span = Math.max(1, columns.length);
   const markerKey = notTimedHostKey(columns);
 
@@ -174,6 +176,7 @@ export function RunOfShowReadTable({ view, columns, useColumnWidths = false, fol
               key={row.id}
               ref={rowRef?.(row.id)}
               data-live={mark}
+              data-mine={mineIds?.has(row.id) ? 'true' : undefined}
               className={cn(
                 mark === 'done' && 'bg-well-tint',
                 mark === 'current' && (highlight ? 'bg-accent-tint' : 'relative isolate'),
@@ -183,6 +186,7 @@ export function RunOfShowReadTable({ view, columns, useColumnWidths = false, fol
                 <TableCell
                   key={c.key}
                   className={cn(
+                    i === 0 && mineIds?.has(row.id) && 'border-l-2 border-l-primary',
                     c.kind === 'title' && 'text-foreground',
                     c.kind === 'cell' && 'whitespace-pre-wrap',
                     mark === 'done' && 'text-muted-foreground',

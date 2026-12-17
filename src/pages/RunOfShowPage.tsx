@@ -24,6 +24,7 @@ import { useRunOfShowDate } from '@/hooks/useRunOfShowDate';
 import { useRunOfShowRealtime } from '@/hooks/useRunOfShowRealtime';
 import { useRunOfShowSettings } from '@/hooks/useRunOfShowSettings';
 import { useRunOfShowView } from '@/hooks/useRunOfShowView';
+import { myMoments } from '@/lib/runOfShow/myMoments';
 import { useRunOfShowLive, useServerNow, type LiveAction } from '@/hooks/useRunOfShowLive';
 import { useRunOfShowFollow } from '@/hooks/useRunOfShowFollow';
 import { useLiveCallerPresence } from '@/hooks/useLiveCallerPresence';
@@ -69,6 +70,7 @@ import { HistoryPreviewBanner } from '@/components/runOfShow/history/HistoryPrev
 import { RestoreVersionDialog } from '@/components/runOfShow/history/RestoreVersionDialog';
 import { SaveVersionDialog } from '@/components/runOfShow/history/SaveVersionDialog';
 import { FollowStatePill } from '@/components/runOfShow/follow/FollowStatePill';
+import { ArtistFirstMomentLine, ArtistNextMomentLine } from '@/components/runOfShow/follow/ArtistMomentLine';
 import { FollowPageHeader, FollowRows, FollowStickyFooter } from '@/components/runOfShow/follow/FollowLive';
 import { toLiveRow } from '@/components/runOfShow/follow/followTiming';
 import { useFollowScroll } from '@/components/runOfShow/follow/useFollowScroll';
@@ -241,6 +243,11 @@ export default function RunOfShowPage() {
 
   // History (editors only). The list refetches as the sheet changes; a preview is keyed by
   // the entry's id, so it stays on the chosen version while others keep editing.
+  // A booked artist's own rows: the moment lines and the accent edge in the table.
+  const myArtistId = canEdit ? null : myBooking.artistId;
+  const moments = useMemo(() => (myArtistId ? myMoments(view.rows, myArtistId) : []), [view.rows, myArtistId]);
+  const mineIds = useMemo(() => new Set(moments.map((m) => m.rowId)), [moments]);
+  const [onlyMine, setOnlyMine] = useState(false);
   const [historyOpenRaw, setHistoryOpen] = useState(false);
   const historyOpen = historyOpenRaw && canEdit && !!sheet && !actuals.active;
   // The selection is an id: the entry is read from the current list, so hasAfter follows a
@@ -362,6 +369,7 @@ export default function RunOfShowPage() {
   ) : undefined;
   const canGoLive = canEdit && !!sheet && !running && !liveQuery.isLoading && !liveQuery.isError;
   const followBand = followView ? (
+    <div className="space-y-3">
     <FollowPageHeader
       live={followView}
       rows={liveRows}
@@ -374,7 +382,23 @@ export default function RunOfShowPage() {
       venueZone={venueZone}
       viewerZone={viewerZone}
     />
+    {myArtistId && sheet && (
+      <ArtistNextMomentLine
+        live={followView}
+        rows={view.rows}
+        liveRows={liveRows}
+        myArtistId={myArtistId}
+        offsetMs={followQuery.offsetMs}
+        venueZone={venueZone}
+        viewerZone={viewerZone}
+        onOpenTimer={() => openRunOfShowTimer(date.id, sheet.id)}
+      />
+    )}
+    </div>
   ) : undefined;
+  // Before the show (and outside a history preview), a booked artist sees when they are on.
+  const showFirstMoment = !canEdit && !followView && !historyShown && moments.length > 0 && followLive?.state !== 'ended';
+  const readView = showFirstMoment && onlyMine ? { ...view, rows: view.rows.filter((r) => mineIds.has(r.id)) } : view;
 
   const startFrom = (
     <StartFromPanel
@@ -440,9 +464,10 @@ export default function RunOfShowPage() {
         columns={columns}
         offsetMs={followQuery.offsetMs}
         rowRef={followScroll.rowRef}
+        mineIds={mineIds}
       />
     ) : (
-      <RunOfShowReadTable view={view} columns={columns} />
+      <RunOfShowReadTable view={readView} columns={columns} mineIds={mineIds} />
     );
     body = canEdit && view.rows.length === 0 ? (
       <div className="space-y-4">
@@ -592,6 +617,9 @@ export default function RunOfShowPage() {
           )}
           {!canEdit && !historyShown && followLive?.state === 'ended' && (
             <FollowStatePill live={followLive} currentTitle={null} venueZone={venueZone} />
+          )}
+          {showFirstMoment && (
+            <ArtistFirstMomentLine moments={moments} onlyMine={onlyMine} onToggle={() => setOnlyMine(!onlyMine)} />
           )}
           <div className="overflow-x-auto">{body}</div>
           {followView && (

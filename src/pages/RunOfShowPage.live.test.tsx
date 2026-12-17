@@ -151,7 +151,7 @@ function setup(opts: {
   vi.mocked(useEffectiveUserId).mockReturnValue(opts.me ?? "me");
   vi.mocked(useRunOfShowDate).mockReturnValue({ data: DATE, isLoading: false, isError: false } as never);
   vi.mocked(useRunOfShowAccess).mockReturnValue({ pending: false, canView: true, canEdit });
-  vi.mocked(useMyBookingStatusOnDate).mockReturnValue({ status: null, isLoading: false });
+  vi.mocked(useMyBookingStatusOnDate).mockReturnValue({ status: null, isLoading: false, artistId: null });
   vi.mocked(useRunOfShow).mockReturnValue({
     data: { sheet: opts.sheet ?? SHEET, rows: ROWS },
     isLoading: false,

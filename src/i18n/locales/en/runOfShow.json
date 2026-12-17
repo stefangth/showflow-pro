@@ -419,6 +419,11 @@
     "openTimer": "Open timer",
     "openFullView": "Open full view",
     "nextMoment": "Your next moment: {{title}} at about {{time}}",
+    "firstMomentOnly": "You are on at {{time}} in {{title}}.",
+    "firstMoment_one": "You are on at {{time}} in {{title}}, and 1 more time.",
+    "firstMoment_other": "You are on at {{time}} in {{title}}, and {{count}} more times.",
+    "onlyMyRows": "Only my rows",
+    "allRows": "All rows",
     "reconnecting": "Reconnecting"
   },
   "timer": {

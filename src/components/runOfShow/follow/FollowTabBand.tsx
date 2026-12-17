@@ -1,4 +1,3 @@
-import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
@@ -8,21 +7,16 @@ import type { DisplayColumn } from '@/lib/runOfShow/columns';
 import {
   followWindow,
   plannedEndMs,
-  projectedStartMs,
   type LiveRow,
   type RunOfShowLiveState,
 } from '@/lib/runOfShow/live';
-import { myMoments } from '@/lib/runOfShow/myMoments';
 import type { RunOfShowViewRow } from '@/lib/runOfShow/viewModel';
-import { clockIn, zonesDiffer } from '@/lib/timeZones';
-import { MARK, WithMetric } from '../live/WithMetric';
 import { RunOfShowReadTable } from '../RunOfShowReadTable';
+import { NextMoment } from './ArtistMomentLine';
+import { nextMoment } from './nextMoment';
 import { FollowHeader } from './FollowHeader';
 import { followRowProps } from './followTiming';
 import { openRunOfShowTimer } from '../timer/openRunOfShowTimer';
-
-/** Placeholder for the row title inside the next moment sentence. */
-const TITLE_MARK = '\u0001';
 
 /**
  * The date tab while the show is live or paused (Decision 14): the band with the state, the
@@ -64,16 +58,7 @@ export function FollowTabBand({
   const follow = { ...followRowProps(live, liveRows, nowMs), currentStyle: 'highlight' as const };
 
   // The viewer's next row at or after the current one, at its projected start.
-  let next: { title: string; at: number } | null = null;
-  if (myArtistId) {
-    for (const m of myMoments(rows, myArtistId)) {
-      const at = projectedStartMs(live, liveRows, m.rowId, nowMs);
-      if (at !== null) {
-        next = { title: m.title, at };
-        break;
-      }
-    }
-  }
+  const next = myArtistId ? nextMoment(rows, liveRows, live, myArtistId, nowMs) : null;
 
   return (
     <section aria-label={t('follow.live')} className="overflow-hidden rounded-card border border-border bg-card">
@@ -107,28 +92,5 @@ export function FollowTabBand({
         </p>
       )}
     </section>
-  );
-}
-
-/** "Your next moment: Finale and bows at about 21:43", plus the viewer's clock when the zones differ. */
-function NextMoment({ title, at, venueZone, viewerZone }: { title: string; at: number; venueZone: string; viewerZone: string }) {
-  const { t } = useTranslation('runOfShow');
-  const when = new Date(at);
-  const parts = t('follow.nextMoment', { title: TITLE_MARK, time: MARK }).split(TITLE_MARK);
-  return (
-    <>
-      {parts.map((part, i) => (
-        <Fragment key={i}>
-          <WithMetric text={part} value={clockIn(venueZone, when)} className="font-medium text-foreground" />
-          {i < parts.length - 1 && <span className="font-medium text-foreground">{title}</span>}
-        </Fragment>
-      ))}
-      {zonesDiffer(venueZone, viewerZone, when) && (
-        <>
-          {' '}
-          <WithMetric text={t('live.yourTime', { time: MARK })} value={clockIn(viewerZone, when)} />
-        </>
-      )}
-    </>
   );
 }

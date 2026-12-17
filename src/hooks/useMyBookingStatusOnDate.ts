@@ -13,6 +13,8 @@ import { fetchMyBookingStatusOnDate } from "@/data/runOfShow";
 export function useMyBookingStatusOnDate(showDateId: string | null | undefined): {
   status: string | null;
   isLoading: boolean;
+  /** The viewer's own artist id, for "your moments"; null for staff and while loading. */
+  artistId: string | null;
 } {
   const { hasRole } = useAuth();
   const isStaff = hasRole("admin") || hasRole("producer");
@@ -25,5 +27,6 @@ export function useMyBookingStatusOnDate(showDateId: string | null | undefined):
   return {
     status: statusQuery.data ?? null,
     isLoading: !isStaff && (artistLoading || statusQuery.isLoading),
+    artistId: isStaff ? null : (myArtist?.id ?? null),
   };
 }
