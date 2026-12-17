@@ -52,14 +52,16 @@
     "start": "Geplanter Beginn",
     "length": "Geplante Länge",
     "end": "Geplantes Ende",
-    "rows": "Zeilen",
-    "timedRows": "{{count}} mit Zeit",
     "notSet": "Nicht gesetzt",
-    "addsUp": "Zeilen ergeben {{duration}}",
     "under": "{{duration}} unter Plan",
     "over": "{{duration}} über Plan",
     "on": "Im Plan",
-    "noPlan": "Keine geplante Länge"
+    "timedRowsLabel": "Zeilen mit Zeit",
+    "rowsAddUp": "Summe der Zeilen",
+    "noPlanToCompare": "kein Plan zum Vergleich",
+    "addStart": "Beginn hinzufügen",
+    "addLength": "Länge hinzufügen",
+    "needsStart": "Braucht eine Startzeit"
   },
   "total": {
     "over": "{{duration}} über Plan",

@@ -17,8 +17,6 @@ function useDateInvalidation(alsoBookings: boolean) {
     // city-less date emptied the list and enabled Continue while the board's own dot stayed
     // red on a cache nothing had busted.
     qc.invalidateQueries({ queryKey: ["eligibility"] });
-    // The run of show page reads its date (sessions, planned length) under its own key.
-    qc.invalidateQueries({ queryKey: ["run-of-show", "date"] });
     if (alsoBookings) qc.invalidateQueries({ queryKey: ["bookings"] });
   };
 }

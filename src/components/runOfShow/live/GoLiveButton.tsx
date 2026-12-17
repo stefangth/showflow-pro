@@ -61,7 +61,7 @@ export function GoLiveButton({ dateIso, venueZone, session, hasCallableRows, act
 
   return (
     <>
-      <Button variant="default" size="sm" onClick={onClick} disabled={!hasCallableRows || pending}>
+      <Button variant="default" onClick={onClick} disabled={!hasCallableRows || pending}>
         <Play className="size-4" aria-hidden="true" />
         {t('live.goLive')}
       </Button>

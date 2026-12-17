@@ -69,7 +69,7 @@ export function RunOfShowMoreMenu({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="secondary" size="icon" className="h-8 w-8" aria-label={t('more.label')}>
+          <Button variant="secondary" size="icon" className="h-9 w-9 rounded-control" aria-label={t('more.label')}>
             <MoreHorizontal className="h-4 w-4" />
           </Button>
         </DropdownMenuTrigger>

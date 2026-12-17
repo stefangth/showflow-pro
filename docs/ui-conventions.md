@@ -86,6 +86,11 @@ duration, count, ratio. Use `<Metric>`. Geist Sans with tabular figures measures
 identically to Geist Mono, so a column of `<Metric>` lines up exactly and nothing is
 gained by switching face.
 
+One exception: the run of show plan strip (planned start, length, end, timed rows and the
+rows total) sets its values in Geist Mono through `<Metric size="plan">` only. Stefan
+asked for it on 2026-12-17 so the planned times read like a cue sheet. Nothing else uses
+mono for a figure.
+
 **[review]** Mono means one thing: a machine token. A string a system produced that a
 person may copy, paste, or quote back. An id, a reference number, a key, a scope, a
 function name, a status code, a version. Use `<Token>`. A label is never a token, only
