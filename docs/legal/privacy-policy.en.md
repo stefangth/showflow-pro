@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: 16 December 2026_
+_Last updated: 17 December 2026_
 
 This privacy policy explains how ShowFlow Pro ("**we**", "**us**", "**ShowFlow Pro**") collects, uses, and shares personal data when you use the ShowFlow Pro web application and related transactional emails (together, the "**Service**"). It is written to satisfy Articles 12–14 of the EU General Data Protection Regulation (GDPR) and §§ 25 of the German Telecommunications Telemedia Data Protection Act (TTDSG).
 
@@ -41,7 +41,7 @@ It does **not** apply to third-party websites linked from the Service or to use 
 We process only the data we need to operate the Service. The categories below mirror our database schema.
 
 ### 3.1 Account and authentication
-From the `profiles`, `user_roles`, and `user_approvals` tables: your user ID, email address, display name, phone number (optional), avatar URL, the role you requested at signup (admin, producer, or artist), and the status, reason, and timestamp of any admin approval or rejection decision.
+From the `profiles`, `user_roles`, and `user_approvals` tables: your user ID, email address, display name, phone number (optional), avatar URL, your time zone (the one you choose under Account, and the one your device reports, used to show deadlines, chat, notifications and email times on your own clock), the role you requested at signup (admin, producer, or artist), and the status, reason, and timestamp of any admin approval or rejection decision.
 
 ### 3.2 Artist data
 From the `artists`, `artist_skills`, and `availability` tables: artist name, email, phone, biography (free text), linked skills, and the dates on which you have declared yourself available, unavailable, or tentatively available, including any recurrence rules.
