@@ -449,7 +449,7 @@
     "title_one": "Die einzige Zeile löschen?",
     "title_other": "Alle {{count}} Zeilen löschen?",
     "body": "Jede Zeile am {{dateLabel}} wird gelöscht, mit Zelltext und verknüpften Personen. Spalten, Freigabelinks und Einstellungen bleiben, wer einen Link hat, sieht danach einen leeren Ablaufplan.",
-    "irreversible": "Die Zeilen werden vorher im Verlauf gesichert. So kannst Du das rückgängig machen.",
+    "undoable": "Die Zeilen werden vorher im Verlauf gesichert. So kannst Du das rückgängig machen.",
     "liveNote": "Sobald der Plan nicht mehr live ist, kannst Du die Zeilen leeren.",
     "cancel": "Abbrechen",
     "confirm_one": "1 Zeile löschen",

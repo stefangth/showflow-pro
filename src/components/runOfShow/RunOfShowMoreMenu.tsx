@@ -96,7 +96,7 @@ export function RunOfShowMoreMenu({
             <AlertDialogDescription asChild>
               <div className="space-y-2">
                 <p>{t('clear.body', { dateLabel: formatDateWithWeekday(dateIso) })}</p>
-                <p>{t('clear.irreversible')}</p>
+                <p>{t('clear.undoable')}</p>
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>

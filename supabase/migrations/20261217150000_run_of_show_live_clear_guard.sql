@@ -13,7 +13,7 @@
 --   copy_run_of_show_from_template  20261217000000_run_of_show_templates_segments.sql
 -- create or replace keeps every grant, so none is repeated here.
 
--- has no rows. SECURITY INVOKER as before, so it goes through run_of_show_checkpoint.
+-- clear_run_of_show: SECURITY INVOKER as before, so it goes through run_of_show_checkpoint.
 create or replace function public.clear_run_of_show(p_sheet uuid)
 returns int
 language plpgsql

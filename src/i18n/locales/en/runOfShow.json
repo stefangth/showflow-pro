@@ -443,7 +443,7 @@
     "title_one": "Clear the only row?",
     "title_other": "Clear all {{count}} rows?",
     "body": "Every row on {{dateLabel}} goes, with its cell text and linked {{artists}}. Columns, share links and settings stay, so anyone with a link then sees an empty running order.",
-    "irreversible": "The rows are saved in History first, so you can undo this.",
+    "undoable": "The rows are saved in History first, so you can undo this.",
     "liveNote": "You can clear the rows once the sheet is no longer live.",
     "cancel": "Cancel",
     "confirm_one": "Clear 1 row",
