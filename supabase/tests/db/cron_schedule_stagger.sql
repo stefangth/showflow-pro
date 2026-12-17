@@ -13,10 +13,11 @@ SELECT ok(EXISTS(SELECT 1 FROM cron.job WHERE jobname='expire-offers-hourly' AND
           'expire-offers-hourly fires at :00');
 SELECT ok(EXISTS(SELECT 1 FROM cron.job WHERE jobname='airtable-poll' AND schedule='2-59/5 * * * *'),
           'airtable-poll fires at :02 and every 5 min after, never :00');
-SELECT ok(EXISTS(SELECT 1 FROM cron.job WHERE jobname='offer-digest' AND schedule='3 16-19 * * *'),
-          'offer-digest fires at :03 (hour field unchanged, Berlin gate unaffected)');
-SELECT ok(EXISTS(SELECT 1 FROM cron.job WHERE jobname='confirmation-digest' AND schedule='4 17-20 * * *'),
-          'confirmation-digest fires at :04 (hour field unchanged)');
+-- Hourly since 20261217100000_time_zones: each workspace sends in its own zone's hour.
+SELECT ok(EXISTS(SELECT 1 FROM cron.job WHERE jobname='offer-digest' AND schedule='3 * * * *'),
+          'offer-digest fires at :03 every hour (the function gates on the workspace hour)');
+SELECT ok(EXISTS(SELECT 1 FROM cron.job WHERE jobname='confirmation-digest' AND schedule='4 * * * *'),
+          'confirmation-digest fires at :04 every hour');
 SELECT ok(EXISTS(SELECT 1 FROM cron.job WHERE jobname='tier-at-risk-hourly' AND schedule='5 * * * *'),
           'tier-at-risk-hourly fires at :05');
 SELECT ok(EXISTS(SELECT 1 FROM cron.job WHERE jobname='cron-health-watcher' AND schedule='9-59/15 * * * *'),
