@@ -115,6 +115,8 @@ export function LiveBar({
   const onKeyDown = (e: KeyboardEvent) => {
     if (!isCaller || pending || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.target instanceof Element && ownsKey(e.target, e.key)) return;
+    // An open dialog owns the keyboard even when focus slipped to the body behind it.
+    if (document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')) return;
     // A held key never runs through cues: each step takes its own press. Still claim the
     // repeat so a held Space or arrow does not scroll the page.
     if (e.repeat) {

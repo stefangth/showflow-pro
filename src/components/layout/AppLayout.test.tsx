@@ -370,3 +370,14 @@ describe("AppLayout breadcrumb", () => {
     expect(within(nav).getByText("BOL · Wed, 30/12/2026")).toHaveAttribute("aria-current", "page");
   });
 });
+
+describe("AppLayout phone drawer", () => {
+  it("renders the full, labelled sidebar even when the rail is collapsed", () => {
+    window.localStorage.setItem("showflow.sidebar.collapsed", "true");
+    mockAuth();
+    renderWithProviders(<AppLayout>page content</AppLayout>);
+    const before = screen.queryAllByRole("button", { name: "Account menu" }).length;
+    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+    expect(screen.queryAllByRole("button", { name: "Account menu" })).toHaveLength(before + 1);
+  });
+});

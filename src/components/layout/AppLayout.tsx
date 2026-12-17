@@ -89,7 +89,7 @@ function AppShell({ children }: AppLayoutProps) {
   const { lang, setLang } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
-  const [collapsed, setCollapsed] = useSidebarCollapsed();
+  const [railCollapsed, setCollapsed] = useSidebarCollapsed();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -110,10 +110,10 @@ function AppShell({ children }: AppLayoutProps) {
   // The account-menu Popover lives only in the expanded sidebar. Reset its open
   // state when collapsing so it doesn't auto-pop on the next expand. Adjust-during-
   // render on the collapse transition instead of a setState-in-effect.
-  const [prevCollapsed, setPrevCollapsed] = useState(collapsed);
-  if (collapsed !== prevCollapsed) {
-    setPrevCollapsed(collapsed);
-    if (collapsed) setProfileMenuOpen(false);
+  const [prevCollapsed, setPrevCollapsed] = useState(railCollapsed);
+  if (railCollapsed !== prevCollapsed) {
+    setPrevCollapsed(railCollapsed);
+    if (railCollapsed) setProfileMenuOpen(false);
   }
 
   // language_packages ships dark: force the runtime to English unless the org is entitled,
@@ -188,7 +188,9 @@ function AppShell({ children }: AppLayoutProps) {
   const filteredNav = visibleNavItems(navItemsForViewer, { isEditorMode, isRealAdmin, isSuperAdmin, hasRole: (r) => hasRole(r as AppRole), enabledFeatures: features, entitlementsLoading, impersonating: isImpersonating({ isSuperAdmin, roles, viewAsRole, viewAsUser }), isDemoOrg: isDemoOrg(currentOrg) });
   const navGroups = groupNavBySections(filteredNav);
 
-  const sidebarContent = (
+  // A function of `collapsed`: the desktop aside follows the remembered rail state, while the
+  // phone drawer always renders the full, labelled sidebar.
+  const renderSidebar = (collapsed: boolean) => (
     <div className="flex flex-col h-full">
       {/* Logo */}
       <div className="flex items-center gap-2.5 px-3.5 py-4 border-b-[0.5px] border-sidebar-border">
@@ -402,17 +404,17 @@ function AppShell({ children }: AppLayoutProps) {
       <aside
         className={cn(
           'hidden md:flex flex-col border-r-[0.5px] border-sidebar-border bg-sidebar transition-all duration-300 shrink-0',
-          collapsed ? 'w-[68px]' : 'w-[220px]'
+          railCollapsed ? 'w-[68px]' : 'w-[220px]'
         )}
       >
-        {sidebarContent}
-        <IconTooltip label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} side="right" className="flex w-full">
+        {renderSidebar(railCollapsed)}
+        <IconTooltip label={railCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} side="right" className="flex w-full">
           <button
-            onClick={() => setCollapsed(!collapsed)}
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            onClick={() => setCollapsed(!railCollapsed)}
+            aria-label={railCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             className="flex items-center justify-center py-3 border-t-[0.5px] border-sidebar-border hover:bg-hover-tint transition-colors"
           >
-            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+            {railCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </button>
         </IconTooltip>
       </aside>
@@ -426,7 +428,7 @@ function AppShell({ children }: AppLayoutProps) {
             aria-hidden="true"
           />
           <aside className="relative w-[220px] h-full bg-sidebar shadow-elev3">
-            {sidebarContent}
+            {renderSidebar(false)}
           </aside>
         </div>
       )}

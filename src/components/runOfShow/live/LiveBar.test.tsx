@@ -329,6 +329,18 @@ describe("LiveBar", () => {
       },
     );
 
+    it("leaves keys alone while a dialog is open, even with focus on the body", () => {
+      const { act } = setup();
+      const dialog = document.createElement("div");
+      dialog.setAttribute("role", "dialog");
+      dialog.setAttribute("data-state", "open");
+      document.body.appendChild(dialog);
+      fireEvent.keyDown(document.body, { key: " " });
+      fireEvent.keyDown(document.body, { key: "ArrowRight" });
+      expect(act).not.toHaveBeenCalled();
+      dialog.remove();
+    });
+
     it("leaves Space on a button outside the bar to that button", () => {
       const { act } = setup();
       const other = document.createElement("button");
