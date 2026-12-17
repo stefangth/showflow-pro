@@ -45,9 +45,11 @@ import { useEntitlements, useFeature } from '@/hooks/useEntitlements';
 import { isDemoOrg } from '@/features/demo/demoAccess';
 import { DEMO_OPEN_NOTIFICATIONS_EVENT } from '@/lib/demo/events';
 import { useGetRunningNavVisible } from '@/hooks/useGetRunningNavVisible';
+import { useSidebarCollapsed } from '@/hooks/useSidebarCollapsed';
 import { toast } from 'sonner';
 import type { AppRole } from '@/types';
 import { anchorProps } from '@/lib/demo/anchors';
+import { PageBreadcrumbProvider, usePageCrumbs } from '@/components/layout/pageBreadcrumb';
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -72,14 +74,22 @@ function writeLangPackCache(enabled: boolean): void {
   try { localStorage.setItem(LANG_PACK_CACHE_KEY, enabled ? '1' : '0'); } catch { /* private mode / disabled */ }
 }
 
-export default function AppLayout({ children }: AppLayoutProps) {
+export default function AppLayout(props: AppLayoutProps) {
+  return (
+    <PageBreadcrumbProvider>
+      <AppShell {...props} />
+    </PageBreadcrumbProvider>
+  );
+}
+
+function AppShell({ children }: AppLayoutProps) {
   const { user, signOut, roles, hasRole, viewAsRole, viewAsUser, isSuperAdmin, currentOrg } = useAuth();
   const { isEditorMode } = useEditorConfig();
   const { t } = useTranslation('common');
   const { lang, setLang } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useSidebarCollapsed();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -92,6 +102,10 @@ export default function AppLayout({ children }: AppLayoutProps) {
   const { features, isLoading: entitlementsLoading } = useEntitlements();
   const languagePacksEnabled = useFeature('language_packages');
   const getRunningNavVisible = useGetRunningNavVisible();
+  const pageCrumbs = usePageCrumbs();
+  /** The nav label for a route, translated when the nav item has a key. */
+  const routeLabel = (path: string): string | undefined =>
+    ROUTE_TO_LABELKEY[path] ? t(ROUTE_TO_LABELKEY[path]!) : ROUTE_TO_LABEL[path];
 
   // The account-menu Popover lives only in the expanded sidebar. Reset its open
   // state when collapsing so it doesn't auto-pop on the next expand. Adjust-during-
@@ -387,7 +401,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
       {/* Desktop sidebar */}
       <aside
         className={cn(
-          'hidden lg:flex flex-col border-r-[0.5px] border-sidebar-border bg-sidebar transition-all duration-300 shrink-0',
+          'hidden md:flex flex-col border-r-[0.5px] border-sidebar-border bg-sidebar transition-all duration-300 shrink-0',
           collapsed ? 'w-[68px]' : 'w-[220px]'
         )}
       >
@@ -405,7 +419,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
 
       {/* Mobile overlay */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div className="fixed inset-0 z-50 md:hidden">
           <div
             className="absolute inset-0 bg-[var(--veil)]"
             onClick={() => setMobileOpen(false)}
@@ -422,19 +436,22 @@ export default function AppLayout({ children }: AppLayoutProps) {
         {/* Top bar — 52 px */}
         <header className="flex items-center gap-3 h-[52px] px-6 border-b-[0.5px] border-border bg-background shrink-0">
           <button
-            className="lg:hidden p-1 -ml-1 rounded-control hover:bg-hover-tint transition-colors"
+            className="md:hidden p-1 -ml-1 rounded-control hover:bg-hover-tint transition-colors"
             onClick={() => setMobileOpen(true)}
             aria-label="Open navigation"
           >
             <Menu className="h-5 w-5" />
           </button>
-          <div className="lg:hidden flex items-center gap-2">
+          <div className="md:hidden flex items-center gap-2">
             <StageMark variant="mark" size={24} />
             <BrandWordmark />
           </div>
 
-          {/* Breadcrumb — current page path (desktop) */}
-          <nav aria-label="Breadcrumb" className="hidden lg:flex items-center gap-1.5 text-control min-w-0">
+          {/* Breadcrumb: the current page's path. Shown from the small breakpoint up, so a
+              narrower window still says where you are (Stefan, 2026-12-17); a phone keeps
+              the brand only. A page deeper than the nav (a run of show) names its parent
+              and itself through usePageBreadcrumb. */}
+          <nav aria-label="Breadcrumb" className="hidden sm:flex items-center gap-1.5 text-control min-w-0">
             {location.pathname === ROUTES.DASHBOARD ? (
               <span aria-current="page" className="font-medium text-foreground">{t('nav.dashboard')}</span>
             ) : (
@@ -445,13 +462,31 @@ export default function AppLayout({ children }: AppLayoutProps) {
                 >
                   {t('breadcrumb.home')}
                 </Link>
-                {ROUTE_TO_LABEL[location.pathname] && (
+                {pageCrumbs ? (
                   <>
+                    {pageCrumbs.parentRoute && pageCrumbs.parentRoute !== ROUTES.DASHBOARD && routeLabel(pageCrumbs.parentRoute) && (
+                      <>
+                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50" aria-hidden="true" />
+                        <Link
+                          to={pageCrumbs.parentRoute}
+                          className="shrink-0 text-muted-foreground hover:text-foreground transition-colors"
+                        >
+                          {routeLabel(pageCrumbs.parentRoute)}
+                        </Link>
+                      </>
+                    )}
                     <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50" aria-hidden="true" />
-                    <span aria-current="page" className="truncate font-medium text-foreground">
-                      {ROUTE_TO_LABELKEY[location.pathname] ? t(ROUTE_TO_LABELKEY[location.pathname]!) : ROUTE_TO_LABEL[location.pathname]}
-                    </span>
+                    <span aria-current="page" className="truncate font-medium text-foreground">{pageCrumbs.current}</span>
                   </>
+                ) : (
+                  routeLabel(location.pathname) && (
+                    <>
+                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50" aria-hidden="true" />
+                      <span aria-current="page" className="truncate font-medium text-foreground">
+                        {routeLabel(location.pathname)}
+                      </span>
+                    </>
+                  )
                 )}
               </>
             )}

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { screen, fireEvent, waitFor, act, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import { partialMock } from "@/test/castHelpers";
@@ -55,6 +55,9 @@ function mockEntitlements(languagePacksEnabled: boolean) {
 // a stray test) last set on these shared vi.fn() mocks — every test starts from the same
 // "gate off" baseline unless it opts in via mockEntitlements(true).
 beforeEach(() => {
+  // jsdom's matchMedia never matches, which reads as a narrow window and collapses the
+  // sidebar; these tests use the account menu that lives in the expanded one.
+  window.localStorage.setItem("showflow.sidebar.collapsed", "false");
   vi.mocked(useFeature).mockReturnValue(false);
   vi.mocked(useEntitlements).mockReturnValue({ features: new Set<FeatureKey>(), isLoading: false });
 });
@@ -94,6 +97,7 @@ interface NavLinkStubProps {
   onClick?: () => void;
   children: ReactNode;
 }
+let mockPathname = "/today";
 interface LinkStubProps {
   to: string;
   className?: string;
@@ -102,7 +106,7 @@ interface LinkStubProps {
 vi.mock("react-router-dom", async (orig) => ({
   ...(await orig<typeof import("react-router-dom")>()),
   useNavigate: () => vi.fn(),
-  useLocation: () => ({ pathname: "/today" }),
+  useLocation: () => ({ pathname: mockPathname }),
   NavLink: ({ to, className, children }: NavLinkStubProps) => (
     <a href={to} className={typeof className === "function" ? className({ isActive: false }) : className}>
       {children}
@@ -114,6 +118,7 @@ vi.mock("react-router-dom", async (orig) => ({
 }));
 
 import AppLayout, { LANG_PACK_CACHE_KEY } from "./AppLayout";
+import { usePageBreadcrumb } from "./pageBreadcrumb";
 import { DEMO_OPEN_NOTIFICATIONS_EVENT } from "@/lib/demo/events";
 
 function mockAuth(isDemo = false) {
@@ -342,5 +347,26 @@ describe("AppLayout force-English gate (language_packages entitlement)", () => {
     // own effect — see this block's header comment — so it is covered via rerender above,
     // not a fresh mount here.)
     expect(i18n.language).toBe("de");
+  });
+});
+
+describe("AppLayout breadcrumb", () => {
+  function DeepPage() {
+    usePageBreadcrumb("/dates", "BOL · Wed, 30/12/2026");
+    return <>run of show</>;
+  }
+
+  afterEach(() => {
+    mockPathname = "/today";
+  });
+
+  it("shows Home > parent > the page a deep page names, with the parent linked", () => {
+    mockPathname = "/run-of-show/sd-1";
+    mockAuth();
+    renderWithProviders(<AppLayout><DeepPage /></AppLayout>);
+    const nav = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(nav.textContent).toBe("HomeDatesBOL · Wed, 30/12/2026");
+    expect(within(nav).getByRole("link", { name: "Dates" })).toHaveAttribute("href", "/dates");
+    expect(within(nav).getByText("BOL · Wed, 30/12/2026")).toHaveAttribute("aria-current", "page");
   });
 });

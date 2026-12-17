@@ -54,6 +54,7 @@ import { RunOfShowHeader, type RunOfShowSession } from '@/components/runOfShow/R
 import type { PlanStripFocus } from '@/components/runOfShow/live/PlanStrip';
 import { ShowDateFormDialog } from '@/components/shows/ShowDateFormDialog';
 import { useCan } from '@/hooks/useCapabilities';
+import { usePageBreadcrumb } from '@/components/layout/pageBreadcrumb';
 import { RunOfShowGrid } from '@/components/runOfShow/RunOfShowGrid';
 import { CopySourcePicker } from '@/components/runOfShow/CopySourcePicker';
 import { ReplaceFromDateDialog } from '@/components/runOfShow/ReplaceFromDateDialog';
@@ -155,6 +156,12 @@ export default function RunOfShowPage() {
   const canManageShowDates = useCan('manage_show_dates');
   const [scheduleFocus, setScheduleFocus] = useState<PlanStripFocus | null>(null);
   const openSchedule = setScheduleFocus;
+  // Top bar: Home > Dates (or the artist's way back) > this date's show and day.
+  const backLink = useRunOfShowBackLink();
+  usePageBreadcrumb(
+    backLink.to,
+    date && canView ? `${showIdentityLabel(date.show)} · ${formatDateWithWeekday(date.date)}` : null,
+  );
   const session = picked && sessions.includes(picked) ? picked : (sessions[0] ?? 1);
   const anchor = date ? anchorForSession(date, session) : null;
 
