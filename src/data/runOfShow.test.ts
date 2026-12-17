@@ -384,6 +384,13 @@ describe("fetchRunOfShowDate", () => {
     const fake = createFakeSupabase({ show_dates: { data: null } });
     expect(await fetchRunOfShowDate(asClient(fake), { showDateId: "d1" })).toBeNull();
   });
+
+  it("selects the show id, which the show's default template needs", async () => {
+    const fake = createFakeSupabase({ show_dates: { data: null } });
+    await fetchRunOfShowDate(asClient(fake), { showDateId: "d1" });
+    const select = fake.calls.find((c) => c.table === "show_dates" && c.method === "select");
+    expect(String(select?.args[0]).split(",").map((s) => s.trim())).toContain("show_id");
+  });
 });
 
 describe("fetchMyBookingStatusOnDate", () => {

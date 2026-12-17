@@ -10,7 +10,7 @@ import { useFeature } from '@/hooks/useEntitlements';
 import { useAuth, useEffectiveUserId } from '@/features/auth/AuthContext';
 import { useLanguage } from '@/features/i18n/LanguageContext';
 import { useIsMobile } from '@/hooks/use-mobile';
-import type { RunOfShowCopySource, RunOfShowDate, RunOfShowTemplate, RunOfShowVersion } from '@/data/runOfShow';
+import type { RunOfShowCopySource, RunOfShowTemplate, RunOfShowVersion } from '@/data/runOfShow';
 import {
   useRunOfShowCopySources,
   useRunOfShowSheetDate,
@@ -138,9 +138,8 @@ export default function RunOfShowPage() {
   const orgId = currentOrg?.id ?? null;
   const dateQuery = useRunOfShowDate(showDateId);
   const date = dateQuery.data ?? null;
-  // The date's show, for its default template. Read defensively: fetchRunOfShowDate does
-  // not select show_id yet, so this stays null until it does.
-  const showId = (date as (RunOfShowDate & { show_id?: string | null }) | null)?.show_id ?? null;
+  // The date's show, for its default template.
+  const showId = date?.show_id ?? null;
   const myBooking = useMyBookingStatusOnDate(showDateId);
   const { canView, canEdit, pending } = useRunOfShowAccess(myBooking.status);
 
