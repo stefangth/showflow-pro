@@ -108,6 +108,28 @@ describe("RunOfShowReadTable columns", () => {
   });
 });
 
+describe("RunOfShowReadTable pinning", () => {
+  it("pins Time and Title while the rest scrolls, and keeps band text in view", () => {
+    renderWithProviders(<RunOfShowReadTable view={{ rows: ROWS }} columns={display()} useColumnWidths />);
+    const table = screen.getByRole("table");
+    const pinned = within(table)
+      .getAllByRole("columnheader")
+      .filter((h) => h.dataset.pinned === "true")
+      .map((h) => h.textContent);
+    expect(pinned).toEqual(["Time", "Title"]);
+    const opening = within(table).getByText("Opening").closest("tr") as HTMLElement;
+    const cells = within(opening).getAllByRole("cell");
+    expect(cells.filter((c) => c.dataset.pinned === "true")).toHaveLength(2);
+    expect(cells[0]).toHaveClass("md:sticky");
+    expect(within(table).getByText("Act one")).toHaveClass("md:sticky");
+  });
+
+  it("pins nothing in the header-less tab window", () => {
+    renderWithProviders(<RunOfShowReadTable view={{ rows: ROWS }} columns={display()} hideHeader />);
+    expect(screen.getByRole("table").querySelector("[data-pinned]")).toBeNull();
+  });
+});
+
 describe("RunOfShowReadList", () => {
   it("stacks each column as label and value in order, renamed labels included", () => {
     renderWithProviders(

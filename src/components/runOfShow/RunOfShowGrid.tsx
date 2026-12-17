@@ -46,7 +46,8 @@ import { cn } from "@/lib/utils";
 import { ColumnMenu, ColumnsMenu } from "./ColumnMenu";
 import { ColumnResizeHandle } from "./ColumnResizeHandle";
 import { GridRow } from "./GridRow";
-import { GRID_WIDTH } from "./gridLayout";
+import { GRID_WIDTH, HANDLE_PX, PIN_CELL, PIN_EDGE } from "./gridLayout";
+import { pinnedLefts } from "@/lib/runOfShow/pinnedColumns";
 import { navKeys, nextCell, type CellKey } from "./gridKeyboard";
 import { sameOrder, takeDragOrder } from "./dragOrder";
 import { LibraryPanel, type LibraryAnchor } from "./library/LibraryPanel";
@@ -131,6 +132,8 @@ export function RunOfShowGrid({
         : c,
     );
   const nav = navKeys(cols);
+  const pinned = pinnedLefts(cols, HANDLE_PX);
+  const pinnedEdge = [...pinned.keys()].pop() ?? null;
   const titleLabel = all.find((c) => c.kind === "title")?.label ?? labels.title;
   const hiddenCols = all.filter((c) => !c.visible);
   // The limit counts department columns only.
@@ -354,17 +357,32 @@ export function RunOfShowGrid({
   const header = (
     <div
       role="row"
-      className="flex min-w-max border-b border-border bg-well-tint"
+      className="pin-wash-well flex min-w-max border-b border-border bg-well-tint"
     >
-      <div role="columnheader" className={cn(GRID_WIDTH.handle, "shrink-0")} />
+      <div
+        role="columnheader"
+        className={cn(GRID_WIDTH.handle, "shrink-0", pinned.size > 0 && PIN_CELL)}
+        style={pinned.size > 0 ? { left: 0 } : undefined}
+      />
       {cols.map((c) => (
         <div
           key={c.key}
           role="columnheader"
-          className="relative flex shrink-0 items-center justify-between gap-1 px-2 py-2"
-          style={{ width: c.width }}
+          data-pinned={pinned.has(c.key) ? "true" : undefined}
+          className={cn(
+            "group/col relative flex shrink-0 items-center px-2 py-2",
+            pinned.has(c.key) && PIN_CELL,
+            c.key === pinnedEdge && PIN_EDGE,
+          )}
+          style={{ width: c.width, left: pinned.get(c.key) }}
         >
           <Eyebrow className="min-w-0 truncate">{c.label}</Eyebrow>
+          {/* The menu arrow shows on hover or focus, over the label's right edge, so a label
+              at its default width is never cut short by it. Always shown on touch. */}
+          <div
+            data-column-menu=""
+            className="pin-surface pin-wash-well absolute inset-y-0 right-2 my-auto flex h-fit items-center rounded-control opacity-0 transition-opacity focus-within:opacity-100 group-hover/col:opacity-100 has-[[data-state=open]]:opacity-100 [@media(hover:none)]:opacity-100"
+          >
           {c.kind === "cell" ? (
             <ColumnMenu
               {...menuProps(c)}
@@ -393,6 +411,7 @@ export function RunOfShowGrid({
               }}
             />
           )}
+          </div>
           <ColumnResizeHandle
             label={t("columns.resize", { column: c.label })}
             width={c.width}
@@ -456,6 +475,7 @@ export function RunOfShowGrid({
     atLimit,
     picked: selection.isPicked(row.id),
     selecting,
+    pinned,
     ...handlers,
   });
 

@@ -49,6 +49,7 @@ import { showIdentityLabel } from '@/types';
 import { RunOfShowMoreMenu } from '@/components/runOfShow/RunOfShowMoreMenu';
 import { ExportRunOfShowMenu } from '@/components/runOfShow/ExportRunOfShowMenu';
 import { ShareRunOfShowButton } from '@/components/runOfShow/ShareRunOfShowDialog';
+import { PinnedScroll } from '@/components/runOfShow/PinnedScroll';
 import { RunOfShowHeader, type RunOfShowSession } from '@/components/runOfShow/RunOfShowHeader';
 import { RunOfShowGrid } from '@/components/runOfShow/RunOfShowGrid';
 import { CopySourcePicker } from '@/components/runOfShow/CopySourcePicker';
@@ -619,7 +620,7 @@ export default function RunOfShowPage() {
           {showFirstMoment && (
             <ArtistFirstMomentLine moments={moments} onlyMine={onlyMine} onToggle={() => setOnlyMine(!onlyMine)} />
           )}
-          <div className="overflow-x-auto">{body}</div>
+          <PinnedScroll>{body}</PinnedScroll>
           {followView && (
             <FollowStickyFooter
               follow={followScroll.follow}

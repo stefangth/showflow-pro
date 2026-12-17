@@ -438,3 +438,25 @@
     outline-width: 4px;
   }
 }
+
+/* ── Pinned run of show columns ──
+   Time and Title stay put while a wide run of show scrolls sideways
+   (src/lib/runOfShow/pinnedColumns.ts). A pinned cell needs an opaque surface so
+   the scrolled cells slide under it, yet it must still show its row's wash
+   (section, done, picked, live). `.pin-surface` paints the page ground with the
+   row's wash layered on top; the row sets the wash with `.pin-wash-well` or
+   `.pin-wash-accent`, and the cells inherit it. */
+@layer utilities {
+  .pin-surface {
+    background-color: hsl(var(--background));
+    background-image: linear-gradient(var(--pin-wash, transparent), var(--pin-wash, transparent));
+  }
+
+  .pin-wash-well {
+    --pin-wash: var(--well-tint);
+  }
+
+  .pin-wash-accent {
+    --pin-wash: var(--accent-tint);
+  }
+}
