@@ -102,6 +102,12 @@ export function LiveBar({
   const onKeyDown = (e: KeyboardEvent) => {
     if (!isCaller || pending || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.target instanceof HTMLElement && ownsKey(e.target, e.key)) return;
+    // A held key never runs through cues: each step takes its own press. Still claim the
+    // repeat so a held Space or arrow does not scroll the page.
+    if (e.repeat) {
+      if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'ArrowLeft') e.preventDefault();
+      return;
+    }
     if (e.key === ' ' || e.key === 'ArrowRight') {
       e.preventDefault();
       if (canNext) step('next');

@@ -292,6 +292,15 @@ describe("LiveBar", () => {
       grid.remove();
     });
 
+    it("ignores a held key so it never runs through cues", () => {
+      const { act } = setup();
+      fireEvent.keyDown(document.body, { key: "ArrowRight" });
+      fireEvent.keyDown(document.body, { key: "ArrowRight", repeat: true });
+      fireEvent.keyDown(document.body, { key: " ", repeat: true });
+      fireEvent.keyDown(document.body, { key: "p", repeat: true });
+      expect(act).toHaveBeenCalledTimes(1);
+    });
+
     it("leaves a key another handler already took", () => {
       const { act } = setup();
       const other = document.createElement("div");
