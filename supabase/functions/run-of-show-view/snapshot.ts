@@ -66,7 +66,9 @@ export interface PublicLive {
 
 /**
  * The public run of show snapshot of a sheet link. Mirrored by hand in src/data/runOfShow.ts.
- * No ids of any kind, no artist names, no planned duration, no city, no token.
+ * No ids of any kind, no artist names, no city, no token. Durations (row lengths, and the live
+ * block's planned start and end, whose difference is the date's duration_minutes) appear only
+ * when Time or Length is shown on the link (linkDurationsShown, Decision 11).
  */
 export interface RunOfShowPublicSnapshot {
   kind: "sheet";
@@ -302,6 +304,7 @@ export function buildPublicLive(input: {
       showStartedAt: null, plannedStartAt: null, plannedEndAt: null, endedAt: null, serverNow,
     };
   }
+  // Rows past the 300-row cap are not in `input.rows`, so they are not in the computed planned end.
   const rows = liveRowsOf(input.rows);
   const running = isRunning(s);
   const current = running && s.currentRowId !== null ? rows.find((r) => r.id === s.currentRowId) : undefined;
@@ -371,7 +374,7 @@ export function buildPublicSnapshot(input: SheetSnapshotInput): RunOfShowPublicS
   // Hidden Time: no session starts. Time and Length both hidden: no durations either
   // (linkDurationsShown), and no timing in the live block.
   const timeShown = columns.some((c) => c.kind === "time");
-  const durationsShown = timeShown || columns.some((c) => c.kind === "duration");
+  const durationsShown = linkDurationsShown(input.sheet, input.linkColumns);
 
   const rows: RunOfShowPublicSnapshot["rows"] = [];
   for (const r of input.rows) {

@@ -9,8 +9,8 @@
 /** Every kind the table check allows (`run_of_show_share_links_kind`). */
 export const LINK_KINDS = ["sheet", "timer"] as const;
 export type LinkKind = typeof LINK_KINDS[number];
-/** Kinds the edge accepts today. B2 adds "timer". */
-export const ENABLED_LINK_KINDS: readonly string[] = ["sheet"];
+/** Kinds the edge accepts. */
+export const ENABLED_LINK_KINDS: readonly string[] = ["sheet", "timer"];
 /** Longest link name after trim (`run_of_show_share_links_name_shape`). */
 export const LINK_NAME_MAX = 60;
 /** Most keys in a link's `columns` (`run_of_show_link_columns_valid`). */

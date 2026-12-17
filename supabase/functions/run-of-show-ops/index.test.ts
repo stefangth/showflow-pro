@@ -619,13 +619,53 @@ Deno.test("run-of-show-ops: create sends name, normalized columns and kind sheet
   assertEquals("share_files" in payload, false);
 });
 
-Deno.test("run-of-show-ops: create with kind timer gives 400 invalid_kind and writes nothing", async () => {
-  const { deps, calls } = setup();
+Deno.test("run-of-show-ops: create with kind timer stores kind timer and columns title only", async () => {
+  const links = linkSeed();
+  (links as unknown as Array<{ when: Record<string, unknown>; data: unknown }>)[3].data = {
+    id: LINK, name: null, columns: ["title"], kind: "timer", expires_at: "2026-06-21T22:00:00+00:00",
+  };
+  const { deps, calls } = setup({ links });
   const res = await handle(create({ kind: "timer" }), deps);
-  assertEquals(res.status, 400);
-  assertEquals(await res.json(), { error: "invalid_kind" });
-  assertEquals(wrote(calls), false);
-  assertEquals(calls.filter((c) => c.method === "from").length, 0);
+  assertEquals(res.status, 200);
+  const payload = insertPayload(calls);
+  assertEquals(payload.kind, "timer");
+  assertEquals(payload.columns, ["title"]);
+  const body = await res.json();
+  assertEquals(body.link.kind, "timer");
+  assertEquals(body.link.columns, ["title"]);
+  assertEquals(Object.keys(body.link).sort(), ["columns", "expires_at", "id", "kind", "name", "token"]);
+});
+
+Deno.test("run-of-show-ops: create with kind timer and a columns field gives 400 invalid_columns before any read", async () => {
+  for (const columns of [["cue"], [], ["title"]]) {
+    const { deps, calls } = setup();
+    const res = await handle(create({ kind: "timer", columns }), deps);
+    assertEquals(res.status, 400, JSON.stringify(columns));
+    assertEquals(await res.json(), { error: "invalid_columns" });
+    assertEquals(wrote(calls), false);
+    assertEquals(calls.filter((c) => c.method === "from").length, 0);
+  }
+});
+
+Deno.test("run-of-show-ops: create with kind sheet and no columns keeps the visible columns", async () => {
+  const { deps, calls } = setup();
+  const res = await handle(create({ kind: "sheet" }), deps);
+  assertEquals(res.status, 200);
+  assertEquals(insertPayload(calls).kind, "sheet");
+});
+
+Deno.test("run-of-show-ops: timer links are refused with share links off and counted in the active limit", async () => {
+  const off = setup({ settings: settingsSeed({ run_of_show_share_links: [{ org_id: ORG, value: false }] }) });
+  const res1 = await handle(create({ kind: "timer" }), off.deps);
+  assertEquals(res1.status, 403);
+  assertEquals(await res1.json(), { error: "share_links_disabled" });
+  assertEquals(wrote(off.calls), false);
+
+  const full = setup({ links: linkSeed({ active: 10 }) });
+  const res2 = await handle(create({ kind: "timer" }), full.deps);
+  assertEquals(res2.status, 409);
+  assertEquals(await res2.json(), { error: "too_many_links" });
+  assertEquals(wrote(full.calls), false);
 });
 
 Deno.test("run-of-show-ops: create with kind bogus gives 400 invalid_kind", async () => {
@@ -745,6 +785,27 @@ Deno.test("run-of-show-ops: update with any kind, even sheet, gives 400 invalid_
     assertEquals(await res.json(), { error: "invalid_kind" });
     assertEquals(calls.filter((c) => c.method === "from").length, 0);
   }
+});
+
+Deno.test("run-of-show-ops: update with columns on a timer link gives 400 invalid_columns, nothing written", async () => {
+  const { deps, calls } = setup({ links: linkSeed({ link: { kind: "timer" } }) });
+  const res = await handle(update({ columns: ["cue"] }), deps);
+  assertEquals(res.status, 400);
+  assertEquals(await res.json(), { error: "invalid_columns" });
+  assertEquals(wrote(calls), false);
+});
+
+Deno.test("run-of-show-ops: update with a name on a timer link works", async () => {
+  const { deps, calls } = setup({
+    links: linkSeed({
+      link: { kind: "timer" },
+      updated: { id: LINK, name: "Stage", columns: ["title"], kind: "timer", expires_at: "2026-06-21T22:00:00+00:00" },
+    }),
+  });
+  const res = await handle(update({ name: "Stage" }), deps);
+  assertEquals(res.status, 200);
+  assertEquals(updateCall(calls)!.args[0], { name: "Stage" });
+  assertEquals((await res.json()).link.kind, "timer");
 });
 
 Deno.test("run-of-show-ops: update with no field gives 400 bad_request", async () => {
