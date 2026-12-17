@@ -4,8 +4,10 @@ import { BUILTIN_DEFAULT_WIDTH, type BuiltinLabels, type DisplayColumn } from '.
 import { dateKeyIn } from '@/lib/timeZones';
 import { computeTimeline, isUntimed } from './timing';
 
-/** The public page polls this often (ms). */
+/** The public page polls this often (seconds) while the sheet is not live or paused. */
 export const PUBLIC_POLL_SECONDS = 30;
+/** The public page polls this often (seconds) while the sheet is live or paused. */
+export const PUBLIC_LIVE_POLL_SECONDS = 5;
 /** The view function lets a browser reuse an answer this long (seconds). */
 export const PUBLIC_CACHE_SECONDS = 15;
 /**

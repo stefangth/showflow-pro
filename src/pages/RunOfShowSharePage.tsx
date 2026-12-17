@@ -20,6 +20,13 @@ import { formatClockTime, formatDateWithWeekday, formatTimestampLocal } from "@/
 import { publicAnchor, publicDisplayColumns, publicViewRows } from "@/lib/runOfShow/publicView";
 import { formatDuration, totalSeconds, untimedCount } from "@/lib/runOfShow/timing";
 import { UntimedText } from "@/components/runOfShow/TotalVsPlan";
+import { FollowPageHeader, FollowRows, FollowStickyFooter } from "@/components/runOfShow/follow/FollowLive";
+import { FollowStatePill } from "@/components/runOfShow/follow/FollowStatePill";
+import { toLiveRow } from "@/components/runOfShow/follow/followTiming";
+import { useFollowScroll } from "@/components/runOfShow/follow/useFollowScroll";
+import { publicLiveToState } from "@/data/runOfShow";
+import { useViewerZone } from "@/hooks/useWorkspaceZone";
+import { isRunning } from "@/lib/runOfShow/live";
 
 function TopBar() {
   return (
@@ -38,10 +45,18 @@ function TopBar() {
 export default function RunOfShowSharePage() {
   const { token } = useParams<{ token: string }>();
   const { t } = useTranslation("runOfShow");
-  const { data, isLoading, isError, refetch, isFetching } = useRunOfShowPublicSnapshot(token);
+  const { data, isLoading, isError, refetch, isFetching, reconnecting, offsetMs, dataUpdatedAt } =
+    useRunOfShowPublicSnapshot(token);
   const anySnapshot = data?.ok ? data.snapshot : null;
   // A timer link's snapshot renders on the timer surface (B2 Task 10), not as a sheet.
   const snapshot = anySnapshot?.kind === "sheet" ? anySnapshot : null;
+  // The live show (Decision 2: the current row is named by position, matching the `p<position>`
+  // row ids). Live or paused, the page follows it; a rate limited or failed poll keeps the last
+  // state counting down and the footer says Reconnecting.
+  const publicLive = snapshot ? publicLiveToState(snapshot.live) : null;
+  const following = publicLive && isRunning(publicLive) ? publicLive : null;
+  const followScroll = useFollowScroll(following?.currentRowId ?? null, !!following);
+  const viewerZone = useViewerZone();
   const refusal = data && data.ok === false ? data.reason : null;
   usePublicVocabulary(anySnapshot?.orgKind ?? null, anySnapshot ? anySnapshot.allowGerman : null);
   // Default names of built-ins the sheet did not rename, in the viewer's language and vocabulary.
@@ -74,6 +89,7 @@ export default function RunOfShowSharePage() {
     const anchor = publicAnchor(snapshot, session);
     const rows = publicViewRows(snapshot, anchor);
     const columns = publicDisplayColumns(snapshot, builtinLabels);
+    const liveRows = rows.map(toLiveRow);
     const timedRows = rows.map((r) => ({ id: r.id, kind: r.kind, durationSeconds: r.durationSeconds, timed: r.timed }));
     const total = totalSeconds(timedRows);
     const untimed = untimedCount(timedRows);
@@ -90,6 +106,20 @@ export default function RunOfShowSharePage() {
             <Metric size="body">{formatDateWithWeekday(snapshot.date)}</Metric>
           </p>
         </div>
+        {following ? (
+          <FollowPageHeader
+            live={following}
+            rows={liveRows}
+            plannedEndMs={snapshot.live.plannedEndAt ? Date.parse(snapshot.live.plannedEndAt) : null}
+            offsetMs={offsetMs}
+            venueZone={snapshot.timeZone}
+            viewerZone={viewerZone}
+          />
+        ) : (
+          publicLive?.state === "ended" && (
+            <FollowStatePill live={publicLive} currentTitle={null} venueZone={snapshot.timeZone} />
+          )
+        )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-control text-muted-foreground">
           <span>
             <Trans
@@ -127,6 +157,19 @@ export default function RunOfShowSharePage() {
         {timeShown && sessions.length === 0 && <p className="m-0 text-control text-muted-foreground">{t("tab.relativeCaption")}</p>}
         {rows.length === 0 ? (
           <EmptyState title={t("public.empty")} body={t("public.emptyReason")} reason={t("public.emptyReason")} />
+        ) : following ? (
+          <div className={phone ? undefined : "overflow-x-auto"}>
+            <FollowRows
+              live={following}
+              view={{ rows }}
+              liveRows={liveRows}
+              columns={columns}
+              offsetMs={offsetMs}
+              rowRef={followScroll.rowRef}
+              list={phone}
+              useColumnWidths
+            />
+          </div>
         ) : phone ? (
           <RunOfShowReadList view={{ rows }} columns={columns} />
         ) : (
@@ -134,8 +177,22 @@ export default function RunOfShowSharePage() {
             <RunOfShowReadTable view={{ rows }} columns={columns} useColumnWidths />
           </div>
         )}
+        {following && rows.length > 0 && (
+          <FollowStickyFooter
+            follow={followScroll.follow}
+            setFollow={followScroll.setFollow}
+            jumpToNow={followScroll.jumpToNow}
+            updatedAt={dataUpdatedAt ? new Date(dataUpdatedAt) : null}
+            reconnecting={reconnecting}
+            viewerZone={viewerZone}
+          />
+        )}
       </div>
     );
+  } else if (anySnapshot?.kind === "timer") {
+    // Seam for B2 Task 10: a timer link (RunOfShowPublicTimer) renders the full screen timer
+    // surface here. Until then it renders nothing rather than misreading it as a sheet.
+    body = null;
   } else if (isLoading) {
     body = (
       <div className="space-y-4" aria-busy="true">

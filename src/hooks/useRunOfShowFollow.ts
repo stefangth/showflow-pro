@@ -20,12 +20,19 @@ const followKey = (sheetId: string | null) => ["run-of-show", "follow", sheetId]
  * run_of_show_follow_state read: 5 s while live or paused, 30 s otherwise; it carries no caller,
  * run or step. `live` is passed through followState (an abandoned run reads as ended at its last
  * activity, an explicit end more than 12 hours old reads as idle). Nothing fetches while
- * `enabled` is false or there is no sheet.
+ * `enabled` is false or there is no sheet. `updatedAt` is when the state was last read (the
+ * follow footer's "Updated"), null before the first read.
  */
 export function useRunOfShowFollow(
   a: { sheetId: string | null; staff: boolean; enabled: boolean },
   client: FollowClient = supabase,
-): { live: RunOfShowLiveState | null; offsetMs: number; isError: boolean; reconnecting: boolean } {
+): {
+  live: RunOfShowLiveState | null;
+  offsetMs: number;
+  isError: boolean;
+  reconnecting: boolean;
+  updatedAt: Date | null;
+} {
   const staffLive = useRunOfShowLive(a.sheetId, a.enabled && a.staff, client);
   const polling = a.enabled && !a.staff && !!a.sheetId;
   const db = client as typeof supabase;
@@ -61,5 +68,7 @@ export function useRunOfShowFollow(
 
   const isError = a.staff ? staffLive.isError : polling && query.isError;
   const reconnecting = isError && raw !== null;
-  return { live, offsetMs, isError, reconnecting };
+  const readAt = a.staff ? (staffLive.dataUpdatedAt ?? 0) : polling ? query.dataUpdatedAt : 0;
+  const updatedAt = useMemo(() => (raw && readAt > 0 ? new Date(readAt) : null), [raw, readAt]);
+  return { live, offsetMs, isError, reconnecting, updatedAt };
 }

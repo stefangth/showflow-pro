@@ -193,4 +193,24 @@ describe("useRunOfShowFollow", () => {
     await waitFor(() => expect(result.current.reconnecting).toBe(true));
     expect(result.current.live?.state).toBe("live");
   });
+
+  it("reports when the view last heard from the server, for staff and for artists", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    const f = makeClient({
+      run_of_show_live_state: { data: { ok: true, reason: null, state: liveJson(), server_now: iso(NOW) }, error: null },
+      run_of_show_follow_state: followAnswer(followJson()),
+    });
+    const staff = renderHookWithProviders(() => useRunOfShowFollow({ sheetId: "s1", staff: true, enabled: true }, f.client));
+    expect(staff.result.current.updatedAt).toBeNull();
+    await waitFor(() => expect(staff.result.current.live).not.toBeNull());
+    expect(staff.result.current.updatedAt?.getTime()).toBe(NOW);
+
+    const artist = renderHookWithProviders(() => useRunOfShowFollow({ sheetId: "s1", staff: false, enabled: true }, f.client));
+    await waitFor(() => expect(artist.result.current.live).not.toBeNull());
+    expect(artist.result.current.updatedAt?.getTime()).toBe(NOW);
+    vi.setSystemTime(NOW + 5_000);
+    await artist.queryClient.refetchQueries({ queryKey: ["run-of-show", "follow", "s1"] });
+    await waitFor(() => expect(artist.result.current.updatedAt?.getTime()).toBe(NOW + 5_000));
+  });
 });

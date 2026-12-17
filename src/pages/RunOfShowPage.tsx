@@ -24,6 +24,7 @@ import { useRunOfShowRealtime } from '@/hooks/useRunOfShowRealtime';
 import { useRunOfShowSettings } from '@/hooks/useRunOfShowSettings';
 import { useRunOfShowView } from '@/hooks/useRunOfShowView';
 import { useRunOfShowLive, useServerNow, type LiveAction } from '@/hooks/useRunOfShowLive';
+import { useRunOfShowFollow } from '@/hooks/useRunOfShowFollow';
 import { useLiveCallerPresence } from '@/hooks/useLiveCallerPresence';
 import { useBuiltinColumnLabels } from '@/hooks/useBuiltinColumnLabels';
 import { resolveColumns } from '@/lib/runOfShow/columns';
@@ -32,12 +33,14 @@ import {
   actualSeconds,
   elapsedSeconds,
   isCallable,
+  isRunning,
+  plannedEndMs,
   rowLiveStatuses,
   type LiveLogEntry,
   type LiveRow,
   type RunOfShowLiveState,
 } from '@/lib/runOfShow/live';
-import { buildRunOfShowView, type RunOfShowViewRow } from '@/lib/runOfShow/viewModel';
+import { buildRunOfShowView } from '@/lib/runOfShow/viewModel';
 import { cn } from '@/lib/utils';
 import { formatDateWithWeekday } from '@/lib/dates';
 import { showIdentityLabel } from '@/types';
@@ -63,6 +66,10 @@ import { HistoryPanel } from '@/components/runOfShow/history/HistoryPanel';
 import { HistoryPreviewBanner } from '@/components/runOfShow/history/HistoryPreviewBanner';
 import { RestoreVersionDialog } from '@/components/runOfShow/history/RestoreVersionDialog';
 import { SaveVersionDialog } from '@/components/runOfShow/history/SaveVersionDialog';
+import { FollowStatePill } from '@/components/runOfShow/follow/FollowStatePill';
+import { FollowPageHeader, FollowRows, FollowStickyFooter } from '@/components/runOfShow/follow/FollowLive';
+import { toLiveRow } from '@/components/runOfShow/follow/followTiming';
+import { useFollowScroll } from '@/components/runOfShow/follow/useFollowScroll';
 
 const SESSIONS: RunOfShowSession[] = [1, 2, 3];
 
@@ -117,10 +124,6 @@ function EditorGrid({
   return <RunOfShowGrid {...grid} live={live} />;
 }
 
-function toLiveRow(row: RunOfShowViewRow): LiveRow {
-  return { id: row.id, kind: row.kind, timed: row.timed, durationSeconds: row.durationSeconds, title: row.title };
-}
-
 /** The run of show for one date: header, session switch and the sheet. */
 export default function RunOfShowPage() {
   const { showDateId = '' } = useParams<{ showDateId: string }>();
@@ -150,6 +153,12 @@ export default function RunOfShowPage() {
     enabled: canView,
   });
   useRunOfShowRealtime(sheet?.id ?? null, canView);
+  // Readers who cannot edit follow the live show (staff over realtime, booked artists over the
+  // polled follow read). Editors keep B1's live bar below and never get the follow view.
+  const followQuery = useRunOfShowFollow({ sheetId: sheet?.id ?? null, staff: isStaff, enabled: canView && !canEdit });
+  const followLive = canEdit ? null : followQuery.live;
+  const following = followLive && isRunning(followLive) ? followLive : null;
+  const followScroll = useFollowScroll(following?.currentRowId ?? null, !!following);
 
   const [replaceSource, setReplaceSource] = useState<RunOfShowCopySource | null>(null);
   const [replaceTemplate, setReplaceTemplate] = useState<RunOfShowTemplate | null>(null);
@@ -321,6 +330,22 @@ export default function RunOfShowPage() {
     </div>
   ) : undefined;
   const canGoLive = canEdit && !!sheet && !running && !liveQuery.isLoading && !liveQuery.isError;
+  // The follow view only stands in for the plain read table (not a history preview).
+  const followView = following && sheet && !preview && !selected?.hasAfter ? following : null;
+  const followBand = followView ? (
+    <FollowPageHeader
+      live={followView}
+      rows={liveRows}
+      plannedEndMs={plannedEndMs(
+        followView.plannedStartAt ? Date.parse(followView.plannedStartAt) : null,
+        plannedMinutes,
+        liveRows,
+      )}
+      offsetMs={followQuery.offsetMs}
+      venueZone={venueZone}
+      viewerZone={viewerZone}
+    />
+  ) : undefined;
 
   const startFrom = (
     <StartFromPanel
@@ -376,6 +401,15 @@ export default function RunOfShowPage() {
         log={log}
         offsetMs={offsetMs}
       />
+    ) : followView ? (
+      <FollowRows
+        live={followView}
+        view={view}
+        liveRows={liveRows}
+        columns={columns}
+        offsetMs={followQuery.offsetMs}
+        rowRef={followScroll.rowRef}
+      />
     ) : (
       <RunOfShowReadTable view={view} columns={columns} />
     );
@@ -403,7 +437,7 @@ export default function RunOfShowPage() {
         anchor={anchor}
         plannedMinutes={plannedMinutes}
         rows={view.rows}
-        live={liveBand}
+        live={liveBand ?? followBand}
         untimedCount={view.untimedCount}
         copiedFromLabel={
           canEdit && copiedFrom.data
@@ -517,7 +551,20 @@ export default function RunOfShowPage() {
               <AlertDescription>{t('live.loadError')}</AlertDescription>
             </Alert>
           )}
+          {!canEdit && followLive?.state === 'ended' && (
+            <FollowStatePill live={followLive} currentTitle={null} venueZone={venueZone} />
+          )}
           <div className="overflow-x-auto">{body}</div>
+          {followView && (
+            <FollowStickyFooter
+              follow={followScroll.follow}
+              setFollow={followScroll.setFollow}
+              jumpToNow={followScroll.jumpToNow}
+              updatedAt={followQuery.updatedAt}
+              reconnecting={followQuery.reconnecting}
+              viewerZone={viewerZone}
+            />
+          )}
         </div>
         {historyOpen && sheet && (
           <HistoryPanel

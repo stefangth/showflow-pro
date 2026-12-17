@@ -1,12 +1,13 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
-import { screen, waitFor, within, fireEvent } from "@testing-library/react";
+import { act, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import i18n from "@/i18n";
 import { STORAGE_KEY } from "@/i18n/config";
 import { supabase } from "@/integrations/supabase/client";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import { VOCABULARY } from "@/lib/orgKind";
-import type { RunOfShowPublicSnapshot } from "@/data/runOfShow";
+import type { RunOfShowPublicLive, RunOfShowPublicSheet, RunOfShowPublicSnapshot } from "@/data/runOfShow";
+import { PUBLIC_LIVE_POLL_SECONDS } from "@/lib/runOfShow/publicView";
 import RunOfShowSharePage from "./RunOfShowSharePage";
 import vercel from "../../vercel.json";
 
@@ -392,5 +393,153 @@ describe("RunOfShowSharePage", () => {
     const map = Object.fromEntries((rule?.headers ?? []).map((h) => [h.key, h.value]));
     expect(map["X-Robots-Tag"]).toBe("noindex, nofollow");
     expect(map["Referrer-Policy"]).toBe("no-referrer");
+  });
+
+  describe("live follow view", () => {
+    /** 19:12:16 in New York on the show day; the viewer is elsewhere. */
+    const NOW = Date.parse("2026-12-21T00:12:16Z");
+    const at = (msFromNow: number) => new Date(NOW + msFromNow).toISOString();
+
+    const liveBlock = (over: Partial<RunOfShowPublicLive> = {}): RunOfShowPublicLive => ({
+      state: "live",
+      currentPosition: 1,
+      currentStartedAt: at(-136_000),
+      pausedAt: null,
+      pausedSeconds: 0,
+      showStartedAt: at(-736_000),
+      plannedStartAt: "2026-12-21T00:00:00Z",
+      // The projected end is 19:34:30 New York; planned 80 s earlier: 1:20 behind.
+      plannedEndAt: at(1_334_000 - 80_000),
+      endedAt: null,
+      serverNow: new Date(NOW).toISOString(),
+      ...over,
+    });
+
+    const liveSnapshot = (over: Partial<RunOfShowPublicSheet> = {}): RunOfShowPublicSheet => ({
+      ...snapshot({
+        sessions: [{ number: 1, start: "19:00:00" }],
+        columns: [
+          { key: "time", kind: "time", label: null, width: 80 },
+          { key: "duration", kind: "duration", label: null, width: 96 },
+          { key: "title", kind: "title", label: null, width: 288 },
+        ],
+        rows: [
+          { position: 0, kind: "item", title: "Opening", durationSeconds: 600, cells: {}, timed: true },
+          { position: 1, kind: "item", title: "Aerial duet", durationSeconds: 270, cells: {}, timed: true },
+          { position: 2, kind: "item", title: "Finale", durationSeconds: 1200, cells: {}, timed: true },
+        ],
+      }),
+      kind: "sheet",
+      timeZone: "America/New_York",
+      live: liveBlock(),
+      ...over,
+    });
+
+    let width: number;
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.setSystemTime(NOW);
+      width = window.innerWidth;
+      window.innerWidth = 375;
+      Element.prototype.scrollIntoView = vi.fn();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      window.innerWidth = width;
+    });
+
+    const current = () => document.querySelector('[data-live="current"]');
+
+    it("shows Live, the pace and Ends about in the snapshot's zone, the filled current row and the footer", async () => {
+      answer({ data: { ok: true, snapshot: liveSnapshot() }, error: null });
+      renderPage();
+      expect(await screen.findByText("Live")).toBeInTheDocument();
+      expect(screen.getByText(/behind/)).toHaveTextContent("1:20 behind");
+      expect(screen.getByText(/Ends about/)).toHaveTextContent("Ends about 19:34 New York time");
+      expect(current()).toHaveTextContent("Aerial duet");
+      expect(current()).toHaveTextContent(/2:1[34]/);
+      expect(current()!.querySelector("[data-follow-fill]")).not.toBeNull();
+      expect(document.querySelector('[data-live="done"]')).toHaveTextContent("Opening");
+      expect(screen.getByRole("switch", { name: "Follow" })).toBeChecked();
+      expect(screen.getByText(/^Updated/)).toBeInTheDocument();
+    });
+
+    it("polls every 5 seconds while live", async () => {
+      const invoke = answer({ data: { ok: true, snapshot: liveSnapshot() }, error: null });
+      renderPage();
+      await screen.findByText("Live");
+      expect(invoke).toHaveBeenCalledTimes(1);
+      await act(() => vi.advanceTimersByTimeAsync(PUBLIC_LIVE_POLL_SECONDS * 1000));
+      await waitFor(() => expect(invoke).toHaveBeenCalledTimes(2));
+    });
+
+    it("a link with Time and Length hidden shows the Live pill and the highlight only", async () => {
+      answer({
+        data: {
+          ok: true,
+          snapshot: liveSnapshot({
+            sessions: [],
+            columns: [{ key: "title", kind: "title", label: null, width: 288 }],
+            rows: [
+              { position: 0, kind: "item", title: "Opening", durationSeconds: null, cells: {}, timed: true },
+              { position: 1, kind: "item", title: "Aerial duet", durationSeconds: null, cells: {}, timed: true },
+            ],
+            live: liveBlock({
+              currentStartedAt: null,
+              pausedAt: null,
+              pausedSeconds: null,
+              showStartedAt: null,
+              plannedStartAt: null,
+              plannedEndAt: null,
+              endedAt: null,
+            }),
+          }),
+        },
+        error: null,
+      });
+      renderPage();
+      expect(await screen.findByText("Live")).toBeInTheDocument();
+      expect(current()).toHaveTextContent("Aerial duet");
+      expect(screen.queryByText(/Ends about/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/behind|ahead|On time/)).not.toBeInTheDocument();
+      expect(current()!.textContent).not.toMatch(/\d:\d\d/);
+    });
+
+    it("with no current position: the Live pill, no highlight and no countdown", async () => {
+      answer({ data: { ok: true, snapshot: liveSnapshot({ live: liveBlock({ currentPosition: null }) }) }, error: null });
+      renderPage();
+      expect(await screen.findByText("Live")).toBeInTheDocument();
+      expect(current()).toBeNull();
+      expect(screen.queryByText(/Ends about/)).not.toBeInTheDocument();
+    });
+
+    it("rate limited after a good answer: the last state stays, keeps counting down, and says Reconnecting", async () => {
+      let limited = false;
+      const invoke = vi.fn(async () =>
+        limited
+          ? {
+              data: null,
+              error: { context: { status: 429, headers: { "Retry-After": "60" }, json: async () => ({ ok: false, reason: "rate_limited" }) } },
+            }
+          : { data: { ok: true, snapshot: liveSnapshot() }, error: null },
+      );
+      vi.spyOn(supabase, "functions", "get").mockReturnValue({ invoke } as never);
+      renderPage();
+      await screen.findByText("Live");
+      limited = true;
+      await act(() => vi.advanceTimersByTimeAsync(PUBLIC_LIVE_POLL_SECONDS * 1000));
+      expect(await screen.findByText("Reconnecting")).toBeInTheDocument();
+      expect(screen.queryByText(/^Updated/)).not.toBeInTheDocument();
+      expect(screen.getByText("Live")).toBeInTheDocument();
+      expect(current()).toHaveTextContent(/2:0[89]/);
+    });
+
+    it("an idle sheet link shows today's page with no follow controls", async () => {
+      answer({ data: { ok: true, snapshot: liveSnapshot({ live: liveBlock({ state: "idle", currentPosition: null, currentStartedAt: null }) }) }, error: null });
+      renderPage();
+      await screen.findByText("Opening");
+      expect(screen.queryByText("Live")).not.toBeInTheDocument();
+      expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    });
   });
 });

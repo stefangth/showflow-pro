@@ -10,6 +10,7 @@ import {
   type RunOfShowLiveState,
   type Running,
 } from '@/lib/runOfShow/live';
+import type { RunOfShowViewRow } from '@/lib/runOfShow/viewModel';
 
 /** What a follow table or list needs to mark its rows (RunOfShowReadTable's `follow` prop). */
 export type FollowRowProps = {
@@ -57,4 +58,9 @@ export function followTiming(
 export function followRowProps(live: RunOfShowLiveState, rows: LiveRow[], nowMs: number): FollowRowProps {
   const { remaining, progress } = followTiming(live, rows, nowMs, null);
   return { statuses: followStatuses(rows, live), progress, currentRemaining: remaining };
+}
+
+/** A view row as the live math reads it. */
+export function toLiveRow(row: RunOfShowViewRow): LiveRow {
+  return { id: row.id, kind: row.kind, timed: row.timed, durationSeconds: row.durationSeconds, title: row.title };
 }

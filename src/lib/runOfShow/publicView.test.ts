@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import type { RunOfShowPublicSnapshot } from '@/data/runOfShow';
 import {
   defaultShareExpiryDay,
+  PUBLIC_LIVE_POLL_SECONDS,
+  PUBLIC_POLL_SECONDS,
   PUBLIC_REVOKE_LAG_SECONDS,
   publicAnchor,
   publicDisplayColumns,
@@ -197,5 +199,7 @@ describe('share expiry helpers', () => {
 
   it('states the revoke lag as poll plus cache', () => {
     expect(PUBLIC_REVOKE_LAG_SECONDS).toBe(45);
+    expect(PUBLIC_POLL_SECONDS).toBe(30);
+    expect(PUBLIC_LIVE_POLL_SECONDS).toBe(5);
   });
 });

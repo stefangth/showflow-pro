@@ -87,6 +87,8 @@ export function useRunOfShowLive(
   log: LiveLogEntry[];
   act: (a: LiveAction) => Promise<LiveRpcResult | null>;
   pending: boolean;
+  /** When the state was last read (ms, local clock), 0 before the first read. */
+  dataUpdatedAt?: number;
 } {
   const qc = useQueryClient();
   const db = client as typeof supabase;
@@ -192,6 +194,7 @@ export function useRunOfShowLive(
     log: (on ? logQuery.data : undefined) ?? [],
     act,
     pending: mutation.isPending,
+    dataUpdatedAt: on ? stateQuery.dataUpdatedAt : 0,
   };
 }
 
