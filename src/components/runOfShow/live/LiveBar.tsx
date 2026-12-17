@@ -40,13 +40,16 @@ export type LiveBarProps = {
 };
 
 /**
- * The live keys work anywhere on the page, except where something else owns the key:
- * inputs keep every key, the grid keeps its cell navigation, an open menu, list or dialog
- * keeps its own keys, and a button or link keeps Space, its own activation key.
+ * The live keys work anywhere on the page, the grid included, except where something else
+ * owns the key: inputs keep every key, an open menu, list or dialog keeps its own keys, and a
+ * button or link keeps Space, its own activation key. The grid moves between cells with Up,
+ * Down and Tab only, none of them a live key. Radix portals menus and lists to body, so the
+ * ancestry check finds them; any other widget that handles a key itself calls preventDefault,
+ * and React's root handler runs before this document listener, so defaultPrevented covers it.
  */
 function ownsKey(target: HTMLElement, key: string): boolean {
   if (target.isContentEditable || target.closest('input, textarea, select')) return true;
-  if (target.closest('[role="grid"], [role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]')) {
+  if (target.closest('[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]')) {
     return true;
   }
   return key === ' ' && !!target.closest('button, a');

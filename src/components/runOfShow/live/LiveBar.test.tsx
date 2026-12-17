@@ -274,7 +274,35 @@ describe("LiveBar", () => {
       expect(act).toHaveBeenCalledTimes(3);
     });
 
-    it.each(["grid", "menu", "listbox", "dialog", "alertdialog"])(
+    it("keeps the live keys working with focus on a cell in the grid", () => {
+      const { act } = setup();
+      const grid = document.createElement("div");
+      grid.setAttribute("role", "grid");
+      const cell = document.createElement("button");
+      grid.appendChild(cell);
+      document.body.appendChild(grid);
+      fireEvent.keyDown(cell, { key: " " });
+      expect(act).not.toHaveBeenCalled();
+      fireEvent.keyDown(cell, { key: "ArrowRight" });
+      expect(act).toHaveBeenLastCalledWith({ kind: "step", dir: "next" });
+      fireEvent.keyDown(cell, { key: "ArrowLeft" });
+      expect(act).toHaveBeenLastCalledWith({ kind: "step", dir: "back" });
+      fireEvent.keyDown(cell, { key: "p" });
+      expect(act).toHaveBeenLastCalledWith({ kind: "pause" });
+      grid.remove();
+    });
+
+    it("leaves a key another handler already took", () => {
+      const { act } = setup();
+      const other = document.createElement("div");
+      other.addEventListener("keydown", (e) => e.preventDefault());
+      document.body.appendChild(other);
+      fireEvent.keyDown(other, { key: "ArrowRight" });
+      expect(act).not.toHaveBeenCalled();
+      other.remove();
+    });
+
+    it.each(["menu", "listbox", "dialog", "alertdialog"])(
       "leaves keys inside a %s to it",
       (role) => {
         const { act } = setup();
