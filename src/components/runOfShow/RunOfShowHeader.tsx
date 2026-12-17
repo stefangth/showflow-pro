@@ -43,6 +43,8 @@ type Props = {
   live?: ReactNode;
   /** Hides the plan strip (Actual vs plan shows its own summary instead). */
   hidePlanStrip?: boolean;
+  /** The page mini, right under the title like on every other page. */
+  mini?: ReactNode;
   /** For people who may edit the date: the plan strip's Add start and Add length open Edit schedule. */
   onEditSchedule?: (focus: PlanStripFocus) => void;
 };
@@ -72,6 +74,7 @@ export function RunOfShowHeader({
   live,
   hidePlanStrip = false,
   onEditSchedule,
+  mini,
 }: Props) {
   const { t, i18n } = useTranslation('runOfShow');
   const lang = i18n.language?.startsWith('de') ? 'de' : 'en';
@@ -90,6 +93,7 @@ export function RunOfShowHeader({
         {t(back.labelKey)}
       </Link>
       <PageHeader eyebrow={termLabel('runOfShow', lang)} title={showTitle} sub={sub} />
+      {mini}
       {hasToolbar && (
         // One line under the title: it scrolls sideways on a phone instead of wrapping. The small
         // vertical padding keeps focus rings from being clipped by the scroll box.

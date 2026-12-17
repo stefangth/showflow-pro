@@ -497,9 +497,9 @@ export default function RunOfShowPage() {
   return (
     // No padding of its own: AppLayout's <main> pads every page, and a second p-6 doubled the gap.
     <div className="min-w-0 space-y-4">
-      {/* Stefan, 2026-12-17: the guide card sits at the top of this page, above the title. */}
-      <PageMini page="runOfShow" />
       <RunOfShowHeader
+        // Under the title and above the toolbar, the same seam as every other page.
+        mini={<PageMini page="runOfShow" />}
         hidePlanStrip={actuals.active}
         onEditSchedule={canEditSchedule ? openSchedule : undefined}
         showTitle={showTitle}
