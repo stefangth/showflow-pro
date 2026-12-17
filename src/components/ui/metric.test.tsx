@@ -19,4 +19,12 @@ describe('Metric', () => {
       unmount();
     }
   });
+
+  it('renders the timer size as the stage-display countdown with tabular figures', () => {
+    render(<Metric size="timer">12:34</Metric>);
+    const el = screen.getByText('12:34');
+    expect(el.className).toContain('text-timer');
+    expect(el.className).toContain('tabular-nums');
+    expect(el.className).not.toContain('font-mono');
+  });
 });

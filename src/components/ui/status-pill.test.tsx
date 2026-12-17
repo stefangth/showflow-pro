@@ -14,6 +14,17 @@ describe('TONES', () => {
   // The accent scale is fixed across modes, so an accent-50 fill under the
   // mode-flipping accent-text went light-on-light in dark mode. The pill uses
   // the mode-aware accent wash token instead (same #F4F1FF in light mode).
+  it('gives every tone a ring class for the timer ring', () => {
+    for (const tone of Object.values(TONES)) {
+      expect(tone.ring).toMatch(/^ring-/);
+    }
+    expect(TONES.waiting.ring).toBe('ring-[var(--amber-500)]');
+    expect(TONES.risk.ring).toBe('ring-[var(--red-500)]');
+    expect(TONES.confirmed.ring).toBe('ring-[var(--green-500)]');
+    expect(TONES.accent.ring).toBe('ring-accent-500');
+    expect(TONES.neutral.ring).toBe('ring-muted-foreground');
+  });
+
   it('gives the accent tone a background that flips with the mode', () => {
     expect(TONES.accent.bg).toBe('bg-accent-tint');
   });
