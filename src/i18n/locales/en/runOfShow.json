@@ -410,6 +410,7 @@
   },
   "timer": {
     "label": "Speaker timer",
+    "progress": "Time used",
     "wrapUp": "Wrap up",
     "overTime": "Over time",
     "paused": "Paused",

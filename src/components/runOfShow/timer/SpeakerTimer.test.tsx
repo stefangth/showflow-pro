@@ -167,6 +167,25 @@ describe("SpeakerTimer", () => {
     expect(root).toHaveTextContent("14:03:16 your time");
   });
 
+  it("gives the venue clock and your time clock the lead size", () => {
+    const root = setup({}, { viewerZone: "America/New_York" });
+    expect(within(root).getByText("20:03:16").className).toContain("text-lead");
+    expect(within(root).getByText("14:03:16").className).toContain("text-lead");
+  });
+
+  it("ended: adds your time under the end clock when the zones differ", () => {
+    const root = setup(
+      { phase: "ended", title: null, clockSeconds: null, progress: null, nextTitle: null, pace: null, endedAtMs: Date.parse("2026-12-16T21:10:00Z") },
+      { viewerZone: "America/New_York" },
+    );
+    expect(root).toHaveTextContent("16:10 your time");
+  });
+
+  it("labels the progress bar distinctly from the timer", () => {
+    const root = setup();
+    expect(within(root).getByRole("progressbar")).toHaveAccessibleName("Time used");
+  });
+
   it("keeps the venue clock plain when the zones match", () => {
     const root = setup();
     expect(root).not.toHaveTextContent("your time");

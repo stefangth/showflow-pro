@@ -412,6 +412,7 @@
   },
   "timer": {
     "label": "Sprecher-Timer",
+    "progress": "Verbrauchte Zeit",
     "wrapUp": "Zum Ende kommen",
     "overTime": "Überzogen",
     "paused": "Pausiert",

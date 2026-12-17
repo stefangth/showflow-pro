@@ -141,12 +141,17 @@ export function SpeakerTimer({ showTitle, face, nowMs, venueZone, viewerZone, re
             {clock}
           </Metric>
         )}
+        {face.phase === 'ended' && face.endedAtMs !== null && differ && (
+          <p className="m-0 text-lead text-accent-200">
+            <WithMetric text={t('live.yourTime', { time: MARK })} value={clockIn(viewerZone, new Date(face.endedAtMs))} />
+          </p>
+        )}
         {face.progress !== null && (
           <Progress
             value={Math.round(face.progress * 100)}
             // The primitive does not hand `value` to its root, so the bar states it itself.
             aria-valuenow={Math.round(face.progress * 100)}
-            aria-label={t('timer.label')}
+            aria-label={t('timer.progress')}
             className="mt-3 h-2 w-3/5 bg-accent-800"
           />
         )}
