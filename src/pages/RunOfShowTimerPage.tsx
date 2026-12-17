@@ -107,7 +107,15 @@ export default function RunOfShowTimerPage() {
   const follow = useRunOfShowFollow({ sheetId: sheet?.id ?? null, staff: isStaff, enabled: canView });
   const liveRows = useMemo(() => view.rows.map(toLiveRow), [view.rows]);
 
-  if (dateQuery.isLoading || pending || myBooking.isLoading || (canView && sheetQuery.isLoading)) {
+  // Hold the skeleton until entitlements load, so a stored German language never flashes for an
+  // org without language_packages.
+  if (
+    entitlements.isLoading ||
+    dateQuery.isLoading ||
+    pending ||
+    myBooking.isLoading ||
+    (canView && sheetQuery.isLoading)
+  ) {
     return (
       <main className="min-h-dvh space-y-3 bg-accent-900 p-6" data-testid="run-of-show-timer-loading">
         <Skeleton className="h-8 w-64" />

@@ -152,8 +152,9 @@ describe("RunOfShowTimerPage", () => {
     localStorage.setItem(STORAGE_KEY, "de");
     await i18n.changeLanguage("de");
     const { rerender } = setup({ org: { org_kind: "production" }, entitlementsLoading: true });
-    // While entitlements load the stored language is left alone.
-    await waitFor(() => expect(i18n.language).toBe("de"));
+    // While entitlements load only the skeleton renders, so no German content can show.
+    expect(screen.getByTestId("run-of-show-timer-loading")).toBeInTheDocument();
+    expect(screen.queryByRole("timer")).not.toBeInTheDocument();
     entitlementsLoad([]);
     rerender(ui());
     await waitFor(() => expect(i18n.language).toBe("en"));
