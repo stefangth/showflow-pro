@@ -12,7 +12,8 @@ import { formatDuration } from '@/lib/runOfShow/timing';
 import { cn } from '@/lib/utils';
 import { EndShowDialog } from './EndShowDialog';
 import type { LiveBarProps } from './LiveBar';
-import { berlinClock, RUNNING_TONE, useLiveClock } from './useLiveClock';
+import { RUNNING_TONE, useLiveClock, venueClock } from './useLiveClock';
+import { zoneCity, zonesDiffer } from '@/lib/timeZones';
 import { MARK, WithMetric } from './WithMetric';
 
 export type CallerPhoneProps = Omit<LiveBarProps, 'onTakeOver' | 'isCaller'> & {
@@ -35,6 +36,8 @@ export function CallerPhone({
   pending,
   onViewSheet,
   artistsByRow,
+  venueZone,
+  viewerZone,
 }: CallerPhoneProps) {
   const { t } = useTranslation('runOfShow');
   const [confirmEnd, setConfirmEnd] = useState(false);
@@ -89,8 +92,11 @@ export function CallerPhone({
           )}
           <span className="min-w-0 truncate text-control text-accent-200">{showTitle}</span>
           <Metric size="body" className="ml-auto text-body font-semibold">
-            {berlinClock(now)}
+            {venueClock(now, venueZone)}
           </Metric>
+          {zonesDiffer(venueZone, viewerZone, new Date(now)) && (
+            <span className="text-xs text-accent-200">{t('live.venueTime', { city: zoneCity(venueZone) })}</span>
+          )}
         </div>
 
         <div className="grid grid-cols-2 gap-2">
@@ -115,7 +121,7 @@ export function CallerPhone({
           <div className={cn(card, 'px-3 py-2.5')}>
             <p className={label}>{t('live.phone.projectedEnd')}</p>
             {projectedEnd !== null && (
-              <Metric className="mt-0.5 block text-title-sm font-semibold">{berlinClock(projectedEnd)}</Metric>
+              <Metric className="mt-0.5 block text-title-sm font-semibold">{venueClock(projectedEnd, venueZone)}</Metric>
             )}
           </div>
         </div>
@@ -154,7 +160,7 @@ export function CallerPhone({
                   text={t('live.phone.leftOfStarted', { duration: MARK, time: MARK })}
                   value={[
                     formatDuration(planned),
-                    live.currentStartedAt ? berlinClock(Date.parse(live.currentStartedAt)) : '',
+                    live.currentStartedAt ? venueClock(Date.parse(live.currentStartedAt), venueZone) : '',
                   ]}
                 />
               </p>

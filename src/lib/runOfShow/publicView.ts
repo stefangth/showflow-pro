@@ -1,7 +1,7 @@
 import type { RunOfShowPublicSnapshot } from '@/data/runOfShow';
 import { clampColumnWidth, type RunOfShowViewRow } from './viewModel';
 import { BUILTIN_DEFAULT_WIDTH, type BuiltinLabels, type DisplayColumn } from './columns';
-import { berlinDateKey } from '@/lib/dates';
+import { dateKeyIn } from '@/lib/timeZones';
 import { computeTimeline, isUntimed } from './timing';
 
 /** The public page polls this often (ms). */
@@ -14,7 +14,7 @@ export const PUBLIC_CACHE_SECONDS = 15;
  */
 export const PUBLIC_REVOKE_LAG_SECONDS = PUBLIC_POLL_SECONDS + PUBLIC_CACHE_SECONDS;
 
-/** Latest allowed share expiry, in days from today (Berlin). Mirrors run-of-show-ops/expiry.ts. */
+/** Latest allowed share expiry, in days from today (in the date's zone). Mirrors run-of-show-ops/expiry.ts. */
 export const SHARE_MAX_EXPIRY_DAYS = 90;
 
 /** `day` plus `n` calendar days (pure date arithmetic, no time zone involved). */
@@ -23,9 +23,12 @@ export function addDaysToDay(day: string, n: number): string {
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 }
 
-/** First and last day a share link may expire on: Berlin today to today + 90. */
-export function shareExpiryRange(now: Date): { min: string; max: string } {
-  const min = berlinDateKey(now);
+/**
+ * First and last day a share link may expire on: today to today + 90, counted on the
+ * calendar of `zone`, the date's zone (city, else workspace), like the edge.
+ */
+export function shareExpiryRange(now: Date, zone: string): { min: string; max: string } {
+  const min = dateKeyIn(zone, now);
   return { min, max: addDaysToDay(min, SHARE_MAX_EXPIRY_DAYS) };
 }
 
@@ -36,14 +39,15 @@ export type ShareExpiryOption = 'day_after' | 'week_after' | 'show_day';
  * Default expiry day, same rule as the edge (`defaultExpiryDay`). `day_after` (the default) is
  * the day after the show date, `week_after` the show date + 7, `show_day` the show date itself.
  * A day already past becomes tomorrow; for `day_after` and `week_after` a day equal to today
- * also becomes tomorrow (Berlin). No show date means tomorrow. Capped at today + 90.
+ * also becomes tomorrow (in `zone`). No show date means tomorrow. Capped at today + 90.
  */
 export function defaultShareExpiryDay(
   showDate: string | null | undefined,
   now: Date,
+  zone: string,
   option: ShareExpiryOption = 'day_after',
 ): string {
-  const { min: today, max: latest } = shareExpiryRange(now);
+  const { min: today, max: latest } = shareExpiryRange(now, zone);
   const tomorrow = addDaysToDay(today, 1);
   if (!showDate) return tomorrow > latest ? latest : tomorrow;
   const show = showDate.slice(0, 10);

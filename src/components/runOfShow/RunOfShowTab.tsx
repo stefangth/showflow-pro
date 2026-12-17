@@ -18,6 +18,8 @@ import { Eyebrow } from '@/components/ui/eyebrow';
 import { showIdentityLabel } from '@/types';
 import { ExportRunOfShowMenu } from './ExportRunOfShowMenu';
 import { ShareRunOfShowButton } from './ShareRunOfShowDialog';
+import { useWorkspaceZone } from '@/hooks/useWorkspaceZone';
+import { zoneForDate } from '@/lib/timeZones';
 import { RunOfShowReadTable } from './RunOfShowReadTable';
 import { TotalVsPlan } from './TotalVsPlan';
 
@@ -31,6 +33,7 @@ export type RunOfShowTabDate = {
   duration_minutes?: number | null;
   venue?: string | null;
   show?: { program: string | null; sub_program: string | null } | null;
+  city?: { time_zone?: string | null } | null;
 };
 
 /** "20:00:00" to "20:00" for display. */
@@ -54,6 +57,7 @@ export function RunOfShowTab({
 }) {
   const { t } = useTranslation('runOfShow');
   const navigate = useNavigate();
+  const venueZone = zoneForDate(showDate, useWorkspaceZone());
 
   const anchor = anchorForSession(showDate, 1);
   const { sheetQuery, sheet, rows, view, showArtists } = useRunOfShowView({
@@ -145,6 +149,7 @@ export function RunOfShowTab({
           <ShareRunOfShowButton
             sheet={sheet}
             dateIso={showDate.date ?? null}
+            venueZone={venueZone}
             expiryOption={settings.defaults.shareExpiry}
             sharingOn={settings.shareLinks}
           />

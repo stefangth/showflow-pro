@@ -28,7 +28,8 @@ import {
 } from '@/hooks/useRunOfShow';
 import { allColumns, type DisplayColumn } from '@/lib/runOfShow/columns';
 import { defaultLinkChoice, linkColumnCount, toggleLinkColumn } from '@/lib/runOfShow/linkColumns';
-import { berlinDateKey, formatDateWithWeekday, parseDateOnly, toDateKey } from '@/lib/dates';
+import { formatDateWithWeekday, parseDateOnly, toDateKey } from '@/lib/dates';
+import { dateKeyIn, zoneCity } from '@/lib/timeZones';
 import {
   defaultShareExpiryDay,
   PUBLIC_REVOKE_LAG_SECONDS,
@@ -53,15 +54,17 @@ type Props = {
   dateIso: string | null;
   /** The org's default "Links end" choice (Settings > Run of show > Share links). */
   expiryOption?: ShareExpiryOption;
+  /** The date's zone (city, else workspace): links end at midnight there. */
+  venueZone: string;
 };
 
 function linkUrl(token: string): string {
   return `${window.location.origin}${runOfShowSharePath(token)}`;
 }
 
-/** A link ends at 24:00 Berlin, so its last day is the Berlin day one second earlier. */
-function lastDay(expiresAt: string): string {
-  return berlinDateKey(new Date(new Date(expiresAt).getTime() - 1000));
+/** A link ends at 24:00 in the venue zone, so its last day is that zone's day one second earlier. */
+function lastDay(expiresAt: string, zone: string): string {
+  return dateKeyIn(zone, new Date(new Date(expiresAt).getTime() - 1000));
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -81,6 +84,7 @@ export function ShareRunOfShowButton({
   sheet,
   dateIso,
   expiryOption = 'day_after',
+  venueZone,
   sharingOn = true,
 }: Props & { sharingOn?: boolean }) {
   const { t, i18n } = useTranslation('runOfShow');
@@ -103,6 +107,7 @@ export function ShareRunOfShowButton({
           sheet={sheet}
           dateIso={dateIso}
           expiryOption={expiryOption}
+          venueZone={venueZone}
           moduleName={termLabel('runOfShow', i18n.language?.startsWith('de') ? 'de' : 'en')}
           onClose={() => setOpen(false)}
         />
@@ -119,6 +124,7 @@ function ShareRunOfShowDialog({
   sheet,
   dateIso,
   expiryOption = 'day_after',
+  venueZone,
   moduleName,
   onClose,
 }: Props & { moduleName: string; onClose: () => void }) {
@@ -130,8 +136,8 @@ function ShareRunOfShowDialog({
   const all = useMemo(() => allColumns(sheet, builtinLabels, true), [sheet, builtinLabels]);
   // The window is fixed while the dialog is open; the edge validates again.
   const [now] = useState(() => new Date());
-  const range = shareExpiryRange(now);
-  const defaultDay = defaultShareExpiryDay(dateIso, now, expiryOption);
+  const range = shareExpiryRange(now, venueZone);
+  const defaultDay = defaultShareExpiryDay(dateIso, now, venueZone, expiryOption);
   const [picked, setPicked] = useState<string | null>(null);
   const expiresOn = picked ?? defaultDay;
   const [name, setName] = useState('');
@@ -168,7 +174,7 @@ function ShareRunOfShowDialog({
 
   /** Same name, columns and last day (the default day once that is out of range). Revokes nothing. */
   const onMakeNew = (link: RunOfShowShareLink) => {
-    const day = lastDay(link.expiresAt);
+    const day = lastDay(link.expiresAt, venueZone);
     const inRange = day >= range.min && day <= range.max;
     createLink({ expiresOn: inRange ? day : defaultDay, name: link.name, columns: link.columns });
   };
@@ -248,7 +254,7 @@ function ShareRunOfShowDialog({
                   />
                 </PopoverContent>
               </Popover>
-              <p className="m-0 text-control text-muted-foreground">{t('share.expiresHint')}</p>
+              <p className="m-0 text-control text-muted-foreground">{t('share.expiresHint', { city: zoneCity(venueZone) })}</p>
             </div>
 
             <ShareLinkColumnsList
@@ -273,6 +279,7 @@ function ShareRunOfShowDialog({
                   {active.map((link) => (
                     <ShareLinkRow
                       key={link.id}
+                      venueZone={venueZone}
                       link={link}
                       all={all}
                       token={tokens[link.id]}
@@ -305,7 +312,7 @@ function ShareRunOfShowDialog({
           <ShareLinkColumnsDialog
             link={columnsFor}
             all={all}
-            dateLabel={formatDateWithWeekday(lastDay(columnsFor.expiresAt))}
+            dateLabel={formatDateWithWeekday(lastDay(columnsFor.expiresAt, venueZone))}
             onClose={() => setColumnsFor(null)}
           />
         )}
@@ -337,6 +344,7 @@ function ShareLinkRow({
   onMakeNew,
   onColumns,
   onRevoke,
+  venueZone,
 }: {
   link: RunOfShowShareLink;
   all: DisplayColumn[];
@@ -348,9 +356,10 @@ function ShareLinkRow({
   onMakeNew: () => void;
   onColumns: () => void;
   onRevoke: () => void;
+  venueZone: string;
 }) {
   const { t } = useTranslation('runOfShow');
-  const dateLabel = formatDateWithWeekday(lastDay(link.expiresAt));
+  const dateLabel = formatDateWithWeekday(lastDay(link.expiresAt, venueZone));
   const { shown, total } = linkColumnCount(all, link.columns);
   const name = link.name;
   return (

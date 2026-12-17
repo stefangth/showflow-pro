@@ -129,62 +129,70 @@ describe('publicViewRows timing', () => {
   });
 });
 
+const B = 'Europe/Berlin';
+
 describe('share expiry helpers', () => {
   // 2026-12-15 12:00 UTC is 13:00 in Berlin, the same calendar day.
   const now = new Date('2026-12-15T12:00:00Z');
 
   it('allows Berlin today to today + 90', () => {
-    expect(shareExpiryRange(now)).toEqual({ min: '2026-12-15', max: '2027-03-15' });
+    expect(shareExpiryRange(now, B)).toEqual({ min: '2026-12-15', max: '2027-03-15' });
+  });
+
+  it("counts today on the date's own zone", () => {
+    // 23:30 UTC is the 16th in Berlin but still the 15th in London.
+    expect(shareExpiryRange(new Date('2026-12-15T23:30:00Z'), 'Europe/London').min).toBe('2026-12-15');
+    expect(defaultShareExpiryDay('2026-12-15', new Date('2026-12-15T23:30:00Z'), 'Europe/London', 'show_day')).toBe('2026-12-15');
   });
 
   it('uses the Berlin day, not the UTC day, near midnight', () => {
     // 23:30 UTC is already the 16th in Berlin.
-    expect(shareExpiryRange(new Date('2026-12-15T23:30:00Z')).min).toBe('2026-12-16');
+    expect(shareExpiryRange(new Date('2026-12-15T23:30:00Z'), B).min).toBe('2026-12-16');
   });
 
   it('defaults to the day after the show date', () => {
-    expect(defaultShareExpiryDay('2026-12-20', now)).toBe('2026-12-21');
+    expect(defaultShareExpiryDay('2026-12-20', now, B)).toBe('2026-12-21');
   });
 
   it('defaults to tomorrow when the day after the show has passed', () => {
-    expect(defaultShareExpiryDay('2026-12-01', now)).toBe('2026-12-16');
-    expect(defaultShareExpiryDay('2026-12-14', now)).toBe('2026-12-16');
+    expect(defaultShareExpiryDay('2026-12-01', now, B)).toBe('2026-12-16');
+    expect(defaultShareExpiryDay('2026-12-14', now, B)).toBe('2026-12-16');
   });
 
   it('defaults to tomorrow when there is no show date', () => {
-    expect(defaultShareExpiryDay(null, now)).toBe('2026-12-16');
+    expect(defaultShareExpiryDay(null, now, B)).toBe('2026-12-16');
   });
 
   it('caps the default at today + 90 for a show 120 days out', () => {
-    expect(defaultShareExpiryDay('2027-04-14', now)).toBe('2027-03-15');
+    expect(defaultShareExpiryDay('2027-04-14', now, B)).toBe('2027-03-15');
   });
 
   it('week_after defaults to a week after the show date', () => {
-    expect(defaultShareExpiryDay('2026-12-20', now, 'week_after')).toBe('2026-12-27');
+    expect(defaultShareExpiryDay('2026-12-20', now, B, 'week_after')).toBe('2026-12-27');
   });
 
   it('week_after falls back to tomorrow when that day is today or past', () => {
-    expect(defaultShareExpiryDay('2026-12-08', now, 'week_after')).toBe('2026-12-16');
-    expect(defaultShareExpiryDay('2026-12-01', now, 'week_after')).toBe('2026-12-16');
+    expect(defaultShareExpiryDay('2026-12-08', now, B, 'week_after')).toBe('2026-12-16');
+    expect(defaultShareExpiryDay('2026-12-01', now, B, 'week_after')).toBe('2026-12-16');
   });
 
   it('show_day defaults to the show date and keeps a show today', () => {
-    expect(defaultShareExpiryDay('2026-12-20', now, 'show_day')).toBe('2026-12-20');
-    expect(defaultShareExpiryDay('2026-12-15', now, 'show_day')).toBe('2026-12-15');
+    expect(defaultShareExpiryDay('2026-12-20', now, B, 'show_day')).toBe('2026-12-20');
+    expect(defaultShareExpiryDay('2026-12-15', now, B, 'show_day')).toBe('2026-12-15');
   });
 
   it('show_day falls back to tomorrow for a past show date', () => {
-    expect(defaultShareExpiryDay('2026-12-14', now, 'show_day')).toBe('2026-12-16');
+    expect(defaultShareExpiryDay('2026-12-14', now, B, 'show_day')).toBe('2026-12-16');
   });
 
   it('caps every option at today + 90', () => {
-    expect(defaultShareExpiryDay('2027-04-14', now, 'week_after')).toBe('2027-03-15');
-    expect(defaultShareExpiryDay('2027-04-14', now, 'show_day')).toBe('2027-03-15');
+    expect(defaultShareExpiryDay('2027-04-14', now, B, 'week_after')).toBe('2027-03-15');
+    expect(defaultShareExpiryDay('2027-04-14', now, B, 'show_day')).toBe('2027-03-15');
   });
 
   it('defaults to tomorrow without a show date for every option', () => {
-    expect(defaultShareExpiryDay(null, now, 'show_day')).toBe('2026-12-16');
-    expect(defaultShareExpiryDay(undefined, now, 'week_after')).toBe('2026-12-16');
+    expect(defaultShareExpiryDay(null, now, B, 'show_day')).toBe('2026-12-16');
+    expect(defaultShareExpiryDay(undefined, now, B, 'week_after')).toBe('2026-12-16');
   });
 
   it('states the revoke lag as poll plus cache', () => {
