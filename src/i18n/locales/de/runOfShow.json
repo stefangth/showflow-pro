@@ -295,7 +295,16 @@
     "columnsTitleUnnamed": "Link, der am {{dateLabel}} abläuft",
     "columnsLag": "Änderungen erreichen geöffnete Seiten innerhalb von {{seconds}} Sekunden.",
     "save": "Speichern",
-    "columnsSaved": "Spalten gespeichert."
+    "columnsSaved": "Spalten gespeichert.",
+    "kindLabel": "Was der Link zeigt",
+    "kindSheet": "Ablauf",
+    "kindSheetHint": "Zeilen und sichtbare Spalten",
+    "kindTimer": "Timer",
+    "kindTimerHint": "Nur Countdown und nächster Titel",
+    "timerNote": "Für Moderation oder einen Bühnenmonitor. Er zeigt den aktuellen und den nächsten Titel und den Countdown. Keine Zellen, keine {{artists}}.",
+    "timerShows": "Er listet die Titel der getimten Zeilen und den Countdown. Sonst nichts aus dem Ablauf.",
+    "timerShowsCountdownOnly": "In diesem Ablauf ist Titel ausgeblendet, deshalb zeigt der Link nur den Countdown.",
+    "createTimer": "Timer-Link erstellen"
   },
   "public": {
     "notFound": "Diesen Link gibt es nicht.",

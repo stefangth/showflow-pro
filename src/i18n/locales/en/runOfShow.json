@@ -295,7 +295,16 @@
     "columnsTitleUnnamed": "Link that expires {{dateLabel}}",
     "columnsLag": "Changes reach open pages within {{seconds}} seconds.",
     "save": "Save",
-    "columnsSaved": "Columns saved."
+    "columnsSaved": "Columns saved.",
+    "kindLabel": "What the link shows",
+    "kindSheet": "Sheet",
+    "kindSheetHint": "Rows and visible columns",
+    "kindTimer": "Timer",
+    "kindTimerHint": "Countdown and next title only",
+    "timerNote": "For a presenter or stage monitor. It shows the current and next title and the countdown. No cells, no {{artists}}.",
+    "timerShows": "It lists the titles of the timed rows and the countdown. Nothing else from the sheet.",
+    "timerShowsCountdownOnly": "This sheet hides Title, so the link shows the countdown only.",
+    "createTimer": "Create timer link"
   },
   "public": {
     "notFound": "This link does not exist.",
