@@ -68,8 +68,13 @@ export function summaryClauses(
   }
   push('columnsAdded', summary.columns_added);
   push('columnsRemoved', summary.columns_removed);
+  const renamedCount = summary.columns_renamed ?? summary.renamed?.length ?? 0;
   const label = summary.renamed?.[0];
-  if (label) push('renamed', summary.columns_renamed ?? summary.renamed?.length, { label });
+  if (renamedCount === 1 && label) push('renamed', 1, { label });
+  else push('columnsRenamed', renamedCount);
+  push('columnsHidden', summary.columns_hidden);
+  push('columnsShown', summary.columns_shown);
+  push('columnsMoved', summary.columns_moved);
   return all
     .map((c, i) => ({ c, i }))
     .sort((a, b) => b.c.count - a.c.count || a.i - b.i)

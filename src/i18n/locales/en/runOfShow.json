@@ -476,7 +476,15 @@
       "columnsAdded_other": "added {{count}} columns",
       "columnsRemoved_one": "removed 1 column",
       "columnsRemoved_other": "removed {{count}} columns",
-      "renamed": "renamed {{label}}"
+      "renamed": "renamed {{label}}",
+      "columnsRenamed_one": "renamed 1 column",
+      "columnsRenamed_other": "renamed {{count}} columns",
+      "columnsHidden_one": "hid 1 column",
+      "columnsHidden_other": "hid {{count}} columns",
+      "columnsShown_one": "showed 1 column",
+      "columnsShown_other": "showed {{count}} columns",
+      "columnsMoved_one": "moved 1 column",
+      "columnsMoved_other": "moved {{count}} columns"
     },
     "reason": {
       "beforeCopy": "Before Start from <m>{{date}}</m>",

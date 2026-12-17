@@ -1042,6 +1042,9 @@ export interface RunOfShowVersionSummary {
   columns_added?: number;
   columns_removed?: number;
   columns_renamed?: number;
+  columns_hidden?: number;
+  columns_shown?: number;
+  columns_moved?: number;
   renamed?: string[];
   moved?: string[];
 }

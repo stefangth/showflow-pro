@@ -76,9 +76,22 @@ describe('summaryClauses', () => {
     expect(summaryClauses({ rows_moved: 4 }, [])[0].key).toBe('history.summary.rowsMoved');
   });
 
-  it('gives one renamed clause with the first label', () => {
+  it('names a single renamed column, and counts several', () => {
+    expect(summaryClauses({ columns_renamed: 1, renamed: ['Cue'] }, [])).toEqual([
+      { key: 'history.summary.renamed', values: { count: 1, label: 'Cue' } },
+    ]);
     expect(summaryClauses({ columns_renamed: 2, renamed: ['Cue', 'Lights'] }, [])).toEqual([
-      { key: 'history.summary.renamed', values: { count: 2, label: 'Cue' } },
+      { key: 'history.summary.columnsRenamed', values: { count: 2 } },
+    ]);
+  });
+
+  it('counts hidden, shown and moved columns', () => {
+    expect(summaryClauses({ columns_hidden: 3, columns_moved: 2, columns_shown: 1 }, [])).toEqual([
+      { key: 'history.summary.columnsHidden', values: { count: 3 } },
+      { key: 'history.summary.columnsMoved', values: { count: 2 } },
+    ]);
+    expect(summaryClauses({ columns_shown: 1 }, [])).toEqual([
+      { key: 'history.summary.columnsShown', values: { count: 1 } },
     ]);
   });
 

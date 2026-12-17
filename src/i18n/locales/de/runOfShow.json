@@ -482,7 +482,15 @@
       "columnsAdded_other": "{{count}} Spalten hinzugefügt",
       "columnsRemoved_one": "1 Spalte entfernt",
       "columnsRemoved_other": "{{count}} Spalten entfernt",
-      "renamed": "{{label}} umbenannt"
+      "renamed": "{{label}} umbenannt",
+      "columnsRenamed_one": "1 Spalte umbenannt",
+      "columnsRenamed_other": "{{count}} Spalten umbenannt",
+      "columnsHidden_one": "1 Spalte ausgeblendet",
+      "columnsHidden_other": "{{count}} Spalten ausgeblendet",
+      "columnsShown_one": "1 Spalte eingeblendet",
+      "columnsShown_other": "{{count}} Spalten eingeblendet",
+      "columnsMoved_one": "1 Spalte verschoben",
+      "columnsMoved_other": "{{count}} Spalten verschoben"
     },
     "reason": {
       "beforeCopy": "Vor Start von <m>{{date}}</m>",
