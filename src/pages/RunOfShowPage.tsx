@@ -70,6 +70,7 @@ import { FollowStatePill } from '@/components/runOfShow/follow/FollowStatePill';
 import { FollowPageHeader, FollowRows, FollowStickyFooter } from '@/components/runOfShow/follow/FollowLive';
 import { toLiveRow } from '@/components/runOfShow/follow/followTiming';
 import { useFollowScroll } from '@/components/runOfShow/follow/useFollowScroll';
+import { openRunOfShowTimer } from '@/components/runOfShow/timer/openRunOfShowTimer';
 
 const SESSIONS: RunOfShowSession[] = [1, 2, 3];
 
@@ -321,7 +322,12 @@ export default function RunOfShowPage() {
 
   const liveBand = liveProps ? (
     <div className="space-y-3">
-      <LiveBar {...liveProps} isCaller={isCaller} onTakeOver={takeOver} />
+      <LiveBar
+        {...liveProps}
+        isCaller={isCaller}
+        onTakeOver={takeOver}
+        onOpenTimer={sheet ? () => openRunOfShowTimer(date.id, sheet.id) : undefined}
+      />
       {meUserId && (
         <CallerBanner
           live={liveProps.live}

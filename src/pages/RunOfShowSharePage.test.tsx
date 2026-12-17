@@ -6,7 +6,7 @@ import { STORAGE_KEY } from "@/i18n/config";
 import { supabase } from "@/integrations/supabase/client";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import { VOCABULARY } from "@/lib/orgKind";
-import type { RunOfShowPublicLive, RunOfShowPublicSheet, RunOfShowPublicSnapshot } from "@/data/runOfShow";
+import type { RunOfShowPublicLive, RunOfShowPublicSheet, RunOfShowPublicSnapshot, RunOfShowPublicTimer } from "@/data/runOfShow";
 import { PUBLIC_LIVE_POLL_SECONDS } from "@/lib/runOfShow/publicView";
 import RunOfShowSharePage from "./RunOfShowSharePage";
 import vercel from "../../vercel.json";
@@ -540,6 +540,155 @@ describe("RunOfShowSharePage", () => {
       await screen.findByText("Opening");
       expect(screen.queryByText("Live")).not.toBeInTheDocument();
       expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("timer link", () => {
+    /** 19:12:16 in New York on the show day. */
+    const NOW = Date.parse("2026-12-21T00:12:16Z");
+    const at = (msFromNow: number) => new Date(NOW + msFromNow).toISOString();
+
+    const live = (over: Partial<RunOfShowPublicLive> = {}): RunOfShowPublicLive => ({
+      state: "live",
+      currentPosition: 1,
+      currentStartedAt: at(-136_000),
+      pausedAt: null,
+      pausedSeconds: 0,
+      showStartedAt: at(-736_000),
+      plannedStartAt: "2026-12-21T00:00:00Z",
+      plannedEndAt: at(1_334_000 - 80_000),
+      endedAt: null,
+      serverNow: new Date(NOW).toISOString(),
+      ...over,
+    });
+
+    const timerSnapshot = (over: Partial<RunOfShowPublicTimer> = {}): RunOfShowPublicTimer => ({
+      kind: "timer",
+      show: { program: "Moonlight Revue", subProgram: null },
+      date: "2026-12-20",
+      timeZone: "America/New_York",
+      sessions: [{ number: 1, start: "19:00:00" }],
+      plannedMinutes: null,
+      rows: [
+        { position: 0, title: "Opening", durationSeconds: 600 },
+        { position: 1, title: "Aerial duet", durationSeconds: 270 },
+        { position: 3, title: "Act one main block", durationSeconds: 2700 },
+      ],
+      live: live(),
+      updatedAt: "2026-12-20T10:00:00Z",
+      orgKind: "production",
+      allowGerman: true,
+      ...over,
+    });
+
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.setSystemTime(NOW);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const timer = () => screen.findByRole("timer", { name: "Speaker timer" });
+
+    it("renders the speaker timer full screen: no top bar, no table, no sheet header", async () => {
+      answer({ data: { ok: true, snapshot: timerSnapshot() }, error: null });
+      renderPage();
+      const root = await timer();
+      expect(root).toHaveTextContent("Moonlight Revue");
+      expect(root).toHaveTextContent("Aerial duet");
+      expect(root.querySelector(".text-timer")).toHaveTextContent(/2:1[34]/);
+      expect(root).toHaveTextContent("Next: Act one main block");
+      // The venue clock reads the date's zone.
+      expect(root).toHaveTextContent(/19:12:1\d/);
+      expect(screen.queryByText("Showflow")).not.toBeInTheDocument();
+      expect(document.querySelector("svg")).toBeNull();
+      expect(screen.queryByRole("table")).not.toBeInTheDocument();
+      expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    });
+
+    it("polls every 5 seconds while live", async () => {
+      const invoke = answer({ data: { ok: true, snapshot: timerSnapshot() }, error: null });
+      renderPage();
+      await timer();
+      expect(invoke).toHaveBeenCalledTimes(1);
+      await act(() => vi.advanceTimersByTimeAsync(PUBLIC_LIVE_POLL_SECONDS * 1000));
+      await waitFor(() => expect(invoke).toHaveBeenCalledTimes(2));
+    });
+
+    it("keeps noindex and no-referrer on a timer link", async () => {
+      answer({ data: { ok: true, snapshot: timerSnapshot() }, error: null });
+      renderPage();
+      await timer();
+      expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
+      expect(document.head.querySelector('meta[name="referrer"]')).toHaveAttribute("content", "no-referrer");
+    });
+
+    it("empty titles (Title hidden on the sheet) show no title and no Next", async () => {
+      answer({
+        data: { ok: true, snapshot: timerSnapshot({ rows: timerSnapshot().rows.map((r) => ({ ...r, title: "" })) }) },
+        error: null,
+      });
+      renderPage();
+      const root = await timer();
+      expect(root).not.toHaveTextContent("Aerial duet");
+      expect(root).not.toHaveTextContent("Next:");
+      expect(root.querySelector(".text-timer")).toHaveTextContent(/2:1[34]/);
+    });
+
+    it("before the show it counts down to the first session start", async () => {
+      answer({
+        data: {
+          ok: true,
+          snapshot: timerSnapshot({
+            date: "2026-12-20",
+            sessions: [{ number: 1, start: "19:30:00" }],
+            live: live({ state: "idle", currentPosition: null, currentStartedAt: null, plannedStartAt: null, showStartedAt: null, plannedEndAt: null }),
+          }),
+        },
+        error: null,
+      });
+      renderPage();
+      const root = await timer();
+      expect(root).toHaveTextContent("Starts at 19:30");
+      expect(root).toHaveTextContent("Opening");
+      expect(root.querySelector(".text-timer")).toHaveTextContent(/17:4[34]/);
+    });
+
+    it("after End show it says Ended with the end time in the venue zone (item C)", async () => {
+      answer({
+        data: {
+          ok: true,
+          snapshot: timerSnapshot({
+            live: live({ state: "ended", currentPosition: null, currentStartedAt: null, endedAt: "2026-12-21T00:05:00Z" }),
+          }),
+        },
+        error: null,
+      });
+      renderPage();
+      const root = await timer();
+      expect(root).toHaveTextContent("Ended");
+      expect(root.querySelector(".text-timer")).toHaveTextContent(/^19:05$/);
+    });
+
+    it("rate limited after a good answer says Reconnecting and keeps counting (item A)", async () => {
+      let limited = false;
+      const invoke = vi.fn(async () =>
+        limited
+          ? {
+              data: null,
+              error: { context: { status: 429, headers: { "Retry-After": "60" }, json: async () => ({ ok: false, reason: "rate_limited" }) } },
+            }
+          : { data: { ok: true, snapshot: timerSnapshot() }, error: null },
+      );
+      vi.spyOn(supabase, "functions", "get").mockReturnValue({ invoke } as never);
+      renderPage();
+      await timer();
+      limited = true;
+      await act(() => vi.advanceTimersByTimeAsync(PUBLIC_LIVE_POLL_SECONDS * 1000));
+      const root = await timer();
+      expect(await within(root).findByText("Reconnecting")).toBeInTheDocument();
+      expect(root.querySelector(".text-timer")).toHaveTextContent(/2:0[89]/);
     });
   });
 });

@@ -24,7 +24,10 @@ import { FollowPageHeader, FollowRows, FollowStickyFooter } from "@/components/r
 import { FollowStatePill } from "@/components/runOfShow/follow/FollowStatePill";
 import { toLiveRow } from "@/components/runOfShow/follow/followTiming";
 import { useFollowScroll } from "@/components/runOfShow/follow/useFollowScroll";
-import { publicLiveToState } from "@/data/runOfShow";
+import { publicLiveToState, type RunOfShowPublicTimer } from "@/data/runOfShow";
+import { SpeakerTimer } from "@/components/runOfShow/timer/SpeakerTimer";
+import { useServerNow } from "@/hooks/useRunOfShowLive";
+import { nextSessionStartMs, timerFace, timerRowsToLiveRows } from "@/lib/runOfShow/timer";
 import { useViewerZone } from "@/hooks/useWorkspaceZone";
 import { isRunning } from "@/lib/runOfShow/live";
 
@@ -34,6 +37,53 @@ function TopBar() {
       <StageMark variant="mark" size={24} />
       <BrandWordmark />
     </div>
+  );
+}
+
+/**
+ * A timer link (Decision 12): the full-screen speaker timer, no top bar, no table. Titles come
+ * empty when the sheet hides Title, which timerFace reads as hidden. The clock ticks here, so
+ * only the timer re-renders each second.
+ */
+function PublicTimer({
+  snapshot,
+  offsetMs,
+  reconnecting,
+  viewerZone,
+}: {
+  snapshot: RunOfShowPublicTimer;
+  offsetMs: number;
+  reconnecting: boolean;
+  viewerZone: string;
+}) {
+  const { t } = useTranslation("runOfShow");
+  const nowMs = useServerNow(offsetMs, 1000);
+  const rows = timerRowsToLiveRows(snapshot.rows);
+  const face = timerFace({
+    state: publicLiveToState(snapshot.live),
+    rows,
+    titleShown: true,
+    plannedStartMs: nextSessionStartMs({
+      dateKey: snapshot.date,
+      sessionTimes: snapshot.sessions.map((s) => s.start),
+      zone: snapshot.timeZone,
+      nowMs,
+    }),
+    plannedMinutes: snapshot.plannedMinutes,
+    nowMs,
+  });
+  const showTitle = [snapshot.show.program, snapshot.show.subProgram].filter(Boolean).join(" · ") || t("public.untitled");
+  return (
+    <main>
+      <SpeakerTimer
+        showTitle={showTitle}
+        face={face}
+        nowMs={nowMs}
+        venueZone={snapshot.timeZone}
+        viewerZone={viewerZone}
+        reconnecting={reconnecting}
+      />
+    </main>
   );
 }
 
@@ -48,7 +98,7 @@ export default function RunOfShowSharePage() {
   const { data, isLoading, isError, refetch, isFetching, reconnecting, offsetMs, dataUpdatedAt } =
     useRunOfShowPublicSnapshot(token);
   const anySnapshot = data?.ok ? data.snapshot : null;
-  // A timer link's snapshot renders on the timer surface (B2 Task 10), not as a sheet.
+  // A timer link renders as the speaker timer (PublicTimer below), never as a sheet.
   const snapshot = anySnapshot?.kind === "sheet" ? anySnapshot : null;
   // The live show (Decision 2: the current row is named by position, matching the `p<position>`
   // row ids). Live or paused, the page follows it; a rate limited or failed poll keeps the last
@@ -81,6 +131,11 @@ export default function RunOfShowSharePage() {
   }, []);
 
   const [picked, setPicked] = useState<number | null>(null);
+
+  // A timer link is the speaker timer, full screen: no top bar, no sheet.
+  if (anySnapshot?.kind === "timer") {
+    return <PublicTimer snapshot={anySnapshot} offsetMs={offsetMs} reconnecting={reconnecting} viewerZone={viewerZone} />;
+  }
 
   let body: React.ReactNode;
   if (snapshot) {
@@ -189,10 +244,6 @@ export default function RunOfShowSharePage() {
         )}
       </div>
     );
-  } else if (anySnapshot?.kind === "timer") {
-    // Seam for B2 Task 10: a timer link (RunOfShowPublicTimer) renders the full screen timer
-    // surface here. Until then it renders nothing rather than misreading it as a sheet.
-    body = null;
   } else if (isLoading) {
     body = (
       <div className="space-y-4" aria-busy="true">

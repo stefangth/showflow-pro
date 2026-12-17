@@ -715,6 +715,11 @@ export function normalisePublicSnapshot(
 /**
  * The public block as a RunOfShowLiveState, so the B1 live math runs on it. The current row is
  * `p<position>` (publicViewRows ids rows that way); there is no sheet id, caller, run or step.
+ *
+ * The block carries no last activity, but the server already normalised an abandoned run
+ * (Decision 3) when it built the body at `serverNow`. So `serverNow` stands in for the last
+ * activity: client code that runs followState on this (the timer) must not read a run the
+ * server just reported live as abandoned for want of a timestamp.
  */
 export function publicLiveToState(live: RunOfShowPublicLive): RunOfShowLiveState {
   return {
@@ -732,7 +737,7 @@ export function publicLiveToState(live: RunOfShowPublicLive): RunOfShowLiveState
     keepTimes: false,
     runId: null,
     session: null,
-    lastActivityAt: null,
+    lastActivityAt: live.serverNow,
     updatedAt: null,
     callerName: null,
   };

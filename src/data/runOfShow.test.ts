@@ -2,6 +2,7 @@ import { describe, it, expect, expectTypeOf, vi } from "vitest";
 import type { Database } from "@/integrations/supabase/types";
 import type { RunOfShowSheet, RunOfShowRow, RunOfShowRowArtist, RunOfShowColumn } from "@/types";
 import { createFakeSupabase } from "@/test/supabaseFake";
+import { followState, isAbandoned } from "@/lib/runOfShow/live";
 import {
   fetchRunOfShow,
   ensureRunOfShowSheet,
@@ -826,10 +827,17 @@ describe("share links", () => {
         keepTimes: false,
         runId: null,
         session: null,
-        lastActivityAt: null,
+        lastActivityAt: "2026-12-20T19:45:00.000Z",
         updatedAt: null,
         callerName: null,
       });
+    });
+
+    it("never reads a run the server reported live as abandoned (serverNow stands in for the last activity)", () => {
+      const s = publicLiveToState(LIVE_BLOCK);
+      const serverNow = Date.parse(LIVE_BLOCK.serverNow);
+      expect(isAbandoned(s, serverNow)).toBe(false);
+      expect(followState(s, serverNow + 60_000).state).toBe("live");
     });
 
     it("has no current row without a position and reads a null pausedSeconds as 0", () => {

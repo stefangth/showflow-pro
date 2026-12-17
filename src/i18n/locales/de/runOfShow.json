@@ -410,6 +410,18 @@
     "nextMoment": "Dein nächster Moment: {{title}} gegen {{time}}",
     "reconnecting": "Verbindung wird wiederhergestellt"
   },
+  "timer": {
+    "label": "Sprecher-Timer",
+    "wrapUp": "Zum Ende kommen",
+    "overTime": "Überzogen",
+    "paused": "Pausiert",
+    "waiting": "Warten auf die Ansage",
+    "startsAt": "Beginnt um {{time}}",
+    "countingDown": "Countdown bis zum geplanten Beginn",
+    "next": "Als Nächstes: {{title}}",
+    "notLive": "Noch nicht live",
+    "ended": "Beendet"
+  },
   "more": {
     "label": "Weitere Aktionen"
   },

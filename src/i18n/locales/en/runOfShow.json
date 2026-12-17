@@ -408,6 +408,18 @@
     "nextMoment": "Your next moment: {{title}} at about {{time}}",
     "reconnecting": "Reconnecting"
   },
+  "timer": {
+    "label": "Speaker timer",
+    "wrapUp": "Wrap up",
+    "overTime": "Over time",
+    "paused": "Paused",
+    "waiting": "Waiting for the caller",
+    "startsAt": "Starts at {{time}}",
+    "countingDown": "Counting down to the planned start",
+    "next": "Next: {{title}}",
+    "notLive": "Not live yet",
+    "ended": "Ended"
+  },
   "more": {
     "label": "More actions"
   },

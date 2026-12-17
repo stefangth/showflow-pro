@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
-import { runOfShowPath, runOfShowTimerPath } from '@/config/app.config';
+import { runOfShowPath } from '@/config/app.config';
 import { useServerNow } from '@/hooks/useRunOfShowLive';
 import type { DisplayColumn } from '@/lib/runOfShow/columns';
 import {
@@ -19,14 +19,10 @@ import { MARK, WithMetric } from '../live/WithMetric';
 import { RunOfShowReadTable } from '../RunOfShowReadTable';
 import { FollowHeader } from './FollowHeader';
 import { followRowProps } from './followTiming';
+import { openRunOfShowTimer } from '../timer/openRunOfShowTimer';
 
 /** Placeholder for the row title inside the next moment sentence. */
 const TITLE_MARK = '\u0001';
-
-/** Opens the in-app timer in its own named window (Decision 16). */
-function openRunOfShowTimer(showDateId: string, sheetId: string) {
-  window.open(runOfShowTimerPath(showDateId), `run-of-show-timer-${sheetId}`, 'noopener');
-}
 
 /**
  * The date tab while the show is live or paused (Decision 14): the band with the state, the

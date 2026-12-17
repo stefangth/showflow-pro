@@ -79,6 +79,25 @@ export function idlePlannedStartMs(input: {
   return wallClockToInstant(input.dateKey, input.sessionTime, input.zone).getTime();
 }
 
+/**
+ * The countdown target of a timer that is not live yet: the first set session whose start on
+ * the show day (in the date's zone) is still ahead. Null when none is, so the timer shows idle
+ * (approval item B) rather than counting to a start that has passed.
+ */
+export function nextSessionStartMs(input: {
+  dateKey: string;
+  /** Session starts in session order, null when not set. */
+  sessionTimes: ReadonlyArray<string | null>;
+  zone: string;
+  nowMs: number;
+}): number | null {
+  for (const sessionTime of input.sessionTimes) {
+    const start = idlePlannedStartMs({ dateKey: input.dateKey, sessionTime, zone: input.zone, nowMs: input.nowMs });
+    if (start !== null && start > input.nowMs) return start;
+  }
+  return null;
+}
+
 /** What the speaker timer shows. One function drives the app timer and the share-link timer. */
 export function timerFace(input: {
   state: RunOfShowLiveState | null;

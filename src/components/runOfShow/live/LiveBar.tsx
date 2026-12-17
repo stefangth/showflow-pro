@@ -35,6 +35,8 @@ export type LiveBarProps = {
   venueZone: string;
   /** The viewer's zone. When its clock differs, the bar names the venue zone and adds "your time". */
   viewerZone: string;
+  /** Opens the speaker timer in its own window; the button shows only when given. */
+  onOpenTimer?: () => void;
 };
 
 /** Inputs keep every key; a button or link keeps Space, its own activation key. */
@@ -59,6 +61,7 @@ export function LiveBar({
   onTakeOver,
   venueZone,
   viewerZone,
+  onOpenTimer,
 }: LiveBarProps) {
   const clock = (ms: number) => venueClock(ms, venueZone);
   const { t } = useTranslation('runOfShow');
@@ -109,6 +112,11 @@ export function LiveBar({
   const pendingStyle = 'aria-disabled:pointer-events-none aria-disabled:opacity-50';
   const bandButton = 'h-12 border-accent-700 bg-transparent text-accent-50 hover:bg-accent-800 hover:text-accent-50';
   const over = remaining !== null && remaining < 0;
+  const openTimer = onOpenTimer ? (
+    <Button variant="outline" className={bandButton} onClick={onOpenTimer}>
+      {t('follow.openTimer')}
+    </Button>
+  ) : null;
   const kbd = { kbd: <kbd className="rounded-chip border border-accent-700 px-1 font-sans text-accent-50" /> };
 
   return (
@@ -238,6 +246,7 @@ export function LiveBar({
                 {paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
                 {paused ? t('live.resume') : t('live.pause')}
               </Button>
+              {openTimer}
               <Button
                 variant="outline"
                 className={cn(bandButton, pendingStyle)}
@@ -257,9 +266,12 @@ export function LiveBar({
               </Button>
             </div>
           ) : (
-            <Button variant="outline" className={bandButton} onClick={onTakeOver}>
-              {t('live.takeOver')}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {openTimer}
+              <Button variant="outline" className={bandButton} onClick={onTakeOver}>
+                {t('live.takeOver')}
+              </Button>
+            </div>
           )}
         </div>
 
