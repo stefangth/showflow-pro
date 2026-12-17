@@ -75,7 +75,7 @@ SELECT throws_ok(
 SELECT lives_ok(
   $$ INSERT INTO public.run_of_show_share_links (id, sheet_id, kind)
      VALUES ('a0a20000-0000-4000-8000-000000009002', 'a0a20000-0000-4000-8000-000000007001', 'timer') $$,
-  'invalid_kind at the table: ''timer'' accepted by the check (the edge refuses it until B2)');
+  'invalid_kind at the table: ''timer'' accepted by the check (timer links ship in B2)');
 
 -- ── 3. columns shape ─────────────────────────────────────────────────────────
 SELECT throws_ok(
