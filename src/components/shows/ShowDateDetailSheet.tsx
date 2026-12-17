@@ -13,13 +13,12 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { IconTooltip } from '@/components/common/IconTooltip';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Users, Check, ChevronsUpDown } from 'lucide-react';
@@ -69,7 +68,7 @@ import { ChatPanel } from '@/components/chat/ChatPanel';
 import { HireOrdersCard } from '@/components/shows/hireOrders/HireOrdersCard';
 import { useHireOrdersForDate, useHireOrderAction } from '@/hooks/useHireOrders';
 import { useEntitlements, useFeature, useModuleGate } from '@/hooks/useEntitlements';
-import { ShowDateFormDialog } from '@/components/shows/ShowDateFormDialog';
+import { ShowDateFormDialog, type ShowDateFormFocus } from '@/components/shows/ShowDateFormDialog';
 import { BookingRow } from '@/components/shows/BookingRow';
 import { useCancelShowDate, useDeleteShowDate } from '@/hooks/useShowDates';
 import { useRunOfShowRowCount } from '@/hooks/useRunOfShow';
@@ -430,6 +429,10 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
 
   const [dryRun, setDryRun] = useState<{ tier: number; skillFilterIds: string[] } | null>(null);
   const [editOpen, setEditOpen] = useState(false);
+  const [editFocus, setEditFocus] = useState<ShowDateFormFocus | undefined>(undefined);
+  const openEdit = (focus?: ShowDateFormFocus) => { setEditFocus(focus); setEditOpen(true); };
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const cancelDate = useCancelShowDate();
   const deleteDate = useDeleteShowDate();
@@ -467,6 +470,16 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
   const deletable = canHardDelete && showDate && runOfShowRowCount !== undefined && !runOfShowRowCountError
     ? canHardDeleteDate({ synced, bookingCount, runOfShowRowCount })
     : false;
+
+  // Why Delete is greyed, shown under it in the header menu. Silent while the run of show
+  // count is still loading or errored: delete is off then, but there is no reason to state yet.
+  const deleteBlockedReason = deletable || runOfShowRowCount === undefined || runOfShowRowCountError
+    ? null
+    : synced
+      ? t('showDateSheet.setup.deleteSyncedTooltip')
+      : bookingCount === 0 && runOfShowRowCount > 0
+        ? t('showDateSheet.setup.deleteHasRunOfShowTooltip')
+        : t('showDateSheet.setup.deleteHasBookingsTooltip');
 
   const hasSession = !!(showDate?.session_1 || showDate?.session_2 || showDate?.session_3);
 
@@ -1011,11 +1024,24 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
                   devBadge={isEditorMode && isRealAdmin}
                   overflowActions={canManage ? [
                     { label: t('showDateSheet.overflow.editDateSetup'), onSelect: () => setActiveTab('setup') },
-                    // Same capability gate as the Setup-tab Edit control: opening the
-                    // schedule/notes dialog requires manage_show_dates, not just the
-                    // broad admin|producer read gate.
+                    // Opening the schedule dialog requires manage_show_dates, not just the
+                    // broad admin|producer read gate. The rail's Date lines open it too.
                     ...(canManageShowDates
-                      ? [{ label: synced ? t('showDateSheet.editNotes') : t('showDateSheet.editSchedule'), onSelect: () => setEditOpen(true) }]
+                      ? [{ label: t('showDateSheet.editSchedule'), onSelect: () => openEdit() }]
+                      : []),
+                    // Cancel and Delete live here, set apart below a divider (Stefan,
+                    // 2026-12-17: they used to be buttons at the bottom of the Setup tab).
+                    ...(showDate.status !== 'cancelled'
+                      ? [{ label: t('showDateSheet.setup.cancelDate'), onSelect: () => setCancelOpen(true), destructive: true, separatorBefore: true }]
+                      : []),
+                    ...(showDate.status !== 'cancelled' && canHardDelete
+                      ? [{
+                          label: t('showDateSheet.overflow.deleteDate'),
+                          onSelect: () => setDeleteOpen(true),
+                          destructive: true,
+                          disabled: !deletable,
+                          hint: deleteBlockedReason ?? undefined,
+                        }]
                       : []),
                   ] : []}
                 />
@@ -1046,6 +1072,9 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
                   venue={showDate.venue}
                   city={showDate.city?.name ?? null}
                   source={railSource}
+                  plannedMinutes={showDate.duration_minutes}
+                  // Same gate as the header's Edit schedule: manage_show_dates on a live date.
+                  onEditSchedule={canManage && canManageShowDates && showDate.status !== 'cancelled' ? openEdit : undefined}
                   notes={showDate.notes}
                   castChips={castChips}
                   skillChips={skillChips}
@@ -1337,68 +1366,6 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
                       </CardContent>
                     </Card>
 
-                    {showDate.status !== 'cancelled' && (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <IconTooltip label={canManageShowDates ? '' : t('showDateSheet.setup.editNotesPermission')}>
-                          <Button variant="outline" size="sm" onClick={() => setEditOpen(true)} disabled={!canManageShowDates}>
-                            {synced ? t('showDateSheet.editNotes') : t('showDateSheet.editSchedule')}
-                          </Button>
-                        </IconTooltip>
-
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <Button variant="outline" size="sm">{t('showDateSheet.setup.cancelDate')}</Button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>{t('showDateSheet.setup.cancelDateTitle')}</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                {t('showDateSheet.setup.cancelDateDescription')}
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <Input value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} placeholder={t('showDateSheet.setup.cancelReasonPlaceholder')} />
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>{t('showDateSheet.setup.keepDate')}</AlertDialogCancel>
-                              <AlertDialogAction
-                                onClick={() => cancelDate.mutate({ id: showDate.id, reason: cancelReason },
-                                  { onSuccess: () => { toast.success(t('showDateSheet.toast.dateCancelled')); onOpenChange(false); },
-                                    onError: (e) => toast.error((e as Error).message) })}>
-                                {t('showDateSheet.setup.cancelDate')}
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
-
-                        {canHardDelete && (
-                          <AlertDialog>
-                            <IconTooltip label={deletable ? '' : synced ? t('showDateSheet.setup.deleteSyncedTooltip') : bookingCount === 0 && (runOfShowRowCount ?? 0) > 0 ? t('showDateSheet.setup.deleteHasRunOfShowTooltip') : t('showDateSheet.setup.deleteHasBookingsTooltip')}>
-                              <AlertDialogTrigger asChild>
-                                <Button variant="destructive" size="sm" disabled={!deletable}>
-                                  {t('showDateSheet.setup.delete')}
-                                </Button>
-                              </AlertDialogTrigger>
-                            </IconTooltip>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>{t('showDateSheet.setup.deleteTitle')}</AlertDialogTitle>
-                                <AlertDialogDescription>{t('showDateSheet.setup.deleteDescription')}</AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>{t('showDateSheet.setup.cancel')}</AlertDialogCancel>
-                                <AlertDialogAction onClick={() => deleteDate.mutate(showDate.id,
-                                  { onSuccess: () => { toast.success(t('showDateSheet.toast.dateDeleted')); onOpenChange(false); },
-                                    // Rows added while the dialog was open: say where to clear them, not the raw code.
-                                    onError: (e) => toast.error(runOfShowErrorKey(e) === 'errors.dateHasRows'
-                                      ? t('runOfShow:errors.dateHasRows')
-                                      : (e as Error).message) })}>
-                                  {t('showDateSheet.setup.delete')}
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
-                        )}
-                      </div>
-                    )}
                   </div>
                 )}
             </CockpitShell>
@@ -1407,13 +1374,56 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
               open={editOpen}
               onOpenChange={setEditOpen}
               mode="edit"
+              focusField={editFocus}
               showDate={{
                 id: showDate.id, show_id: showDate.show_id, date: showDate.date,
                 session_1: showDate.session_1, session_2: showDate.session_2, session_3: showDate.session_3,
                 venue: showDate.venue, city_id: showDate.city_id, notes: showDate.notes,
                 airtable_record_id: showDate.airtable_record_id, status: showDate.status,
+                duration_minutes: showDate.duration_minutes,
               }}
             />
+
+            <AlertDialog open={cancelOpen} onOpenChange={setCancelOpen}>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{t('showDateSheet.setup.cancelDateTitle')}</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {t('showDateSheet.setup.cancelDateDescription')}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <Input value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} placeholder={t('showDateSheet.setup.cancelReasonPlaceholder')} />
+                <AlertDialogFooter>
+                  <AlertDialogCancel>{t('showDateSheet.setup.keepDate')}</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={() => cancelDate.mutate({ id: showDate.id, reason: cancelReason },
+                      { onSuccess: () => { toast.success(t('showDateSheet.toast.dateCancelled')); onOpenChange(false); },
+                        onError: (e) => toast.error((e as Error).message) })}>
+                    {t('showDateSheet.setup.cancelDate')}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+
+            <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{t('showDateSheet.setup.deleteTitle')}</AlertDialogTitle>
+                  <AlertDialogDescription>{t('showDateSheet.setup.deleteDescription')}</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>{t('showDateSheet.setup.cancel')}</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => deleteDate.mutate(showDate.id,
+                    { onSuccess: () => { toast.success(t('showDateSheet.toast.dateDeleted')); onOpenChange(false); },
+                      // Rows added while the dialog was open: say where to clear them, not the raw code.
+                      onError: (e) => toast.error(runOfShowErrorKey(e) === 'errors.dateHasRows'
+                        ? t('runOfShow:errors.dateHasRows')
+                        : (e as Error).message) })}>
+                    {t('showDateSheet.setup.delete')}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </>
         )}
       </SheetContent>

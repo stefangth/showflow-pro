@@ -11,6 +11,8 @@ export interface CreateShowDateArgs {
   venue: string | null;
   cityId: string | null;
   notes: string | null;
+  /** Planned length in minutes (1 to 1440); the run of show compares its rows against it. */
+  durationMinutes?: number | null;
 }
 export interface UpdateShowDatePatch {
   date?: string;
@@ -20,6 +22,7 @@ export interface UpdateShowDatePatch {
   venue?: string | null;
   city_id?: string | null;
   notes?: string | null;
+  duration_minutes?: number | null;
 }
 export interface DupCheckDate { id: string; show_id: string; date: string; status: string }
 
@@ -29,6 +32,7 @@ export async function createShowDate(client: SupabaseClient<Database>, a: Create
     org_id: a.orgId, show_id: a.showId, date: a.date,
     session_1: a.session1, session_2: a.session2, session_3: a.session3,
     venue: a.venue, city_id: a.cityId, notes: a.notes,
+    ...(a.durationMinutes !== undefined ? { duration_minutes: a.durationMinutes } : {}),
   }).select("id").single();
   if (error) throw error;
   return data as { id: string };

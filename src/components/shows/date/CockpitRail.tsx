@@ -1,10 +1,12 @@
-import { Clock, MapPin, Ticket } from "lucide-react";
+import { Clock, Hourglass, Lock, MapPin, Pencil, Plus, Ticket } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Metric } from "@/components/ui/metric";
-import { WithMetric } from "@/components/runOfShow/live/WithMetric";
+import { MARK, WithMetric } from "@/components/runOfShow/live/WithMetric";
 import type { ActivityItem, UpNextItem } from "@/lib/bookingCockpit";
+import { formatDuration } from "@/lib/runOfShow/timing";
+import type { ShowDateFormFocus } from "@/components/shows/ShowDateFormDialog";
 
 export interface CockpitRailProps {
   times: string | null; // "14:00 / 19:30"
@@ -17,6 +19,12 @@ export interface CockpitRailProps {
   venue: string | null;
   city: string | null;
   source: "airtable" | "manual";
+  /** The date's planned length in minutes (show_dates.duration_minutes), or null. */
+  plannedMinutes?: number | null;
+  /** Set for people who may edit the schedule: each Date line opens Edit schedule, and an
+   *  empty start or length becomes an Add action focused on that field. A synced date's
+   *  times and venue stay locked (Airtable owns them); its length is still editable. */
+  onEditSchedule?: (focus?: ShowDateFormFocus) => void;
   /** Free-text date notes, shown read-only to every role (artists have no other
    *  way to see them — there is no Setup tab / edit dialog for them). */
   notes?: string | null;
@@ -96,39 +104,108 @@ const UP_NEXT_DOT: Record<UpNextItem["tone"], string> = {
   neutral: "bg-[var(--text-faint)]",
 };
 
+/** A Date line that opens Edit schedule; the pencil shows on hover and focus. The value
+ *  stays the button's text, and `label` follows it for screen readers. */
+function EditLine({ onClick, label, children }: { onClick: () => void; label: string; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group -mx-1 flex w-[calc(100%+0.5rem)] items-center gap-2 rounded-chip px-1 text-left text-muted-foreground transition-colors hover:bg-hover-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {children}
+      <span className="sr-only">{label}</span>
+      <Pencil aria-hidden className="ml-auto h-3 w-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+    </button>
+  );
+}
+
+/** An empty Date line for an editor: says what to add and opens the dialog on that field. */
+function AddLine({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="-mx-1 flex items-center gap-2 rounded-chip px-1 text-left font-medium text-accent-600 transition-colors hover:bg-hover-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <Plus aria-hidden className="h-3.5 w-3.5 shrink-0" />
+      {children}
+    </button>
+  );
+}
+
 export function CockpitRail({
-  times, venueZoneLabel, yourTime, stampZone = "Europe/Berlin", venue, city, source, notes, castChips, skillChips, eligibleCount = null,
+  times, venueZoneLabel, yourTime, stampZone = "Europe/Berlin", venue, city, source, plannedMinutes = null, onEditSchedule,
+  notes, castChips, skillChips, eligibleCount = null,
   customFields = [], upNext = [], activity,
   chatUnread, chatPreview, onOpenChat, onEditSetup, showEditSetup = true,
 }: CockpitRailProps) {
   const { t } = useTranslation("showsDetail");
+  const synced = source === "airtable";
+  // Narrowed for the closures below: the lines are buttons only when this is set.
+  const editable = onEditSchedule !== undefined;
   return (
     <aside className="w-full shrink-0 space-y-4 border-b border-[var(--line)] bg-[var(--surface-2)] p-[18px] lg:w-72 lg:border-b-0 lg:border-r">
       {/* Date facts */}
       <div className="space-y-2">
         <SectionLabel>{t("cockpitRail.date")}</SectionLabel>
         <div className="space-y-[7px] text-control text-muted-foreground">
-          {times && (
-            <p className="flex items-center gap-2">
-              <Clock className="h-3.5 w-3.5 shrink-0" />
-              <Metric className="text-xs">{times}</Metric>
-              {venueZoneLabel && <span>{venueZoneLabel}</span>}
-            </p>
+          {times && (() => {
+            const line = (
+              <>
+                {synced ? <Lock aria-hidden className="h-3.5 w-3.5 shrink-0" /> : <Clock aria-hidden className="h-3.5 w-3.5 shrink-0" />}
+                <Metric className="text-xs">{times}</Metric>
+                {venueZoneLabel && <span>{venueZoneLabel}</span>}
+              </>
+            );
+            return editable && !synced ? (
+              <EditLine onClick={() => onEditSchedule("session1")} label={t("cockpitRail.editSchedule")}>{line}</EditLine>
+            ) : (
+              <p className="flex items-center gap-2">{line}</p>
+            );
+          })()}
+          {!times && editable && !synced && (
+            <AddLine onClick={() => onEditSchedule("session1")}>{t("cockpitRail.addStart")}</AddLine>
           )}
           {times && yourTime && (
             <p className="pl-[22px] text-xs text-foreground">
               <WithMetric text={yourTime.text} value={yourTime.times} className="text-xs" />
             </p>
           )}
-          {(venue || city) && (
-            <p className="flex items-center gap-2">
-              <MapPin className="h-3.5 w-3.5 shrink-0" />
-              {[venue, city].filter(Boolean).join(", ")}
-            </p>
+          {plannedMinutes !== null && (() => {
+            const line = (
+              <>
+                <Hourglass aria-hidden className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  <WithMetric text={t("cockpitRail.plannedLength", { duration: MARK })} value={formatDuration(plannedMinutes * 60)} className="text-xs" />
+                </span>
+              </>
+            );
+            return editable ? (
+              <EditLine onClick={() => onEditSchedule("plannedLength")} label={t("cockpitRail.editSchedule")}>{line}</EditLine>
+            ) : (
+              <p className="flex items-center gap-2">{line}</p>
+            );
+          })()}
+          {plannedMinutes === null && editable && (
+            <AddLine onClick={() => onEditSchedule("plannedLength")}>{t("cockpitRail.addLength")}</AddLine>
           )}
+          {(venue || city) && (() => {
+            const line = (
+              <>
+                {synced ? <Lock aria-hidden className="h-3.5 w-3.5 shrink-0" /> : <MapPin aria-hidden className="h-3.5 w-3.5 shrink-0" />}
+                <span className="min-w-0 truncate">{[venue, city].filter(Boolean).join(", ")}</span>
+              </>
+            );
+            return editable && !synced ? (
+              <EditLine onClick={() => onEditSchedule()} label={t("cockpitRail.editSchedule")}>{line}</EditLine>
+            ) : (
+              <p className="flex items-center gap-2">{line}</p>
+            );
+          })()}
           <p className="flex items-center gap-2">
-            <Ticket className="h-3.5 w-3.5 shrink-0" />
-            {source === "airtable" ? t("cockpitRail.airtableLocked") : t("cockpitRail.manualEntry")}
+            <Ticket aria-hidden className="h-3.5 w-3.5 shrink-0" />
+            {synced ? t("cockpitRail.airtableLocked") : t("cockpitRail.manualEntry")}
           </p>
           {notes && <p className="pt-0.5 text-xs italic text-muted-foreground">{notes}</p>}
         </div>

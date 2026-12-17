@@ -163,6 +163,7 @@ const IDENTICAL_OK: Record<string, string> = {
   'showsDetail.cockpitRail.details': 'common word "Details", identical in German (matches profile.details.title)',
   'showsDetail.showDateForm.session': 'domain loanword "Session"',
   'showsDetail.showDateForm.sessionPlaceholder': 'time-format symbol "HH:MM"',
+  'showsDetail.showDateForm.plannedLengthPlaceholder': 'duration-format symbol "h:mm"',
   'showsDetail.showDateSheet.castFallback': 'whole value is one vocabulary variable, so both languages carry the same token and the noun resolves per language at runtime',
   'showsDetail.showDateSheet.assignedArtists.understudies': 'whole value is one vocabulary variable, so both languages carry the same token and the noun resolves per language at runtime',
   'showsDetail.showDateSheet.tabs.cast': 'whole value is one vocabulary variable, so both languages carry the same token and the noun resolves per language at runtime',

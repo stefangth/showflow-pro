@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { Token } from "@/components/ui/token";
@@ -12,6 +13,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
@@ -19,6 +21,12 @@ export interface CockpitOverflowAction {
   label: string;
   onSelect: () => void;
   destructive?: boolean;
+  /** Greyed and not selectable; `hint` says why. */
+  disabled?: boolean;
+  /** A short line under the item, used for the reason a disabled action is blocked. */
+  hint?: string;
+  /** Draws a divider above this item, to set the risky date actions apart. */
+  separatorBefore?: boolean;
 }
 
 export type CockpitTab = "cast" | "offers" | "order" | "run-of-show" | "chat" | "setup";
@@ -148,13 +156,18 @@ export function CockpitHeader({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 {overflowActions.map((a) => (
-                  <DropdownMenuItem
-                    key={a.label}
-                    onSelect={a.onSelect}
-                    className={cn(a.destructive && "text-destructive focus:text-destructive")}
-                  >
-                    {a.label}
-                  </DropdownMenuItem>
+                  <Fragment key={a.label}>
+                    {a.separatorBefore && <DropdownMenuSeparator />}
+                    <DropdownMenuItem
+                      onSelect={a.onSelect}
+                      disabled={a.disabled}
+                      className={cn(a.destructive && !a.disabled && "text-destructive focus:text-destructive")}
+                    >
+                      {a.label}
+                    </DropdownMenuItem>
+                    {/* Outside the item so the disabled item's fade does not dim the reason. */}
+                    {a.hint && <p className="m-0 max-w-64 px-2 pb-1.5 text-xs text-muted-foreground">{a.hint}</p>}
+                  </Fragment>
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
