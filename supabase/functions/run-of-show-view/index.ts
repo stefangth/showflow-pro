@@ -71,17 +71,6 @@ function okHeaders(etag: string): Record<string, string> {
   return { ...corsHeaders, "Cache-Control": CACHE_OK, ETag: etag, "Access-Control-Expose-Headers": "ETag" };
 }
 
-/**
- * claim_public_link_slot is service-role-only and not in the generated types.
- * Narrow local cast; delete it at the next `supabase gen types` regeneration.
- */
-type ClaimSlotRpc = {
-  rpc: (
-    fn: "claim_public_link_slot",
-    args: { p_bucket: string; p_limit: number; p_window_seconds: number },
-  ) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
-};
-
 let loggedIpHeaders = false;
 
 /**
@@ -107,7 +96,7 @@ async function claimSlot(deps: Deps, req: Request): Promise<boolean> {
     }
     logIpHeaderNames(req.headers);
     const bucket = await throttleBucket(clientIp(req.headers), key);
-    const { data, error } = await (deps.admin as unknown as ClaimSlotRpc).rpc("claim_public_link_slot", {
+    const { data, error } = await deps.admin.rpc("claim_public_link_slot", {
       p_bucket: bucket,
       p_limit: THROTTLE_LIMIT,
       p_window_seconds: THROTTLE_WINDOW_SECONDS,
@@ -130,16 +119,6 @@ async function claimSlot(deps: Deps, req: Request): Promise<boolean> {
 interface LinkRow {
   org_id: string; sheet_id: string; expires_at: string; revoked_at: string | null; kind: string; columns: unknown;
 }
-
-/**
- * token_hash (A2) is not in the generated types yet, so `.eq("token_hash", …)` does not
- * type-check. Narrow local cast; delete it at the next `supabase gen types` regeneration.
- */
-type LinkByHashQuery = {
-  eq: (column: "token_hash", value: string) => {
-    maybeSingle: () => PromiseLike<{ data: unknown; error: { message: string } | null }>;
-  };
-};
 
 /** The link's column keys; anything that is not an array of strings reads as none (Title only). */
 const linkColumnKeys = (raw: unknown): string[] =>
@@ -174,13 +153,13 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   };
 
   const tokenHash = await hashShareToken(token);
-  const { data: linkData, error: linkErr } = await (admin
+  const { data: linkData, error: linkErr } = await admin
     .from("run_of_show_share_links")
-    .select("org_id, sheet_id, expires_at, revoked_at, kind, columns") as unknown as LinkByHashQuery)
+    .select("org_id, sheet_id, expires_at, revoked_at, kind, columns")
     .eq("token_hash", tokenHash)
     .maybeSingle();
   if (linkErr) return readFailed("link", linkErr.message);
-  // `as unknown`: token_hash, kind and columns (A2) are not in the generated types yet.
+  // `as unknown`: columns is jsonb, read through linkColumnKeys.
   const link = linkData as unknown as LinkRow | null;
   if (!link) return refuse("not_found", 404);
   // Timer links have no public view until B2.
@@ -217,7 +196,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     .eq("org_id", org)
     .maybeSingle();
   if (sheetErr) return readFailed("sheet", sheetErr.message);
-  // `as unknown`: builtin_columns and column_order (run of show A1) are not in the generated types yet.
+  // `as unknown`: the jsonb column settings are read through the column helpers.
   const sheet = sheetData as unknown as SheetRow | null;
   if (!sheet) return refuse("not_found", 404);
 
@@ -269,7 +248,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     sheet,
     showDate,
     show,
-    // `as unknown`: run_of_show_rows.timed (20261216170000) is not in the generated types yet.
+    // `as unknown`: cells is jsonb; PublicRow narrows it.
     rows: (rowsData ?? []) as unknown as PublicRow[],
     orgKind,
     allowGerman,
