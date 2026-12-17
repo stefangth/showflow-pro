@@ -76,12 +76,14 @@ language sql stable security definer set search_path = public as $$
     public.org_time_zone(p_org));
 $$;
 
--- Zones are not secrets, but these definer lookups stay off anon.
-revoke all on function public.org_time_zone(uuid) from public, anon;
-revoke all on function public.show_date_time_zone(uuid) from public, anon;
-revoke all on function public.user_time_zone(uuid, uuid) from public, anon;
-grant execute on function public.org_time_zone(uuid) to authenticated, service_role;
-grant execute on function public.show_date_time_zone(uuid) to authenticated, service_role;
+-- Definer lookups that skip org isolation, so only server callers get them: the edge
+-- functions (service role) and other definer functions. The app reads zones through
+-- RLS on organizations / cities instead.
+revoke all on function public.org_time_zone(uuid) from public, anon, authenticated;
+revoke all on function public.show_date_time_zone(uuid) from public, anon, authenticated;
+revoke all on function public.user_time_zone(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.org_time_zone(uuid) to service_role;
+grant execute on function public.show_date_time_zone(uuid) to service_role;
 grant execute on function public.user_time_zone(uuid, uuid) to service_role;
 
 -- 4. Setter for the workspace zone (admin only, audited like other settings).

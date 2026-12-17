@@ -12,7 +12,7 @@
 --   sheet 000000007004, row 000000008004
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(19);
+SELECT plan(21);
 
 SET session_replication_role = replica;
 INSERT INTO auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at) VALUES
@@ -92,6 +92,10 @@ SELECT is((SELECT new_value #>> '{}' FROM public.settings_audit_log
             WHERE org_id = 'a0c20000-0000-4000-8000-000000002001' AND key = 'time_zone'),
   'Europe/Vienna', 'the change is in the settings audit log');
 
+SELECT ok(NOT has_function_privilege('authenticated', 'public.org_time_zone(uuid)', 'execute'),
+  'org_time_zone is not callable by signed-in users (no org isolation)');
+SELECT ok(NOT has_function_privilege('authenticated', 'public.show_date_time_zone(uuid)', 'execute'),
+  'show_date_time_zone is not callable by signed-in users (no org isolation)');
 SELECT ok(NOT has_function_privilege('anon', 'public.set_org_time_zone(uuid, text)', 'execute'),
   'anon cannot call set_org_time_zone');
 
