@@ -395,6 +395,21 @@
     "venueTime": "Zeit in {{city}}",
     "yourTime": "{{time}} bei dir"
   },
+  "follow": {
+    "live": "Live",
+    "left": "noch {{duration}}",
+    "endsAbout": "Endet gegen {{time}}",
+    "follow": "Folgen",
+    "updated": "Aktualisiert {{time}}",
+    "jumpToNow": "Zu jetzt springen",
+    "pausedAt": "Pausiert bei {{title}}",
+    "ended": "Beendet {{time}} · {{duration}}",
+    "endedPlain": "Beendet",
+    "openTimer": "Timer öffnen",
+    "openFullView": "Ganze Ansicht öffnen",
+    "nextMoment": "Dein nächster Moment: {{title}} gegen {{time}}",
+    "reconnecting": "Verbindung wird wiederhergestellt"
+  },
   "more": {
     "label": "Weitere Aktionen"
   },

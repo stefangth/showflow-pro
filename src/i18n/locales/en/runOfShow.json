@@ -393,6 +393,21 @@
     "venueTime": "{{city}} time",
     "yourTime": "{{time}} your time"
   },
+  "follow": {
+    "live": "Live",
+    "left": "{{duration}} left",
+    "endsAbout": "Ends about {{time}}",
+    "follow": "Follow",
+    "updated": "Updated {{time}}",
+    "jumpToNow": "Jump to now",
+    "pausedAt": "Paused at {{title}}",
+    "ended": "Ended {{time}} · {{duration}}",
+    "endedPlain": "Ended",
+    "openTimer": "Open timer",
+    "openFullView": "Open full view",
+    "nextMoment": "Your next moment: {{title}} at about {{time}}",
+    "reconnecting": "Reconnecting"
+  },
   "more": {
     "label": "More actions"
   },

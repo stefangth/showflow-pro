@@ -168,3 +168,108 @@ describe("TotalVsPlan", () => {
     expect(screen.queryByText(/not timed/)).not.toBeInTheDocument();
   });
 });
+
+describe("RunOfShowReadTable follow", () => {
+  const FOLLOW_ROWS: RunOfShowViewRow[] = [
+    item({ id: "doors", title: "Doors", durationSeconds: 600, startClock: "19:45" }),
+    item({ id: "s", kind: "section", title: "Act one", durationSeconds: null }),
+    item({ id: "duet", title: "Aerial duet", durationSeconds: 270, startClock: "20:02" }),
+    item({ id: "n", kind: "note", title: "Places", durationSeconds: null }),
+    item({ id: "main", title: "Main block", durationSeconds: 2700, startClock: "20:07" }),
+  ];
+  const follow = {
+    statuses: new Map([
+      ["doors", "done"],
+      ["s", "passive"],
+      ["duet", "current"],
+      ["n", "passive"],
+      ["main", "next"],
+    ] as const),
+    progress: 0.5,
+    currentRemaining: 134,
+  };
+
+  it("mutes done rows with their planned length and fills the current row with its countdown", () => {
+    renderWithProviders(
+      <RunOfShowReadTable view={{ rows: FOLLOW_ROWS }} columns={display({ columns: [] })} follow={follow} />,
+    );
+    const [, doors, section, duet, note, main] = screen.getAllByRole("row");
+    expect(doors).toHaveAttribute("data-live", "done");
+    for (const cell of within(doors).getAllByRole("cell")) expect(cell.className).toContain("text-muted-foreground");
+    expect(within(doors).getByText("10:00")).toBeInTheDocument();
+
+    expect(duet).toHaveAttribute("data-live", "current");
+    const fill = duet.querySelector("[data-follow-fill]") as HTMLElement;
+    expect(fill.style.width).toBe("50%");
+    expect(fill).toHaveAttribute("aria-hidden", "true");
+    expect(within(duet).getByText("2:14").className).toContain("tabular-nums");
+    expect(within(duet).queryByText("4:30")).not.toBeInTheDocument();
+
+    expect(main).not.toHaveAttribute("data-live");
+    expect(within(main).getByText("45:00")).toBeInTheDocument();
+    expect(section).not.toHaveAttribute("data-live");
+    expect(within(section).getByRole("cell")).toHaveAttribute("colspan", "3");
+    expect(note).not.toHaveAttribute("data-live");
+  });
+
+  it("shows over time as +m:ss in the risk tone", () => {
+    renderWithProviders(
+      <RunOfShowReadTable
+        view={{ rows: FOLLOW_ROWS }}
+        columns={display({ columns: [] })}
+        follow={{ ...follow, progress: 1, currentRemaining: -30 }}
+      />,
+    );
+    const duet = screen.getAllByRole("row")[3];
+    expect(within(duet).getByText("+0:30").className).toContain("text-[var(--red-600)]");
+  });
+
+  it("keeps the planned length on the current row when there is no countdown", () => {
+    renderWithProviders(
+      <RunOfShowReadTable
+        view={{ rows: FOLLOW_ROWS }}
+        columns={display({ columns: [] })}
+        follow={{ ...follow, progress: 0, currentRemaining: null }}
+      />,
+    );
+    const duet = screen.getAllByRole("row")[3];
+    expect(within(duet).getByText("4:30")).toBeInTheDocument();
+  });
+
+  it("hands each row element to rowRef", () => {
+    const seen = new Map<string, HTMLElement | null>();
+    renderWithProviders(
+      <RunOfShowReadTable
+        view={{ rows: FOLLOW_ROWS }}
+        columns={display({ columns: [] })}
+        follow={follow}
+        rowRef={(id) => (el) => seen.set(id, el)}
+      />,
+    );
+    expect(seen.get("duet")).toBe(screen.getAllByRole("row")[3]);
+    expect(seen.get("s")).toBe(screen.getAllByRole("row")[2]);
+  });
+
+  it("renders no follow markers without follow", () => {
+    const { container } = renderWithProviders(
+      <RunOfShowReadTable view={{ rows: FOLLOW_ROWS }} columns={display({ columns: [] })} />,
+    );
+    expect(container.querySelector("[data-live]")).toBeNull();
+    expect(container.querySelector("[data-follow-fill]")).toBeNull();
+  });
+
+  it("marks and fills the phone list the same way", () => {
+    renderWithProviders(
+      <RunOfShowReadList view={{ rows: FOLLOW_ROWS }} columns={display({ columns: [] })} follow={follow} />,
+    );
+    const doors = screen.getByText("Doors").closest("li")!;
+    expect(doors).toHaveAttribute("data-live", "done");
+    expect(doors.className).toContain("text-muted-foreground");
+    expect(within(doors).getByText("10:00")).toBeInTheDocument();
+    const duet = screen.getByText("Aerial duet").closest("li")!;
+    expect(duet).toHaveAttribute("data-live", "current");
+    expect((duet.querySelector("[data-follow-fill]") as HTMLElement).style.width).toBe("50%");
+    expect(within(duet).getByText("2:14")).toBeInTheDocument();
+    expect(within(duet).queryByText("4:30")).not.toBeInTheDocument();
+  });
+});
