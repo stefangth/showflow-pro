@@ -161,7 +161,8 @@ export function GridRow({
     switch (c.kind) {
       case "time":
         return (
-          <div className="px-2 py-2">
+          // Same box as an EditableCell button (py-1.5, 13px line) so its first line lines up.
+          <div className="px-2 py-1.5 text-control">
             <Metric
               size="body"
               className={cn(untimed && "text-muted-foreground")}
@@ -232,7 +233,8 @@ export function GridRow({
         );
       case "artists":
         return (
-          <div className="px-2 py-2 text-control">
+          // The 28px icon button sits on the cell text line (see the Time cell).
+          <div className="px-2 py-0.5 text-control">
             <RowArtistsCell
               rowId={row.id}
               artists={row.artists}
@@ -331,7 +333,7 @@ export function GridRow({
         role="gridcell"
         className={cn(
           GRID_WIDTH.handle,
-          "flex shrink-0 items-start justify-end gap-0.5 py-2 pl-1",
+          "flex shrink-0 items-center justify-end gap-0.5 py-1 pl-1",
           fillPercent !== null && "relative",
           pinned.size > 0 && PIN_CELL,
         )}
