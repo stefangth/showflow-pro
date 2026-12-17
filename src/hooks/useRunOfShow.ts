@@ -268,11 +268,13 @@ export function publicSnapshotIntervalMs(state: {
 }
 
 /**
- * Local request midpoint per fetched result object. Lives with the cached result (not component
- * state), so a remount or a second observer of the same token derives the same offset; a refetch
- * that structurally shares keeps the old object and so the old midpoint (Decision 7).
+ * The cached public result plus the local request midpoint. The midpoint rides inside the cached
+ * data so TanStack structural sharing carries it with the body it measured (Decision 7).
  */
-const PUBLIC_MIDPOINTS = new WeakMap<object, number>();
+interface PublicCache {
+  result: RunOfShowPublicResult;
+  midpointMs: number;
+}
 
 /**
  * The public page's snapshot (a sheet or a timer link). Polls on publicSnapshotIntervalMs; stops
@@ -285,31 +287,33 @@ export function useRunOfShowPublicSnapshot(
 ): UseQueryResult<RunOfShowPublicResult> & { reconnecting: boolean; offsetMs: number } {
   const qc = useQueryClient();
   const queryKey = ["run-of-show", "public", token];
-  const query = useQuery<RunOfShowPublicResult>({
+  const query = useQuery<PublicCache>({
     queryKey,
     enabled: !!token,
     retry: (failureCount, error) => !(error instanceof PublicSnapshotRateLimited) && failureCount < 1,
     refetchOnWindowFocus: false,
-    refetchInterval: (q) => publicSnapshotIntervalMs(q.state),
+    refetchInterval: (q) =>
+      publicSnapshotIntervalMs({ data: q.state.data?.result, status: q.state.status, error: q.state.error }),
     queryFn: async () => {
       const t0 = Date.now();
       const result = await fetchRunOfShowPublicSnapshot(supabase, { token: token! });
       const t1 = Date.now();
       if (result.ok === false && result.reason === "rate_limited") {
-        const previous = qc.getQueryData<RunOfShowPublicResult>(queryKey);
-        if (previous?.ok) throw new PublicSnapshotRateLimited(result.retryAfterSeconds);
+        const previous = qc.getQueryData<PublicCache>(queryKey);
+        if (previous?.result.ok) throw new PublicSnapshotRateLimited(result.retryAfterSeconds);
       }
-      if (result.ok) PUBLIC_MIDPOINTS.set(result, (t0 + t1) / 2);
-      return result;
+      return { result, midpointMs: (t0 + t1) / 2 };
     },
   });
-  const serverNow = query.data?.ok ? query.data.snapshot.live.serverNow : null;
-  const midpointMs = query.data?.ok ? (PUBLIC_MIDPOINTS.get(query.data) ?? null) : null;
+  const result = query.data?.result;
+  const serverNow = result?.ok ? result.snapshot.live.serverNow : null;
+  const midpointMs = result?.ok ? query.data!.midpointMs : null;
   const offsetMs = useServerOffset(serverNow, midpointMs);
-  const reconnecting = query.isError && query.data?.ok === true;
+  const reconnecting = query.isError && result?.ok === true;
   // Not a spread: that would read every field and defeat TanStack's tracked props. Inherit from
   // the result instead, so only the fields a caller touches are tracked.
   return Object.defineProperties(Object.create(query) as typeof query, {
+    data: { value: result, enumerable: true },
     reconnecting: { value: reconnecting, enumerable: true },
     offsetMs: { value: offsetMs, enumerable: true },
   }) as UseQueryResult<RunOfShowPublicResult> & { reconnecting: boolean; offsetMs: number };

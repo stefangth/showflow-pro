@@ -53,10 +53,10 @@ export function useRunOfShowFollow(
   // an open page even when no new state arrives. The thresholds are hours, so a minute is plenty.
   const [localNow, setLocalNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!a.enabled) return;
+    if (!a.enabled || !a.sheetId) return;
     const id = setInterval(() => setLocalNow(Date.now()), FOLLOW_CLOCK_MS);
     return () => clearInterval(id);
-  }, [a.enabled]);
+  }, [a.enabled, a.sheetId]);
   const live = useMemo(() => (raw ? followState(raw, localNow + offsetMs) : null), [raw, offsetMs, localNow]);
 
   const isError = a.staff ? staffLive.isError : polling && query.isError;

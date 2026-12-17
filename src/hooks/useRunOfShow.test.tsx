@@ -402,7 +402,7 @@ describe("share link hooks", () => {
       const fn = query.observers[0].options.refetchInterval as (q: {
         state: { data: unknown; status: string };
       }) => number | false;
-      return fn({ state: { data, status } });
+      return fn({ state: { data: data === undefined ? undefined : { result: data, midpointMs: 0 }, status } });
     };
 
     it("stays disabled without a token and uses the public key", () => {
@@ -567,6 +567,26 @@ describe("share link hooks", () => {
           await new Promise((r) => setTimeout(r, 50));
         });
         expect(remount.result.current.offsetMs).toBe(90_000);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("re-measures the offset from the second request's midpoint when serverNow changes", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(Date.parse("2026-12-20T20:01:46.000Z"));
+        const invoke = useFakeFns({ data: { ok: true, snapshot: sheet("live", "2026-12-20T20:03:16.000Z") }, error: null });
+        const { result } = renderHookWithProviders(() => useRunOfShowPublicSnapshot("tok"));
+        await waitFor(() => expect(result.current.isSuccess).toBe(true));
+        expect(result.current.offsetMs).toBe(90_000);
+        // Same offset basis, but a new serverNow: only part of the body is equal.
+        vi.setSystemTime(Date.parse("2026-12-20T20:02:00.000Z"));
+        invoke.mockResolvedValue({ data: { ok: true, snapshot: sheet("live", "2026-12-20T20:02:30.000Z") }, error: null });
+        await act(async () => {
+          await result.current.refetch();
+        });
+        await waitFor(() => expect(result.current.offsetMs).toBe(30_000));
       } finally {
         vi.useRealTimers();
       }
