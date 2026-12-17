@@ -49,7 +49,7 @@ export type LiveBarProps = {
  */
 function ownsKey(target: HTMLElement, key: string): boolean {
   if (target.isContentEditable || target.closest('input, textarea, select')) return true;
-  if (target.closest('[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]')) {
+  if (target.closest('[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"], [role="tablist"], [role="radiogroup"], [role="slider"], [role="tree"], [role="combobox"]')) {
     return true;
   }
   return key === ' ' && !!target.closest('button, a');
