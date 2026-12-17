@@ -12,12 +12,16 @@ export const GRID_WIDTH = {
 /** The row handle gutter in pixels (w-14), where pinned columns start in the editor. */
 export const HANDLE_PX = 56;
 
+/** The row menu column in pixels (w-10). */
+export const MENU_PX = 40;
+
 /**
  * A pinned cell (src/lib/runOfShow/pinnedColumns.ts): sticky from md up, on an opaque surface
- * that carries its row's wash. Phones keep the plain scroll, since the pinned columns alone
+ * that carries its row's wash, stretched to the row's height so taller cells never show through
+ * under it. Phones keep the plain scroll, since the pinned columns alone
  * would fill the screen.
  */
-export const PIN_CELL = "md:sticky md:z-10 md:pin-surface";
+export const PIN_CELL = "md:sticky md:z-10 md:self-stretch md:pin-surface";
 
 /** The last pinned cell: a divider once the grid is scrolled (read from PinnedScroll's group). */
 export const PIN_EDGE =

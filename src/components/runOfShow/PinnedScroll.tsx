@@ -16,6 +16,8 @@ export function PinnedScroll({ children }: { children: ReactNode }) {
     if (!box) return;
     const el = (box.querySelector("table")?.parentElement as HTMLElement | null) ?? box;
     const max = el.scrollWidth - el.clientWidth;
+    // Band titles in the editor size themselves to the visible width.
+    box.style.setProperty("--pin-view", `${el.clientWidth}px`);
     const next = { scrolled: el.scrollLeft > 1, more: max > 1 && el.scrollLeft < max - 1 };
     setState((s) => (s.scrolled === next.scrolled && s.more === next.more ? s : next));
   }, []);

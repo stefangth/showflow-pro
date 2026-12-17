@@ -16,7 +16,7 @@ import type { RowLiveStatus } from "@/lib/runOfShow/live";
 import { formatDuration } from "@/lib/runOfShow/timing";
 import type { RunOfShowViewRow } from "@/lib/runOfShow/viewModel";
 import { cn } from "@/lib/utils";
-import { GRID_WIDTH, PIN_CELL, PIN_EDGE } from "./gridLayout";
+import { GRID_WIDTH, HANDLE_PX, MENU_PX, PIN_CELL, PIN_EDGE } from "./gridLayout";
 import { bandCol } from "./gridKeyboard";
 import { EditableCell } from "./EditableCell";
 import { MARK, WithMetric } from "./live/WithMetric";
@@ -276,7 +276,19 @@ export function GridRow({
     ))
   ) : (
     <div role="gridcell" className="min-w-0 flex-1">
-      {titleCell(bandLabel, bandCol(nav))}
+      {pinned.size > 0 ? (
+        // The band title stays in view while the grid scrolls sideways, as wide as the visible
+        // part of the grid (PinnedScroll sets --pin-view) less the handle and row menu.
+        <div
+          data-band-pinned=""
+          className="md:sticky"
+          style={{ left: HANDLE_PX, maxWidth: `calc(var(--pin-view, 100%) - ${HANDLE_PX + MENU_PX}px)` }}
+        >
+          {titleCell(bandLabel, bandCol(nav))}
+        </div>
+      ) : (
+        titleCell(bandLabel, bandCol(nav))
+      )}
     </div>
   );
 
@@ -319,7 +331,7 @@ export function GridRow({
         role="gridcell"
         className={cn(
           GRID_WIDTH.handle,
-          "flex shrink-0 items-center justify-end gap-0.5 py-2 pl-1",
+          "flex shrink-0 items-start justify-end gap-0.5 py-2 pl-1",
           fillPercent !== null && "relative",
           pinned.size > 0 && PIN_CELL,
         )}
