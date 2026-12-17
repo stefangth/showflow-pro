@@ -204,6 +204,13 @@ describe("RunOfShowPage live show calling", () => {
     expect(useRunOfShowLive).toHaveBeenLastCalledWith("s1", true);
   });
 
+  it("puts Go live last in the toolbar's action group", () => {
+    setup();
+    const group = screen.getByTestId("run-of-show-toolbar-actions");
+    const buttons = Array.from(group.querySelectorAll("button"));
+    expect(buttons[buttons.length - 1]).toHaveAccessibleName("Go live");
+  });
+
   it("tells an editor when the live state could not be loaded, instead of silently dropping Go live", () => {
     setup({ liveOver: { isError: true } });
     expect(screen.getByRole("alert")).toHaveTextContent("The live state could not be loaded. Reload the page to try again.");

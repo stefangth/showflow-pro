@@ -33,8 +33,10 @@ type Props = {
   copiedFromLabel?: string;
   /** A muted note under the title, e.g. who can read the sheet. Shares one line with copiedFromLabel. */
   note?: string;
-  /** Extra header actions, shown beside the session switch. */
-  extraActions?: ReactNode;
+  /** View controls for the toolbar's left group, after the session switch (Plan / Actual, run picker). */
+  viewControls?: ReactNode;
+  /** Actions for the toolbar's right group (Share, Export, History, More, Go live last). */
+  actions?: ReactNode;
   /** Appended to the sub-line after the venue, e.g. "called by Anna K.". */
   callerLabel?: string;
   /** While the sheet is live: the live bar, shown in place of the plan strip. */
@@ -43,7 +45,10 @@ type Props = {
   hidePlanStrip?: boolean;
 };
 
-/** Back link, title block, session switch and the plan strip (or the live bar while live). */
+/**
+ * Back link, title block, then one toolbar row (view controls left, actions right) and the plan
+ * strip (or the live bar while live).
+ */
 export function RunOfShowHeader({
   showTitle,
   dateIso,
@@ -59,7 +64,8 @@ export function RunOfShowHeader({
   untimedCount = 0,
   copiedFromLabel,
   note,
-  extraActions,
+  viewControls,
+  actions,
   callerLabel,
   live,
   hidePlanStrip = false,
@@ -68,6 +74,8 @@ export function RunOfShowHeader({
   const lang = i18n.language?.startsWith('de') ? 'de' : 'en';
   const sub = [formatDateWithWeekday(dateIso), venue, callerLabel].filter(Boolean).join(' · ');
   const back = useRunOfShowBackLink();
+  const hasViewGroup = sessions.length > 1 || !!viewControls;
+  const hasToolbar = hasViewGroup || !!actions;
 
   return (
     <div className="space-y-4">
@@ -78,25 +86,34 @@ export function RunOfShowHeader({
         <ArrowLeft className="h-4 w-4" />
         {t(back.labelKey)}
       </Link>
-      {/* Stacked on narrow widths so the actions can wrap; beside the title from md up. */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:gap-4">
-        <div className="min-w-0 flex-1">
-          <PageHeader eyebrow={termLabel('runOfShow', lang)} title={showTitle} sub={sub} />
+      <PageHeader eyebrow={termLabel('runOfShow', lang)} title={showTitle} sub={sub} />
+      {hasToolbar && (
+        // One line under the title: it scrolls sideways on a phone instead of wrapping. The small
+        // vertical padding keeps focus rings from being clipped by the scroll box.
+        <div
+          data-testid="run-of-show-toolbar"
+          className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 py-1"
+        >
+          {hasViewGroup && (
+            <div data-testid="run-of-show-toolbar-view" className="flex shrink-0 items-center gap-2">
+              {sessions.length > 1 && (
+                <SegmentedControl
+                  aria-label={t('editor.sessions')}
+                  value={String(session)}
+                  onChange={(v) => onSessionChange(Number(v) as RunOfShowSession)}
+                  options={sessions.map((n) => ({ value: String(n), label: t('editor.session', { n }) }))}
+                />
+              )}
+              {viewControls}
+            </div>
+          )}
+          {actions && (
+            <div data-testid="run-of-show-toolbar-actions" className="ml-auto flex shrink-0 items-center gap-2">
+              {actions}
+            </div>
+          )}
         </div>
-        {(sessions.length > 1 || extraActions) && (
-          <div className="flex flex-wrap items-center gap-2 md:shrink-0 md:pt-1.5">
-            {sessions.length > 1 && (
-              <SegmentedControl
-                aria-label={t('editor.sessions')}
-                value={String(session)}
-                onChange={(v) => onSessionChange(Number(v) as RunOfShowSession)}
-                options={sessions.map((n) => ({ value: String(n), label: t('editor.session', { n }) }))}
-              />
-            )}
-            {extraActions}
-          </div>
-        )}
-      </div>
+      )}
       {(copiedFromLabel || note) && (
         <p className="m-0 flex flex-wrap items-center gap-x-2 text-control text-muted-foreground">
           {copiedFromLabel && <span>{copiedFromLabel}</span>}

@@ -511,22 +511,12 @@ export default function RunOfShowPage() {
             : undefined
         }
         callerLabel={actuals.callerLabel ?? undefined}
-        extraActions={
-          actuals.controls || (canEdit && sheet) ? (
-          <>
-            {actuals.controls}
-            {canEdit && sheet && !actuals.active ? (
+        viewControls={actuals.controls ?? undefined}
+        actions={
+          actuals.active ? (
+            actuals.exportControl ?? undefined
+          ) : canEdit && sheet ? (
             <>
-              {!previewing && canGoLive && (
-                <GoLiveButton
-                  dateIso={date.date}
-                  venueZone={venueZone}
-                  session={anchor ? session : null}
-                  hasCallableRows={liveRows.some(isCallable)}
-                  act={callLive}
-                  pending={livePending}
-                />
-              )}
               {!previewing && !running && hasRows && (replaceSources.data?.length ?? 0) > 0 && (
                 <CopySourcePicker
                   sources={replaceSources.data ?? []}
@@ -580,9 +570,17 @@ export default function RunOfShowPage() {
                   live={!!running}
                 />
               )}
+              {!previewing && canGoLive && (
+                <GoLiveButton
+                  dateIso={date.date}
+                  venueZone={venueZone}
+                  session={anchor ? session : null}
+                  hasCallableRows={liveRows.some(isCallable)}
+                  act={callLive}
+                  pending={livePending}
+                />
+              )}
             </>
-            ) : null}
-          </>
           ) : undefined
         }
       />

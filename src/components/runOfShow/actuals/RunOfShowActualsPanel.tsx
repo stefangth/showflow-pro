@@ -18,6 +18,8 @@ export type ActualsPanel = {
   active: boolean;
   /** The Plan / Actual vs plan switch and the run picker; null when there is nothing to switch to. */
   controls: ReactNode;
+  /** The Actual vs plan download menu for the toolbar's action group; null unless active. */
+  exportControl: ReactNode;
   /** The summary and the table of the chosen run; null unless active. */
   content: ReactNode;
   /** "called by Anna K." for the latest run, appended to the header sub-line; null otherwise. */
@@ -26,7 +28,7 @@ export type ActualsPanel = {
 
 /**
  * Actual vs plan for the run of show page (admins and the production team only). The page mounts
- * the pieces: `controls` in the header actions, `content` in place of the editor, `callerLabel` on
+ * the pieces: `controls` in the header's view group, `exportControl` in its action group, `content` in place of the editor, `callerLabel` on
  * the header sub-line. Read only; the view is page state and starts on Plan.
  */
 export function useRunOfShowActualsPanel(a: {
@@ -92,6 +94,14 @@ export function useRunOfShowActualsPanel(a: {
 
   const controls = available ? (
     <>
+      <SegmentedControl<View>
+        value={view}
+        onChange={setView}
+        options={[
+          { value: 'plan', label: t('actuals.switchPlan') },
+          { value: 'actual', label: t('actuals.switchActual') },
+        ]}
+      />
       {runs.length > 1 && run && (
         <Select value={run.runId} onValueChange={setPickedRunId}>
           <SelectTrigger aria-label={t('actuals.runPicker')} className="h-9 w-auto min-w-48 text-control">
@@ -106,28 +116,22 @@ export function useRunOfShowActualsPanel(a: {
           </SelectContent>
         </Select>
       )}
-      <SegmentedControl<View>
-        value={view}
-        onChange={setView}
-        options={[
-          { value: 'plan', label: t('actuals.switchPlan') },
-          { value: 'actual', label: t('actuals.switchActual') },
-        ]}
-      />
-      {active && built && run && (
-        <ExportActualsMenu
-          showTitle={a.showTitle}
-          dateIso={a.showDate}
-          venue={a.venue}
-          run={run}
-          rows={built.rows}
-          summary={built.summary}
-          zone={a.zone}
-          calledBy={callerLabel}
-        />
-      )}
     </>
   ) : null;
+
+  const exportControl =
+    active && built && run ? (
+      <ExportActualsMenu
+        showTitle={a.showTitle}
+        dateIso={a.showDate}
+        venue={a.venue}
+        run={run}
+        rows={built.rows}
+        summary={built.summary}
+        zone={a.zone}
+        calledBy={callerLabel}
+      />
+    ) : null;
 
   const content =
     active && built ? (
@@ -142,5 +146,5 @@ export function useRunOfShowActualsPanel(a: {
       </div>
     ) : null;
 
-  return { active, controls, content, callerLabel };
+  return { active, controls, exportControl, content, callerLabel };
 }
