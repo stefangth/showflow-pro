@@ -770,7 +770,7 @@ Deno.test("expire-offers: open tier query filters by escalation_notified_at IS N
   assertEquals(hasEscalationFilter, true);
 });
 
-Deno.test("expire-offers: open tier query skips past show dates at the source (Berlin today)", async () => {
+Deno.test("expire-offers: open tier query skips past show dates at the source (earliest today anywhere)", async () => {
   // Past-dated tiers can never escalate; filtering them in the query stops the hourly
   // scan from re-reading every one of them forever. The in-loop isFutureOrToday guard
   // stays as defense in depth (covered by the "past date is never escalated" test).

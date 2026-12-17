@@ -325,7 +325,7 @@ export const VISIBILITY_MATRIX: MatrixRow[] = [
     // (requireOrgRole + requireFeature + requireCapability for a producer),
     // and the public read in run-of-show-view, whose snapshot leaves out the
     // artists linked to rows (free text in titles and cells is shown as typed).
-    // Links end at 24:00 Europe/Berlin on the chosen day, on revoke, or when
+    // Links end at 24:00 in the date's time zone (city, else workspace) on the chosen day, on revoke, or when
     // access is switched off (module off or organisation suspended). Switching
     // share links off in Settings > Run of show (run_of_show_share_links)
     // revokes every live link of the organisation and blocks new ones
@@ -1072,7 +1072,7 @@ export const DOCUMENTS: TrustDocument[] = [
     // literal nobody checked; facts.privacy.test.ts now parses the policy's
     // `_Last updated:_` line and fails if the two disagree, and pins the
     // German twin's `_Stand:_` to the same day.
-    meta: "Web · the product policy, covering the app and the showflow.pro website · updated 16 December 2026",
+    meta: "Web · the product policy, covering the app and the showflow.pro website · updated 17 December 2026",
     href: `${APP_HOST}/privacy`,
     cta: "Read",
   },
@@ -1121,4 +1121,4 @@ export const DOCUMENTS_NOTE = "Everything below is public. The DPA is a reply by
  *  byte — see the `generatedAt` finding). A hand-bumped value lives in the
  *  tree, survives rebase/amend/squash, and stays stable under repeated
  *  `--check` runs, which is what the drift gate needs. */
-export const FACTS_LAST_REVIEWED = "2026-12-16";
+export const FACTS_LAST_REVIEWED = "2026-12-17";

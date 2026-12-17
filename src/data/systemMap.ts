@@ -50,11 +50,11 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
     column: "trigger",
     kind: "cron",
     label: "offer-digest clock",
-    sub: "0 16-19 * * * — Berlin-hour gated",
+    sub: "3 * * * * — workspace-hour gated",
     subsystems: ["email", "booking"],
     detail: {
       Fires: "send-offer-digest",
-      Note: "UTC window covers Berlin 19:00 summer + winter; the function itself gates per org",
+      Note: "the function gates per org on the hour in the org's workspace time zone (organizations.time_zone, default Europe/Berlin; the setting key keeps its _berlin name), so the cron fires every hour",
       Cite: "20260624101342_cron_dispatch_timeout.sql",
     },
   },
@@ -63,7 +63,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
     column: "trigger",
     kind: "cron",
     label: "confirmation-digest clock",
-    sub: "0 17-20 * * * — Berlin-hour gated",
+    sub: "4 * * * * — workspace-hour gated",
     subsystems: ["email", "booking"],
     detail: {
       Fires: "send-confirmation-digest",
@@ -299,6 +299,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
       Writes: "dry_run: none · otherwise shows + cities (create_missing only, catalog re-read so a retry never duplicates), show_dates via the import_sheet_dates RPC (source=sheet), airtable_sync_log (sync_type=sheet_import) + record log",
       Effects: "invokes open-offer-tier (tier 1, batches of 10) for the RPC's new ids, gated on booking flow active ∧ auto_open_tier1 ∧ artist_acceptance ∧ the org has already asked someone (any booking or booking audit row; a read error fails closed)",
       Failure: "catalog insert or RPC error → error log row + 500; skipped rows held in the record log with a reason",
+      Rule: "skip_past judges each row in its catalog city's zone when the city has one, else in the workspace zone (org_time_zone)",
       Cite: "import-sheet-dates/index.ts · _shared/seasonPlan.ts",
     },
   },
@@ -369,7 +370,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
       Writes:
         "expire_soft_bookings() RPC (gated on booking_flow, idempotent, retried once on a transient error) → cancels overdue suggested in entitled orgs only · notifications (offer_expiring, tier_escalated, cast_escalation_requested) · escalation stamp",
       Effects: "auto_escalate on: closes the short tier, opens the next tier of the SAME effective ladder that opened it via open-offer-tier, notifies tier_escalated (no email); otherwise, or on a failed auto-open, falls back to cast-escalation-requested email + notification to producers",
-      Rule: "escalate once per tier when 0 pending non-expired ∧ accepted < required; past show dates (Berlin) are dropped in the open-tier query itself",
+      Rule: "escalate once per tier when 0 pending non-expired ∧ accepted < required; past show dates are dropped in the open-tier query itself (earliest today anywhere, UTC-12) and judged per date in the date's zone (city zone, else workspace zone); the reminder's expiry time is shown in the artist's own zone (profile, else device, else workspace)",
       Cite: "expire-offers/index.ts:23-361",
     },
   },
@@ -384,6 +385,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
       Trigger: "hourly cron + manual",
       Auth: "requireCronOrRole(admin,producer) · verify_jwt=false",
       Gate: "per org: the booking_flow entitlement (checked before resolveBookingFlow, which fails open to permissive defaults on an entitlement-check error) ∧ active ∧ at_risk_alerts ∧ artist_acceptance; a gated or unentitled tier is never marked still-at-risk, so its stale notification clears on the next run same as a recovered tier",
+      Rule: "past show dates never alert; past is judged in the date's zone (city zone, else workspace zone, else Europe/Berlin)",
       Writes: "notifications (tier_at_risk), deduped per (tier,user), self-clearing on recovery",
       Effects: "best-effort tier-at-risk email to the same recipients, sent once per newly at-risk (tier,user) pair, not every run; a failed lookup or send is swallowed, never blocks the notification write",
       Cite: "tier-at-risk-watcher/index.ts:29-177",
@@ -434,7 +436,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
       Trigger: "Share dialog in the run of show cockpit tab and editor header (link_create, link_update, link_revoke)",
       Auth: "requireOrgRole(admin,producer) on the sheet's org + requireFeature(run_of_show) + a producer needs edit_run_of_show · verify_jwt=true",
       Writes: "run_of_show_share_links (insert with token_hash only, name and columns on link_update, revoked_at) with the service-role client; the raw token leaves the server once, in the link_create answer, and is never stored; the org is always derived from the sheet or link row, never the request body",
-      Guard: "expiry at 24:00 Europe/Berlin on the chosen day, at most 90 days ahead (default from run_of_show_defaults.share_expiry); at most 10 active links per sheet; 403 sample_read_only on a sample org; link_create and link_update 403 share_links_disabled while the org's share links setting is off; 400 invalid_kind for any kind but sheet, 400 invalid_columns, 400 invalid_name; link_update 409 link_inactive on a revoked or expired link",
+      Guard: "expiry at 24:00 on the chosen day in the date's zone (show_date_time_zone: city zone, else workspace zone, else Europe/Berlin), at most 90 days ahead (default from run_of_show_defaults.share_expiry); at most 10 active links per sheet; 403 sample_read_only on a sample org; link_create and link_update 403 share_links_disabled while the org's share links setting is off; 400 invalid_kind for any kind but sheet, 400 invalid_columns, 400 invalid_name; link_update 409 link_inactive on a revoked or expired link",
       Cite: "run-of-show-ops/index.ts",
     },
   },
@@ -480,7 +482,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
     sub: "cron ∨ admin/producer",
     subsystems: ["email", "booking"],
     detail: {
-      Trigger: "hourly cron, gated to each org's Berlin hour (default 19:00)",
+      Trigger: "hourly cron, gated to each org's send hour in its workspace time zone (default 19:00); the answer-by time in the email is in the artist's own zone",
       Auth: "requireCronOrRole(admin,producer) · verify_jwt=false",
       Gate: "org list filtered to those entitled to the booking_flow module (filterEntitledOrgs) before any per-org work; skips off (booking_flow.active=false), direct-booking (artist_acceptance=false) and immediate-delivery (offer_delivery=immediate) orgs entirely",
       Writes:
@@ -497,7 +499,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
     sub: "cron ∨ admin/producer",
     subsystems: ["email", "booking"],
     detail: {
-      Trigger: "hourly cron, Berlin gate (default 20:00)",
+      Trigger: "hourly cron, gated to each org's send hour in its workspace time zone (default 20:00)",
       Auth: "requireCronOrRole(admin,producer) · verify_jwt=false",
       Gate: "org list filtered to those entitled to the booking_flow module (filterEntitledOrgs) before any per-org work; skips the whole org when the flow is off (active=false) or confirmation_digest=false; otherwise NOT gated on artist_acceptance (direct-booking orgs rely on this digest as their only booking notification)",
       Writes:
@@ -669,7 +671,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
     detail: {
       Trigger: "Platform → New organization",
       Auth: "requireSuperAdmin · verify_jwt=true",
-      Writes: "provision_org RPC via caller's JWT — atomic org + catalog seed + first-admin invite; then seeds one org_entitlements row per registry feature from the platform default_entitlements setting (best-effort, falls back to each feature's registry default)",
+      Writes: "provision_org RPC via caller's JWT — atomic org + catalog seed + first-admin invite; an optional time_zone (validated IANA name, default Europe/Berlin) is written to organizations.time_zone right after; then seeds one org_entitlements row per registry feature from the platform default_entitlements setting (best-effort, falls back to each feature's registry default)",
       Effects: "org-invitation email",
       Cite: "provision-org/index.ts:18-64",
     },

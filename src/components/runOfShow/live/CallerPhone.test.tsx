@@ -54,6 +54,8 @@ function setup(extra: Partial<React.ComponentProps<typeof CallerPhone>> = {}) {
   renderWithProviders(
     <CallerPhone
       showTitle="Moonlight Revue"
+      venueZone="Europe/Berlin"
+      viewerZone="Europe/Berlin"
       live={baseLive}
       rows={rows}
       cellsByRow={cells}

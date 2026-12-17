@@ -18,7 +18,7 @@ function setup(
 ) {
   const act = vi.fn().mockResolvedValue(actResult);
   renderWithProviders(
-    <GoLiveButton dateIso="2026-12-16" session={2} hasCallableRows pending={false} now={() => today} act={act} {...extra} />,
+    <GoLiveButton dateIso="2026-12-16" venueZone="Europe/Berlin" session={2} hasCallableRows pending={false} now={() => today} act={act} {...extra} />,
   );
   return act;
 }
@@ -99,5 +99,13 @@ describe("GoLiveButton", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(toast.error).not.toHaveBeenCalled();
     expect(toast.message).not.toHaveBeenCalled();
+  });
+
+  it("reads the show day in the venue zone", async () => {
+    // 00:30 on the 17th in Berlin is still the 16th in London: a London date goes live directly.
+    const late = new Date("2026-12-16T23:30:00Z");
+    const act = setup({ venueZone: "Europe/London", now: () => late });
+    fireEvent.click(screen.getByRole("button", { name: /go live/i }));
+    await waitFor(() => expect(act).toHaveBeenCalledWith({ kind: "start", session: 2, keepTimes: true }));
   });
 });

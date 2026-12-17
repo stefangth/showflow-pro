@@ -1,4 +1,9 @@
-import { berlinDateKey } from "@/lib/dates";
+import { dateKeyIn } from "@/lib/timeZones";
+
+/** Demo orgs stay on Berlin on purpose: `seed_demo_org` stamps `seeded_on` as the
+ *  Europe/Berlin day and builds the 17:00 offer deadlines in Europe/Berlin, so the
+ *  staleness check has to read the same calendar, whatever the workspace zone says. */
+export const DEMO_SEED_ZONE = "Europe/Berlin";
 
 /** Demo dates are seeded relative to the seed day, and the story only holds on
  *  that day: the seeded offers start flagging "expires soon" at 17:00 the next
@@ -23,5 +28,5 @@ const dayNumber = (key: string): number => {
 /** Whole Europe/Berlin calendar days between the seed day (`YYYY-MM-DD`) and
  *  `today`. Never negative: a seed date in the future counts as 0. */
 export function demoStaleDays(seededOn: string, today: Date): number {
-  return Math.max(0, dayNumber(berlinDateKey(today)) - dayNumber(seededOn));
+  return Math.max(0, dayNumber(dateKeyIn(DEMO_SEED_ZONE, today)) - dayNumber(seededOn));
 }

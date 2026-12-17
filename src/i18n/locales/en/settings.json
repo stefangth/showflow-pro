@@ -71,6 +71,16 @@
       "label": "Workspace type",
       "help": "Changes the words the app uses. Nothing about your data changes.",
       "saved": "Workspace type updated"
+    },
+    "timeZone": {
+      "label": "Time zone",
+      "help": "Start times, which day counts as today, the run of show clock, live calling, share link expiry and the daily send hours use this zone. A city on tour can have its own under {{Casts}} & coverage.",
+      "saved": "Workspace time zone updated",
+      "confirmTitle": "Change the workspace time zone to {{city}}?",
+      "confirmKeep": "Start times stay exactly as typed. 19:30 stays 19:30, now read as {{city}} time ({{offset}}).",
+      "confirmMoves": "What moves: which day counts as today, when the run of show clock and live calling run, when share links end and when the daily sends go out. Cities with their own zone keep it.",
+      "keep": "Keep {{city}}",
+      "change": "Change time zone"
     }
   },
   "permissions": {

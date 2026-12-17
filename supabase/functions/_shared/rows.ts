@@ -48,6 +48,9 @@ export interface ShowDateWithShow {
   city_id: string | null
   org_id: string
   show: ShowJoin | null
+  /** The venue zone inputs (select `city:cities(time_zone), organization:organizations(time_zone)`); see tierFill.showDateZone. */
+  city?: { time_zone: string | null } | null
+  organization?: { time_zone: string | null } | null
 }
 export interface ProducerAssignmentRow { producer_user_id: string }
 export interface OrgAdminRow { user_id: string }

@@ -22,6 +22,9 @@ What's new in ShowFlow, newest first.
 - **Take over calling** — One person calls the show at a time. Anyone else who can edit sees the live bar and can take over calling, and a note tells them when the caller's screen stops answering.
 - **Show while calling** — Pick a column, such as Notes, in its column menu and its text appears under the current row while you call the show.
 - **Run of show settings** — Settings has a Run of show tab under Modules. Set the columns every new running order starts with, the length of a new item and the day share links end by default. Admins can switch share links off for the whole workspace, which ends every live link at once, and decide whether booked artists can read the running order.
+- **Your workspace's time zone** — Pick the time zone your workspace runs on in Settings, Organization. Which day counts as today, the run of show clock, live calling, when share links end and the hour of the daily sends all follow it. Start times never move when you change it.
+- **A time zone per city** — Touring? Give a city its own time zone with the clock next to it in Settings. Every date there then runs on that city's clock, and a new city such as London gets its zone as you add it.
+- **Your own time zone** — Set your time zone under Account, or leave it on Automatic to follow your device. Answer-by deadlines, chat, notifications and the times in emails use it, and when a venue runs on another clock the date and the live bar also show the time where you are.
 
 ## 1.21.0 — December 4, 2026
 

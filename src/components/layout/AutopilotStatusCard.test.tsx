@@ -66,4 +66,12 @@ describe("AutopilotStatusCard", () => {
      renderWithProviders(<MemoryRouter><AutopilotStatusCard /></MemoryRouter>, { authOverrides: {} });
     expect(screen.getByText("Autopilot on")).toBeInTheDocument();
   });
+
+  it("names the workspace zone's city next to the send hour", () => {
+    flowRef.value = applyPreset(BOOKING_FLOW_DEFAULTS, "fasttrack");
+    renderWithProviders(<MemoryRouter><AutopilotStatusCard /></MemoryRouter>, {
+      authOverrides: { currentOrg: { id: "o1", name: "Org", time_zone: "America/New_York" } as never },
+    });
+    expect(screen.getByText(/Asks go out at 19:00 New York time\./)).toBeInTheDocument();
+  });
 });

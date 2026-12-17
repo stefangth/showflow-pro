@@ -12,7 +12,8 @@ import type { LiveRow, RunOfShowLiveState } from '@/lib/runOfShow/live';
 import { formatDuration } from '@/lib/runOfShow/timing';
 import { cn } from '@/lib/utils';
 import { EndShowDialog } from './EndShowDialog';
-import { berlinClock, RUNNING_TONE, useLiveClock } from './useLiveClock';
+import { RUNNING_TONE, useLiveClock, venueClock } from './useLiveClock';
+import { clockIn, zoneCity, zonesDiffer } from '@/lib/timeZones';
 import { MARK, WithMetric } from './WithMetric';
 
 export type LiveBarProps = {
@@ -30,6 +31,10 @@ export type LiveBarProps = {
   act: (a: LiveAction) => Promise<LiveRpcResult | null>;
   pending: boolean;
   onTakeOver: () => void;
+  /** The date's zone (city, else workspace): every clock on the bar reads it. */
+  venueZone: string;
+  /** The viewer's zone. When its clock differs, the bar names the venue zone and adds "your time". */
+  viewerZone: string;
 };
 
 /** Inputs keep every key; a button or link keeps Space, its own activation key. */
@@ -52,7 +57,10 @@ export function LiveBar({
   act,
   pending,
   onTakeOver,
+  venueZone,
+  viewerZone,
 }: LiveBarProps) {
+  const clock = (ms: number) => venueClock(ms, venueZone);
   const { t } = useTranslation('runOfShow');
   const [confirmEnd, setConfirmEnd] = useState(false);
   const { now, paused, current, remaining, next, canNext, canBack, plannedEnd, projectedEnd, pace } = useLiveClock({
@@ -127,7 +135,7 @@ export function LiveBar({
               <span>
                 <WithMetric
                   text={t('live.projectedEnd', { time: MARK })}
-                  value={berlinClock(projectedEnd)}
+                  value={clock(projectedEnd)}
                   className="font-semibold text-accent-50"
                 />
               </span>
@@ -136,14 +144,24 @@ export function LiveBar({
               <span>
                 <WithMetric
                   text={t('live.plannedEnd', { time: MARK })}
-                  value={berlinClock(plannedEnd)}
+                  value={clock(plannedEnd)}
                   className="font-semibold text-accent-50"
                 />
               </span>
             )}
             <span>
-              <WithMetric text={t('live.now', { time: MARK })} value={berlinClock(now)} className="font-semibold text-accent-50" />
+              <WithMetric text={t('live.now', { time: MARK })} value={clock(now)} className="font-semibold text-accent-50" />
+              {zonesDiffer(venueZone, viewerZone, new Date(now)) && <> {t('live.venueTime', { city: zoneCity(venueZone) })}</>}
             </span>
+            {zonesDiffer(venueZone, viewerZone, new Date(now)) && (
+              <span>
+                <WithMetric
+                  text={t('live.yourTime', { time: MARK })}
+                  value={clockIn(viewerZone, new Date(now))}
+                  className="font-semibold text-accent-50"
+                />
+              </span>
+            )}
           </span>
         </div>
 

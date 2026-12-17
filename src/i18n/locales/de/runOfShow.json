@@ -255,7 +255,7 @@
     "warning": "Jeder mit dem Link kann alles in diesem Ablauf lesen, auch Namen oder Telefonnummern, die in eine Zelle getippt wurden. Mit Zeilen verknüpfte {{Artist}}-Namen werden nie angezeigt.",
     "revokeNote": "Beim Widerrufen ist der Link für neue Besucher sofort ungültig. Eine bereits geöffnete Seite kann ihn noch bis zu {{seconds}} Sekunden weiter anzeigen.",
     "expires": "Läuft ab",
-    "expiresHint": "Endet um Mitternacht, Berliner Zeit.",
+    "expiresHint": "Endet um Mitternacht, Zeit in {{city}}.",
     "create": "Link erstellen",
     "created": "Link erstellt und kopiert.",
     "createdNotCopied": "Link erstellt. Er konnte nicht automatisch kopiert werden, kopiere ihn unten.",
@@ -391,7 +391,9 @@
       "projectedEnd": "Voraussichtliches Ende",
       "leftOfStarted": "Übrig von {{duration}} · gestartet {{time}}",
       "viewSheet": "Ablauf ansehen"
-    }
+    },
+    "venueTime": "Zeit in {{city}}",
+    "yourTime": "{{time}} bei dir"
   },
   "more": {
     "label": "Weitere Aktionen"

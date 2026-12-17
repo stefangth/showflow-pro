@@ -468,22 +468,48 @@ describe("fetchLapsedOffers", () => {
       orgId: "org1",
       showDateIds: ["d1"],
       since: "2026-12-01T00:00:00Z",
+      orgZone: "Europe/Berlin",
     });
     expect(result).toEqual([{ showDateId: "d1", names: ["Elisa Brandt"], at: "17:00" }]);
   });
 
+  it("states the deadline in the date's zone: the city's, else the workspace's", async () => {
+    const row = (id: string, cityZone: string | null) => ({
+      show_date_id: id,
+      status: "cancelled",
+      cancellation_reason: "offer_expired",
+      offer_expires_at: "2026-12-02T16:00:00Z",
+      cancelled_at: "2026-12-02T16:05:12Z",
+      artist: { name: "Elisa Brandt" },
+      show_date: { city: cityZone ? { time_zone: cityZone } : null },
+    });
+    const fake = createFakeSupabase({
+      bookings: { data: [row("d1", null), row("d2", "America/New_York")], error: null },
+    });
+    const result = await fetchLapsedOffers(asSupabase(fake), {
+      orgId: "org1",
+      showDateIds: ["d1", "d2"],
+      since: "2026-12-01T00:00:00Z",
+      orgZone: "Europe/London",
+    });
+    expect(result).toEqual([
+      { showDateId: "d1", names: ["Elisa Brandt"], at: "16:00" },
+      { showDateId: "d2", names: ["Elisa Brandt"], at: "11:00" },
+    ]);
+  });
+
   it("returns [] and makes no calls when orgId is null or there are no dates", async () => {
     const fake = createFakeSupabase({});
-    expect(await fetchLapsedOffers(asSupabase(fake), { orgId: null, showDateIds: ["d1"], since: "2026-11-27T00:00:00Z" }))
+    expect(await fetchLapsedOffers(asSupabase(fake), { orgId: null, showDateIds: ["d1"], since: "2026-11-27T00:00:00Z", orgZone: "Europe/Berlin" }))
       .toEqual([]);
-    expect(await fetchLapsedOffers(asSupabase(fake), { orgId: "org1", showDateIds: [], since: "2026-11-27T00:00:00Z" }))
+    expect(await fetchLapsedOffers(asSupabase(fake), { orgId: "org1", showDateIds: [], since: "2026-11-27T00:00:00Z", orgZone: "Europe/Berlin" }))
       .toEqual([]);
     expect(fake.calls).toEqual([]);
   });
 
   it("reads offers the sweep expired on the dates since the lookback, org-scoped", async () => {
     const fake = createFakeSupabase({ bookings: { data: [], error: null } });
-    await fetchLapsedOffers(asSupabase(fake), { orgId: "org1", showDateIds: ["d1"], since: "2026-11-27T00:00:00Z" });
+    await fetchLapsedOffers(asSupabase(fake), { orgId: "org1", showDateIds: ["d1"], since: "2026-11-27T00:00:00Z", orgZone: "Europe/Berlin" });
 
     const calls = fake.calls.filter((c) => c.table === "bookings");
     expect(calls).toContainEqual({ table: "bookings", method: "eq", args: ["org_id", "org1"] });
@@ -496,7 +522,7 @@ describe("fetchLapsedOffers", () => {
   // The lapse time is the offer's own deadline, not the moment the row was
   // cancelled: the hourly expiry sweep (or a demo cue) can run hours after
   // 17:00, but the offer lapsed at 17:00.
-  it("reports the offer deadline in Berlin time, not when the row was cancelled", async () => {
+  it("reports the offer deadline in the date's zone (Berlin here), not when the row was cancelled", async () => {
     const fake = createFakeSupabase({
       bookings: {
         data: [
@@ -514,6 +540,7 @@ describe("fetchLapsedOffers", () => {
       orgId: "org1",
       showDateIds: ["d1"],
       since: "2026-11-27T00:00:00Z",
+      orgZone: "Europe/Berlin",
     });
     expect(result).toEqual([{ showDateId: "d1", names: ["Anna K."], at: "17:00" }]);
   });
@@ -533,6 +560,7 @@ describe("fetchLapsedOffers", () => {
       orgId: "org1",
       showDateIds: ["d1", "d2"],
       since: "2026-11-27T00:00:00Z",
+      orgZone: "Europe/Berlin",
     });
     expect(result).toEqual([
       { showDateId: "d1", names: ["Anna K.", "Ben O."], at: "17:00" },

@@ -23,6 +23,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Token } from "@/components/ui/token";
+import { AUTOMATIC, TimeZonePicker } from "@/components/timeZones/TimeZonePicker";
+import { detectedTimeZone, isTimeZone } from "@/lib/timeZones";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { NOTIFICATION_CHANNELS, type NotificationChannel } from "@/lib/notificationCategories";
 import { visibleNotificationCategories } from "@/lib/notificationAudience";
@@ -203,6 +205,28 @@ export default function ProfilePage() {
                     <div className="w-full sm:w-64">
                       <Input id="phone" {...identity.register("phone")} />
                       {identity.formState.errors.phone && <p className="text-xs text-destructive mt-1">{identity.formState.errors.phone.message}</p>}
+                    </div>
+                  </GroupRow>
+                  <GroupRow className="flex-col items-stretch gap-2 sm:flex-row sm:items-center">
+                    <div className="min-w-0 flex-1">
+                      <Label htmlFor="time_zone" className="text-sm font-medium">{t("details.timeZone")}</Label>
+                      <p className="text-xs text-muted-foreground mt-0.5 text-pretty">{t("details.timeZoneHelp")}</p>
+                    </div>
+                    <div className="w-full sm:w-64">
+                      {/* Saves on pick; Automatic stores null and follows this device. */}
+                      <TimeZonePicker
+                        id="time_zone"
+                        value={isTimeZone(profile?.time_zone) ? profile.time_zone : AUTOMATIC}
+                        onChange={(z) =>
+                          updateProfile.mutate(
+                            { time_zone: z === AUTOMATIC ? null : z },
+                            { onSuccess: () => toast.success(t("details.timeZoneSaved")), onError: (e) => toast.error((e as Error).message) },
+                          )
+                        }
+                        automaticZone={detectedTimeZone()}
+                        suggested={["Europe/Berlin"]}
+                        disabled={updateProfile.isPending}
+                      />
                     </div>
                   </GroupRow>
                   <div className="px-4 py-3">

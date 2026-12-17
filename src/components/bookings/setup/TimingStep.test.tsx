@@ -25,6 +25,8 @@ vi.mock("@/hooks/useBookingFlow", () => ({
   useBookingFlow: (orgId?: string | null) => { flowOrgSpy(orgId); return { data: flowRef.value }; },
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+const zoneRef = vi.hoisted(() => ({ value: "Europe/Berlin" }));
+vi.mock("@/hooks/useTimeZones", () => ({ useOrgTimeZone: () => zoneRef.value }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { TimingStep } from "./TimingStep";
@@ -34,6 +36,7 @@ import { BOOKING_FLOW_DEFAULTS, applyPreset } from "@/lib/bookingFlow";
 const CLASSIC = applyPreset(BOOKING_FLOW_DEFAULTS, "classic");
 
 beforeEach(() => {
+  zoneRef.value = "Europe/Berlin";
   timesRef.value = { windowHours: 48, offerDigestHour: 19, confirmationDigestHour: 20 };
   timesErrorRef.value = null;
   upsertOrgSetting.mockClear();
@@ -83,9 +86,21 @@ describe("TimingStep", () => {
     renderWithProviders(<TimingStep orgId="org-1" onDone={() => {}} />);
     expect(
       await screen.findByText(
-        "When a round opens, asks go out in the next 19:00h (Berlin, Germany) send. Artists get 48 hours to answer, and bookings mail at 20:00h (Berlin, Germany).",
+        "When a round opens, asks go out in the next daily send at 19:00 Berlin time. Artists get 48 hours to answer, and bookings mail at 20:00 Berlin time.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("names the workspace zone's city, not Berlin, for a London workspace", async () => {
+    zoneRef.value = "Europe/London";
+    const { container } = renderWithProviders(<TimingStep orgId="org-1" onDone={() => {}} />);
+    expect(
+      await screen.findByText(
+        "When a round opens, asks go out in the next daily send at 19:00 London time. Artists get 48 hours to answer, and bookings mail at 20:00 London time.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Daily send hours are in the workspace time zone.")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/Berlin/);
   });
 
   it("re-narrates as the fields are edited, before anything is saved", async () => {
@@ -94,7 +109,7 @@ describe("TimingStep", () => {
     fireEvent.change(screen.getByDisplayValue("48"), { target: { value: "24" } });
     expect(
       await screen.findByText(
-        "When a round opens, asks go out in the next 08:00h (Berlin, Germany) send. Artists get 24 hours to answer, and bookings mail at 20:00h (Berlin, Germany).",
+        "When a round opens, asks go out in the next daily send at 08:00 Berlin time. Artists get 24 hours to answer, and bookings mail at 20:00 Berlin time.",
       ),
     ).toBeInTheDocument();
   });
@@ -138,7 +153,7 @@ describe("TimingStep", () => {
     rerender(<TimingStep orgId="org-1" onDone={() => {}} />);
     expect(
       await screen.findByText(
-        "When a round opens, asks go out in the next 08:00h (Berlin, Germany) send. Artists get 24 hours to answer, and bookings mail at 17:00h (Berlin, Germany).",
+        "When a round opens, asks go out in the next daily send at 08:00 Berlin time. Artists get 24 hours to answer, and bookings mail at 17:00 Berlin time.",
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /save timing/i })).toBeInTheDocument();
@@ -151,14 +166,14 @@ describe("TimingStep", () => {
   // describe two different organizations at once.
   it("stops stating the previous org's hours after an org switch", async () => {
     const { rerender } = renderWithProviders(<TimingStep orgId="org-1" onDone={() => {}} />);
-    expect(await screen.findByText(/next 19:00h \(Berlin, Germany\) send/)).toBeInTheDocument();
+    expect(await screen.findByText(/next daily send at 19:00 Berlin time/)).toBeInTheDocument();
 
     timesRef.value = { windowHours: 24, offerDigestHour: 8, confirmationDigestHour: 17 };
     rerender(<TimingStep orgId="org-2" onDone={() => {}} />);
 
     expect(
       await screen.findByText(
-        "When a round opens, asks go out in the next 08:00h (Berlin, Germany) send. Artists get 24 hours to answer, and bookings mail at 17:00h (Berlin, Germany).",
+        "When a round opens, asks go out in the next daily send at 08:00 Berlin time. Artists get 24 hours to answer, and bookings mail at 17:00 Berlin time.",
       ),
     ).toBeInTheDocument();
     expect(screen.getByDisplayValue("24")).toBeInTheDocument();
@@ -166,7 +181,7 @@ describe("TimingStep", () => {
 
   it("falls silent, rather than carrying hours over, while the new org's are still unread", async () => {
     const { rerender } = renderWithProviders(<TimingStep orgId="org-1" onDone={() => {}} />);
-    expect(await screen.findByText(/next 19:00h \(Berlin, Germany\) send/)).toBeInTheDocument();
+    expect(await screen.findByText(/next daily send at 19:00 Berlin time/)).toBeInTheDocument();
 
     // The switched-to org has nothing cached yet: keeping the old sentence up would state
     // one org's schedule on another org's screen.
@@ -189,9 +204,9 @@ describe("TimingStep", () => {
     expect(await screen.findByRole("button", { name: /save timing/i })).toBeInTheDocument();
     expect(screen.queryByText(/When a round opens/)).not.toBeInTheDocument();
     expect(
-      screen.getByText("Newly booked artists get the booking send at 20:00h (Berlin, Germany)."),
+      screen.getByText("Newly booked artists get the booking send at 20:00 Berlin time."),
     ).toBeInTheDocument();
-    // The scope note stays the single carrier of the timezone on this flow too.
+    // The city sits on the one clock time; the scope note names only "the workspace time zone".
     expect(container.textContent?.match(/Berlin/g) ?? []).toHaveLength(1);
   });
 
@@ -238,29 +253,22 @@ describe("TimingStep", () => {
     // never describes a pipeline it has not read for the org in front of it.
     flowRef.value = { ...BOOKING_FLOW_DEFAULTS, artist_acceptance: false, confirmation_digest: false };
     renderWithProviders(<TimingStep orgId={null} onDone={() => {}} />);
-    expect(await screen.findByText("Daily send times include their timezone.")).toBeInTheDocument();
+    expect(await screen.findByText("Daily send hours are in the workspace time zone.")).toBeInTheDocument();
     expect(screen.queryByText(/You book artists directly/)).not.toBeInTheDocument();
     expect(screen.queryByText(/The booking send hour still runs/)).not.toBeInTheDocument();
   });
 
   it("keeps the timezone on screen under every flow", async () => {
     renderWithProviders(<TimingStep orgId="org-1" onDone={() => {}} />);
-    expect(await screen.findByText(/Daily send times include their timezone/)).toBeInTheDocument();
+    expect(await screen.findByText(/Daily send hours are in the workspace time zone/)).toBeInTheDocument();
   });
 
-  it("names the timezone once, not on every line that states an hour", async () => {
-    // The scope note is the single carrier: it renders under every flow and covers the
-    // three hour inputs as well as the sentence below it, so a "Berlin" in the narrative
-    // too is the word twice on one small panel. Checked on both shipped presets that reach
-    // this "When a round opens" sentence — classic and autopilot (the fasttrack preset) —
-    // and both now deliver by digest (autopilot/fasttrack switched from immediate to
-    // digest), so both state the offer hour AND the confirmation hour: two "Berlin"
-    // mentions each, one per clock time. The single-vs-double contrast this loop used to
-    // draw between digest and immediate delivery is covered at the unit level instead, in
-    // timingCopy.test.ts's hand-configured immediateFlow, since no shipped preset reaches
-    // that branch anymore. (The direct-book sentence is held to the same rule in its own
-    // test above, which cannot join this loop because it deliberately prints no "When a
-    // tier opens" line to wait on.)
+  it("names the zone's city once per clock time, never in the scope note", async () => {
+    // The scope note says "the workspace time zone" and never repeats the city; each clock
+    // time in the sentence carries it. Classic and autopilot (the fasttrack preset) both
+    // deliver by digest, so both state the offer hour AND the confirmation hour: two
+    // "Berlin" mentions each, one per clock time. (The direct-book sentence is held to the
+    // same rule in its own test above.)
     for (const preset of ["classic", "fasttrack"] as const) {
       flowRef.value = applyPreset(BOOKING_FLOW_DEFAULTS, preset);
       const { container, unmount } = renderWithProviders(<TimingStep orgId="org-1" onDone={() => {}} />);
@@ -293,7 +301,7 @@ describe("TimingStep", () => {
     // of mailing offers the instant a tier opens.
     flowRef.value = applyPreset(BOOKING_FLOW_DEFAULTS, "fasttrack");
     renderWithProviders(<TimingStep orgId="org-1" onDone={() => {}} />);
-    expect(await screen.findByText(/asks go out in the next 19:00h \(Berlin, Germany\) send/)).toBeInTheDocument();
+    expect(await screen.findByText(/asks go out in the next daily send at 19:00 Berlin time/)).toBeInTheDocument();
     expect(screen.queryByText(/asks email straight away/)).not.toBeInTheDocument();
   });
 

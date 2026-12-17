@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-16",
+  "generatedAt": "2026-12-17",
   "roles": [
     {
       "value": "admin",
@@ -431,7 +431,7 @@
   "documents": [
     {
       "title": "Privacy policy",
-      "meta": "Web · the product policy, covering the app and the showflow.pro website · updated 16 December 2026",
+      "meta": "Web · the product policy, covering the app and the showflow.pro website · updated 17 December 2026",
       "href": "https://app.showflow.pro/privacy",
       "cta": "Read"
     },

@@ -50,7 +50,7 @@ export interface DeliverInviteArgs {
  * who has no reason to know or care what timezone the booking engine runs on, so a
  * trailing "Berlin time" would couple a recipient-facing, tenant-agnostic email to one
  * specific tenant's operating region (unlike the digest emails, which are genuinely
- * Berlin-scheduled and say so). Formatted in UTC so the calendar day is deterministic
+ * scheduled in the workspace time zone). Formatted in UTC so the calendar day is deterministic
  * regardless of the invitee's own location, rather than reading the server's local zone.
  *
  * This is the exact day, not a guaranteed-valid one: `org_invitations.expires_at` is a

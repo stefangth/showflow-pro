@@ -4,12 +4,13 @@
 // offers tab without this module importing React or Supabase.
 import type { CastGroup, CastRow, CastTone } from "@/components/shows/date/CockpitCastList";
 import { bookingStatusDisplayLabel } from "@/lib/bookings";
+import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
 
-// The booking clock is Berlin-anchored, so a confirmation date is formatted in
-// Europe/Berlin rather than the viewer's local timezone (which could show the
-// wrong day for a confirmation that landed near midnight Berlin time).
-const berlinDayMonth = (d: Date): string =>
-  new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short" }).format(d);
+// A confirmation date is formatted in the show date's zone (its city's zone, else
+// the workspace zone) rather than the viewer's local timezone, which could show the
+// wrong day for a confirmation that landed near midnight at the venue.
+const dayMonthIn = (d: Date, zone: string): string =>
+  new Intl.DateTimeFormat("en-GB", { timeZone: zone, day: "numeric", month: "short" }).format(d);
 
 export interface CastBookingLike {
   id: string;
@@ -29,11 +30,11 @@ const toneFor = (status: string): CastTone =>
 const badgeFor = (status: string): CastRow["status"] =>
   status === "confirmed" ? "confirmed" : status === "soft_booked" ? "accepted" : "offered";
 
-function metaFor(b: CastBookingLike): string {
+function metaFor(b: CastBookingLike, zone: string): string {
   const tier = b.offer_tier ? `Tier ${b.offer_tier}` : null;
   const stamp =
     b.confirmed_at && !Number.isNaN(new Date(b.confirmed_at).getTime())
-      ? berlinDayMonth(new Date(b.confirmed_at))
+      ? dayMonthIn(new Date(b.confirmed_at), zone)
       : null;
   const word =
     b.status === "confirmed"
@@ -68,6 +69,9 @@ export interface BuildCastGroupsOpts {
    *  for staffing). Kept out of here so this pure module imports no i18n. */
   mainCastTitle: string;
   understudyTitle: string;
+  /** The show date's zone (`zoneForDate(date, orgZone)`), for the "confirmed 17 Dec"
+   *  stamp. Optional only until ShowDateDetailSheet passes it. */
+  zone?: string;
 }
 
 /**
@@ -83,6 +87,7 @@ export function buildCastGroups(
   opts: BuildCastGroupsOpts,
 ): CastGroup[] {
   const active = bookings.filter((b) => b.status !== "cancelled");
+  const zone = opts.zone ?? DEFAULT_TIME_ZONE;
 
   const make = (isUnderstudy: boolean, title: string, capacity: number | null): CastGroup => {
     const inGroup = active.filter((b) => Boolean(b.is_understudy) === isUnderstudy);
@@ -98,7 +103,7 @@ export function buildCastGroups(
     const rows: CastRow[] = named.map((b) => ({
       id: b.id,
       name: b.artist?.name ?? "Artist",
-      meta: metaFor(b),
+      meta: metaFor(b, zone),
       tone: toneFor(b.status),
       status: badgeFor(b.status),
       onConfirm: b.status === "soft_booked" && opts.canConfirm ? () => opts.onConfirm(b.id) : undefined,

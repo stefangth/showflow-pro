@@ -5,15 +5,17 @@ import { renderWithProviders } from "@/test/renderWithProviders";
 const renameOrg = vi.fn((..._a: unknown[]) => Promise.resolve());
 const setOrgKind = vi.fn((..._a: unknown[]) => Promise.resolve());
 const refreshOrgs = vi.fn(() => Promise.resolve());
+const setOrgTimeZone = vi.fn((..._a: unknown[]) => Promise.resolve());
 vi.mock("@/data/orgs", async (orig) => ({
   ...(await orig<typeof import("@/data/orgs")>()),
   renameOrg: (...a: unknown[]) => renameOrg(...a),
   setOrgKind: (...a: unknown[]) => setOrgKind(...a),
+  setOrgTimeZone: (...a: unknown[]) => setOrgTimeZone(...a),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/features/auth/AuthContext", () => ({
   useAuth: () => ({
-    currentOrg: { id: "org-1", name: "Acme", slug: "acme", status: "active", is_demo: false, org_kind: "production", org_kind_set_at: null },
+    currentOrg: { id: "org-1", name: "Acme", slug: "acme", status: "active", is_demo: false, org_kind: "production", org_kind_set_at: null, time_zone: "Europe/Berlin" },
     refreshOrgs,
     hasRole: (r: string) => (r === "admin" ? h.isAdmin : false),
   }),
@@ -120,6 +122,44 @@ describe("OrganizationTab", () => {
     it("keeps the workspace type picker enabled for an admin regardless of readOnly", () => {
       renderWithProviders(<OrganizationTab readOnly />);
       expect(screen.getByLabelText(/workspace type/i)).not.toBeDisabled();
+    });
+  });
+
+  describe("workspace time zone", () => {
+    async function pickLondon() {
+      fireEvent.click(screen.getByLabelText(/^time zone$/i));
+      fireEvent.change(await screen.findByPlaceholderText(/search/i), { target: { value: "London" } });
+      fireEvent.click(await screen.findByText("London"));
+    }
+
+    it("shows the current zone", () => {
+      renderWithProviders(<OrganizationTab />);
+      expect(screen.getByLabelText(/^time zone$/i)).toHaveTextContent("Berlin");
+    });
+
+    it("asks before changing, and only saves on confirm", { timeout: 20_000 }, async () => {
+      renderWithProviders(<OrganizationTab />);
+      await pickLondon();
+      const dialog = await screen.findByRole("alertdialog");
+      expect(dialog).toHaveTextContent("London");
+      expect(setOrgTimeZone).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: /change time zone/i }));
+      await waitFor(() => expect(setOrgTimeZone).toHaveBeenCalledWith({}, "org-1", "Europe/London"));
+      await waitFor(() => expect(refreshOrgs).toHaveBeenCalled());
+    });
+
+    it("keeps the zone when the change is cancelled", { timeout: 20_000 }, async () => {
+      renderWithProviders(<OrganizationTab />);
+      await pickLondon();
+      fireEvent.click(await screen.findByRole("button", { name: /keep berlin/i }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+      expect(setOrgTimeZone).not.toHaveBeenCalled();
+    });
+
+    it("is disabled for non-admins", () => {
+      h.isAdmin = false;
+      renderWithProviders(<OrganizationTab />);
+      expect(screen.getByLabelText(/^time zone$/i)).toBeDisabled();
     });
   });
 });

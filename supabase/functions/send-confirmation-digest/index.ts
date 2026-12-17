@@ -1,7 +1,9 @@
 import { preflight, json } from "../_shared/http.ts";
 import { requireCronOrRole } from "../_shared/auth.ts";
 import { emailWasSent, realDeps, type Deps } from "../_shared/deps.ts";
-import { getActiveOrgs, resolveOrgSetting, BOOKING_ENGINE_DEFAULTS } from "../_shared/settings.ts";
+import { getActiveOrgs, resolveOrgSetting, BOOKING_ENGINE_DEFAULTS, type ActiveOrg } from "../_shared/settings.ts";
+import { hourIn } from "../_shared/timeZones.ts";
+import { orgZoneOf } from "../_shared/zones.ts";
 import { filterEntitledOrgs } from "../_shared/entitlements.ts";
 import { resolveContactEmail, resolveAccountDisplayName } from "../_shared/identity.ts";
 import { coalesceChangeRows, describeDateChanges, type ChangeLogRow } from "../_shared/scheduleChanges.ts";
@@ -64,7 +66,9 @@ interface NotificationInsertRow {
 
 /**
  * Daily confirmation digest (hourly cron). For each ACTIVE org whose
- * confirmation_digest_hour_berlin matches the current Berlin hour: create
+ * confirmation_digest_hour_berlin matches the current hour in the org's
+ * workspace time zone (organizations.time_zone, default Europe/Berlin; the key
+ * keeps its old name because it is stored data): create
  * in-app schedule_change notifications for registered artists (newly-confirmed
  * bookings folded with undigested schedule changes, cancellation / per-session
  * add/remove/retime, on dates the artist is booked on) and consume the
@@ -87,12 +91,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (!auth.ok) return auth.response;
 
   const now = deps.now();
-  const berlinHour = parseInt(
-    new Intl.DateTimeFormat('en', { timeZone: 'Europe/Berlin', hour: 'numeric', hour12: false }).format(now),
-    10,
-  ) % 24;
 
-  let orgs: Array<{ id: string }>;
+  let orgs: ActiveOrg[];
   try {
     // Module gate: only orgs entitled to booking_flow ever enter the loop below —
     // an unentitled org gets no confirmation digests (email or in-app) at all.
@@ -113,7 +113,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       console.error('send-confirmation-digest: settings read failed', { org: org.id, error: (e as Error).message });
       continue;
     }
-    if (berlinHour !== targetHour) continue;
+    // The configured hour is in the workspace zone; hourIn is DST-safe.
+    if (hourIn(orgZoneOf(org), now) !== targetHour) continue;
     processedOrgs.push(org.id);
 
     // Resolve the org's booking flow. confirmation_digest is an EMAIL-ONLY opt-out: it
@@ -388,7 +389,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   }
 
   if (processedOrgs.length === 0) {
-    return json({ skipped: true, reason: `No active org has confirmation digest hour ${berlinHour}` });
+    return json({ skipped: true, reason: `No active org has its confirmation digest hour at ${now.toISOString().slice(11, 16)}Z in its workspace time zone` });
   }
   return json({ digests_sent: digestsSent });
 }

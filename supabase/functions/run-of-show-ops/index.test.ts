@@ -83,11 +83,14 @@ function setup(opts: {
   superAdmin?: boolean;
   /** app_settings seed (run_of_show_share_links, run_of_show_defaults). Absent: no rows. */
   settings?: TableSeed;
+  /** show_date_time_zone answer (the date's venue zone). Absent: unseeded (Berlin). */
+  zone?: { data: unknown; error: unknown };
 } = {}) {
   const role = opts.role === undefined ? "admin" : opts.role;
   const rpcs: FakeDepsOptions["rpcs"] = {
     is_capability_enabled: { data: opts.capability ?? false, error: null },
     is_feature_enabled: { data: opts.feature ?? true, error: null },
+    ...(opts.zone ? { show_date_time_zone: opts.zone } : {}),
   };
   return makeFakeDeps({
     authUser: opts.authUser === undefined ? { id: USER } : opts.authUser,
@@ -211,7 +214,7 @@ Deno.test("run-of-show-ops: an invalid JWT gives 401 before any lookup", async (
 
 // --- link_create ---
 
-Deno.test("run-of-show-ops: admin creates a link with the Berlin end of the default day", async () => {
+Deno.test("run-of-show-ops: admin creates a link with the Berlin end of the default day (an org with no zone set)", async () => {
   const { deps, calls } = setup();
   const res = await handle(create(), deps);
   assertEquals(res.status, 200);
@@ -230,6 +233,31 @@ Deno.test("run-of-show-ops: admin creates a link with the Berlin end of the defa
   assertEquals(calls.some((c) => c.table === "rpc:is_capability_enabled"), false);
   // The show date was read for its date.
   assertEquals(calls.some((c) => c.table === "show_dates" && c.method === "eq" && c.args[1] === SHOW_DATE), true);
+});
+
+Deno.test("run-of-show-ops: a London date's link ends at London midnight of the default day", async () => {
+  const { deps, calls } = setup({ zone: { data: "Europe/London", error: null } });
+  const res = await handle(create(), deps);
+  assertEquals(res.status, 200);
+  // Show date 2026-06-20 → default day 2026-06-21 → 24:00 BST = 23:00Z.
+  assertEquals(insertPayload(calls).expires_at, "2026-06-21T23:00:00.000Z");
+  const rpc = calls.find((c) => c.table === "rpc:show_date_time_zone");
+  assertEquals(rpc?.args[0], { p_show_date: SHOW_DATE });
+});
+
+Deno.test("run-of-show-ops: a London date's explicit expires_on also ends at London midnight", async () => {
+  const { deps, calls } = setup({ zone: { data: "Europe/London", error: null } });
+  const res = await handle(create({ expires_on: "2026-07-10" }), deps);
+  assertEquals(res.status, 200);
+  assertEquals(insertPayload(calls).expires_at, "2026-07-10T23:00:00.000Z");
+});
+
+Deno.test("run-of-show-ops: a failed zone lookup gives 500 lookup_failed, nothing written", async () => {
+  const { deps, calls } = setup({ zone: { data: null, error: { message: "boom" } } });
+  const res = await handle(create(), deps);
+  assertEquals(res.status, 500);
+  assertEquals(await res.json(), { error: "lookup_failed" });
+  assertEquals(wrote(calls), false);
 });
 
 Deno.test("run-of-show-ops: link_create honours a valid expires_on", async () => {

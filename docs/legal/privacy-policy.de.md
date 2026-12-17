@@ -1,6 +1,6 @@
 # Datenschutzerklärung
 
-_Stand: 16. Dezember 2026_
+_Stand: 17. Dezember 2026_
 
 Diese Datenschutzerklärung erläutert, wie ShowFlow Pro ("**wir**", "**uns**", "**ShowFlow Pro**") personenbezogene Daten verarbeitet, wenn Sie die Web-Anwendung von ShowFlow Pro und die zugehörigen transaktionalen E-Mails (zusammen der "**Dienst**") nutzen. Sie ist nach den Anforderungen der Artikel 12–14 der Datenschutz-Grundverordnung (DSGVO) und § 25 des Telekommunikation-Telemedien-Datenschutz-Gesetzes (TTDSG) verfasst.
 
@@ -41,7 +41,7 @@ Sie gilt **nicht** für Websites Dritter, auf die wir verlinken, oder für die N
 Wir verarbeiten ausschließlich Daten, die wir für den Betrieb des Dienstes benötigen. Die Kategorien entsprechen unserem Datenbankschema.
 
 ### 3.1 Konto und Authentifizierung
-Aus den Tabellen `profiles`, `user_roles` und `user_approvals`: Ihre Nutzer-ID, E-Mail-Adresse, Anzeigename, Telefonnummer (optional), Avatar-URL, die bei der Registrierung beantragte Rolle (Admin, Producer oder Artist) sowie Status, Grund und Zeitpunkt der Admin-Entscheidung über Ihre Freigabe.
+Aus den Tabellen `profiles`, `user_roles` und `user_approvals`: Ihre Nutzer-ID, E-Mail-Adresse, Anzeigename, Telefonnummer (optional), Avatar-URL, Ihre Zeitzone (die unter Konto gewählte und die von Ihrem Gerät gemeldete, damit Fristen, Chat, Benachrichtigungen und Uhrzeiten in E-Mails in Ihrer Zeit erscheinen), die bei der Registrierung beantragte Rolle (Admin, Producer oder Artist) sowie Status, Grund und Zeitpunkt der Admin-Entscheidung über Ihre Freigabe.
 
 ### 3.2 Artist-Daten
 Aus den Tabellen `artists`, `artist_skills` und `availability`: Künstlername, E-Mail, Telefon, Biografie (Freitext), verknüpfte Skills sowie die Termine, an denen Sie sich als verfügbar, nicht verfügbar oder vorbehaltlich verfügbar erklärt haben, einschließlich etwaiger Wiederholungsregeln.

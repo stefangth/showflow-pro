@@ -121,7 +121,7 @@ describe("HowThisOrgWorks", () => {
 
   it("shows offer timing values", () => {
     renderWithProviders(<HowThisOrgWorks orgId="org-1" />);
-    expect(screen.getByText("19:00h (Berlin, Germany) daily send, 48h to answer")).toBeInTheDocument();
+    expect(screen.getByText("Daily send at 19:00 Berlin time, 48h to answer")).toBeInTheDocument();
   });
 
   it("shows all covered when there are no uncovered future (show, city) pairs", () => {

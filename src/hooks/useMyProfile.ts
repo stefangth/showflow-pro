@@ -18,7 +18,7 @@ export function useUpdateMyProfile() {
   const qc = useQueryClient();
   const { user } = useAuth();
   return useMutation({
-    mutationFn: (patch: { display_name?: string | null; phone?: string | null }) => {
+    mutationFn: (patch: { display_name?: string | null; phone?: string | null; time_zone?: string | null }) => {
       if (!user?.id) throw new Error("Not signed in");
       return updateMyProfile(supabase, user.id, patch);
     },

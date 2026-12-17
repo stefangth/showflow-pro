@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import i18n from "@/i18n";
 import {
   applyPreset,
+  workspaceTime,
   bookingTemplateMatches,
   BOOKING_FLOW_TEMPLATE_DEFAULTS,
   BOOKING_FLOW_DEFAULTS,
@@ -393,5 +395,22 @@ describe("preview helpers reflect the off state", () => {
     const rows = flowPreviewRows(offFlow, times);
     expect(rows).toHaveLength(1);
     expect(rows[0].text).toMatch(/paused/i);
+  });
+});
+
+describe("workspaceTime", () => {
+  it("names the workspace zone's city next to the send hour", () => {
+    expect(workspaceTime(19, "Europe/Berlin")).toBe("19:00 Berlin time");
+    expect(workspaceTime(8, "Europe/London")).toBe("08:00 London time");
+    expect(workspaceTime(20, "America/New_York")).toBe("20:00 New York time");
+  });
+
+  it("reads in German too", async () => {
+    await i18n.changeLanguage("de");
+    try {
+      expect(workspaceTime(19, "Europe/London")).toBe("19:00 Uhr (Zeit in London)");
+    } finally {
+      await i18n.changeLanguage("en");
+    }
   });
 });

@@ -23,18 +23,19 @@
   "timingCopy": {
     "boundsError": "Enter an answer-by window of at least 1 hour, and daily send hours between 0 and 23.",
     "scope": {
-      "berlin": "Daily send times include their timezone.",
+      "workspaceZone": "Daily send hours are in the workspace time zone.",
       "offNote": "These hours change nothing while the booking flow is off.",
       "directBookDeadFields": "You book {{artists}} directly, so the answer-by window and the daily send hour change nothing.",
       "onlyConfirmationLive": "Only the booking send hour is live.",
       "confirmationHourStillLive": "The booking send hour still runs: it sets when booked {{artists}} are notified of schedule changes in the app."
     },
+    "zoneNote": "Times are {{city}} time.",
     "tonight": {
       "directConfirm": "Newly booked {{artists}} get the booking send at {{time}}.",
-      "digestConfirm_one": "When a round opens, asks go out in the next {{offerTime}} send. {{Artists}} get {{count}} hour to answer, and bookings mail at {{time}}.",
-      "digestConfirm_other": "When a round opens, asks go out in the next {{offerTime}} send. {{Artists}} get {{count}} hours to answer, and bookings mail at {{time}}.",
-      "digestNoConfirm_one": "When a round opens, asks go out in the next {{offerTime}} send. {{Artists}} get {{count}} hour to answer.",
-      "digestNoConfirm_other": "When a round opens, asks go out in the next {{offerTime}} send. {{Artists}} get {{count}} hours to answer.",
+      "digestConfirm_one": "When a round opens, asks go out in the next daily send at {{offerTime}}. {{Artists}} get {{count}} hour to answer, and bookings mail at {{time}}.",
+      "digestConfirm_other": "When a round opens, asks go out in the next daily send at {{offerTime}}. {{Artists}} get {{count}} hours to answer, and bookings mail at {{time}}.",
+      "digestNoConfirm_one": "When a round opens, asks go out in the next daily send at {{offerTime}}. {{Artists}} get {{count}} hour to answer.",
+      "digestNoConfirm_other": "When a round opens, asks go out in the next daily send at {{offerTime}}. {{Artists}} get {{count}} hours to answer.",
       "immediateConfirm_one": "When a round opens, asks email straight away. {{Artists}} get {{count}} hour to answer, and bookings mail at {{time}}.",
       "immediateConfirm_other": "When a round opens, asks email straight away. {{Artists}} get {{count}} hours to answer, and bookings mail at {{time}}.",
       "immediateNoConfirm_one": "When a round opens, asks email straight away. {{Artists}} get {{count}} hour to answer.",
@@ -95,5 +96,6 @@
       "detailReady": "All parts booked, drafts one {{hireOrder}} per {{artist}}",
       "detailWaiting": "Waiting on {{remaining}} of {{total}} parts"
     }
-  }
+  },
+  "workspaceTime": "{{time}} {{city}} time"
 }

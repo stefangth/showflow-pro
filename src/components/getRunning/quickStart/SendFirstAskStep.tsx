@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { useWorkspaceZone } from "@/hooks/useWorkspaceZone";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -91,6 +92,7 @@ export function SendFirstAskStep({
   const flowQ = useBookingFlow(orgId);
   const flow = orgId ? flowQ.data : null;
   const { data: times } = useFlowTimes(orgId);
+  const orgZone = useWorkspaceZone();
   const dry = useQuery({
     queryKey: ["quick-start", "dry-run", target?.id],
     enabled: !!target,
@@ -137,7 +139,7 @@ export function SendFirstAskStep({
   const reasonText = reason ? t(`send.reason.${reason}`) : engineMessage;
   const fix = nobody ? fixFor(reason, dry.data?.excluded) : null;
   const canSend = !!dry.data && candidates > 0 && !send.isPending;
-  const narration = times ? describeTonightStandalone(times, flow, tBooking) : null;
+  const narration = times ? describeTonightStandalone(times, flow, tBooking, orgZone) : null;
 
   let asked: React.ReactNode;
   if (tiers.isLoading) asked = <Skeleton className="h-4 w-32" />;

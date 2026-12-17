@@ -131,6 +131,10 @@
       "deleteDescription_production": "Dies entfernt den Termin dauerhaft. Das kann nicht rückgängig gemacht werden.",
       "deleteDescription_staffing": "Dies entfernt die Schicht dauerhaft. Das kann nicht rückgängig gemacht werden.",
       "cancel": "Abbrechen"
+    },
+    "zone": {
+      "venueTime": "Zeit in {{city}}",
+      "yourTime": "{{times}}, deine Zeit in {{city}}"
     }
   },
   "bookingRow": {

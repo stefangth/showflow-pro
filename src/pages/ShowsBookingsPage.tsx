@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useWorkspaceZone } from "@/hooks/useWorkspaceZone";
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -384,14 +385,16 @@ function ProducerShowsBookings() {
     [producerEntries]
   );
   const { data: needsYouPeople } = useBookingsWithArtist(orgId, needsYouDateIds);
+  const orgZone = useWorkspaceZone();
   const needsYouQueue = useMemo(
     () => buildNeedsYouQueue({
       entries: producerEntries,
       people: needsYouPeople ?? [],
       readyIds: new Set(hireOrderReady?.readyIds ?? []),
       now: new Date(),
+      orgZone,
     }),
-    [producerEntries, needsYouPeople, hireOrderReady]
+    [producerEntries, needsYouPeople, hireOrderReady, orgZone]
   );
 
   // Eligible-artist shortlist for the queue's top at-risk date — threaded to QueueRail.

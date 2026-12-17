@@ -166,6 +166,25 @@ describe('DayDetail', () => {
       expect(screen.getByTestId('day-detail-tile-expires')).toBeInTheDocument();
     });
 
+    it("artist: reads the expiry's day on the date's own calendar (city zone, else workspace)", () => {
+      // 22:30 UTC on 20 Aug is 00:30 on 21 Aug in Berlin but 23:30 on 20 Aug in London.
+      const expires = '2026-08-20T22:30:00Z';
+      const { unmount } = render(
+        <DayDetail role="artist" day={new Date(2026, 7, 20)} showInfoTiles
+          artistEntries={[artistEntry({ myStatus: 'suggested', offerExpiresAt: expires })]} />,
+      );
+      // Not the date's day in Berlin: shown as a day, not a time.
+      expect(screen.getByTestId('day-detail-tile-expires')).toHaveTextContent(/\d{1,2} Aug/);
+      unmount();
+      render(
+        <DayDetail role="artist" day={new Date(2026, 7, 20)} showInfoTiles
+          artistEntries={[{ ...artistEntry({ myStatus: 'suggested', offerExpiresAt: expires }), cityTimeZone: 'Europe/London' }]} />,
+      );
+      // The date's day in London: shown as a time.
+      expect(screen.getByTestId('day-detail-tile-expires')).toHaveTextContent(/\d{2}:\d{2}/);
+      expect(screen.getByTestId('day-detail-tile-expires')).not.toHaveTextContent('Aug');
+    });
+
     it('artist: on a multi-offer day the tiles follow the pending offer, not entries[0]', () => {
       // entries[0] is a confirmed booking with no expiry; entries[1] is the
       // pending offer the "Answer the ask" primary acts on. Tiles must describe

@@ -163,4 +163,32 @@ describe("CoveragePanel", () => {
       });
     });
   });
+
+  describe("city time zones", () => {
+    it("shows workspace time for a city without its own zone", async () => {
+      renderWithProviders(<CoveragePanel orgId="org-1" />);
+      expect((await screen.findAllByText("Workspace time")).length).toBe(2);
+    });
+
+    it("sets a city's zone from its clock button", async () => {
+      renderWithProviders(<CoveragePanel orgId="org-1" />);
+      fireEvent.click(await screen.findByRole("button", { name: "Time zone for Hamburg" }));
+      fireEvent.change(await screen.findByPlaceholderText(/search/i), { target: { value: "London" } });
+      fireEvent.click(await screen.findByText("London"));
+      await waitFor(() => {
+        const calls = (client.calls ?? []) as { table: string; method: string; args: unknown[] }[];
+        expect(calls).toContainEqual({ table: "cities", method: "update", args: [{ time_zone: "Europe/London" }] });
+        expect(calls).toContainEqual({ table: "cities", method: "eq", args: ["id", "city-2"] });
+      });
+    });
+
+    it("hints that a new city in another zone gets that zone", async () => {
+      renderWithProviders(<CoveragePanel orgId="org-1" />);
+      const input = await screen.findByLabelText("New city name");
+      fireEvent.change(input, { target: { value: "Lisbon" } });
+      expect(screen.getByText(/Dates in Lisbon will use Lisbon time/)).toBeInTheDocument();
+      fireEvent.change(input, { target: { value: "Vienna" } });
+      expect(screen.queryByText(/will use Vienna time/)).toBeNull();
+    });
+  });
 });

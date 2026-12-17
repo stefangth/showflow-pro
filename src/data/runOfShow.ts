@@ -463,7 +463,7 @@ export interface RunOfShowDate {
   duration_minutes: number | null;
   venue: string | null;
   show: { program: string | null; sub_program: string | null } | null;
-  city: { id: string; name: string } | null;
+  city: { id: string; name: string; time_zone?: string | null } | null;
 }
 
 /** The date behind a run of show page, or null when it does not exist or is not readable. */
@@ -474,7 +474,7 @@ export async function fetchRunOfShowDate(
   const { data, error } = await client
     .from("show_dates")
     .select(
-      "id, date, session_1, session_2, session_3, duration_minutes, venue, show:shows(program, sub_program), city:cities(id, name)",
+      "id, date, session_1, session_2, session_3, duration_minutes, venue, show:shows(program, sub_program), city:cities(id, name, time_zone)",
     )
     .eq("id", args.showDateId)
     .maybeSingle();

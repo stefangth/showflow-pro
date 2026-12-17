@@ -55,6 +55,10 @@ import { EligibilityBookList } from '@/components/shows/date/EligibilityBookList
 import { RequiredSkillsSection } from '@/components/shows/date/RequiredSkillsSection';
 import { CockpitHeader, type CockpitTab } from '@/components/shows/date/CockpitHeader';
 import { CockpitRail } from '@/components/shows/date/CockpitRail';
+import { MARK } from '@/components/runOfShow/live/WithMetric';
+import { useViewerZone, useWorkspaceZone } from '@/hooks/useWorkspaceZone';
+import { zoneCity, zoneForDate, zonesDiffer } from '@/lib/timeZones';
+import { sessionsInZone } from '@/lib/zoneDisplay';
 import { CockpitShell } from '@/components/shows/date/CockpitShell';
 import { CockpitPager } from '@/components/shows/date/CockpitPager';
 import { CockpitFooter } from '@/components/shows/date/CockpitFooter';
@@ -190,12 +194,14 @@ interface ShowDateDetailRow {
     main_cast_slots: number | null;
     understudy_slots: number | null;
   } | null;
-  city: { id: string; name: string } | null;
+  city: { id: string; name: string; time_zone?: string | null } | null;
 }
 
 export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, initialTab }: Props) {
   const { t, i18n } = useTranslation('showsDetail');
   const { t: tBooking } = useTranslation('bookingCopy');
+  const orgZone = useWorkspaceZone();
+  const viewerZone = useViewerZone();
   const { hasRole, user, roles, currentOrg } = useAuth();
   const { isEditorMode, getCustomFieldDefs } = useEditorConfig();
   const isRealAdmin = roles.includes('admin');
@@ -253,7 +259,7 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
         .select(`
           id, date, session_1, session_2, session_3, duration_minutes, venue, status, notes, city_id, show_id, cancellation_reason, airtable_record_id, custom,
           show:shows(id, program, sub_program, main_cast_slots, understudy_slots),
-          city:cities(id, name)
+          city:cities(id, name, time_zone)
         `)
         .eq('id', showDateId!)
         .single();
@@ -752,6 +758,7 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
     nextExpiry,
     hasOpenTier: (openedQ.data ?? []).some((t) => !t.closedAt),
     t: tBooking,
+    zone: zoneForDate(showDate, orgZone),
   });
   let statusText = '';
   let statusTone: 'green' | 'amber' | 'accent' | 'muted' = 'muted';
@@ -827,8 +834,20 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
         .map((t) => (t as string).slice(0, 5))
         .join(' / ')
     : '';
+  // Venue times are in the date's zone (city, else workspace). When the viewer's clock
+  // differs, the venue zone is named and the times are repeated in the viewer's zone.
+  const venueZone = zoneForDate(showDate, orgZone);
+  const zoneDiffers = !!showDate && zonesDiffer(venueZone, viewerZone);
+  const venueZoneLabel = zoneDiffers ? t('showDateSheet.zone.venueTime', { city: zoneCity(venueZone) }) : undefined;
+  const sessionList = showDate
+    ? [showDate.session_1, showDate.session_2, showDate.session_3].filter((x): x is string => !!x)
+    : [];
+  const yourTime =
+    zoneDiffers && showDate && sessionList.length > 0
+      ? { times: sessionsInZone(showDate.date, sessionList, venueZone, viewerZone), text: t('showDateSheet.zone.yourTime', { times: MARK, city: zoneCity(viewerZone) }) }
+      : undefined;
   const metaLine = showDate
-    ? [sessionTimes, showDate.venue, showDate.city?.name].filter(Boolean).join(' · ')
+    ? [venueZoneLabel && sessionTimes ? `${sessionTimes} ${venueZoneLabel}` : sessionTimes, showDate.venue, showDate.city?.name].filter(Boolean).join(' · ')
     : '';
   const railSource: 'airtable' | 'manual' = showDate?.airtable_record_id ? 'airtable' : 'manual';
   const castChips = [
@@ -871,6 +890,7 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
     () =>
       open && showDate && bookingModuleAllowed
         ? buildCastGroups(bookings, slotConfig, {
+            zone: zoneForDate(showDate, orgZone),
             canConfirm: canManage && canConfirmBookings,
             onConfirm: (bookingId) => mutateBookingStatus({ bookingId, status: 'confirmed' }),
             canCancel: canManage,
@@ -892,7 +912,7 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
     [
       open, showDate, bookingModuleAllowed, bookings, slotConfig, canManage,
       canConfirmBookings, canRunOfferEngine, flow.artist_acceptance,
-      mutateBookingStatus, setActiveTab, t, i18n.language,
+      mutateBookingStatus, setActiveTab, t, i18n.language, orgZone,
     ],
   );
 
@@ -957,6 +977,7 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
                   title={title}
                   dateLine={dateLine}
                   metaLine={metaLine}
+                  yourTime={yourTime}
                   slots={slotConfig}
                   slotWarning={!slotConfig ? t('showDateSheet.slotWarning', { program: showDate.show?.program ?? t('showDateSheet.thisShow') }) : undefined}
                   confirmedCount={confirmedCount}
@@ -1019,6 +1040,9 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
               rail={
                 <CockpitRail
                   times={sessionTimes || null}
+                  venueZoneLabel={venueZoneLabel}
+                  yourTime={yourTime}
+                  stampZone={viewerZone}
                   venue={showDate.venue}
                   city={showDate.city?.name ?? null}
                   source={railSource}

@@ -790,6 +790,7 @@ export type Database = {
           id: string
           name: string
           org_id: string
+          time_zone: string | null
         }
         ComputedFields: never
         Insert: {
@@ -799,6 +800,7 @@ export type Database = {
           id?: string
           name: string
           org_id: string
+          time_zone?: string | null
         }
         Update: {
           airtable_city_key?: string | null
@@ -807,6 +809,7 @@ export type Database = {
           id?: string
           name?: string
           org_id?: string
+          time_zone?: string | null
         }
         Relationships: [
           {
@@ -1846,6 +1849,7 @@ export type Database = {
           sample_opened_at: string | null
           slug: string
           status: string
+          time_zone: string
           updated_at: string
         }
         ComputedFields: never
@@ -1862,6 +1866,7 @@ export type Database = {
           sample_opened_at?: string | null
           slug: string
           status?: string
+          time_zone?: string
           updated_at?: string
         }
         Update: {
@@ -1877,6 +1882,7 @@ export type Database = {
           sample_opened_at?: string | null
           slug?: string
           status?: string
+          time_zone?: string
           updated_at?: string
         }
         Relationships: []
@@ -1931,26 +1937,32 @@ export type Database = {
       profiles: {
         Row: {
           created_at: string
+          detected_time_zone: string | null
           display_name: string | null
           id: string
           phone: string | null
+          time_zone: string | null
           updated_at: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
+          detected_time_zone?: string | null
           display_name?: string | null
           id?: string
           phone?: string | null
+          time_zone?: string | null
           updated_at?: string
           user_id: string
         }
         Update: {
           created_at?: string
+          detected_time_zone?: string | null
           display_name?: string | null
           id?: string
           phone?: string | null
+          time_zone?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -3143,6 +3155,7 @@ export type Database = {
       is_org_member: { Args: { _org: string; _uid: string }; Returns: boolean }
       is_sample_org: { Args: { p_org: string }; Returns: boolean }
       is_super_admin: { Args: { _uid: string }; Returns: boolean }
+      is_time_zone: { Args: { p: string }; Returns: boolean }
       leave_sample: { Args: Record<PropertyKey, never>; Returns: undefined }
       list_org_admin_names: { Args: { p_org: string }; Returns: string[] }
       list_org_members: {
@@ -3194,6 +3207,7 @@ export type Database = {
         Args: { p_from_org: string; p_lang: string }
         Returns: string
       }
+      org_time_zone: { Args: { p_org: string }; Returns: string }
       platform_link_artist: {
         Args: { p_artist_id: string; p_org: string; p_user: string }
         Returns: undefined
@@ -3387,6 +3401,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_org_time_zone: {
+        Args: { p_org: string; p_zone: string }
+        Returns: undefined
+      }
       set_run_of_show_cell: {
         Args: { p_key: string; p_row: string; p_value: string }
         Returns: undefined
@@ -3411,6 +3429,7 @@ export type Database = {
         Args: { p_category: string; p_channel: string; p_user: string }
         Returns: boolean
       }
+      show_date_time_zone: { Args: { p_show_date: string }; Returns: string }
       skill_catalog: {
         Args: { p_org: string }
         Returns: {
@@ -3434,6 +3453,10 @@ export type Database = {
         Returns: undefined
       }
       upsert_health_daily: { Args: { p_rows: Json }; Returns: number }
+      user_time_zone: {
+        Args: { p_org: string; p_user: string }
+        Returns: string
+      }
       wipe_demo_org: { Args: { p_org: string }; Returns: undefined }
     }
     Enums: {

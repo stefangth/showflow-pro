@@ -12,7 +12,8 @@
  */
 import { differenceInCalendarDays } from 'date-fns';
 import type { BookingWithArtistRow } from '@/data/bookings';
-import { berlinDateKey, parseDateOnly, toDateKey } from '@/lib/dates';
+import { parseDateOnly, toDateKey } from '@/lib/dates';
+import { dateKeyIn, DEFAULT_TIME_ZONE, zoneForDate } from '@/lib/timeZones';
 import { openToOfferSlots } from './slots';
 import type { ProducerDateEntry } from './types';
 
@@ -93,16 +94,16 @@ function toPerson(row: BookingWithArtistRow): NeedsYouPerson | null {
   return { artistId: row.artist.id, name: row.artist.name, status: row.status, isUnderstudy: row.isUnderstudy };
 }
 
-/** Earliest non-null `offerExpiresAt` among `rows` whose Berlin calendar date is
- *  `todayKey`, restricted to still-live offer statuses (`suggested`/`soft_booked`).
+/** Earliest non-null `offerExpiresAt` among `rows` whose calendar date in the show
+ *  date's `zone` is `todayKey`, restricted to still-live offer statuses (`suggested`/`soft_booked`).
  *  `null` when none match — the entry doesn't belong in `expires-today`. */
-function earliestExpiryToday(rows: BookingWithArtistRow[], todayKey: string): Date | null {
+function earliestExpiryToday(rows: BookingWithArtistRow[], todayKey: string, zone: string): Date | null {
   let earliest: Date | null = null;
   for (const row of rows) {
     if (row.status !== 'suggested' && row.status !== 'soft_booked') continue;
     if (!row.offerExpiresAt) continue;
     const expiry = new Date(row.offerExpiresAt);
-    if (berlinDateKey(expiry) !== todayKey) continue;
+    if (dateKeyIn(zone, expiry) !== todayKey) continue;
     if (earliest === null || expiry < earliest) earliest = expiry;
   }
   return earliest;
@@ -129,7 +130,7 @@ function classify(args: {
   //    date that's still in readyIds falls through to here).
   if (readyIds.has(entry.id)) return 'ready-to-issue';
 
-  // 4. at-risk — non-cancelled, future-or-today (Berlin), understaffed, and
+  // 4. at-risk — non-cancelled, future-or-today (date's zone), understaffed, and
   //    inside the RISK_WINDOW_DAYS window (design mock's "under-cast inside
   //    30 days" group title) — an understaffed date further out than that
   //    isn't urgent enough yet to surface in the queue.
@@ -146,13 +147,21 @@ function classify(args: {
   return null;
 }
 
+/** A show date's "today" is read in its own zone: the city's zone when the entry
+ *  carries one (`cityTimeZone`), else the workspace zone. */
+export type NeedsYouEntry = ProducerDateEntry & { cityTimeZone?: string | null };
+
 export function buildNeedsYouQueue(args: {
-  entries: ProducerDateEntry[];
+  entries: NeedsYouEntry[];
   people: BookingWithArtistRow[];
   readyIds: Set<string>;
   now: Date;
+  /** The workspace zone (`useOrgTimeZone()`). Optional only until the callers
+   *  (NeedsYouLens, useNeedsYouCount, useBookingsWithArtist, ShowsBookingsPage) pass it. */
+  orgZone?: string;
 }): NeedsYouQueue {
   const { entries, people, readyIds, now } = args;
+  const orgZone = args.orgZone ?? DEFAULT_TIME_ZONE;
 
   const peopleByDate = new Map<string, BookingWithArtistRow[]>();
   for (const row of people) {
@@ -161,8 +170,6 @@ export function buildNeedsYouQueue(args: {
     peopleByDate.set(row.showDateId, list);
   }
 
-  const todayKey = berlinDateKey(now);
-  const todayLocal = parseDateOnly(todayKey);
 
   const buckets: Record<NeedsYouGroupKey, NeedsYouItem[]> = {
     'expires-today': [],
@@ -173,7 +180,10 @@ export function buildNeedsYouQueue(args: {
 
   for (const entry of entries) {
     const rows = peopleByDate.get(entry.id) ?? [];
-    const earliestExpiry = earliestExpiryToday(rows, todayKey);
+    const zone = zoneForDate({ city: { time_zone: entry.cityTimeZone ?? null } }, orgZone);
+    const todayKey = dateKeyIn(zone, now);
+    const todayLocal = parseDateOnly(todayKey);
+    const earliestExpiry = earliestExpiryToday(rows, todayKey, zone);
     const group = classify({ entry, earliestExpiry, readyIds, todayKey, todayLocal });
     if (!group) continue;
 

@@ -63,6 +63,7 @@ function mockHooks(links: RunOfShowShareLink[] = [], pending = false) {
 function open(props: { dateIso?: string | null; expiryOption?: "day_after" | "week_after" } = {}) {
   renderWithProviders(
     <ShareRunOfShowButton
+      venueZone="Europe/Berlin"
       sheet={SHEET}
       dateIso={props.dateIso === undefined ? "2026-12-20" : props.dateIso}
       expiryOption={props.expiryOption}
@@ -186,7 +187,7 @@ describe("ShareRunOfShowDialog", () => {
 
   it("shows a hint instead of the button while share links are off", () => {
     mockHooks();
-    renderWithProviders(<ShareRunOfShowButton sheet={SHEET} dateIso="2026-12-20" sharingOn={false} />);
+    renderWithProviders(<ShareRunOfShowButton venueZone="Europe/Berlin" sheet={SHEET} dateIso="2026-12-20" sharingOn={false} />);
     expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
     expect(screen.getByTestId("share-links-off")).toHaveTextContent("Share links are off in Settings.");
   });
@@ -222,7 +223,7 @@ describe("ShareRunOfShowDialog", () => {
   it("a link created in this dialog keeps its Copy button in the list", async () => {
     mockHooks();
     createMutate.mockImplementation((_a, opts) => opts.onSuccess(created("tok-l1", { id: "l1" })));
-    renderWithProviders(<ShareRunOfShowButton sheet={SHEET} dateIso="2026-12-20" />);
+    renderWithProviders(<ShareRunOfShowButton venueZone="Europe/Berlin" sheet={SHEET} dateIso="2026-12-20" />);
     fireEvent.click(screen.getByRole("button", { name: "Share" }));
     fireEvent.click(screen.getByRole("button", { name: "Create link" }));
     await waitFor(() => expect(screen.getByTestId("share-copy-now")).toBeInTheDocument());

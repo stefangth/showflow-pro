@@ -1,4 +1,5 @@
 import type { Tone } from '@/components/ui/tones';
+import { clockIn } from '@/lib/timeZones';
 import { useServerNow } from '@/hooks/useRunOfShowLive';
 import {
   elapsedSeconds,
@@ -14,20 +15,12 @@ import {
 
 const NO_PLAYED: ReadonlySet<string> = new Set();
 
-/** Wall-clock time in Europe/Berlin as HH:mm:ss (Decision 10). */
-const BERLIN_CLOCK = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/Berlin',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hourCycle: 'h23',
-});
-
 /** Ahead or on time is confirmed, behind is waiting. */
 export const RUNNING_TONE: Record<'ahead' | 'on' | 'behind', Tone> = { ahead: 'confirmed', on: 'confirmed', behind: 'waiting' };
 
-export function berlinClock(ms: number): string {
-  return BERLIN_CLOCK.format(new Date(ms));
+/** Wall-clock time as HH:mm:ss in `zone`: the venue zone of the date (city, else workspace). */
+export function venueClock(ms: number, zone: string): string {
+  return clockIn(zone, new Date(ms), true);
 }
 
 /** Everything the live bar and the phone layout read from the live state, ticking on the server clock. */

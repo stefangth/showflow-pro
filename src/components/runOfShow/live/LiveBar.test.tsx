@@ -49,6 +49,8 @@ function setup(extra: Partial<React.ComponentProps<typeof LiveBar>> = {}) {
   renderWithProviders(
     <LiveBar
       showTitle="Moonlight Revue"
+      venueZone="Europe/Berlin"
+      viewerZone="Europe/Berlin"
       live={baseLive}
       rows={rows}
       cellsByRow={cells}
@@ -214,6 +216,8 @@ describe("LiveBar", () => {
       isCaller: true,
       act,
       onTakeOver: vi.fn(),
+      venueZone: "Europe/Berlin",
+      viewerZone: "Europe/Berlin",
     };
     const { rerender } = renderWithProviders(<LiveBar {...props} pending={false} />);
     const next = screen.getByRole("button", { name: "Next" });
@@ -341,5 +345,21 @@ describe("LiveBar", () => {
     fireEvent.click(screen.getByRole("button", { name: "End show" }));
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
     expect(act).not.toHaveBeenCalled();
+  });
+
+  describe("time zones", () => {
+    it("reads every clock in the venue zone and adds the viewer's time when it differs", () => {
+      setup({ venueZone: "Europe/London", viewerZone: "Europe/Berlin" });
+      // Planned start 18:45Z + 120 min = 20:45 London.
+      expect(screen.getByText("20:45:00")).toBeInTheDocument();
+      expect(screen.getByText(/London time/)).toBeInTheDocument();
+      expect(screen.getByText(/your time/)).toBeInTheDocument();
+    });
+
+    it("shows no zone words when venue and viewer agree", () => {
+      setup();
+      expect(screen.queryByText(/your time/)).toBeNull();
+      expect(screen.queryByText(/Berlin time/)).toBeNull();
+    });
   });
 });

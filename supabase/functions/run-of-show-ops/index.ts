@@ -3,7 +3,8 @@
 //
 // Actions (POST, user JWT):
 //  - `link_create { sheet_id, expires_on?, name?, columns?, kind?, share_files? }` mints a
-//    `run_of_show_share_links` row that expires at the end of `expires_on` (Europe/Berlin;
+//    `run_of_show_share_links` row that expires at the end of `expires_on` (in the date's
+//    zone: city zone, else workspace zone, else Europe/Berlin;
 //    default: the org's run_of_show_defaults.share_expiry option, else the day after the
 //    show date, see expiry.ts) and answers
 //    `{ ok, link: { id, token, name, columns, kind, expires_at } }`.
@@ -66,7 +67,9 @@ import {
   normalizeLinkColumns,
   visibleLinkKeys,
 } from "../_shared/shareLinks.ts";
-import { berlinEndOfDay, defaultExpiryDay, isAllowedExpiryDay, isIsoDay, parseShareExpiryOption } from "./expiry.ts";
+import { defaultExpiryDay, isAllowedExpiryDay, isIsoDay, parseShareExpiryOption } from "./expiry.ts";
+import { endOfDayIn } from "../_shared/timeZones.ts";
+import { showDateTimeZone } from "../_shared/zones.ts";
 
 /** Most unrevoked, unexpired links one sheet may have at once. */
 export const MAX_ACTIVE_LINKS = 10;
@@ -259,6 +262,14 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (sharingSetting === false) return json({ error: "share_links_disabled" }, 403);
 
     const now = deps.now();
+    // The link's day is a venue day: today and 24:00 are in the date's zone.
+    let zone: string;
+    try {
+      zone = await showDateTimeZone(admin, sheet.show_date_id);
+    } catch (e) {
+      console.error("run-of-show-ops: zone lookup failed", { error: errorMessage(e) });
+      return json({ error: "lookup_failed" }, 500);
+    }
     let day = parsed.expiresOn;
     if (day === null) {
       const { data: sdData, error: sdErr } = await admin
@@ -269,9 +280,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       }
       const showDate = sdData as { date: string } | null;
       if (!showDate) return json({ error: "not_found" }, 404);
-      day = defaultExpiryDay(showDate.date, now, parseShareExpiryOption(defaultsSetting));
+      day = defaultExpiryDay(showDate.date, now, parseShareExpiryOption(defaultsSetting), zone);
     }
-    if (!isAllowedExpiryDay(day, now)) return json({ error: "invalid_expiry" }, 400);
+    if (!isAllowedExpiryDay(day, now, zone)) return json({ error: "invalid_expiry" }, 400);
 
     const { data: activeData, error: countErr } = await admin
       .from("run_of_show_share_links").select("id")
@@ -300,7 +311,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     // at its default (false) until C5.
     const payload: LinkInsert = {
       sheet_id: parsed.sheetId,
-      expires_at: berlinEndOfDay(day).toISOString(),
+      expires_at: endOfDayIn(zone, day).toISOString(),
       created_by: auth.userId,
       token_hash: await hashShareToken(token),
       name: parsed.name,

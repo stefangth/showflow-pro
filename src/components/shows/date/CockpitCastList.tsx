@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { BOOKING_FLOW_DEFAULTS, type BookingFlow } from "@/lib/bookingFlow";
 import { BOOKING_ENGINE_DEFAULTS } from "@/config/app.config";
+import { useWorkspaceZone } from "@/hooks/useWorkspaceZone";
 import { confirmConsequenceNote, cancelBookingCopy, softBookedMeaning } from "@/lib/bookings/actionCopy";
 
 export type CastTone = "green" | "violet" | "amber";
@@ -100,13 +101,14 @@ function StatusBadge({ status }: { status: NonNullable<CastRow["status"]> }) {
 }
 
 function Row({
-  row, last, flow, bookingFlowEnabled, confirmationDigestHour,
+  row, last, flow, bookingFlowEnabled, confirmationDigestHour, zone,
 }: {
   row: CastRow;
   last: boolean;
   flow: CockpitCastListFlow;
   bookingFlowEnabled: boolean;
   confirmationDigestHour: number;
+  zone: string;
 }) {
   const { t, i18n } = useTranslation("showsDetail");
   const { t: tAction } = useTranslation("bookingCopy");
@@ -128,11 +130,12 @@ function Row({
         bookingFlowEnabled,
         flow,
         confirmationDigestHour,
+        zone,
         t: tAction,
       }),
     // `i18n.language` forces this to recompute on every real language change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [row.name, understudyPromotionEnabled, bookingFlowEnabled, flow, confirmationDigestHour, t, tAction, i18n.language],
+    [row.name, understudyPromotionEnabled, bookingFlowEnabled, flow, confirmationDigestHour, zone, t, tAction, i18n.language],
   );
 
   return (
@@ -242,6 +245,8 @@ export function CockpitCastList({
   confirmationDigestHour = BOOKING_ENGINE_DEFAULTS.confirmation_digest_hour_berlin,
 }: CockpitCastListProps) {
   const { t: tAction } = useTranslation("bookingCopy");
+  // The confirmation send hour is read in the workspace zone, so the copy names its city.
+  const zone = useWorkspaceZone();
   // Rendered once for the whole list, not per row: every accepted row's Confirm button does
   // the same thing, so repeating this line once per row would just be noise.
   const hasConfirmable = groups.some((g) => g.rows.some((r) => r.status === "accepted" && r.onConfirm));
@@ -250,7 +255,7 @@ export function CockpitCastList({
     <div className="flex flex-col gap-4">
       {hasConfirmable && (
         <p className="text-xs text-muted-foreground">
-          {confirmConsequenceNote(flow, confirmationDigestHour, bookingFlowEnabled, tAction)}
+          {confirmConsequenceNote(flow, confirmationDigestHour, bookingFlowEnabled, tAction, zone)}
         </p>
       )}
       {groups.map((g) => (
@@ -270,6 +275,7 @@ export function CockpitCastList({
               flow={flow}
               bookingFlowEnabled={bookingFlowEnabled}
               confirmationDigestHour={confirmationDigestHour}
+              zone={zone}
             />
           ))}
         </div>

@@ -53,6 +53,8 @@ import { StartFromPanel } from '@/components/runOfShow/StartFromPanel';
 import { PageMini } from '@/components/minis/PageMini';
 import { RunOfShowReadTable } from '@/components/runOfShow/RunOfShowReadTable';
 import { GoLiveButton } from '@/components/runOfShow/live/GoLiveButton';
+import { useViewerZone, useWorkspaceZone } from '@/hooks/useWorkspaceZone';
+import { zoneForDate } from '@/lib/timeZones';
 import { LiveBar } from '@/components/runOfShow/live/LiveBar';
 import { CallerBanner } from '@/components/runOfShow/live/CallerBanner';
 import { CallerPhone } from '@/components/runOfShow/live/CallerPhone';
@@ -123,6 +125,8 @@ function toLiveRow(row: RunOfShowViewRow): LiveRow {
 export default function RunOfShowPage() {
   const { showDateId = '' } = useParams<{ showDateId: string }>();
   const { t } = useTranslation('runOfShow');
+  const orgZone = useWorkspaceZone();
+  const viewerZone = useViewerZone();
   const { lang } = useLanguage();
   const { currentOrg } = useAuth();
   const orgId = currentOrg?.id ?? null;
@@ -273,6 +277,7 @@ export default function RunOfShowPage() {
     : undefined;
   const showTitle = showIdentityLabel(date.show);
   const plannedMinutes = date.duration_minutes ?? null;
+  const venueZone = zoneForDate(date, orgZone);
   const liveProps = running
     ? {
         showTitle,
@@ -285,6 +290,8 @@ export default function RunOfShowPage() {
         offsetMs,
         act: callLive,
         pending: livePending,
+        venueZone,
+        viewerZone,
       }
     : null;
 
@@ -418,6 +425,7 @@ export default function RunOfShowPage() {
               {!previewing && canGoLive && (
                 <GoLiveButton
                   dateIso={date.date}
+                  venueZone={venueZone}
                   session={anchor ? session : null}
                   hasCallableRows={liveRows.some(isCallable)}
                   act={callLive}
@@ -434,6 +442,7 @@ export default function RunOfShowPage() {
               <ShareRunOfShowButton
                 sheet={sheet}
                 dateIso={date.date}
+                venueZone={venueZone}
                 expiryOption={settings.defaults.shareExpiry}
                 sharingOn={settings.shareLinks}
               />

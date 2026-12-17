@@ -37,12 +37,13 @@
   "timingCopy": {
     "boundsError": "Gib ein Antwortfenster von mindestens 1 Stunde an, und Stunden für den täglichen Versand zwischen 0 und 23.",
     "scope": {
-      "berlin": "Die Zeiten des täglichen Versands enthalten ihre Zeitzone.",
+      "workspaceZone": "Die Uhrzeiten des täglichen Versands gelten in der Zeitzone des Arbeitsbereichs.",
       "offNote": "Diese Zeiten ändern nichts, solange der Buchungsablauf aus ist.",
       "directBookDeadFields": "Du buchst {{Artists}} direkt, also ändern das Antwortfenster und die Uhrzeit des täglichen Versands nichts.",
       "onlyConfirmationLive": "Nur die Uhrzeit für den Buchungsversand ist aktiv.",
       "confirmationHourStillLive": "Die Uhrzeit für den Buchungsversand läuft trotzdem und legt fest, wann gebuchte {{Artists}} in der App über Planänderungen benachrichtigt werden."
     },
+    "zoneNote": "Die Uhrzeiten gelten in {{city}}.",
     "tonight": {
       "directConfirm": "Neu gebuchte {{Artists}} bekommen den Buchungsversand um {{time}}.",
       "digestConfirm_one": "Wenn eine Runde öffnet, gehen Anfragen mit dem nächsten Versand um {{offerTime}} raus. {{Artists}} haben {{count}} Stunde Zeit zu antworten, und Buchungen gehen um {{time}} raus.",
@@ -117,5 +118,6 @@
       "detailReady": "Alle Positionen gebucht, erstellt einen {{hireOrder}} pro {{Artist}}",
       "detailWaiting": "Warten auf {{remaining}} von {{total}} Positionen"
     }
-  }
+  },
+  "workspaceTime": "{{time}} Uhr (Zeit in {{city}})"
 }

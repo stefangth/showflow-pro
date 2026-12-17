@@ -16,7 +16,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import type { LiveRpcResult } from '@/data/runOfShowLive';
 import type { LiveAction } from '@/hooks/useRunOfShowLive';
-import { berlinDateKey, formatDateWithWeekday } from '@/lib/dates';
+import { formatDateWithWeekday } from '@/lib/dates';
+import { dateKeyIn } from '@/lib/timeZones';
 
 type Props = {
   dateIso: string;
@@ -24,18 +25,20 @@ type Props = {
   hasCallableRows: boolean;
   act: (a: LiveAction) => Promise<LiveRpcResult | null>;
   pending: boolean;
+  /** The date's zone (city, else workspace): "show day" is read on its calendar. */
+  venueZone: string;
   now?: () => Date;
 };
 
 const DATE_MARK = '\u0000';
 
 /**
- * Go live. On the show day (Europe/Berlin) it starts straight away and keeps the times. On any
+ * Go live. On the show day (in the date's venue zone) it starts straight away and keeps the times. On any
  * other day it asks first: a rehearsal, whose times are not kept unless the box is unchecked.
  * The dialog also closes on already_live and on any refusal; visible refusals are not this
  * component's job.
  */
-export function GoLiveButton({ dateIso, session, hasCallableRows, act, pending, now = () => new Date() }: Props) {
+export function GoLiveButton({ dateIso, venueZone, session, hasCallableRows, act, pending, now = () => new Date() }: Props) {
   const { t } = useTranslation('runOfShow');
   const [open, setOpen] = useState(false);
   const [dontKeep, setDontKeep] = useState(true);
@@ -46,7 +49,7 @@ export function GoLiveButton({ dateIso, session, hasCallableRows, act, pending, 
   };
 
   const onClick = () => {
-    if (berlinDateKey(now()) === dateIso) {
+    if (dateKeyIn(venueZone, now()) === dateIso) {
       void start(true);
       return;
     }

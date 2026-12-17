@@ -18,6 +18,7 @@
  * still fill" is judged against accepted/confirmed bookings from ALL sources for the date
  * (any tier, including manual `offer_tier IS NULL`), not just the current tier.
  */
+import { DEFAULT_TIME_ZONE, dateKeyIn, safeZone, zoneForDate } from "./timeZones.ts";
 
 export interface ShowSlots {
   main_cast_slots: number | null;
@@ -67,27 +68,40 @@ export function countPendingNotExpired(bookings: BookingLike[], now: Date): numb
 }
 
 /**
- * Today's calendar date (YYYY-MM-DD) in Europe/Berlin, derived from `now`.
- * The booking engine gates everything on Berlin wall-clock, so "past date" is judged in
- * Berlin too (a date is not stale until it is yesterday or earlier in Berlin).
+ * The earliest calendar day (YYYY-MM-DD) that is "today" anywhere at `now`: today at
+ * UTC-12, the last zone to change day. A cross-org DB prefilter on `date >=` this
+ * never drops a date that is still today in its own zone; the per-date guard
+ * (isFutureOrToday with the date's zone) then makes the exact call.
  */
-export function berlinDateKey(now: Date): string {
-  // en-CA yields ISO-style YYYY-MM-DD.
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Berlin",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
+export function earliestTodayKey(now: Date): string {
+  return dateKeyIn("Etc/GMT+12", now);
 }
 
 /**
- * Whether a show_date's calendar date is today or in the future (Berlin).
- * `date` is a plain 'YYYY-MM-DD' string (as stored on show_dates). Past dates return
- * false so the watchers stop re-alerting on dates that can no longer be booked.
+ * The zone a show_date row's venue runs in: its city's zone, else the org's
+ * workspace zone, else Europe/Berlin (mirrors SQL show_date_time_zone()). Pass a row
+ * selected with `city:cities(time_zone), organization:organizations(time_zone)`.
  */
-export function isFutureOrToday(date: string | null | undefined, now: Date): boolean {
+export function showDateZone(sd: {
+  city?: { time_zone?: string | null } | null;
+  organization?: { time_zone?: string | null } | null;
+}): string {
+  return zoneForDate(sd, sd.organization?.time_zone ?? null);
+}
+
+/**
+ * Whether a show_date's calendar date is today or in the future in `zone` (the
+ * date's zone: city, else workspace; default Europe/Berlin, the zone of an org that
+ * never set one). `date` is a plain 'YYYY-MM-DD' string (as stored on show_dates).
+ * Past dates return false so the watchers stop re-alerting on dates that can no
+ * longer be booked.
+ */
+export function isFutureOrToday(
+  date: string | null | undefined,
+  now: Date,
+  zone: string = DEFAULT_TIME_ZONE,
+): boolean {
   if (!date) return false;
   // Lexical compare is correct for zero-padded ISO date strings.
-  return date.slice(0, 10) >= berlinDateKey(now);
+  return date.slice(0, 10) >= dateKeyIn(safeZone(zone), now);
 }

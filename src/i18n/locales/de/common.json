@@ -64,5 +64,16 @@
   "term": {
     "explain": "Erklärung",
     "moreInHelp": "Mehr in der Hilfe"
+  },
+  "timeZone": {
+    "automaticPrefix": "Automatisch:",
+    "workspacePrefix": "Wie Arbeitsbereich:",
+    "search": "Stadt oder Zeitzone suchen",
+    "noMatch": "Keine Zeitzone passt.",
+    "suggested": "Vorschläge",
+    "all": "Alle Zeitzonen",
+    "automatic": "Automatisch",
+    "automaticHint": "Folgt diesem Gerät. Gerade {{city}}, {{offset}}",
+    "sameAsWorkspace": "Wie Arbeitsbereich"
   }
 }

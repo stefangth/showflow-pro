@@ -148,4 +148,29 @@ describe("CockpitRail eligibility copy", () => {
     expect(screen.queryByText(/\d+ artists? can be asked/i)).toBeNull();
     expect(screen.queryByText(/nobody can be asked/i)).toBeNull();
   });
+
+  it("names the venue zone and repeats the times in the viewer's zone when they differ", () => {
+    render(
+      <CockpitRail
+        {...base}
+        times="23:30"
+        venueZoneLabel="London time"
+        yourTime={{ times: "00:30 Thu", text: "\u0000, your time in Berlin" }}
+      />,
+    );
+    expect(screen.getByText("London time")).toBeInTheDocument();
+    expect(screen.getByText("00:30 Thu")).toBeInTheDocument();
+    expect(screen.getByText(/your time in Berlin/)).toBeInTheDocument();
+  });
+
+  it("shows no zone line for a venue in the viewer's zone", () => {
+    render(<CockpitRail {...base} />);
+    expect(screen.queryByText(/your time/)).toBeNull();
+    expect(screen.queryByText(/ time$/)).toBeNull();
+  });
+
+  it("stamps activity in the given zone", () => {
+    render(<CockpitRail {...base} stampZone="America/New_York" activity={[{ iso: "2026-03-10T08:12:00Z", text: "Tier 2 opened" }, { iso: "2026-03-10T07:00:00Z", text: "Opened" }]} />);
+    expect(screen.getByText("04:12")).toBeInTheDocument();
+  });
 });

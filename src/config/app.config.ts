@@ -67,9 +67,11 @@ export function requiredFeatureForPath(pathname: string): FeatureKey | undefined
 export const BOOKING_ENGINE_DEFAULTS = {
   /** Hours an artist has to respond to an offer before it expires. */
   offer_response_window_hours: 48,
-  /** Hour (Berlin, 0–23) the daily offer digest is sent. */
+  // The two `_hour_berlin` keys keep their stored names, but the hour is read in the
+  // WORKSPACE zone (`organizations.time_zone`), which is Berlin unless an admin changes it.
+  /** Hour (workspace zone, 0–23) the daily offer digest is sent. */
   offer_digest_hour_berlin: 19,
-  /** Hour (Berlin, 0–23) the daily confirmation digest is sent. */
+  /** Hour (workspace zone, 0–23) the daily confirmation digest is sent. */
   confirmation_digest_hour_berlin: 20,
   /** Default Resend sender address for transactional email. */
   resend_from_address: 'ShowFlow <noreply@showflow.pro>',
