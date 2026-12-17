@@ -1,9 +1,18 @@
-import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import { useState } from "react";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  keepPreviousData,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import i18n from "@/i18n";
 import { runOfShowErrorKey, type RunOfShowErrorKey } from "@/lib/runOfShow/errors";
 import { setRunOfShowLiveNotesColumn } from "@/data/runOfShowLive";
+import { pollIntervalMs } from "@/lib/runOfShow/live";
+import { useServerOffset } from "@/hooks/useServerOffset";
 import {
   fetchRunOfShow,
   fetchBookedArtistsForDate,
@@ -229,33 +238,70 @@ export const useRevokeRunOfShowShareLink = () =>
 export const PUBLIC_SNAPSHOT_POLL_MS = 30_000;
 
 /**
- * The public page's snapshot. Polls every 30 s while the link works; stops once it is not_found,
- * revoked or expired. A rate_limited answer keeps showing the last good snapshot.
+ * A refresh was rate limited while a good snapshot is cached. Thrown so the query keeps that
+ * snapshot as its data, flags the error (reconnecting) and waits Retry-After before polling again.
  */
-export function useRunOfShowPublicSnapshot(token: string | null | undefined) {
+export class PublicSnapshotRateLimited extends Error {
+  constructor(readonly retryAfterSeconds: number | undefined) {
+    super("rate_limited");
+    this.name = "PublicSnapshotRateLimited";
+  }
+}
+
+/**
+ * The public page's polling cadence: 5 s while the sheet is live or paused, 30 s otherwise;
+ * Retry-After (or 30 s) after a rate limit; stopped once the link is refused for good, or when a
+ * first load failed with no data (the page shows its retry button instead).
+ */
+export function publicSnapshotIntervalMs(state: {
+  data: RunOfShowPublicResult | undefined;
+  status: string;
+  error?: unknown;
+}): number | false {
+  if (state.error instanceof PublicSnapshotRateLimited) {
+    return (state.error.retryAfterSeconds ?? PUBLIC_SNAPSHOT_POLL_MS / 1000) * 1000;
+  }
+  const data = state.data;
+  if (!data) return state.status === "error" ? false : PUBLIC_SNAPSHOT_POLL_MS;
+  if (data.ok === true) return pollIntervalMs(data.snapshot.live ?? null);
+  if (data.ok === false && data.reason === "rate_limited") return (data.retryAfterSeconds ?? PUBLIC_SNAPSHOT_POLL_MS / 1000) * 1000;
+  return false;
+}
+
+/**
+ * The public page's snapshot (a sheet or a timer link). Polls on publicSnapshotIntervalMs; stops
+ * once the link is not_found, revoked or expired. A rate limited or failed refresh keeps the last
+ * good snapshot and sets `reconnecting`; the next good answer clears it. `offsetMs` is the server
+ * clock offset, measured from the body's `live.serverNow` (see useServerOffset).
+ */
+export function useRunOfShowPublicSnapshot(
+  token: string | null | undefined,
+): UseQueryResult<RunOfShowPublicResult> & { reconnecting: boolean; offsetMs: number } {
   const qc = useQueryClient();
   const queryKey = ["run-of-show", "public", token];
-  return useQuery<RunOfShowPublicResult>({
+  const [midpointMs, setMidpointMs] = useState<number | null>(null);
+  const query = useQuery<RunOfShowPublicResult>({
     queryKey,
     enabled: !!token,
-    retry: 1,
+    retry: (failureCount, error) => !(error instanceof PublicSnapshotRateLimited) && failureCount < 1,
     refetchOnWindowFocus: false,
-    // Poll while loading and while the link is good or only rate limited. A first load that
-    // failed with no data shows the retry button instead of polling forever in the background.
-    refetchInterval: (query) => {
-      const data = query.state.data;
-      if (!data) return query.state.status === "error" ? false : PUBLIC_SNAPSHOT_POLL_MS;
-      return data.ok === true || data.reason === "rate_limited" ? PUBLIC_SNAPSHOT_POLL_MS : false;
-    },
+    refetchInterval: (q) => publicSnapshotIntervalMs(q.state),
     queryFn: async () => {
+      const t0 = Date.now();
       const result = await fetchRunOfShowPublicSnapshot(supabase, { token: token! });
+      const t1 = Date.now();
       if (result.ok === false && result.reason === "rate_limited") {
         const previous = qc.getQueryData<RunOfShowPublicResult>(queryKey);
-        if (previous?.ok) return previous;
+        if (previous?.ok) throw new PublicSnapshotRateLimited(result.retryAfterSeconds);
       }
+      if (result.ok) setMidpointMs((t0 + t1) / 2);
       return result;
     },
   });
+  const serverNow = query.data?.ok ? query.data.snapshot.live.serverNow : null;
+  const offsetMs = useServerOffset(serverNow, midpointMs);
+  const reconnecting = query.isError && query.data?.ok === true;
+  return { ...query, reconnecting, offsetMs };
 }
 
 /**

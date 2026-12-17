@@ -24,6 +24,7 @@ export const ROUTE_FEATURES: Record<string, FeatureKey> = {
   '/settings/contracts/template': 'hire_orders',
   '/availability': 'booking_flow',
   '/run-of-show/:showDateId': 'run_of_show',
+  '/run-of-show/:showDateId/timer': 'run_of_show',
 };
 
 /** Whether a route pattern (which may carry `:param` segments) matches a
@@ -287,6 +288,8 @@ export const ROUTES = {
   /** The demo script in its own window, so a screen share never shows the script. */
   DEMO_SCRIPT: '/demo/script',
   RUN_OF_SHOW: '/run-of-show/:showDateId',
+  /** Full-screen speaker timer for one show date (no app chrome). */
+  RUN_OF_SHOW_TIMER: '/run-of-show/:showDateId/timer',
   /** Public, read-only run of show opened from a share link (no login). */
   RUN_OF_SHOW_SHARE: '/run-of-show/share/:token',
 } as const;
@@ -294,6 +297,11 @@ export const ROUTES = {
 /** Concrete path of the run of show editor for one show date. */
 export function runOfShowPath(showDateId: string): string {
   return ROUTES.RUN_OF_SHOW.replace(':showDateId', encodeURIComponent(showDateId));
+}
+
+/** Concrete path of the in-app speaker timer for one show date. */
+export function runOfShowTimerPath(showDateId: string): string {
+  return ROUTES.RUN_OF_SHOW_TIMER.replace(':showDateId', encodeURIComponent(showDateId));
 }
 
 /** Concrete path of the public share page for one share token. */

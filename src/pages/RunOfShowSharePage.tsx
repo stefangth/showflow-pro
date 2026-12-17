@@ -39,9 +39,11 @@ export default function RunOfShowSharePage() {
   const { token } = useParams<{ token: string }>();
   const { t } = useTranslation("runOfShow");
   const { data, isLoading, isError, refetch, isFetching } = useRunOfShowPublicSnapshot(token);
-  const snapshot = data?.ok ? data.snapshot : null;
+  const anySnapshot = data?.ok ? data.snapshot : null;
+  // A timer link's snapshot renders on the timer surface (B2 Task 10), not as a sheet.
+  const snapshot = anySnapshot?.kind === "sheet" ? anySnapshot : null;
   const refusal = data && data.ok === false ? data.reason : null;
-  usePublicVocabulary(snapshot?.orgKind ?? null, snapshot ? snapshot.allowGerman : null);
+  usePublicVocabulary(anySnapshot?.orgKind ?? null, anySnapshot ? anySnapshot.allowGerman : null);
   // Default names of built-ins the sheet did not rename, in the viewer's language and vocabulary.
   const builtinLabels = useBuiltinColumnLabels();
   const phone = useIsMobile();
