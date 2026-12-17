@@ -59,6 +59,11 @@ describe("RunOfShowHeader", () => {
     expect(container.className).toContain("flex");
   });
 
+  it("names the session switch for screen readers", () => {
+    render({ sessions: [1, 2] });
+    expect(screen.getByRole("tablist", { name: "Sessions" })).toBeInTheDocument();
+  });
+
   it("renders extra actions without a session switch", () => {
     render({ extraActions: <button type="button">Extra</button> });
     expect(screen.getByRole("button", { name: "Extra" })).toBeInTheDocument();

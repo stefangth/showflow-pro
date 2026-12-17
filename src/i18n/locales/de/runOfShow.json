@@ -135,6 +135,7 @@
     "readOnly": "Dieser Plan ist für dich nur lesbar.",
     "artistsCanRead": "Gebuchte {{Artists}} können diesen Plan lesen",
     "session": "Session {{n}}",
+    "sessions": "Sessions",
     "backArtist": "Zurück zur Verfügbarkeit",
     "backHome": "Zurück zu Heute",
     "artistsCannotRead": "Gebuchte {{Artists}} können diesen Plan nicht lesen. Ein Admin kann das in den Einstellungen ändern."
@@ -270,6 +271,7 @@
     "revokeLabel": "Link widerrufen, der am {{dateLabel}} abläuft",
     "revoked": "Link widerrufen.",
     "none": "Keine aktiven Links.",
+    "loadError": "Die Links konnten nicht geladen werden.",
     "offHint": "Freigabelinks sind in den Einstellungen ausgeschaltet.",
     "name": "Bezeichnung",
     "namePlaceholder": "Optional, zum Beispiel Lichtpult",

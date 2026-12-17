@@ -110,7 +110,10 @@ export function CockpitHeader({
             {yourTime && (
               <span className="ml-2 inline-flex items-center gap-1 rounded-chip bg-well-tint px-1.5 py-0.5 text-xs text-foreground">
                 <Clock className="h-3 w-3" aria-hidden="true" />
-                <WithMetric text={yourTime.text} value={yourTime.times} />
+                {/* One flex item: the chip's gap would otherwise open before the comma. */}
+                <span>
+                  <WithMetric text={yourTime.text} value={yourTime.times} />
+                </span>
               </span>
             )}
           </p>

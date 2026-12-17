@@ -135,6 +135,7 @@
     "readOnly": "This sheet is read only for you.",
     "artistsCanRead": "Booked {{artists}} can read this sheet",
     "session": "Session {{n}}",
+    "sessions": "Sessions",
     "backArtist": "Back to availability",
     "backHome": "Back to Today",
     "artistsCannotRead": "Booked {{artists}} cannot read this sheet. An admin can change that in Settings."
@@ -270,6 +271,7 @@
     "revokeLabel": "Revoke the link that expires {{dateLabel}}",
     "revoked": "Link revoked.",
     "none": "No active links.",
+    "loadError": "The links could not be loaded.",
     "offHint": "Share links are off in Settings.",
     "name": "Name",
     "namePlaceholder": "Optional, for example Lighting desk",

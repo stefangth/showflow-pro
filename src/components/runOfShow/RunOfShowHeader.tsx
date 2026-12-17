@@ -87,6 +87,7 @@ export function RunOfShowHeader({
           <div className="flex flex-wrap items-center gap-2 md:shrink-0 md:pt-1.5">
             {sessions.length > 1 && (
               <SegmentedControl
+                aria-label={t('editor.sessions')}
                 value={String(session)}
                 onChange={(v) => onSessionChange(Number(v) as RunOfShowSession)}
                 options={sessions.map((n) => ({ value: String(n), label: t('editor.session', { n }) }))}
