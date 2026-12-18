@@ -353,6 +353,13 @@ begin
            join public.show_slot_required_skills r on r.skill_id = ask.skill_id
            join public.show_slots sl on sl.id = r.slot_id
           where sl.show_id = v_show_ids[i] and ask.artist_id = v_artist_ids[x.idx]);
+    -- A filled game takes 4 consecutive people from this list (rotating), so they are
+    -- distinct only while the list holds at least 4. Fewer would hit the one active
+    -- booking per person and date index and fail the nightly reseed, so say so plainly.
+    if coalesce(cardinality(v_elig), 0) < 4 then
+      raise exception 'seed_sport_sample: event % has % eligible contractors, needs at least 4',
+        i, coalesce(cardinality(v_elig), 0);
+    end if;
 
     insert into public.show_dates (org_id, show_id, date, city_id, venue, status, session_1, duration_minutes)
     values (p_org, v_show_ids[i], v_today + v_g_off[k], v_city_id, v_venue, 'open', v_times[i], 120)
