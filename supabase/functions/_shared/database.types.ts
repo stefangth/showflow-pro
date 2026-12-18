@@ -1936,7 +1936,9 @@ export type Database = {
       }
       profiles: {
         Row: {
+          clock: string | null
           created_at: string
+          date_order: string | null
           detected_time_zone: string | null
           display_name: string | null
           id: string
@@ -1947,7 +1949,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          clock?: string | null
           created_at?: string
+          date_order?: string | null
           detected_time_zone?: string | null
           display_name?: string | null
           id?: string
@@ -1957,7 +1961,9 @@ export type Database = {
           user_id: string
         }
         Update: {
+          clock?: string | null
           created_at?: string
+          date_order?: string | null
           detected_time_zone?: string | null
           display_name?: string | null
           id?: string

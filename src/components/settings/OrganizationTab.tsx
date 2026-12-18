@@ -20,6 +20,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { OrgKindSelect } from "./OrgKindSelect";
 import { TimeZonePicker } from "@/components/timeZones/TimeZonePicker";
+import { DateTimeFormatFields } from "@/components/formats/DateTimeFormatFields";
+import { useOrgDateFormat, useSetOrgDateFormat } from "@/hooks/useDateFormat";
 import { safeZone, zoneCity, zoneOffsetLabel } from "@/lib/timeZones";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -39,6 +41,9 @@ interface Props {
  *  read-only unless granted the `rename_org` capability; admins always may edit. */
 export function OrganizationTab({ readOnly = false }: Props) {
   const { t } = useTranslation("settings");
+  const { t: tc } = useTranslation("common");
+  const orgFormat = useOrgDateFormat();
+  const formatMutation = useSetOrgDateFormat();
   const { currentOrg, refreshOrgs, hasRole } = useAuth();
   const languagePacksEnabled = useFeature("language_packages");
   const qc = useQueryClient();
@@ -134,6 +139,22 @@ export function OrganizationTab({ readOnly = false }: Props) {
             disabled={!hasRole("admin") || zoneMutation.isPending}
           />
           <p className="text-xs text-muted-foreground">{t("organization.timeZone.help")}</p>
+        </div>
+
+        <div className="space-y-1.5 max-w-md mt-8">
+          <p className="text-sm font-medium">{tc("dateFormat.label")}</p>
+          <DateTimeFormatFields
+            idPrefix="org"
+            value={orgFormat}
+            onChange={(next) =>
+              formatMutation.mutate(
+                { dateOrder: next.dateOrder ?? orgFormat.dateOrder, clock: next.clock ?? orgFormat.clock },
+                { onSuccess: () => toast.success(tc("dateFormat.saved")), onError: (e) => toast.error((e as Error).message) },
+              )
+            }
+            disabled={!hasRole("admin") || formatMutation.isPending}
+          />
+          <p className="text-xs text-muted-foreground">{tc("dateFormat.workspaceHelp")}</p>
         </div>
 
         <AlertDialog open={!!pendingZone} onOpenChange={(o) => { if (!o) setPendingZone(null); }}>

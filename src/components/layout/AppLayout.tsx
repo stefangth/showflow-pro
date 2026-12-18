@@ -40,6 +40,7 @@ import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { useNotifications } from '@/hooks/useNotifications';
 import { useNavCounts } from '@/hooks/useNavCounts';
 import { useRecordDetectedTimeZone, useViewerTimeZoneBridge } from '@/hooks/useTimeZones';
+import { useViewerFormatBridge } from '@/hooks/useDateFormat';
 import { useMyProfile } from '@/hooks/useMyProfile';
 import { useEntitlements, useFeature } from '@/hooks/useEntitlements';
 import { isDemoOrg } from '@/features/demo/demoAccess';
@@ -99,6 +100,7 @@ function AppShell({ children }: AppLayoutProps) {
   const navCounts = useNavCounts();
   useRecordDetectedTimeZone();
   useViewerTimeZoneBridge();
+  useViewerFormatBridge();
   const { features, isLoading: entitlementsLoading } = useEntitlements();
   const languagePacksEnabled = useFeature('language_packages');
   const getRunningNavVisible = useGetRunningNavVisible();

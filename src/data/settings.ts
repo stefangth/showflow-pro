@@ -3,6 +3,7 @@ import type { Database, Json } from "@/integrations/supabase/types";
 import { type BookingFlow, type FlowTimes, normalizeBookingFlow } from "@/lib/bookingFlow";
 import { BOOKING_ENGINE_DEFAULTS } from "@/config/app.config";
 import { ORG_LANGUAGE_SETTING_KEY, coerceLocale, type ServerLocale } from "@/lib/i18n/orgLanguage";
+import { ORG_DATE_FORMAT_SETTING_KEY, coerceFormat, formatSettingValue, type DisplayFormat } from "@/lib/formats";
 
 /** Code-level fallback for the offer window and digest hours, mirroring
  *  BOOKING_ENGINE_DEFAULTS. Shared by every surface that reads `useFlowTimes` and needs a
@@ -121,6 +122,23 @@ export async function setOrgLanguage(
   locale: ServerLocale,
 ): Promise<void> {
   await upsertOrgSetting(client, orgId, ORG_LANGUAGE_SETTING_KEY, locale);
+}
+
+/** The workspace's date and time format (date order + clock). No setting reads as
+ *  day first, 24 hour. */
+export async function fetchOrgDateFormat(
+  client: SupabaseClient<Database>,
+  orgId: string,
+): Promise<DisplayFormat> {
+  return coerceFormat(await resolveOrgSetting<unknown>(client, orgId, ORG_DATE_FORMAT_SETTING_KEY, null));
+}
+
+export async function setOrgDateFormat(
+  client: SupabaseClient<Database>,
+  orgId: string,
+  value: DisplayFormat,
+): Promise<void> {
+  await upsertOrgSetting(client, orgId, ORG_DATE_FORMAT_SETTING_KEY, formatSettingValue(value));
 }
 
 /** Upsert a related group of per-org settings in one request. This keeps values that
