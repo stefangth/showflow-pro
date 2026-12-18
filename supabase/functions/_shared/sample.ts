@@ -3,15 +3,17 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 /** The error code every refusal of a write to a sample org carries (edge 403 body and the DB guard message). */
 export const SAMPLE_READ_ONLY = "sample_read_only";
 
-export type SampleKind = "production" | "staffing";
+export type SampleKind = "production" | "staffing" | "sport";
 export type SampleLang = "en" | "de";
 
-/** The four shared sample workspaces: one per workspace type and language. */
+/** The six shared sample workspaces: one per workspace type and language. */
 export const SAMPLE_PAIRS: ReadonlyArray<{ kind: SampleKind; lang: SampleLang }> = [
   { kind: "production", lang: "en" },
   { kind: "production", lang: "de" },
   { kind: "staffing", lang: "en" },
   { kind: "staffing", lang: "de" },
+  { kind: "sport", lang: "en" },
+  { kind: "sport", lang: "de" },
 ];
 
 /**

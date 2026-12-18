@@ -5,7 +5,8 @@
  *
  * Needs the edge runtime (`supabase functions serve`, or the CI stack) for `sample-ops`.
  * The e2e producer lives in the bootstrap org, which is a production workspace, so the
- * production sample (artist Lena Hoffmann) opens.
+ * production sample (artist Lena Hoffmann) opens. The second test turns the bootstrap org
+ * into a sport workspace and opens the US sport sample (Riverside Falcons Basketball).
  */
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
@@ -97,5 +98,45 @@ test.describe("Shared sample workspace", () => {
     const sampleNames = ((await adminClient().from("organizations").select("name").not("sample_kind", "is", null)).data ?? []) as Array<{ name: string }>;
     expect(sampleNames.length).toBeGreaterThan(0);
     for (const { name } of sampleNames) await expect(page.locator("aside").getByText(name)).toHaveCount(0);
+  });
+
+  test("a sport workspace opens the US sport sample, in sport words, with a game day rundown", async ({ page }) => {
+    const admin = adminClient();
+    const { error } = await admin
+      .from("organizations")
+      .update({ org_kind: "sport", org_kind_set_at: new Date().toISOString() })
+      .eq("id", BOOTSTRAP_ORG_ID);
+    if (error) throw error;
+    try {
+      await seedConsent(page);
+      await loginAs(page, TEST_PRODUCER_EMAIL, TEST_PRODUCER_PASSWORD);
+      await expect(page).toHaveURL(/\/(today|get-running)/, { timeout: 15_000 });
+      await page.goto("/get-running");
+
+      const card = page.getByTestId("sample-entry-card");
+      await expect(card).toBeVisible({ timeout: 15_000 });
+      await card.getByRole("button", { name: sample.card.button }).click();
+      await expect(page.getByText(sample.banner)).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText("Riverside Falcons Basketball").first()).toBeVisible({ timeout: 15_000 });
+
+      // Sport words in the sidebar.
+      const nav = page.locator("aside");
+      await expect(nav.getByRole("link", { name: /contractors/i }).first()).toBeVisible();
+      await expect(nav.getByRole("link", { name: /seasons/i }).first()).toBeVisible();
+
+      // Every game has a rundown: open the first upcoming one.
+      const { data: org } = await admin.from("organizations").select("id")
+        .eq("sample_kind", "sport").eq("sample_lang", "en").single();
+      const { data: game } = await admin.from("show_dates").select("id")
+        .eq("org_id", (org as { id: string }).id).order("date").limit(1).single();
+      await page.goto(`/run-of-show/${(game as { id: string }).id}`);
+      await expect(page.getByText("Halftime show").first()).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText("National anthem").first()).toBeVisible();
+
+      await page.getByRole("button", { name: sample.back }).click();
+      await expect(page.getByText(sample.banner)).toHaveCount(0, { timeout: 15_000 });
+    } finally {
+      await admin.from("organizations").update({ org_kind: "production", org_kind_set_at: null }).eq("id", BOOTSTRAP_ORG_ID);
+    }
   });
 });

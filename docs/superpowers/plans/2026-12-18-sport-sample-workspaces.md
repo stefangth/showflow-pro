@@ -1,6 +1,6 @@
 # Sport sample workspaces (PR 2 of the Sports workspace type): plan
 
-**Date:** 2026-12-18 · **Status:** draft, waiting for the owner's OK
+**Date:** 2026-12-18 · **Status:** approved with changes by the owner, 2026-12-18
 **Spec:** `docs/superpowers/specs/2026-12-18-sport-workspace-type-design.md` (section "PR 2")
 **Builds on:** `docs/superpowers/specs/2026-12-03-shared-sample-workspace-design.md`
 **Branch:** `claude/sport-samples`, cut from `claude/sport-org-type-docs-7edcf8` (PR #445 is not
@@ -38,45 +38,55 @@ Get running and lands in a believable basketball season in their language, in sp
    game itself (it cannot reuse `seed_demo_run_of_show`, which refuses non-demo orgs and has
    theatre rows). See question 3.
 
-## Sample content (proposal, needs the owner's OK)
+## Sample content (owner: "make it US-focused", 2026-12-18)
 
-Names read the same in both languages. Only event names, rundown rows and the few sentences
-(chat, holiday, cancel reason, contract terms) follow the sample's language.
+The owner expects to demo sport mostly to US customers, so the **English sample is an American
+club** with US settings. The German sample keeps a German club, so a German visitor sees
+something that fits. The two share the structure (roles, slots, story mix, rundown) and
+differ only in the names and settings in this table.
 
-| Thing | English sample | German sample |
+| Thing | English sample (US) | German sample |
 |---|---|---|
-| Org (workspace name) | Harbor Falcons Basketball | Harbor Falcons Basketball |
+| Org (workspace name) | Riverside Falcons Basketball | Elbe Falcons Basketball |
+| City / arena (venue) | Columbus / Riverside Arena | Hamburg / Hafenarena |
+| Workspace time zone | America/New_York | Europe/Berlin |
+| Date and clock format (`org_date_format`) | month first, 12 hour | day first, 24 hour (default) |
+| Currency, fees | USD, 250 per game | EUR, 220 per game |
+| Letterhead | Riverside Falcons Basketball LLC, 200 Riverside Plaza, Columbus, OH 43215 (fictional) | Elbe Falcons Basketball GmbH, Hamburg, HRB 90212 (fictional) |
 | Season (`sub_program`) | 2026/27 | 2026/27 |
-| Arena (venue) / city | Hafenarena, Hamburg | Hafenarena, Hamburg |
-| Events (`program`) and games | League game (12), Cup game (6), Derby night (3), Family day (3) = 24 games | Ligaspiel, Pokalspiel, Derbyabend, Familientag |
-| Roles (skills) | Anthem singer, Half time act, MC, DJ, Mascot, Dance team (the starter roles) | same names (they are role names) |
+| Events (`program`), games | Regular season game (12), Theme night (6), Rivalry night (3), Family day (3) = 24 | Ligaspiel, Mottoabend, Derbyabend, Familientag |
+| Tip off times | 7:00 PM, 7:30 PM, 1:00 PM (Family day) | 19:00, 19:30, 15:00 |
+| Roles (skills) | Anthem singer, Half time act, MC, DJ, Mascot, Dance team (the starter roles) | same |
 | Rosters (casts) | Main roster (first choice), Guest roster (second choice) | Stammkader, Gastkader |
-| Contractors | 16 synthetic names, `@example.com`, one main role each, every third a second role | same |
-| Sample person (contractor view) | Lina Berg, Anthem singer: one confirmed game, two open offers | same |
-| Contracts | 3 issued, unlinked, no PDFs (same as staffing) | same |
-| Letterhead | Harbor Falcons Basketball GmbH, Hamburg (fictional address, HRB 90212) | same |
+| Contractors | 16 synthetic US names, `@example.com` | 16 synthetic German names, `@example.com` |
+| Sample person (contractor view) | Maya Brooks, Anthem singer | Lina Berg, Anthem singer |
+| Contracts | 3 issued, unlinked, no PDFs | same |
+
+"Today", offer deadlines and the 17:00 lapse use the sample's own time zone (the existing
+seeds use Berlin; the US sample uses Eastern time, so its Today reads right for a US visitor).
+A German sport org whose app runs in English gets the US sample (existing fallback rule).
 
 Slots per game (3 main + 1 standby, as in the other samples):
 
 | Event | Main | Standby |
 |---|---|---|
-| League game | Anthem singer, MC, Dance team | MC |
-| Cup game | Anthem singer, Half time act, DJ | Anthem singer |
-| Derby night | Anthem singer, Half time act, Mascot | Half time act |
+| Regular season game | Anthem singer, MC, Dance team | MC |
+| Theme night | Anthem singer, Half time act, DJ | Anthem singer |
+| Rivalry night | Anthem singer, Half time act, Mascot | Half time act |
 | Family day | Mascot, MC, Dance team | Mascot |
 
 Story mix, same counts as the other samples so Today looks alike: 16 games fully booked,
 8 with offers out, 2 of those with an offer that lapses at 17:00 Berlin the day after
-tomorrow, Lina's two open offers, one cancelled row for history, three contractors with one
+tomorrow, the sample person's two open offers, one cancelled row for history, three contractors with one
 "can't make it" day each. Dates derive from today (Berlin), as in the other seeds.
 
-Game day rundown per game (columns PA, Light, Board / PA, Licht, Videowand):
+Game day rundown per game (columns PA, Lights, Videoboard / PA, Licht, Videowand):
 
 | Section | Rows (EN) | Rows (DE) | Linked contractors |
 |---|---|---|---|
 | Pregame | Doors open, warm up music · National anthem | Einlass, Warm-up-Musik · Hymne | anthem: the booked Anthem singer |
 | Intros | Starting lineups · Mascot entrance | Vorstellung der Teams · Auftritt Maskottchen | lineups: MC; mascot row: none when no Mascot is booked |
-| Game | Tip off · Note: timeout cues on the board · Half time show · Final buzzer, thank you | Sprungball · Hinweis: Auszeiten auf der Videowand · Halbzeitshow · Schlusssirene, Dank | half time: everyone confirmed |
+| Game | Tip off · Note: timeout cues on the videoboard · Halftime show · Final buzzer, thank you | Sprungball · Hinweis: Auszeiten auf der Videowand · Halbzeitshow · Schlusssirene, Dank | half time: everyone confirmed |
 
 Rows link only confirmed bookings, so no seeded row starts with a "No longer booked" warning.
 Copy passes the existing gates: no dashes, no exclamation marks, German Du-form (there is no
@@ -87,9 +97,10 @@ Copy passes the existing gates: no dashes, no exclamation marks, German Du-form 
 ### 1. pgTAP first (`supabase/tests/seed_sport_sample.test.sql`, new; extend the others)
 Write the failing tests before the migration:
 - `organizations_sample_kind_check` accepts `sport`; `provision_sample_org('sport', …)` works
-  and names the org Harbor Falcons Basketball with sample person Lina Berg.
+  and names the org and sample person per language (table above), with the US sample on
+  America/New_York and month first, 12 hour format.
 - `reseed_sample_org` on a sport sample, en and de: 24 games, 16 fully booked, 8 with tier 1,
-  2 lapsing offers due 17:00 Berlin day after tomorrow, Lina linked to the sample login with
+  2 lapsing offers due 17:00 local day after tomorrow, the sample person linked to the sample login with
   2 open offers and 1 confirmed game, every booking's contractor holds a role the game's
   slots need, 3 issued contracts, 6 roles, 2 rosters with the language's names, a rundown on
   every game, every rundown artist link is a confirmed booking, no `@` address outside
@@ -103,11 +114,12 @@ Write the failing tests before the migration:
 
 ### 2. Migration `20261219120000_sport_samples.sql`
 - Widen `organizations_sample_kind_check` to `('production','staffing','sport')`.
-- `provision_sample_org`: accept `sport`, org name and sample person as above (rest verbatim).
+- `provision_sample_org`: accept `sport`; org name, sample person and time zone per language
+  as above (rest verbatim).
 - New `seed_sport_sample(p_org, p_lang)`, modelled on `seed_staffing_sample`: refuses unless
   the org is a sport sample and the write switch is on; explicit rosters and eligibility;
   named slots with required roles; bookings drawn only from contractors with a needed role;
-  rundown per game; hire-order settings. Service role only (revoke from public, anon,
+  rundown per game; hire-order settings; `org_date_format` for the US sample. Service role only (revoke from public, anon,
   authenticated; grant service_role, per the definer-RPC rule).
 - `reseed_sample_org`: one new branch `when 'sport' then seed_sport_sample(...)`, rest verbatim.
 - No change to `wipe_demo_org` (it already removes everything the seed writes: rundowns go
@@ -126,7 +138,7 @@ Write the failing tests before the migration:
   already; confirm nothing reads "show" or "artist").
 
 ### 5. e2e (`e2e/sample-workspace.spec.ts`)
-- New case: set the test org to `sport`, open the sample, land in Harbor Falcons Basketball,
+- New case: set the test org to `sport`, open the sample, land in Riverside Falcons Basketball,
   sidebar reads Games & Bookings / Seasons / Contractors, a game page shows the rundown,
   leave and return. A German variant only if the existing spec already has a German pass.
 
@@ -144,12 +156,7 @@ Write the failing tests before the migration:
   its rundown, and the contractor view.
 - Never touch the production database; the merge applies the migration.
 
-## Questions for the owner
+## Owner answers (2026-12-18)
 
-1. **The club:** "Harbor Falcons Basketball" in Hamburg, home arena "Hafenarena". OK, or a
-   different sport or name?
-2. **Event names in German:** Ligaspiel, Pokalspiel, Derbyabend, Familientag in the German
-   sample (the staffing sample kept English event names in both languages). I suggest
-   translating, since a German sports fan would not say "League game".
-3. **Game day rundown in the sport sample:** the spec asks for one per game; the theatre
-   samples have none (decided 2026-12-15). Keep it for sport as the spec says?
+- Content: US-focused (above). Taken as the go-ahead to build; the other two proposals
+  (German event names translated, a rundown on every game) stand as suggested.

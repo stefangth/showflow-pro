@@ -169,7 +169,7 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
     detail: {
       Fires: "sample-ops (action reseed)",
       Auth: "X-Cron-Secret from Vault via private.cron_secret(), same dispatch idiom as health-rollup (90s timeout, cron_health_dispatch row)",
-      Note: "provisions any missing shared sample workspace, then rewrites every sample whose content is not from today's Berlin date or the current seed version",
+      Note: "provisions any of the six shared sample workspaces (production, staffing, sport × en, de) that is missing, then rewrites every sample whose content is not from today's Berlin date or the current seed version; sport samples are seeded by seed_sport_sample (20261219120000_sport_samples.sql)",
       Cite: "20261203120500_sample_reseed_cron.sql",
     },
   },
