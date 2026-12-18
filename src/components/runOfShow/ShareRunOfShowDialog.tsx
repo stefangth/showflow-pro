@@ -40,6 +40,7 @@ import {
   type ShareExpiryOption,
 } from '@/lib/runOfShow/publicView';
 import { termLabel } from '@/i18n/terms';
+import { useOrgKind } from '@/hooks/useOrgKind';
 import type { RunOfShowSheet } from '@/types';
 import { ShareLinkColumnsDialog } from './ShareLinkColumnsDialog';
 import { ShareLinkColumnsList } from './ShareLinkColumnsList';
@@ -91,6 +92,7 @@ export function ShareRunOfShowButton({
   sharingOn = true,
 }: Props & { sharingOn?: boolean }) {
   const { t, i18n } = useTranslation('runOfShow');
+  const orgKind = useOrgKind();
   const [open, setOpen] = useState(false);
   if (!sharingOn) {
     return (
@@ -111,7 +113,7 @@ export function ShareRunOfShowButton({
           dateIso={dateIso}
           expiryOption={expiryOption}
           venueZone={venueZone}
-          moduleName={termLabel('runOfShow', i18n.language?.startsWith('de') ? 'de' : 'en')}
+          moduleName={termLabel('runOfShow', i18n.language?.startsWith('de') ? 'de' : 'en', orgKind)}
           onClose={() => setOpen(false)}
         />
       )}

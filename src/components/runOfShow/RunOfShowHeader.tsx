@@ -7,6 +7,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { useRunOfShowBackLink } from '@/hooks/useRunOfShowBackLink';
 import { formatDateWithWeekday } from '@/lib/dates';
 import { termLabel } from '@/i18n/terms';
+import { useOrgKind } from '@/hooks/useOrgKind';
 import { PlanStrip, type PlanStripFocus } from './live/PlanStrip';
 import type { LiveRow } from '@/lib/runOfShow/live';
 import type { planDelta } from '@/lib/runOfShow/timing';
@@ -77,6 +78,7 @@ export function RunOfShowHeader({
   mini,
 }: Props) {
   const { t, i18n } = useTranslation('runOfShow');
+  const orgKind = useOrgKind();
   const lang = i18n.language?.startsWith('de') ? 'de' : 'en';
   const sub = [formatDateWithWeekday(dateIso), venue, callerLabel].filter(Boolean).join(' · ');
   const back = useRunOfShowBackLink();
@@ -92,7 +94,7 @@ export function RunOfShowHeader({
         <ArrowLeft className="h-4 w-4" />
         {t(back.labelKey)}
       </Link>
-      <PageHeader eyebrow={termLabel('runOfShow', lang)} title={showTitle} sub={sub} />
+      <PageHeader eyebrow={termLabel('runOfShow', lang, orgKind)} title={showTitle} sub={sub} />
       {mini}
       {hasToolbar && (
         // One line under the title: it scrolls sideways on a phone instead of wrapping. The small

@@ -104,6 +104,7 @@
       "understudyAbbrev": "$t(bookings:calendar.needsYou.understudyAbbrev_{{kind}})",
       "understudyAbbrev_production": "US",
       "understudyAbbrev_staffing": "Standby",
+      "understudyAbbrev_sport": "Standby",
       "queueOverview": "Queue overview",
       "clearedToday": "Cleared today",
       "undoLast": "Undo last"
@@ -168,10 +169,10 @@
       "openFooterLabel": "Open"
     },
     "runOfShow": {
-      "title": "Run of show",
-      "create": "Create run of show",
-      "edit": "Edit run of show",
-      "view": "View run of show",
+      "title": "{{RunOfShow}}",
+      "create": "Create {{runOfShow}}",
+      "edit": "Edit {{runOfShow}}",
+      "view": "View {{runOfShow}}",
       "notStarted": "Not started",
       "rows_one": "{{value}} row",
       "rows_other": "{{value}} rows",

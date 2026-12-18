@@ -260,7 +260,9 @@ export const PRODUCTION_VOCAB: Record<"en" | "de", Record<string, string>> = {
     understudy: "understudy", understudies: "understudies", Understudy: "Understudy", Understudies: "Understudies",
     skill: "skill", skills: "skills", Skill: "Skill", Skills: "Skills",
     hireOrder: "contract", hireOrders: "contracts", HireOrder: "Contract", HireOrders: "Contracts",
-    roleProducer: "Production Team", kind: "production",
+    roleProducer: "Production Team",
+    runOfShow: "run of show", runsOfShow: "runs of show", RunOfShow: "Run of show", RunsOfShow: "Runs of show",
+    kind: "production",
   },
   de: {
     show: "Show", shows: "Shows", Show: "Show", Shows: "Shows",
@@ -271,7 +273,9 @@ export const PRODUCTION_VOCAB: Record<"en" | "de", Record<string, string>> = {
     understudy: "Zweitbesetzung", understudies: "Zweitbesetzungen", Understudy: "Zweitbesetzung", Understudies: "Zweitbesetzungen",
     skill: "Skill", skills: "Skills", Skill: "Skill", Skills: "Skills",
     hireOrder: "Engagementvertrag", hireOrders: "Engagementverträge", HireOrder: "Engagementvertrag", HireOrders: "Engagementverträge",
-    roleProducer: "Production Team", kind: "production",
+    roleProducer: "Production Team",
+    runOfShow: "Ablaufplan", runsOfShow: "Ablaufpläne", RunOfShow: "Ablaufplan", RunsOfShow: "Ablaufpläne",
+    kind: "production",
   },
 };
 
@@ -313,7 +317,18 @@ const HIRE_ORDER_COPY_VOCAB_TEMPLATES: Record<"en" | "de", Partial<Record<CopyKe
     // agreement, so its templates above still swap. title_lead is safe: {{HireOrder}} is
     // masculine in both kinds (der Engagementvertrag / der Arbeitsauftrag).
     party_cast_reference: "{{Cast}}: {{castRef}}",
+    // {{RunOfShow}}="Ablaufplan" for production and staffing (byte-identical), "Spieltag-Ablauf" for sport.
+    running_order_heading_venue: "{{RunOfShow}}, {{venue}}",
+    running_order_heading: "{{RunOfShow}}",
   },
+};
+
+/** German overrides for the sport workspace type only: its {{artist}} is "Auftragnehmer"
+ *  (masculine like Artist), so the gendered labels can safely take the vocabulary word,
+ *  which the production templates deliberately cannot (staffing's neuter noun). */
+const HIRE_ORDER_COPY_SPORT_DE: Partial<Record<CopyKey, string>> = {
+  party_artist_label: "Engagierter {{Artist}}, der {{Artist}}",
+  signature_for_artist: "Der {{Artist}} · {{artistName}}",
 };
 
 /** Merge per-org overrides over the defaults, then substitute {{noun}} vocabulary
@@ -346,7 +361,10 @@ export function resolveHireOrderCopy(
     }
   }
   const table = vocab ?? PRODUCTION_VOCAB[locale];
-  const templates = HIRE_ORDER_COPY_VOCAB_TEMPLATES[locale];
+  const templates =
+    locale === "de" && table.kind === "sport"
+      ? { ...HIRE_ORDER_COPY_VOCAB_TEMPLATES.de, ...HIRE_ORDER_COPY_SPORT_DE }
+      : HIRE_ORDER_COPY_VOCAB_TEMPLATES[locale];
   for (const key of Object.keys(out) as CopyKey[]) {
     const overridden = out[key] !== base[key];
     let source = overridden ? out[key] : (templates[key] ?? out[key]);

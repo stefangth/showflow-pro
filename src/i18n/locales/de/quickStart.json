@@ -49,6 +49,7 @@
     "defaultName": "$t(quickStart:mainCast.defaultName_{{kind}})",
     "defaultName_production": "Hauptbesetzung",
     "defaultName_staffing": "Hauptteam",
+    "defaultName_sport": "Spieltagskader",
     "nameLabel": "Name",
     "membersLabel": "Mitglieder",
     "empty": "Noch keine aktiven {{artists}}. Füge sie im Schritt davor hinzu.",
@@ -141,18 +142,21 @@
       "title": "$t(quickStart:steps.first_catalog.title_{{kind}})",
       "title_production": "Erste Produktion",
       "title_staffing": "Erster Kunde",
+      "title_sport": "Erste Saison",
       "hint": "Wofür du {{artists}} buchst"
     },
     "first_date": {
       "title": "$t(quickStart:steps.first_date.title_{{kind}})",
       "title_production": "Erster Termin",
       "title_staffing": "Erste Schicht",
+      "title_sport": "Erstes Spiel",
       "hint": "Mit Uhrzeit und Stadt"
     },
     "parts": {
       "title": "$t(quickStart:steps.parts.title_{{kind}})",
       "title_production": "Positionen pro {{show}}",
       "title_staffing": "{{Artists}} pro {{showDate}}",
+      "title_sport": "Positionen pro {{show}}",
       "hint": "Wie viele {{artists}} gebraucht werden"
     },
     "people": {
@@ -163,6 +167,7 @@
       "title": "$t(quickStart:steps.main_cast.title_{{kind}})",
       "title_production": "Hauptbesetzung",
       "title_staffing": "Hauptteam",
+      "title_sport": "Stammkader",
       "hint": "In jeder Stadt zuerst gefragt"
     },
     "send": {
@@ -179,6 +184,7 @@
       "heading": "$t(quickStart:body.first_date.heading_{{kind}})",
       "heading_production": "Wann ist dein erster Termin?",
       "heading_staffing": "Wann ist deine erste Schicht?",
+      "heading_sport": "Wann ist dein erstes Spiel?",
       "sub": "Wähle {{production}}, Tag, Uhrzeit und Stadt."
     },
     "parts": {
@@ -193,6 +199,7 @@
       "heading": "$t(quickStart:body.main_cast.heading_{{kind}})",
       "heading_production": "Wer ist in deiner Hauptbesetzung?",
       "heading_staffing": "Wer ist in deinem Hauptteam?",
+      "heading_sport": "Wer ist in deinem Stammkader?",
       "sub": "Gib einen Namen und hake die Mitglieder an."
     },
     "send": {
@@ -236,6 +243,10 @@
         "Deine eigenen {{casts}} davor werden zuerst gefragt. „Alle“ bleibt die Reserve.",
         "Es nimmt weiter neue {{artists}} auf, bis du dort in den Einstellungen Neue Personen nicht mehr automatisch hinzufügen wählst.",
         "Reihenfolgen, die du selbst festlegst, werden nie für dich geändert."
+      ],
+      "points_sport": [
+        "Auftragnehmer, die du hinzufügst, kommen nicht von selbst in einen Kader.",
+        "Als Nächstes legst du fest, wer in deinem Stammkader ist."
       ],
       "points_production": [
         "{{Artists}}, die du hinzufügst, kommen nicht von selbst in {{casts}}.",

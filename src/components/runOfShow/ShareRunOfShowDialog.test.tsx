@@ -24,6 +24,9 @@ import {
 } from "@/hooks/useRunOfShow";
 import { ShareRunOfShowButton } from "./ShareRunOfShowDialog";
 
+// These tests render without an auth provider: the workspace type falls back to production.
+vi.mock("@/hooks/useOrgKind", () => ({ useOrgKind: () => "production" }));
+
 const createMutate = vi.fn();
 const updateMutate = vi.fn();
 const revokeMutate = vi.fn();

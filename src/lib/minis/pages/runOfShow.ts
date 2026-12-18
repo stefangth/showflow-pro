@@ -40,8 +40,8 @@ const producer: MiniSteps = [
   {
     label: editorBuild.label,
     text: {
-      en: 'With the Edit run of show right, add items, sections and notes row by row. Drag to reorder and type department notes into the columns.',
-      de: 'Mit dem Recht „Ablaufplan bearbeiten“ fügst du Punkte, Abschnitte und Notizen Zeile für Zeile hinzu, sortierst per Ziehen und schreibst Hinweise je Abteilung in die Spalten.',
+      en: 'With the Edit {{runOfShow}} right, add items, sections and notes row by row. Drag to reorder and type department notes into the columns.',
+      de: 'Mit dem Recht „{{runOfShow}} bearbeiten“ fügst du Punkte, Abschnitte und Notizen Zeile für Zeile hinzu, sortierst per Ziehen und schreibst Hinweise je Abteilung in die Spalten.',
     },
   },
   {
@@ -72,7 +72,7 @@ const artist: MiniSteps = [
     label: { en: 'Your running order', de: 'Dein Ablauf' },
     text: {
       en: 'The running order of a {{showDate}} you are booked on, one row per item in the order it happens. Your dashboard puts the next one under Up next.',
-      de: 'Hier siehst du den Ablaufplan, sobald du gebucht bist: eine Zeile pro Punkt, in der Reihenfolge des Ablaufs. Den nächsten zeigt dir dein Dashboard unter Als Nächstes.',
+      de: 'Hier siehst du den {{runOfShow}}, sobald du gebucht bist: eine Zeile pro Punkt, in der Reihenfolge des Ablaufs. Den nächsten zeigt dir dein Dashboard unter Als Nächstes.',
     },
   },
   {
@@ -101,10 +101,10 @@ const artist: MiniSteps = [
 export const runOfShowMini: MiniDef = {
   page: 'runOfShow',
   route: ROUTES.RUN_OF_SHOW,
-  eyebrow: { en: 'How the run of show works', de: 'Wie der Ablaufplan funktioniert' },
+  eyebrow: { en: 'How the {{runOfShow}} works', de: 'Wie der {{runOfShow}} funktioniert' },
   subnote: {
     en: 'One running order per {{showDate}}, with calculated times',
-    de: 'Ein Ablaufplan pro {{showDate}}, mit berechneten Zeiten',
+    de: 'Ein {{runOfShow}} pro {{showDate}}, mit berechneten Zeiten',
   },
   variants: { admin, producer, artist, super: admin },
 };

@@ -39,6 +39,7 @@ Deno.test("resolveOrgKind: read error => production", async () => {
 });
 
 Deno.test("mirror block carries the vocabulary tables", () => {
-  assertEquals(ORG_KINDS.length, 2);
+  assertEquals(ORG_KINDS.length, 3);
+  assertEquals(VOCABULARY.sport.en.RunsOfShow, "Game day rundowns");
   assertEquals(typeof VOCABULARY.staffing.en.Artists, "string");
 });

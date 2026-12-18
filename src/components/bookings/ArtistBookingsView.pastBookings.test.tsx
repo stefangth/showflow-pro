@@ -118,6 +118,9 @@ vi.mock("@/components/shows/ShowDateDetailSheet", () => ({
 
 import { ArtistBookingsView } from "./ArtistBookingsView";
 
+// These tests render without an auth provider: the workspace type falls back to production.
+vi.mock("@/hooks/useOrgKind", () => ({ useOrgKind: () => "production" }));
+
 describe("ArtistBookingsView — past active booking merge (July 31 regression)", () => {
   it("shows the past soft_booked booking by default (All time), grayed, and clickable", async () => {
     renderWithProviders(<ArtistBookingsView />);

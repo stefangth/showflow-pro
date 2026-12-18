@@ -14,12 +14,15 @@ const de = {
     add: "$t(kindVariantsTest:page.add_{{kind}})",
     add_production: "Neue Produktion",
     add_staffing: "Neuer Kunde",
+    add_sport: "Neue Saison",
     count_one: "$t(kindVariantsTest:page.count_{{kind}}_one)",
     count_other: "$t(kindVariantsTest:page.count_{{kind}}_other)",
     count_production_one: "{{count}} Termin",
     count_production_other: "{{count}} Termine",
     count_staffing_one: "{{count}} Schicht",
     count_staffing_other: "{{count}} Schichten",
+    count_sport_one: "{{count}} Spiel",
+    count_sport_other: "{{count}} Spiele",
     plain: "Deine {{Productions}}",
   },
 };
@@ -59,5 +62,13 @@ describe("per-kind German siblings via nesting", () => {
     expect(i18n.t("page.count", { ns: NS, count: 3 })).toBe("3 Schichten");
     applyVocabulary(i18n, "production", "de");
     expect(i18n.t("page.count", { ns: NS, count: 3 })).toBe("3 Termine");
+  });
+
+  it("selects the sport sibling and resolves its vocabulary nouns", () => {
+    applyVocabulary(i18n, "sport", "de");
+    expect(i18n.t("page.add", { ns: NS })).toBe("Neue Saison");
+    expect(i18n.t("page.plain", { ns: NS })).toBe("Deine Saisons");
+    expect(i18n.t("page.count", { ns: NS, count: 1 })).toBe("1 Spiel");
+    expect(i18n.t("page.count", { ns: NS, count: 3 })).toBe("3 Spiele");
   });
 });

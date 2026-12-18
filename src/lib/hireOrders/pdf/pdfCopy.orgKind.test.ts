@@ -84,6 +84,19 @@ describe("resolveHireOrderCopy org_kind vocabulary", () => {
     expect(deStaff.title_lead).toBe("Dieser Arbeitsauftrag bestätigt das Engagement von");
   });
 
+  it("names the running order heading through the run of show noun in German", () => {
+    // Production and staffing both say "Ablaufplan", so their output is unchanged; sport
+    // says "Spieltag-Ablauf". English keeps "Running order" for every kind.
+    for (const table of [undefined, VOCABULARY.production.de, VOCABULARY.staffing.de]) {
+      const de = resolveHireOrderCopy(undefined, "de", table);
+      expect(de.running_order_heading).toBe("Ablaufplan");
+      expect(de.running_order_heading_venue).toBe("Ablaufplan, {{venue}}");
+    }
+    const sport = resolveHireOrderCopy(undefined, "de", VOCABULARY.sport.de);
+    expect(sport.running_order_heading).toBe("Spieltag-Ablauf");
+    expect(applyTokens(sport.running_order_heading_venue, { venue: "Arena" })).toBe("Spieltag-Ablauf, Arena");
+  });
+
   it("leaves the runtime token verbatim through the vocab pass, then fills it via applyTokens", () => {
     const en = resolveHireOrderCopy(undefined, "en", VOCABULARY.staffing.en);
     // castRef is a runtime data token, not a vocab key, so the vocab pass skips it.

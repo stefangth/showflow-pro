@@ -4,7 +4,8 @@
     "description": "Dein Katalog der {{Productions}}: Aufteilung der Positionen, Status und Reihenfolge.",
     "newProduction": "$t(productions:page.newProduction_{{kind}})",
     "newProduction_production": "Neue Produktion",
-    "newProduction_staffing": "Neuer Kunde"
+    "newProduction_staffing": "Neuer Kunde",
+    "newProduction_sport": "Neue Saison"
   },
   "filter": {
     "active": "Aktiv",
@@ -19,6 +20,7 @@
   "empty": "$t(productions:empty_{{kind}})",
   "empty_production": "Noch keine Produktionen. Lege deine erste an.",
   "empty_staffing": "Noch keine Kunden. Lege deinen ersten an.",
+  "empty_sport": "Noch keine Saisons. Lege deine erste an.",
   "errors": {
     "loadFailed": "{{Productions}} konnten nicht geladen werden."
   },
@@ -35,13 +37,16 @@
     "restore": "$t(productions:tooltips.restore_{{kind}})",
     "restore_production": "Produktion wiederherstellen",
     "restore_staffing": "Kunden wiederherstellen",
+    "restore_sport": "Saison wiederherstellen",
     "archive": "$t(productions:tooltips.archive_{{kind}})",
     "archive_production": "Produktion archivieren",
     "archive_staffing": "Kunden archivieren",
+    "archive_sport": "Saison archivieren",
     "toggleArchive": "Archivierung umschalten",
     "delete": "$t(productions:tooltips.delete_{{kind}})",
     "delete_production": "Produktion löschen",
     "delete_staffing": "Kunden löschen",
+    "delete_sport": "Saison löschen",
     "deleteSyncedBlocked": "Synchronisierte {{Productions}} können nicht gelöscht werden, archiviere sie stattdessen",
     "deleteHasDates": "Hat {{ShowDates}}, archiviere sie stattdessen",
     "noPermissionCreate": "Du hast keine Berechtigung, {{Productions}} zu erstellen"
@@ -50,6 +55,7 @@
     "title": "$t(productions:deleteDialog.title_{{kind}})",
     "title_production": "Diese Produktion löschen?",
     "title_staffing": "Diesen Kunden löschen?",
+    "title_sport": "Diese Saison löschen?",
     "description": "Dadurch wird \"{{name}}\" dauerhaft entfernt. Das kann nicht rückgängig gemacht werden.",
     "cancel": "Abbrechen",
     "confirm": "Löschen"
@@ -63,9 +69,11 @@
     "editTitle": "$t(productions:form.editTitle_{{kind}})",
     "editTitle_production": "Produktion bearbeiten",
     "editTitle_staffing": "Kunden bearbeiten",
+    "editTitle_sport": "Saison bearbeiten",
     "newTitle": "$t(productions:form.newTitle_{{kind}})",
     "newTitle_production": "Neue Produktion",
     "newTitle_staffing": "Neuer Kunde",
+    "newTitle_sport": "Neue Saison",
     "syncedBadge": "Aus Airtable synchronisiert",
     "programLabel": "Programm",
     "subProgramLabel": "Unterprogramm",
@@ -76,6 +84,7 @@
     "slotsHelp": "$t(productions:form.slotsHelp_{{kind}})",
     "slotsHelp_production": "Benenne jede Position und gib ihr die nötigen Skills. Jeder Termin dieser Produktion braucht dann die Summe dieser Skills. Es gibt keine separate Liste erforderlicher Skills, die du pflegen musst.",
     "slotsHelp_staffing": "Benenne jede Position und gib ihr die nötigen Qualifikationen. Jede Schicht dieses Kunden braucht dann die Summe dieser Qualifikationen. Es gibt keine separate Liste erforderlicher Qualifikationen, die du pflegen musst.",
+    "slotsHelp_sport": "Benenne jede Position und gib ihr die nötigen Rollen. Jedes Spiel dieser Saison braucht dann die Summe dieser Rollen. Es gibt keine separate Liste erforderlicher Rollen, die du pflegen musst.",
     "slotGroupNamed": "Position: {{name}}",
     "slotGroupIndex": "Position {{index}}",
     "roleNameLabel": "Positionsname",
@@ -87,6 +96,7 @@
     "skillsEmptyHint": "$t(productions:form.skillsEmptyHint_{{kind}})",
     "skillsEmptyHint_production": "Noch keine Skills. Lege den ersten hier an.",
     "skillsEmptyHint_staffing": "Noch keine Qualifikationen. Lege die erste hier an.",
+    "skillsEmptyHint_sport": "Noch keine Rollen. Lege die erste hier an.",
     "skillsEmptyHintLocked": "Noch keine {{Skills}}. Ein Admin kann sie in den Einstellungen anlegen.",
     "addSlot": "Position hinzufügen",
     "cities": {
@@ -112,6 +122,7 @@
       "withSkills": "$t(productions:form.callout.withSkills_{{kind}})",
       "withSkills_production": "Jeder Termin dieser Produktion wird {{skillNames}} erfordern. Ein einzelner Termin kann trotzdem einen Skill ergänzen oder weglassen, ohne die Produktion zu ändern.",
       "withSkills_staffing": "Jede Schicht dieses Kunden wird {{skillNames}} erfordern. Eine einzelne Schicht kann trotzdem eine Qualifikation ergänzen oder weglassen, ohne den Kunden zu ändern.",
+      "withSkills_sport": "Jedes Spiel dieser Saison wird {{skillNames}} erfordern. Ein einzelnes Spiel kann trotzdem eine Rolle ergänzen oder weglassen, ohne die Saison zu ändern.",
       "none": "Es sind noch keine {{Skills}} erforderlich. Füge einer Position {{Skills}} hinzu, um sie für alle {{ShowDates}} zu verlangen."
     },
     "validation": {

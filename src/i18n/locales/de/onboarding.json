@@ -5,10 +5,12 @@
       "todoHint": "$t(onboarding:steps.shows.todoHint_{{kind}})",
       "todoHint_production": "Synchronisiere von Airtable, importiere eine Tabelle oder füge eine Produktion manuell hinzu.",
       "todoHint_staffing": "Synchronisiere von Airtable, importiere eine Tabelle oder füge einen Kunden manuell hinzu.",
+      "todoHint_sport": "Synchronisiere von Airtable, importiere eine Tabelle oder füge eine Saison manuell hinzu.",
       "doneHint": "Deine {{Productions}} sind eingetragen.",
       "ctaLabel": "$t(onboarding:steps.shows.ctaLabel_{{kind}})",
       "ctaLabel_production": "Produktion hinzufügen",
-      "ctaLabel_staffing": "Kunden hinzufügen"
+      "ctaLabel_staffing": "Kunden hinzufügen",
+      "ctaLabel_sport": "Saison hinzufügen"
     },
     "flow": {
       "title": "Booking Flow",
@@ -27,9 +29,11 @@
       "todoHint": "$t(onboarding:steps.slots.todoHint_{{kind}})",
       "todoHint_production": "Eine Produktion ohne Aufteilung der Positionen gilt nie als voll.",
       "todoHint_staffing": "Ein Kunde ohne Aufteilung der Positionen gilt nie als voll.",
+      "todoHint_sport": "Eine Saison ohne Aufteilung der Positionen gilt nie als voll.",
       "doneHint": "$t(onboarding:steps.slots.doneHint_{{kind}})",
       "doneHint_production": "Bei jeder Produktion festgelegt.",
       "doneHint_staffing": "Bei jedem Kunden festgelegt.",
+      "doneHint_sport": "Bei jeder Saison festgelegt.",
       "ctaLabel": "Aufteilung der Positionen festlegen"
     },
     "ladder": {
@@ -37,9 +41,11 @@
       "todoHint": "$t(onboarding:steps.ladder.todoHint_{{kind}})",
       "todoHint_production": "Deine Besetzungen pro Stadt gereiht, die erste Besetzung wird zuerst angefragt.",
       "todoHint_staffing": "Deine Teams pro Stadt gereiht, das erste Team wird zuerst angefragt.",
+      "todoHint_sport": "Deine Kader pro Stadt gereiht, der erste Kader wird zuerst angefragt.",
       "doneHint": "$t(onboarding:steps.ladder.doneHint_{{kind}})",
       "doneHint_production": "Jede geplante Stadt hat eine Besetzung, die zuerst angefragt wird.",
       "doneHint_staffing": "Jede geplante Stadt hat ein Team, das zuerst angefragt wird.",
+      "doneHint_sport": "Jede geplante Stadt hat einen Kader, der zuerst angefragt wird.",
       "ctaLabel": "Abdeckung prüfen"
     },
     "eligibility": {
@@ -47,9 +53,11 @@
       "todoHint": "$t(onboarding:steps.eligibility.todoHint_{{kind}})",
       "todoHint_production": "Welche Besetzungen zu welcher Produktion in welcher Stadt gehören.",
       "todoHint_staffing": "Welche Teams zu welchem Kunden in welcher Stadt gehören.",
+      "todoHint_sport": "Welche Kader zu welcher Saison in welcher Stadt gehören.",
       "doneHint": "$t(onboarding:steps.eligibility.doneHint_{{kind}})",
       "doneHint_production": "Jede geplante Produktion und Stadt hat eine Besetzung.",
       "doneHint_staffing": "Jeder geplante Kunde und jede Stadt hat ein Team.",
+      "doneHint_sport": "Jede geplante Saison und Stadt hat einen Kader.",
       "ctaLabel": "Abdeckung prüfen"
     },
     "timing": {
@@ -69,6 +77,7 @@
       "todoHint": "$t(onboarding:steps.blockDates.todoHint_{{kind}})",
       "todoHint_production": "Von dir gesperrte Termine fallen aus der Liste, bevor dich jemand bucht, sodass du nur von Terminen hörst, die passen.",
       "todoHint_staffing": "Von dir gesperrte Schichten fallen aus der Liste, bevor dich jemand bucht, sodass du nur von Schichten hörst, die passen.",
+      "todoHint_sport": "Von dir gesperrte Spiele fallen aus der Liste, bevor dich jemand bucht, sodass du nur von Spielen hörst, die passen.",
       "doneHint": "Dein Kalender ist aktuell.",
       "ctaLabel": "Verfügbarkeit öffnen"
     },
@@ -89,6 +98,7 @@
       "todoHint": "$t(onboarding:steps.countersign.todoHint_{{kind}})",
       "todoHint_production": "Wie der Artist den Engagementvertrag unterschreibt.",
       "todoHint_staffing": "Wie das Teammitglied den Arbeitsauftrag unterschreibt.",
+      "todoHint_sport": "Wie der Auftragnehmer den Vertrag unterschreibt.",
       "doneHint": "Gegenzeichnungsregel festgelegt.",
       "ctaLabel": "Gegenzeichnung festlegen"
     }
@@ -112,7 +122,8 @@
       "title": "Anfragen der Reihe nach",
       "hint": "$t(onboarding:bookingRules.offersWithTiers.hint_{{kind}})",
       "hint_production": "Die erste Gruppe wird zuerst angefragt. Ist der Termin noch nicht voll, öffnet die nächste Gruppe später.",
-      "hint_staffing": "Die erste Gruppe wird zuerst angefragt. Ist die Schicht noch nicht voll, öffnet die nächste Gruppe später."
+      "hint_staffing": "Die erste Gruppe wird zuerst angefragt. Ist die Schicht noch nicht voll, öffnet die nächste Gruppe später.",
+      "hint_sport": "Die erste Gruppe wird zuerst angefragt. Ist das Spiel noch nicht voll, öffnet die nächste Gruppe später."
     },
     "directBooking": {
       "title": "Direktbuchung",
@@ -137,7 +148,8 @@
       "title": "Nichts anzunehmen",
       "hint": "$t(onboarding:bookingRules.nothingToAccept.hint_{{kind}})",
       "hint_production": "Ein Artist, den du einem Termin hinzufügst, ist gebucht. Er erscheint in dessen Kalender als gebucht.",
-      "hint_staffing": "Ein Teammitglied, das du einer Schicht hinzufügst, ist gebucht. Es erscheint in dessen Kalender als gebucht."
+      "hint_staffing": "Ein Teammitglied, das du einer Schicht hinzufügst, ist gebucht. Es erscheint in dessen Kalender als gebucht.",
+      "hint_sport": "Ein Auftragnehmer, den du einem Spiel hinzufügst, ist gebucht. Er erscheint in dessen Kalender als gebucht."
     }
   },
   "producerRole": {
@@ -152,7 +164,8 @@
       "title": "Automatisch erstellt bei Vollbesetzung",
       "hint": "$t(onboarding:hireRules.autoDrafted.hint_{{kind}})",
       "hint_production": "Wenn ein Termin voll besetzt ist, wird aus der gebuchten Besetzung ein Entwurf für einen Engagementvertrag erstellt.",
-      "hint_staffing": "Wenn eine Schicht voll besetzt ist, wird aus dem gebuchten Team ein Entwurf für einen Arbeitsauftrag erstellt."
+      "hint_staffing": "Wenn eine Schicht voll besetzt ist, wird aus dem gebuchten Team ein Entwurf für einen Arbeitsauftrag erstellt.",
+      "hint_sport": "Wenn ein Spiel voll besetzt ist, wird aus dem gebuchten Kader ein Entwurf für einen Vertrag erstellt."
     },
     "issuingManual": {
       "title": "Ausstellen erfolgt manuell",
@@ -164,9 +177,11 @@
       "title": "$t(onboarding:artistRules.eligibilityFromCast.title_{{kind}})",
       "title_production": "Wer angefragt wird, ergibt sich aus deiner Besetzung",
       "title_staffing": "Wer angefragt wird, ergibt sich aus deinem Team",
+      "title_sport": "Wer angefragt wird, ergibt sich aus deinem Kader",
       "hint": "$t(onboarding:artistRules.eligibilityFromCast.hint_{{kind}})",
       "hint_production": "Deine Besetzungen entscheiden, zu welchen Terminen du angefragt werden kannst.",
-      "hint_staffing": "Deine Teams entscheiden, zu welchen Schichten du angefragt werden kannst."
+      "hint_staffing": "Deine Teams entscheiden, zu welchen Schichten du angefragt werden kannst.",
+      "hint_sport": "Deine Kader entscheiden, zu welchen Spielen du angefragt werden kannst."
     },
     "offersArriveByEmail": {
       "title": "Anfragen kommen per E-Mail",
@@ -180,7 +195,8 @@
       "title": "Du wirst direkt gebucht",
       "hint": "$t(onboarding:artistRules.bookedDirectly.hint_{{kind}})",
       "hint_production": "Es gibt keinen Anfrageschritt. Ein für dich gebuchter Termin erscheint in deinem Kalender als gebucht.",
-      "hint_staffing": "Es gibt keinen Anfrageschritt. Eine für dich gebuchte Schicht erscheint in deinem Kalender als gebucht."
+      "hint_staffing": "Es gibt keinen Anfrageschritt. Eine für dich gebuchte Schicht erscheint in deinem Kalender als gebucht.",
+      "hint_sport": "Es gibt keinen Anfrageschritt. Ein für dich gebuchtes Spiel erscheint in deinem Kalender als gebucht."
     },
     "blockingIsNo": {
       "title": "Sperren ist deine Art, Nein zu sagen",
@@ -210,6 +226,7 @@
       "pendingBody_one": "$t(onboarding:welcome.producer.pendingBody_{{kind}}_one)",
       "pendingBody_production_one": "{{count}} Artist wartet darauf, dass du ihn buchst.",
       "pendingBody_staffing_one": "{{count}} Teammitglied wartet darauf, dass du es buchst.",
+      "pendingBody_sport_one": "{{count}} Auftragnehmer wartet darauf, dass du ihn buchst.",
       "pendingBody_other": "{{count}} {{Artists}} warten darauf, dass du sie buchst.",
       "emptyOffers": "{{ShowDates}}, Anfragen und Buchungen erscheinen hier, sobald der erste Import da ist.",
       "emptyDirect": "{{ShowDates}} und Buchungen erscheinen hier, sobald der erste Import da ist.",
@@ -239,6 +256,7 @@
       "incompleteBodyOffers": "$t(onboarding:welcome.artist.incompleteBodyOffers_{{kind}})",
       "incompleteBodyOffers_production": "Anfragen kommen per E-Mail und landen auf dieser Seite. Sperre zuerst die Termine, die du nicht übernehmen kannst, damit du nur nach Terminen gefragt wirst, die passen.",
       "incompleteBodyOffers_staffing": "Anfragen kommen per E-Mail und landen auf dieser Seite. Sperre zuerst die Schichten, die du nicht übernehmen kannst, damit du nur nach Schichten gefragt wirst, die passen.",
+      "incompleteBodyOffers_sport": "Anfragen kommen per E-Mail und landen auf dieser Seite. Sperre zuerst die Spiele, die du nicht übernehmen kannst, damit du nur nach Spielen gefragt wirst, die passen.",
       "incompleteBodyDirect": "Dein {{roleProducer}} bucht dich direkt, und bestätigte {{ShowDates}} landen auf dieser Seite. Sperre zuerst die {{ShowDates}}, die du nicht übernehmen kannst, damit sie aus der Liste fallen, bevor dich jemand bucht.",
       "incompletePrimary": "Einrichtung starten",
       "incompleteSecondary": "Später",
@@ -255,6 +273,7 @@
     "completeBodyArtist": "$t(onboarding:railHeaderCopy.completeBodyArtist_{{kind}})",
     "completeBodyArtist_production": "Du kannst diese nicht ändern. Jeder Termin, für den du gebucht bist, folgt ihnen.",
     "completeBodyArtist_staffing": "Du kannst diese nicht ändern. Jede Schicht, für die du gebucht bist, folgt ihnen.",
+    "completeBodyArtist_sport": "Du kannst diese nicht ändern. Jedes Spiel, für das du gebucht bist, folgt ihnen.",
     "adminEyebrow": "Einrichtung",
     "adminTitle": "Bring den Arbeitsbereich zum Laufen",
     "adminBody": "Manche davon blockieren die erste Buchung. Nichts hier hindert dich, den Rest der App zu nutzen.",
@@ -284,21 +303,26 @@
       "noFlow": "$t(onboarding:coverage.ladder.noFlow_{{kind}})",
       "noFlow_production": "Deine Besetzungen pro Stadt gereiht, die erste Besetzung wird zuerst angefragt.",
       "noFlow_staffing": "Deine Teams pro Stadt gereiht, das erste Team wird zuerst angefragt.",
+      "noFlow_sport": "Deine Kader pro Stadt gereiht, der erste Kader wird zuerst angefragt.",
       "direct": "Deine {{Casts}} pro Stadt gereiht. Du buchst {{Artists}} direkt, daher liest heute niemand diese Reihenfolge. Sie wird relevant, wenn du auf Anfragen umstellst.",
       "offers": "$t(onboarding:coverage.ladder.offers_{{kind}})",
       "offers_production": "Deine Besetzungen pro Stadt gereiht. Die erste Besetzung wird zuerst angefragt, dann die darunter.",
-      "offers_staffing": "Deine Teams pro Stadt gereiht. Das erste Team wird zuerst angefragt, dann die darunter."
+      "offers_staffing": "Deine Teams pro Stadt gereiht. Das erste Team wird zuerst angefragt, dann die darunter.",
+      "offers_sport": "Deine Kader pro Stadt gereiht. Der erste Kader wird zuerst angefragt, dann die darunter."
     },
     "eligibility": {
       "what": "$t(onboarding:coverage.eligibility.what_{{kind}})",
       "what_production": "Welche Besetzungen zu einer Produktion in einer Stadt gehören.",
       "what_staffing": "Welche Teams zu einem Kunden in einer Stadt gehören.",
+      "what_sport": "Welche Kader zu einer Saison in einer Stadt gehören.",
       "direct": "$t(onboarding:coverage.eligibility.direct_{{kind}})",
       "direct_production": "Welche Besetzungen zu einer Produktion in einer Stadt gehören. Eine Produktion und Stadt ohne Treffer kann aus deiner gesamten aktiven Personenliste gebucht werden, abzüglich aller, die an diesem Termin nicht frei sind oder einen erforderlichen Skill nicht haben.",
       "direct_staffing": "Welche Teams zu einem Kunden in einer Stadt gehören. Ein Kunde und eine Stadt ohne Treffer können aus deiner gesamten aktiven Personenliste gebucht werden, abzüglich aller, die in dieser Schicht nicht frei sind oder eine erforderliche Qualifikation nicht haben.",
+      "direct_sport": "Welche Kader zu einer Saison in einer Stadt gehören. Eine Saison und Stadt ohne Treffer kann aus deiner gesamten aktiven Personenliste gebucht werden, abzüglich aller, die an diesem Spiel nicht frei sind oder eine erforderliche Rolle nicht haben.",
       "offers": "$t(onboarding:coverage.eligibility.offers_{{kind}})",
       "offers_production": "Welche Besetzungen zu einer Produktion in einer Stadt gehören. Ohne Treffer wird niemand angefragt.",
-      "offers_staffing": "Welche Teams zu einem Kunden in einer Stadt gehören. Ohne Treffer wird niemand angefragt."
+      "offers_staffing": "Welche Teams zu einem Kunden in einer Stadt gehören. Ohne Treffer wird niemand angefragt.",
+      "offers_sport": "Welche Kader zu einer Saison in einer Stadt gehören. Ohne Treffer wird niemand angefragt."
     }
   },
   "stageChain": {
@@ -327,6 +351,7 @@
       "yourCast": "$t(onboarding:stageChain.tag.yourCast_{{kind}})",
       "yourCast_production": "Deine Besetzung",
       "yourCast_staffing": "Dein Team",
+      "yourCast_sport": "Dein Kader",
       "bookingEngine": "Booking Engine",
       "bookingEngineOff": "Booking Engine · aus",
       "bookingEngineDirect": "Booking Engine · direkt",
@@ -341,6 +366,7 @@
       "eligibilityOnLine": "$t(onboarding:stageChain.artist.eligibilityOnLine_{{kind}})",
       "eligibilityOnLine_production": "Deine Besetzungen entscheiden, zu welchen Terminen du angefragt werden kannst.",
       "eligibilityOnLine_staffing": "Deine Teams entscheiden, zu welchen Schichten du angefragt werden kannst.",
+      "eligibilityOnLine_sport": "Deine Kader entscheiden, zu welchen Spielen du angefragt werden kannst.",
       "eligibilityOnMetricLabel": "kann angefragt werden",
       "eligibilityOffLine": "Kein Booking-Modul, daher erreichen dich hier keine {{ShowDates}}.",
       "availabilityName": "Verfügbarkeit",
@@ -357,10 +383,12 @@
       "offerWaitsNeeds": "$t(onboarding:stageChain.artist.offerWaitsNeeds_{{kind}})",
       "offerWaitsNeeds_production": "Braucht Termine für deine Besetzung",
       "offerWaitsNeeds_staffing": "Braucht Schichten für dein Team",
+      "offerWaitsNeeds_sport": "Braucht Spiele für deinen Kader",
       "bookedDirectlyName": "Direkt gebucht",
       "bookedDirectlyLine": "$t(onboarding:stageChain.artist.bookedDirectlyLine_{{kind}})",
       "bookedDirectlyLine_production": "Es gibt keinen Anfrageschritt. Ein gebuchter Termin erscheint als gebucht.",
       "bookedDirectlyLine_staffing": "Es gibt keinen Anfrageschritt. Eine gebuchte Schicht erscheint als gebucht.",
+      "bookedDirectlyLine_sport": "Es gibt keinen Anfrageschritt. Ein gebuchtes Spiel erscheint als gebucht.",
       "bookedDirectlyMetricLabel": "gebucht",
       "offerOffLine": "Es werden keine Anfragen von ShowFlow verschickt.",
       "hireName": "{{HireOrder}}",
@@ -375,6 +403,7 @@
       "offersLine": "$t(onboarding:stageChain.org.offersLine_{{kind}})",
       "offersLine_production": "Die erste Gruppe wird um {{hour}} angefragt, die nächste Gruppe öffnet 24 Stunden später, wenn der Termin noch nicht voll ist.",
       "offersLine_staffing": "Die erste Gruppe wird um {{hour}} angefragt, die nächste Gruppe öffnet 24 Stunden später, wenn die Schicht noch nicht voll ist.",
+      "offersLine_sport": "Die erste Gruppe wird um {{hour}} angefragt, die nächste Gruppe öffnet 24 Stunden später, wenn das Spiel noch nicht voll ist.",
       "directLine": "Das {{roleProducer}} bucht direkt aus der Liste, wer angefragt werden kann. Nichts anzunehmen.",
       "datesName": "{{ShowDates}}",
       "datesImportedLine_one": "{{count}} {{ShowDate}} ist in deinem Katalog.",
@@ -387,6 +416,7 @@
       "datesActPrimaryAdd": "$t(onboarding:stageChain.org.datesActPrimaryAdd_{{kind}})",
       "datesActPrimaryAdd_production": "Produktion hinzufügen",
       "datesActPrimaryAdd_staffing": "Kunden hinzufügen",
+      "datesActPrimaryAdd_sport": "Saison hinzufügen",
       "datesOffLine": "{{ShowDates}} und Buchungen laufen für diese Organisation nicht in ShowFlow.",
       "offersReadyMetricLabel": "anfragebereit",
       "bookableMetricLabel": "buchbare {{ShowDates}}",
@@ -395,6 +425,7 @@
       "offersWaitsNeeds": "$t(onboarding:stageChain.org.offersWaitsNeeds_{{kind}})",
       "offersWaitsNeeds_production": "Braucht einen Termin mit festgelegter Aufteilung der Positionen",
       "offersWaitsNeeds_staffing": "Braucht eine Schicht mit festgelegter Aufteilung der Positionen",
+      "offersWaitsNeeds_sport": "Braucht ein Spiel mit festgelegter Aufteilung der Positionen",
       "offersOffName": "Anfragen",
       "offersOffLine": "Keine Gruppen zum Anfragen, keine tägliche Sendung, keine Direktauswahl.",
       "confirmName": "Buchen",
@@ -411,6 +442,7 @@
       "hireManualLine": "$t(onboarding:stageChain.org.hireManualLine_{{kind}})",
       "hireManualLine_production": "Ohne Booking-Modul ist jeder Engagementvertrag ein manuelles Engagement ohne verknüpften Termin.",
       "hireManualLine_staffing": "Ohne Booking-Modul ist jeder Arbeitsauftrag ein manuelles Engagement ohne verknüpfte Schicht.",
+      "hireManualLine_sport": "Ohne Booking-Modul ist jeder Vertrag ein manuelles Engagement ohne verknüpftes Spiel.",
       "hireManualMetricLabel": "{{HireOrders}}",
       "hireManualPrimary": "Neuer {{HireOrder}}",
       "hireOffLine": "Gebuchte {{ShowDates}} verlassen ShowFlow als CSV.",
@@ -431,9 +463,11 @@
       "artistImportedBodyOffers_one": "$t(onboarding:stageChain.headline.artistImportedBodyOffers_{{kind}}_one)",
       "artistImportedBodyOffers_production_one": "Du hast {{count}} Termin als nicht frei markiert, daher fragt die tägliche Sendung nur nach Terminen, die passen.",
       "artistImportedBodyOffers_staffing_one": "Du hast {{count}} Schicht als nicht frei markiert, daher fragt die tägliche Sendung nur nach Schichten, die passen.",
+      "artistImportedBodyOffers_sport_one": "Du hast {{count}} Spiel als nicht frei markiert, daher fragt die tägliche Sendung nur nach Spielen, die passen.",
       "artistImportedBodyOffers_other": "$t(onboarding:stageChain.headline.artistImportedBodyOffers_{{kind}}_other)",
       "artistImportedBodyOffers_production_other": "Du hast {{count}} Termine als nicht frei markiert, daher fragt die tägliche Sendung nur nach Terminen, die passen.",
       "artistImportedBodyOffers_staffing_other": "Du hast {{count}} Schichten als nicht frei markiert, daher fragt die tägliche Sendung nur nach Schichten, die passen.",
+      "artistImportedBodyOffers_sport_other": "Du hast {{count}} Spiele als nicht frei markiert, daher fragt die tägliche Sendung nur nach Spielen, die passen.",
       "artistImportedBodyDirect": "Nicht freie {{ShowDates}} fallen aus der Liste, aus der dein {{roleProducer}} bucht. Genau da hast du ein Wort mitzureden.",
       "artistImportedHintOffers": "Du hast {{hours}} Stunden Zeit zum Antworten",
       "artistImportedHintDirect": "Nichts anzunehmen",

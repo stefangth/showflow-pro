@@ -35,6 +35,7 @@ import { ROUTES, runOfShowPath } from '@/config/app.config';
 import { useMyRunOfShowDates } from '@/hooks/useMyRunOfShowDates';
 import { viewForMyDate } from '@/lib/runOfShow/myMoments';
 import { termLabel } from '@/i18n/terms';
+import { useOrgKind } from '@/hooks/useOrgKind';
 import { Metric } from '@/components/ui/metric';
 import { useColumnTemplate } from '@/features/editor/EditorContext';
 import { useColumnHeaders } from '@/features/editor/useColumnHeaders';
@@ -77,6 +78,7 @@ function customFor(d: DateRow): Record<string, unknown> | null {
  */
 export function ArtistBookingsView() {
   const { t, i18n } = useTranslation('bookings');
+  const orgKind = useOrgKind();
   const { t: tFlow } = useTranslation('flowCopy');
   const { data: artist } = useMyArtist();
   const { data: eligibleDates, isLoading } = useArtistEligibleDates();
@@ -155,7 +157,7 @@ export function ArtistBookingsView() {
     });
     return m;
   }, [myRunOfShowDates, runOfShowArtistId]);
-  const runOfShowLabel = termLabel('runOfShow', i18n.language?.startsWith('de') ? 'de' : 'en');
+  const runOfShowLabel = termLabel('runOfShow', i18n.language?.startsWith('de') ? 'de' : 'en', orgKind);
 
   const statusFor = (d: DateRow): string => {
     if (isCancelledEntry(d)) return 'cancelled';

@@ -12,13 +12,13 @@ describe('TERMS glossary', () => {
   });
 
   it('termLabel resolves both languages', () => {
-    expect(termLabel('understudy', 'en')).toBe('Understudy');
-    expect(termLabel('understudy', 'de')).toBe('Zweitbesetzung');
-    expect(termLabel('hireOrder', 'de')).toBe('Engagementvertrag');
+    expect(termLabel('understudy', 'en', 'production')).toBe('Understudy');
+    expect(termLabel('understudy', 'de', 'production')).toBe('Zweitbesetzung');
+    expect(termLabel('hireOrder', 'de', 'production')).toBe('Engagementvertrag');
   });
 
   it('termLabel follows the workspace type for the three vocabulary terms', () => {
-    expect(termLabel('cast', 'en')).toBe('Cast');
+    expect(termLabel('cast', 'en', 'production')).toBe('Cast');
     expect(termLabel('cast', 'en', 'staffing')).toBe('Team');
     expect(termLabel('understudy', 'de', 'staffing')).toBe('Ersatz');
     expect(termLabel('hireOrder', 'en', 'staffing')).toBe('Work order');

@@ -74,11 +74,11 @@
     },
     "timeZone": {
       "label": "Zeitzone",
-      "help": "Startzeiten, welcher Tag als heute zählt, die Ablaufplan-Uhr, das Live-Calling, das Ende geteilter Links und die tägliche Sendezeit richten sich nach dieser Zone. Eine Stadt auf Tour kann unter {{Casts}} und Abdeckung ihre eigene haben.",
+      "help": "Startzeiten, welcher Tag als heute zählt, die {{runOfShow}}-Uhr, das Live-Calling, das Ende geteilter Links und die tägliche Sendezeit richten sich nach dieser Zone. Eine Stadt auf Tour kann unter {{Casts}} und Abdeckung ihre eigene haben.",
       "saved": "Zeitzone des Arbeitsbereichs aktualisiert",
       "confirmTitle": "Zeitzone des Arbeitsbereichs auf {{city}} ändern?",
       "confirmKeep": "Startzeiten bleiben genau wie eingetragen. 19:30 bleibt 19:30 und gilt dann als {{city}}-Zeit ({{offset}}).",
-      "confirmMoves": "Was sich verschiebt: welcher Tag als heute zählt, wann Ablaufplan-Uhr und Live-Calling laufen, wann geteilte Links enden und wann die täglichen Mails rausgehen. Städte mit eigener Zone behalten sie.",
+      "confirmMoves": "Was sich verschiebt: welcher Tag als heute zählt, wann {{runOfShow}}-Uhr und Live-Calling laufen, wann geteilte Links enden und wann die täglichen Mails rausgehen. Städte mit eigener Zone behalten sie.",
       "keep": "{{city}} behalten",
       "change": "Zeitzone ändern"
     }

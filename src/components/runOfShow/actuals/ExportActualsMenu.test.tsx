@@ -15,6 +15,9 @@ import { downloadBlob } from "@/lib/runOfShow/exportCsv";
 import { renderRunOfShowActualsPdf } from "@/lib/runOfShow/pdf/renderRunOfShowActualsPdf";
 import { toast } from "sonner";
 
+// These tests render without an auth provider: the workspace type falls back to production.
+vi.mock("@/hooks/useOrgKind", () => ({ useOrgKind: () => "production" }));
+
 const T0 = Date.parse("2026-12-19T18:30:00Z");
 const rows: ActualRow[] = [
   {

@@ -108,6 +108,9 @@ vi.mock("@/hooks/useBookingFlow", () => ({
 
 import { ArtistBookingsView } from "./ArtistBookingsView";
 
+// These tests render without an auth provider: the workspace type falls back to production.
+vi.mock("@/hooks/useOrgKind", () => ({ useOrgKind: () => "production" }));
+
 describe("ArtistBookingsView hire-order chip (Task 14)", () => {
   it("shows a Hire order chip linking to the detail route for a date with an issued order", async () => {
     featureHolder.hireOrdersEnabled = true;

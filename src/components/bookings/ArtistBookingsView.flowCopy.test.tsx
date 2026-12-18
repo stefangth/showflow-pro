@@ -137,6 +137,9 @@ vi.mock("@/hooks/useBookingFlow", () => ({
 
 import { ArtistBookingsView } from "./ArtistBookingsView";
 
+// These tests render without an auth provider: the workspace type falls back to production.
+vi.mock("@/hooks/useOrgKind", () => ({ useOrgKind: () => "production" }));
+
 describe("ArtistBookingsView flow-aware copy (Task 4)", () => {
   it("classic flow: keeps the been-offered-for subtitle", async () => {
     flowHolder.flow = BOOKING_FLOW_DEFAULTS;

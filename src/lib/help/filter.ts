@@ -23,8 +23,8 @@ export function selectItems(
     if (i.role !== role) return false;
     if (filter === 'new' && i.status !== 'new') return false;
     if (!q) return true;
-    const en = interpolateVocabulary(`${i.q.en} ${i.a.en}`, VOCABULARY[kind].en);
-    const de = interpolateVocabulary(`${i.q.de} ${i.a.de} ${i.surface}`, VOCABULARY[kind].de);
+    const en = interpolateVocabulary(`${i.q.en} ${i.a.en} ${i.surface}`, VOCABULARY[kind].en);
+    const de = interpolateVocabulary(`${i.q.de} ${i.a.de}`, VOCABULARY[kind].de);
     return `${en} ${de}`.toLowerCase().includes(q);
   });
 }

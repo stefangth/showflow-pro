@@ -9,12 +9,12 @@ export interface VocabHit { path: string; text: string; count: number }
 /** Bare domain nouns that must be vocabulary variables. Case-insensitive.
  *  "contract(s)" is in here because it is the production value of `{{hireOrder}}`: a staffing
  *  org must read "work order", so a literal "contract" in copy is a missed substitution. */
-export const NOUN = /\b(shows?|artists?|productions?|casts?|understud(?:y|ies)|hire orders?|contracts?|skills?)\b/gi;
+export const NOUN = /\b(shows?|artists?|productions?|casts?|understud(?:y|ies)|hire orders?|contracts?|skills?|runs? of show)\b/gi;
 
 // Removed before counting: the brand, interpolation variables, and nested-key references.
-/** "run of show" is the module's fixed name (a stage term for the timed running order), not the show entity.
- *  "Show while calling" uses "show" as a verb, not the show entity. */
-const IGNORE = [/ShowFlow/g, /\brun of show\b/gi, /\bShow while calling\b/g, /\{\{[^}]*\}\}/g, /\$t\([^)]*\)/g];
+/** "Show while calling" uses "show" as a verb, not the show entity. "run of show" is NOT ignored:
+ *  the module's name is the `runOfShow` vocabulary word (a sport org reads "game day rundown"). */
+const IGNORE = [/ShowFlow/g, /\bShow while calling\b/g, /\{\{[^}]*\}\}/g, /\$t\([^)]*\)/g];
 
 function walk(node: unknown, path: string, out: Array<[string, string]>): void {
   if (typeof node === "string") out.push([path, node]);

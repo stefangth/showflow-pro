@@ -8,7 +8,8 @@
     "searchPlaceholder": "{{Skills}} suchen",
     "newSkill": "$t(settingsSkills:toolbar.newSkill_{{kind}})",
     "newSkill_production": "Neuer Skill",
-    "newSkill_staffing": "Neue Qualifikation"
+    "newSkill_staffing": "Neue Qualifikation",
+    "newSkill_sport": "Neue Rolle"
   },
   "table": {
     "headSkill": "{{Skill}}",
@@ -25,6 +26,7 @@
     "upcomingDates_one": "$t(settingsSkills:requiredBy.upcomingDates_{{kind}}_one)",
     "upcomingDates_production_one": "{{count}} anstehender Termin",
     "upcomingDates_staffing_one": "{{count}} anstehende Schicht",
+    "upcomingDates_sport_one": "{{count}} anstehendes Spiel",
     "upcomingDates_other": "{{count}} anstehende {{ShowDates}}"
   },
   "row": {
@@ -34,6 +36,7 @@
     "safeToDeleteTooltip": "$t(settingsSkills:row.safeToDeleteTooltip_{{kind}})",
     "safeToDeleteTooltip_production": "Von keiner Produktion benötigt, kann gelöscht werden",
     "safeToDeleteTooltip_staffing": "Von keinem Kunden benötigt, kann gelöscht werden",
+    "safeToDeleteTooltip_sport": "Von keiner Saison benötigt, kann gelöscht werden",
     "restore": "Wiederherstellen",
     "rename": "Umbenennen",
     "archive": "Archivieren",
@@ -42,14 +45,17 @@
   "footerNote": "$t(settingsSkills:footerNote_{{kind}})",
   "footerNote_production": "Archivieren blendet einen Skill in allen Auswahllisten aus und behält ihn bei den Artists, die ihn besitzen. Löschen wird nur angeboten, solange keine Produktion ihn benötigt. Neue Workspaces starten mit der Skill Liste der Plattform.",
   "footerNote_staffing": "Archivieren blendet eine Qualifikation in allen Auswahllisten aus und behält sie bei den Personen, die sie besitzen. Löschen wird nur angeboten, solange kein Kunde sie benötigt. Neue Workspaces starten mit der Qualifikationsliste der Plattform.",
+  "footerNote_sport": "Archivieren blendet eine Rolle in allen Auswahllisten aus und behält sie bei den Auftragnehmern, die sie besitzen. Löschen wird nur angeboten, solange keine Saison sie benötigt. Neue Workspaces starten mit der Rollenliste der Plattform.",
   "newDialog": {
     "title": "$t(settingsSkills:newDialog.title_{{kind}})",
     "title_production": "Neuer Skill",
     "title_staffing": "Neue Qualifikation",
+    "title_sport": "Neue Rolle",
     "description": "{{Skills}} werden von allen {{Productions}} und {{Artist}}-Profilen der Organisation gemeinsam genutzt.",
     "nameLabel": "$t(settingsSkills:newDialog.nameLabel_{{kind}})",
     "nameLabel_production": "Skill Name",
     "nameLabel_staffing": "Name der Qualifikation",
+    "nameLabel_sport": "Name der Rolle",
     "cancel": "Abbrechen",
     "submit": "{{Skill}} anlegen"
   },
@@ -58,6 +64,7 @@
     "description": "$t(settingsSkills:renameDialog.description_{{kind}})",
     "description_production": "Dieser Name wird überall angezeigt, wo der Skill erscheint.",
     "description_staffing": "Dieser Name wird überall angezeigt, wo die Qualifikation erscheint.",
+    "description_sport": "Dieser Name wird überall angezeigt, wo die Rolle erscheint.",
     "cancel": "Abbrechen",
     "submit": "Namen speichern"
   },
@@ -75,11 +82,14 @@
     "collisionArchived": "$t(settingsSkills:toast.collisionArchived_{{kind}})",
     "collisionArchived_production": "Ein Skill namens \"{{name}}\" ist archiviert. Nutze Wiederherstellen, um ihn zurückzuholen.",
     "collisionArchived_staffing": "Eine Qualifikation namens \"{{name}}\" ist archiviert. Nutze Wiederherstellen, um sie zurückzuholen.",
+    "collisionArchived_sport": "Eine Rolle namens \"{{name}}\" ist archiviert. Nutze Wiederherstellen, um sie zurückzuholen.",
     "collisionExists": "$t(settingsSkills:toast.collisionExists_{{kind}})",
     "collisionExists_production": "Ein Skill namens \"{{name}}\" existiert bereits.",
     "collisionExists_staffing": "Eine Qualifikation namens \"{{name}}\" existiert bereits.",
+    "collisionExists_sport": "Eine Rolle namens \"{{name}}\" existiert bereits.",
     "collisionMaybeArchived": "$t(settingsSkills:toast.collisionMaybeArchived_{{kind}})",
     "collisionMaybeArchived_production": "Ein Skill namens \"{{name}}\" existiert bereits. Er ist eventuell archiviert: schau in Einstellungen > Skills.",
-    "collisionMaybeArchived_staffing": "Eine Qualifikation namens \"{{name}}\" existiert bereits. Sie ist eventuell archiviert: schau in Einstellungen > Qualifikationen."
+    "collisionMaybeArchived_staffing": "Eine Qualifikation namens \"{{name}}\" existiert bereits. Sie ist eventuell archiviert: schau in Einstellungen > Qualifikationen.",
+    "collisionMaybeArchived_sport": "Eine Rolle namens \"{{name}}\" existiert bereits. Sie ist eventuell archiviert: schau in Einstellungen > Rollen."
   }
 }

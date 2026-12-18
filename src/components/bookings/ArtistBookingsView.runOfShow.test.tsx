@@ -113,6 +113,9 @@ const rosDate = (showDateId: string, artistIds: string[]) => ({
 
 import { ArtistBookingsView } from "./ArtistBookingsView";
 
+// These tests render without an auth provider: the workspace type falls back to production.
+vi.mock("@/hooks/useOrgKind", () => ({ useOrgKind: () => "production" }));
+
 function seedBooked() {
   seedClient({
     bookings: [
