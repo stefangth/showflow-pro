@@ -40,6 +40,20 @@ describe('catalog key parity', () => {
       const en = new Set(enKeys);
       const de = new Set(deKeys);
       expect(enKeys.filter((k) => !de.has(k)), 'English keys missing in German').toEqual([]);
+      // English per-kind siblings (labels that vary by workspace type in both languages)
+      // must exist for every ORG_KINDS entry, so no kind falls through to a missing key.
+      const enGaps = new Set<string>();
+      for (const key of enKeys) {
+        const m = key.match(KIND_SIBLING);
+        if (!m) continue;
+        const [, base, , plural] = m;
+        for (const kind of ORG_KINDS) {
+          const twin = `${base}_${kind}${plural}`;
+          if (!en.has(twin)) enGaps.add(`${ns}.${twin}`);
+        }
+      }
+      const enGapList = [...enGaps].sort();
+      expect(enGapList.length, `English kind siblings missing (one per workspace type):\n${enGapList.join('\n')}`).toBe(0);
       const extra = deKeys.filter((k) => !en.has(k));
       const missingSiblings = new Set<string>();
       for (const key of extra) {

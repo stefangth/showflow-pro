@@ -147,6 +147,7 @@
       "title": "$t(quickStart:steps.parts.title_{{kind}})",
       "title_production": "Parts per {{show}}",
       "title_staffing": "{{Artists}} per {{showDate}}",
+      "title_sport": "Parts per {{show}}",
       "hint": "How many {{artists}} it needs"
     },
     "people": {
@@ -226,6 +227,10 @@
         "Rankings you set yourself are never changed for you."
       ],
       "points_production": [
+        "{{Artists}} you add are not put in a {{cast}} on their own.",
+        "Next you choose who is in your main {{cast}}."
+      ],
+      "points_sport": [
         "{{Artists}} you add are not put in a {{cast}} on their own.",
         "Next you choose who is in your main {{cast}}."
       ]
