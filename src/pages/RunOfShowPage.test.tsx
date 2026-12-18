@@ -271,9 +271,13 @@ describe("RunOfShowPage", () => {
     expect(screen.queryByText(/can read this sheet/)).not.toBeInTheDocument();
   });
 
-  it("renders the run of show page mini below the header", () => {
+  it("renders the run of show page mini under the title and above the toolbar, like other pages", () => {
     setup({ sheetData: withRows });
-    expect(screen.getByTestId("page-mini-runOfShow")).toBeInTheDocument();
+    const mini = screen.getByTestId("page-mini-runOfShow");
+    const title = screen.getByRole("heading", { level: 1 });
+    const toolbar = screen.getByTestId("run-of-show-toolbar");
+    expect(title.compareDocumentPosition(mini) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(mini.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("shows the artists hint to an editor", () => {

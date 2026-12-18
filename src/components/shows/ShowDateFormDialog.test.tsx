@@ -147,6 +147,55 @@ describe("ShowDateFormDialog", () => {
     expect(screen.getByLabelText(/notes/i)).not.toBeDisabled();
   });
 
+  describe("planned length", () => {
+    const base = {
+      id: "d1", show_id: "s1", date: "2026-07-01",
+      session_1: "19:30:00", session_2: null, session_3: null,
+      venue: null, city_id: null, notes: null,
+      airtable_record_id: null, status: "open",
+    };
+
+    it("shows the saved length as h:mm and saves a changed one in minutes", async () => {
+      renderWithProviders(<ShowDateFormDialog open onOpenChange={() => {}} mode="edit" showDate={{ ...base, duration_minutes: 120 }} />);
+      const input = screen.getByLabelText(/planned length/i);
+      expect(input).toHaveValue("2:00");
+      fireEvent.change(input, { target: { value: "2:15" } });
+      fireEvent.click(screen.getByRole("button", { name: /save date/i }));
+      await waitFor(() => expect(updateShowDate).toHaveBeenCalled());
+      expect(updateShowDate.mock.calls[0][2]).toMatchObject({ duration_minutes: 135 });
+    });
+
+    it("clears the length when the field is emptied", async () => {
+      renderWithProviders(<ShowDateFormDialog open onOpenChange={() => {}} mode="edit" showDate={{ ...base, duration_minutes: 90 }} />);
+      fireEvent.change(screen.getByLabelText(/planned length/i), { target: { value: "" } });
+      fireEvent.click(screen.getByRole("button", { name: /save date/i }));
+      await waitFor(() => expect(updateShowDate).toHaveBeenCalled());
+      expect(updateShowDate.mock.calls[0][2]).toMatchObject({ duration_minutes: null });
+    });
+
+    it("rejects a length it cannot read and does not save", async () => {
+      renderWithProviders(<ShowDateFormDialog open onOpenChange={() => {}} mode="edit" showDate={base} />);
+      fireEvent.change(screen.getByLabelText(/planned length/i), { target: { value: "2h" } });
+      fireEvent.click(screen.getByRole("button", { name: /save date/i }));
+      expect(await screen.findByText(/use hours and minutes/i)).toBeInTheDocument();
+      expect(updateShowDate).not.toHaveBeenCalled();
+    });
+
+    it("stays editable on a synced date and saves only notes and length", async () => {
+      renderWithProviders(<ShowDateFormDialog open onOpenChange={() => {}} mode="edit" showDate={{ ...base, airtable_record_id: "rec1" }} />);
+      expect(screen.getByLabelText(/session 1/i)).toBeDisabled();
+      fireEvent.change(screen.getByLabelText(/planned length/i), { target: { value: "1:45" } });
+      fireEvent.click(screen.getByRole("button", { name: /save date/i }));
+      await waitFor(() => expect(updateShowDate).toHaveBeenCalled());
+      expect(updateShowDate.mock.calls[0][2]).toEqual({ notes: null, duration_minutes: 105 });
+    });
+
+    it("focuses the field the caller asked for", async () => {
+      renderWithProviders(<ShowDateFormDialog open onOpenChange={() => {}} mode="edit" showDate={base} focusField="plannedLength" />);
+      await waitFor(() => expect(screen.getByLabelText(/planned length/i)).toHaveFocus());
+    });
+  });
+
   // Regression: the edit-mode auto-open (sessions just filled in, satisfying
   // shouldAutoOpenTier1) called openOfferTier directly via data/bookings, bypassing the
   // useCreateShowDate/useUpdateShowDate hooks' own cache invalidation, so a freshly opened

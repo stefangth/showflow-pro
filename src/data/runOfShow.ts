@@ -430,6 +430,11 @@ export interface RunOfShowDate {
   session_3: string | null;
   duration_minutes: number | null;
   venue: string | null;
+  /** The rest of what Edit schedule needs, so the page can open it for an editor. */
+  notes: string | null;
+  city_id: string | null;
+  airtable_record_id: string | null;
+  status: string;
   /** The date's show, for its default template. */
   show_id: string | null;
   show: { program: string | null; sub_program: string | null } | null;
@@ -444,7 +449,7 @@ export async function fetchRunOfShowDate(
   const { data, error } = await client
     .from("show_dates")
     .select(
-      "id, date, session_1, session_2, session_3, duration_minutes, venue, show_id, show:shows(program, sub_program), city:cities(id, name, time_zone)",
+      "id, date, session_1, session_2, session_3, duration_minutes, venue, notes, city_id, airtable_record_id, status, show_id, show:shows(program, sub_program), city:cities(id, name, time_zone)",
     )
     .eq("id", args.showDateId)
     .maybeSingle();

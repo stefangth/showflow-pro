@@ -67,7 +67,10 @@ vi.mock("@/components/runOfShow/RunOfShowTab", () => ({
     <div data-testid="run-of-show-tab" data-my-artist={String(myArtistId ?? null)}>{String(canEdit)}</div>
   ),
 }));
-vi.mock("@/components/shows/ShowDateFormDialog", () => ({ ShowDateFormDialog: () => null }));
+vi.mock("@/components/shows/ShowDateFormDialog", () => ({
+  ShowDateFormDialog: ({ open, focusField }: { open: boolean; focusField?: string }) =>
+    open ? <div data-testid="edit-date-dialog">{focusField ?? "none"}</div> : null,
+}));
 vi.mock("@/components/shows/date/DryRunDialog", () => ({ DryRunDialog: () => null }));
 vi.mock("@/components/shows/date/EligibilityBookList", () => ({ EligibilityBookList: () => null }));
 // Stub exposes the exact `canManage` prop it was handed so the open/close-tier
@@ -198,36 +201,77 @@ describe("ShowDateDetailSheet capability gates", () => {
     expect(screen.queryByRole("button", { name: /draft the contract/i })).not.toBeInTheDocument();
   });
 
-  it("manage_show_dates on: Edit schedule is enabled", async () => {
+  /** Opens the date header's ··· menu (Radix opens it on Enter in jsdom). */
+  async function openMoreActions() {
+    fireEvent.keyDown(await screen.findByRole("button", { name: /more actions/i }), { key: "Enter" });
+    return screen.findByRole("menu");
+  }
+
+  it("manage_show_dates on: Edit schedule is in the header menu and the rail opens it too", async () => {
     renderSheet();
-    await clickTab(/^setup$/i);
-    expect(await screen.findByRole("button", { name: /edit schedule/i })).toBeEnabled();
+    const menu = await openMoreActions();
+    expect(within(menu).getByRole("menuitem", { name: /edit schedule/i })).toBeInTheDocument();
+    fireEvent.keyDown(menu, { key: "Escape" });
+    // The rail's time line is a button that opens the same dialog on the first session.
+    fireEvent.click(await screen.findByRole("button", { name: /20:00.*edit schedule/i }));
+    expect(await screen.findByTestId("edit-date-dialog")).toHaveTextContent("session1");
   });
 
-  it("manage_show_dates off: Edit schedule is disabled, the date still reads", async () => {
+  it("a date with no planned length offers Add planned length, focused on that field", async () => {
+    renderSheet();
+    fireEvent.click(await screen.findByRole("button", { name: /add planned length/i }));
+    expect(await screen.findByTestId("edit-date-dialog")).toHaveTextContent("plannedLength");
+  });
+
+  it("manage_show_dates off: no Edit schedule anywhere, the date still reads", async () => {
     vi.mocked(useCan).mockImplementation((action: string) => action !== "manage_show_dates");
     renderSheet();
-    await clickTab(/^setup$/i);
-    expect(await screen.findByRole("button", { name: /edit schedule/i })).toBeDisabled();
-    // The venue reads from the always-visible rail regardless of the active tab.
+    const menu = await openMoreActions();
+    expect(within(menu).queryByRole("menuitem", { name: /edit schedule/i })).not.toBeInTheDocument();
+    // The venue reads from the always-visible rail as plain text, not an edit button.
     expect(screen.getByText("Main Hall")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /main hall/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /add planned length/i })).not.toBeInTheDocument();
   });
 
-  it("hard_delete_show_dates on: a producer (not admin) sees an enabled Delete for a manual, booking-free date", async () => {
+  it("the Setup tab no longer carries the date action buttons", async () => {
     renderSheet();
     await clickTab(/^setup$/i);
-    expect(await screen.findByRole("button", { name: /^delete$/i })).toBeEnabled();
+    await screen.findByText("Main Hall");
+    expect(screen.queryByRole("button", { name: /^delete$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^cancel date$/i })).not.toBeInTheDocument();
   });
 
-  it("hard_delete_show_dates off: Delete control is absent, Cancel date still available", async () => {
+  it("hard_delete_show_dates on: a producer (not admin) can delete a manual, booking-free date from the menu", async () => {
+    renderSheet();
+    let menu = await openMoreActions();
+    // Enabled once the run of show row count has loaded.
+    await waitFor(async () => {
+      fireEvent.keyDown(menu, { key: "Escape" });
+      menu = await openMoreActions();
+      expect(within(menu).getByRole("menuitem", { name: /delete date/i })).not.toHaveAttribute("data-disabled");
+    });
+    fireEvent.click(within(menu).getByRole("menuitem", { name: /delete date/i }));
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+  });
+
+  it("hard_delete_show_dates off: Delete is absent from the menu, Cancel date still available", async () => {
     vi.mocked(useCan).mockImplementation((action: string) => action !== "hard_delete_show_dates");
     renderSheet();
-    await clickTab(/^setup$/i);
-    expect(await screen.findByRole("button", { name: /cancel date/i })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^delete$/i })).not.toBeInTheDocument();
+    const menu = await openMoreActions();
+    expect(within(menu).getByRole("menuitem", { name: /cancel date/i })).toBeInTheDocument();
+    expect(within(menu).queryByRole("menuitem", { name: /delete date/i })).not.toBeInTheDocument();
   });
 
-  it("hard delete stays blocked while the run of show row count errored", async () => {
+  it("Cancel date in the menu opens the cancel dialog with a reason field", async () => {
+    renderSheet();
+    const menu = await openMoreActions();
+    fireEvent.click(within(menu).getByRole("menuitem", { name: /cancel date/i }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByRole("textbox")).toBeInTheDocument();
+  });
+
+  it("hard delete stays blocked while the run of show row count errored, with no reason claimed", async () => {
     seedClient({
       show_dates: { data: SHOW_DATE, error: null },
       bookings: { data: [], error: null },
@@ -236,8 +280,9 @@ describe("ShowDateDetailSheet capability gates", () => {
       run_of_show_sheets: { data: null, error: { message: "boom" } },
     });
     renderSheet();
-    await clickTab(/^setup$/i);
-    expect(await screen.findByRole("button", { name: /^delete$/i })).toBeDisabled();
+    const menu = await openMoreActions();
+    expect(within(menu).getByRole("menuitem", { name: /delete date/i })).toHaveAttribute("data-disabled");
+    expect(within(menu).queryByText(/cancel instead/i)).not.toBeInTheDocument();
   });
 
   it("a date whose run of show has rows (and no bookings) explains why Delete is off", async () => {
@@ -250,12 +295,14 @@ describe("ShowDateDetailSheet capability gates", () => {
       run_of_show_rows: { data: null, error: null, count: 3 },
     });
     renderSheet();
-    await clickTab(/^setup$/i);
-    const del = await screen.findByRole("button", { name: /^delete$/i });
-    await waitFor(() => expect(del).toBeDisabled());
-    fireEvent.focus(del.parentElement as HTMLElement);
-    expect((await screen.findAllByText("Has a run of show. Cancel instead, or clear its rows in the run of show first.")).length).toBeGreaterThan(0);
-    expect(screen.queryByText("Has bookings, cancel instead")).not.toBeInTheDocument();
+    await waitFor(async () => {
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+      const menu = await openMoreActions();
+      expect(within(menu).getByText("Has a run of show. Cancel instead, or clear its rows in the run of show first.")).toBeInTheDocument();
+    });
+    const menu = screen.getByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: /delete date/i })).toHaveAttribute("data-disabled");
+    expect(within(menu).queryByText("Has bookings, cancel instead")).not.toBeInTheDocument();
   });
 
   it("run_of_show off: the Run of show tab is hidden", async () => {

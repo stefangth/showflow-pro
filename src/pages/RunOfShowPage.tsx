@@ -51,6 +51,10 @@ import { ExportRunOfShowMenu } from '@/components/runOfShow/ExportRunOfShowMenu'
 import { ShareRunOfShowButton } from '@/components/runOfShow/ShareRunOfShowDialog';
 import { PinnedScroll } from '@/components/runOfShow/PinnedScroll';
 import { RunOfShowHeader, type RunOfShowSession } from '@/components/runOfShow/RunOfShowHeader';
+import type { PlanStripFocus } from '@/components/runOfShow/live/PlanStrip';
+import { ShowDateFormDialog } from '@/components/shows/ShowDateFormDialog';
+import { useCan } from '@/hooks/useCapabilities';
+import { usePageBreadcrumb } from '@/components/layout/pageBreadcrumb';
 import { RunOfShowGrid } from '@/components/runOfShow/RunOfShowGrid';
 import { CopySourcePicker } from '@/components/runOfShow/CopySourcePicker';
 import { ReplaceFromDateDialog } from '@/components/runOfShow/ReplaceFromDateDialog';
@@ -148,6 +152,16 @@ export default function RunOfShowPage() {
 
   const sessions = date ? SESSIONS.filter((n) => anchorForSession(date, n) !== null) : [];
   const [picked, setPicked] = useState<RunOfShowSession | null>(null);
+  // Edit schedule from the plan strip's Add start and Add length (manage_show_dates holders).
+  const canManageShowDates = useCan('manage_show_dates');
+  const [scheduleFocus, setScheduleFocus] = useState<PlanStripFocus | null>(null);
+  const openSchedule = setScheduleFocus;
+  // Top bar: Home > Dates (or the artist's way back) > this date's show and day.
+  const backLink = useRunOfShowBackLink();
+  usePageBreadcrumb(
+    backLink.to,
+    date && canView ? `${showIdentityLabel(date.show)} · ${formatDateWithWeekday(date.date)}` : null,
+  );
   const session = picked && sessions.includes(picked) ? picked : (sessions[0] ?? 1);
   const anchor = date ? anchorForSession(date, session) : null;
 
@@ -298,7 +312,7 @@ export default function RunOfShowPage() {
 
   if (dateQuery.isLoading || pending || myBooking.isLoading) {
     return (
-      <div className="space-y-3 p-6" data-testid="run-of-show-page-loading">
+      <div className="space-y-3" data-testid="run-of-show-page-loading">
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-40 w-full" />
       </div>
@@ -308,9 +322,7 @@ export default function RunOfShowPage() {
   // A missing date, an unreadable date and a viewer without access all look the same.
   if (!date || !canView) {
     return (
-      <div className="p-6">
-        <NotFound />
-      </div>
+      <NotFound />
     );
   }
 
@@ -320,6 +332,8 @@ export default function RunOfShowPage() {
     : undefined;
   const showTitle = showIdentityLabel(date.show);
   const plannedMinutes = date.duration_minutes ?? null;
+  const canEditSchedule =
+    (hasRole('admin') || hasRole('producer')) && canManageShowDates && date.status !== 'cancelled';
   const venueZone = zoneForDate(date, orgZone);
   const liveProps = running
     ? {
@@ -481,9 +495,13 @@ export default function RunOfShowPage() {
   }
 
   return (
-    <div className="min-w-0 space-y-4 p-6">
+    // No padding of its own: AppLayout's <main> pads every page, and a second p-6 doubled the gap.
+    <div className="min-w-0 space-y-4">
       <RunOfShowHeader
+        // Under the title and above the toolbar, the same seam as every other page.
+        mini={<PageMini page="runOfShow" />}
         hidePlanStrip={actuals.active}
+        onEditSchedule={canEditSchedule ? openSchedule : undefined}
         showTitle={showTitle}
         dateIso={date.date}
         venue={date.venue}
@@ -585,7 +603,18 @@ export default function RunOfShowPage() {
           ) : undefined
         }
       />
-      <PageMini page="runOfShow" />
+      {/* Mounted only while open, so the page does not load the dialog's catalog reads. */}
+      {canEditSchedule && scheduleFocus !== null && (
+        <ShowDateFormDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setScheduleFocus(null);
+          }}
+          mode="edit"
+          focusField={scheduleFocus}
+          showDate={date}
+        />
+      )}
       <ReplaceFromDateDialog
         showDateId={showDateId}
         source={replaceSource}

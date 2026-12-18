@@ -52,14 +52,16 @@
     "start": "Planned start",
     "length": "Planned length",
     "end": "Planned end",
-    "rows": "Rows",
-    "timedRows": "{{count}} timed",
     "notSet": "Not set",
-    "addsUp": "Rows add up to {{duration}}",
     "under": "{{duration}} under plan",
     "over": "{{duration}} over plan",
     "on": "On plan",
-    "noPlan": "No planned length"
+    "timedRowsLabel": "Timed rows",
+    "rowsAddUp": "Rows add up",
+    "noPlanToCompare": "no plan to compare",
+    "addStart": "Add start",
+    "addLength": "Add length",
+    "needsStart": "Needs a start time"
   },
   "total": {
     "over": "{{duration}} over plan",

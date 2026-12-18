@@ -23,6 +23,7 @@ import { showSlots } from "@/lib/settings";
 import { scheduleChangeNote } from "@/lib/notifications/scheduleChangeCopy";
 import { dateSourceNote } from "@/lib/bookings/actionCopy";
 import { showIdentityLabel } from "@/types";
+import { formatPlannedLength, parsePlannedLength } from "@/lib/runOfShow/plannedLength";
 import { toDateKey, parseDateOnly, formatDateDMY, isPastDate } from "@/lib/dates";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,8 @@ const schema = z.object({
   venue: z.string().optional().or(z.literal("")),
   cityId: z.string().optional().or(z.literal("")),
   notes: z.string().optional().or(z.literal("")),
+  // Hours and minutes; parsePlannedLength owns the rule (1 minute to 24 hours).
+  plannedLength: z.string().refine((v) => parsePlannedLength(v) !== "invalid", "invalid"),
 });
 type FormValues = z.infer<typeof schema>;
 const orNull = (s: string | undefined) => (s && s.trim() !== "" ? s : null);
@@ -52,10 +55,14 @@ interface EditDate {
   session_1: string | null; session_2: string | null; session_3: string | null;
   venue: string | null; city_id: string | null; notes: string | null;
   airtable_record_id: string | null; status: string;
+  duration_minutes?: number | null;
 }
 
+/** A field the dialog focuses when it opens, for the run of show's Add start and Add length. */
+export type ShowDateFormFocus = "session1" | "plannedLength";
+
 export function ShowDateFormDialog({
-  open, onOpenChange, mode, showDate, defaultShowId, allowOpenOffers = true,
+  open, onOpenChange, mode, showDate, defaultShowId, allowOpenOffers = true, focusField,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -66,6 +73,9 @@ export function ShowDateFormDialog({
    *  The quick start passes it: there the first ask is only ever sent from its own last
    *  step, after a dry run, never as a side effect of adding the date. */
   allowOpenOffers?: boolean;
+  /** Focus this field on open instead of the first one. A disabled field (a synced date's
+   *  sessions) falls back to the dialog's default focus. */
+  focusField?: ShowDateFormFocus;
 }) {
   const { t } = useTranslation("showsDetail");
   const { t: tAction } = useTranslation("bookingCopy");
@@ -106,6 +116,7 @@ export function ShowDateFormDialog({
       date: showDate?.date ?? "",
       session1: showDate?.session_1?.slice(0, 5) ?? "", session2: showDate?.session_2?.slice(0, 5) ?? "", session3: showDate?.session_3?.slice(0, 5) ?? "",
       venue: showDate?.venue ?? "", cityId: showDate?.city_id ?? "", notes: showDate?.notes ?? "",
+      plannedLength: formatPlannedLength(showDate?.duration_minutes),
     },
   });
   useEffect(() => {
@@ -114,6 +125,7 @@ export function ShowDateFormDialog({
         showId: showDate?.show_id ?? defaultShowId ?? "", date: showDate?.date ?? "",
         session1: showDate?.session_1?.slice(0, 5) ?? "", session2: showDate?.session_2?.slice(0, 5) ?? "", session3: showDate?.session_3?.slice(0, 5) ?? "",
         venue: showDate?.venue ?? "", cityId: showDate?.city_id ?? "", notes: showDate?.notes ?? "",
+        plannedLength: formatPlannedLength(showDate?.duration_minutes),
       });
       setDupWarning(null);
     }
@@ -152,15 +164,20 @@ export function ShowDateFormDialog({
   }, [mode, showId, dateStr]);
 
   const onSubmit = async (v: FormValues) => {
+    // The schema already rejected "invalid", so this is minutes or null.
+    const parsedLength = parsePlannedLength(v.plannedLength);
+    const durationMinutes = parsedLength === "invalid" ? null : parsedLength;
     try {
       if (mode === "edit" && showDate) {
         await update.mutateAsync({
           id: showDate.id,
           patch: synced
-            ? { notes: orNull(v.notes) }
+            // Airtable never writes duration_minutes, so a synced date keeps its length editable.
+            ? { notes: orNull(v.notes), duration_minutes: durationMinutes }
             : {
                 date: v.date, session_1: orNull(v.session1), session_2: orNull(v.session2), session_3: orNull(v.session3),
                 venue: orNull(v.venue), city_id: orNull(v.cityId), notes: orNull(v.notes),
+                duration_minutes: durationMinutes,
               },
         });
         toast.success(t("showDateForm.toast.dateUpdated"));
@@ -189,6 +206,7 @@ export function ShowDateFormDialog({
           orgId: currentOrg.id, showId: v.showId, date: v.date,
           session1: orNull(v.session1), session2: orNull(v.session2), session3: orNull(v.session3),
           venue: orNull(v.venue), cityId: orNull(v.cityId), notes: orNull(v.notes),
+          durationMinutes,
         });
         if (allowOpenOffers && openOffers && slotsConfigured) {
           try {
@@ -246,7 +264,13 @@ export function ShowDateFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent
+        onOpenAutoFocus={(e) => {
+          if (!focusField || (synced && focusField === "session1")) return;
+          e.preventDefault();
+          form.setFocus(focusField);
+        }}
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {mode === "edit" ? t("showDateForm.editDate") : t("showDateForm.newDate")}
@@ -312,6 +336,24 @@ export function ShowDateFormDialog({
                 {err[name] && <p className="text-xs text-destructive">{err[name]?.message}</p>}
               </div>
             ))}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="plannedLength">{t("showDateForm.plannedLength")}</Label>
+            <Input
+              id="plannedLength"
+              inputMode="numeric"
+              placeholder={t("showDateForm.plannedLengthPlaceholder")}
+              aria-describedby="plannedLength-hint"
+              aria-invalid={err.plannedLength ? true : undefined}
+              className="max-w-40 tabular-nums"
+              {...form.register("plannedLength")}
+            />
+            {err.plannedLength ? (
+              <p id="plannedLength-hint" className="text-xs text-destructive">{t("showDateForm.plannedLengthInvalid")}</p>
+            ) : (
+              <p id="plannedLength-hint" className="text-xs text-muted-foreground">{t("showDateForm.plannedLengthHint")}</p>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-3">

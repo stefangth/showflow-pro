@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -39,9 +39,35 @@ export type LiveBarProps = {
   onOpenTimer?: () => void;
 };
 
-/** Inputs keep every key; a button or link keeps Space, its own activation key. */
-function ownsKey(target: HTMLElement, key: string): boolean {
-  if (target.isContentEditable || target.closest('input, textarea, select')) return true;
+/**
+ * The live keys work anywhere on the page, the grid included, except where something else
+ * owns the key: inputs keep every key, an open menu, list or dialog keeps its own keys, and a
+ * button or link keeps Space, its own activation key. The grid moves between cells with Up,
+ * Down and Tab only, none of them a live key. Radix portals menus and lists to body, so the
+ * ancestry check finds them; any other widget that handles a key itself calls preventDefault,
+ * and React's root handler runs before this document listener, so defaultPrevented covers it.
+ */
+const KEY_OWNING_SELECTOR = [
+  'menu',
+  'listbox',
+  'dialog',
+  'alertdialog',
+  'tablist',
+  'radiogroup',
+  'slider',
+  'tree',
+  'combobox',
+  'toolbar',
+  'menubar',
+  'spinbutton',
+  'treegrid',
+]
+  .map((role) => `[role="${role}"]`)
+  .join(', ');
+
+function ownsKey(target: Element, key: string): boolean {
+  if ((target instanceof HTMLElement && target.isContentEditable) || target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return true;
+  if (target.closest(KEY_OWNING_SELECTOR)) return true;
   return key === ' ' && !!target.closest('button, a');
 }
 
@@ -89,9 +115,17 @@ export function LiveBar({
   const step = (dir: 'next' | 'back') => run({ kind: 'step', dir });
   const togglePause = () => run(paused ? { kind: 'resume' } : { kind: 'pause' });
 
-  const onKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
-    if (!isCaller || pending || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (ownsKey(e.target as HTMLElement, e.key)) return;
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (!isCaller || pending || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.target instanceof Element && ownsKey(e.target, e.key)) return;
+    // An open dialog owns the keyboard even when focus slipped to the body behind it.
+    if (document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')) return;
+    // A held key never runs through cues: each step takes its own press. Still claim the
+    // repeat so a held Space or arrow does not scroll the page.
+    if (e.repeat) {
+      if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'ArrowLeft') e.preventDefault();
+      return;
+    }
     if (e.key === ' ' || e.key === 'ArrowRight') {
       e.preventDefault();
       if (canNext) step('next');
@@ -103,6 +137,18 @@ export function LiveBar({
       togglePause();
     }
   };
+
+  // One document listener reads the latest handler, so it never sees a stale step or pause.
+  const keyHandler = useRef(onKeyDown);
+  useEffect(() => {
+    keyHandler.current = onKeyDown;
+  });
+  useEffect(() => {
+    if (!isCaller) return;
+    const listener = (e: KeyboardEvent) => keyHandler.current(e);
+    document.addEventListener('keydown', listener);
+    return () => document.removeEventListener('keydown', listener);
+  }, [isCaller]);
 
   const end = async () => {
     await act({ kind: 'end' });
@@ -124,7 +170,6 @@ export function LiveBar({
       <section
         aria-label={t('live.barLabel')}
         tabIndex={-1}
-        onKeyDown={onKeyDown}
         className="flex flex-col gap-3 bg-accent-900 px-6 py-4 text-accent-50 outline-none focus-visible:ring-2 focus-visible:ring-ring md:px-10"
       >
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-control">
