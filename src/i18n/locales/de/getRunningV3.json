@@ -89,9 +89,11 @@
       "title": "$t(getRunningV3:steps.cities.title_{{kind}})",
       "title_production": "Stadt zu jedem Termin setzen",
       "title_staffing": "Stadt zu jeder Schicht setzen",
+      "title_sport": "Stadt zu jedem Spiel setzen",
       "hint": "$t(getRunningV3:steps.cities.hint_{{kind}})",
       "hint_production": "Die Engine kann einen Termin erst anbieten, wenn er eine Stadt hat.",
-      "hint_staffing": "Die Engine kann eine Schicht erst anbieten, wenn sie eine Stadt hat."
+      "hint_staffing": "Die Engine kann eine Schicht erst anbieten, wenn sie eine Stadt hat.",
+      "hint_sport": "Die Engine kann ein Spiel erst anbieten, wenn es eine Stadt hat."
     },
     "productions": {
       "title": "Deine {{productions}} prüfen",
@@ -158,6 +160,7 @@
       "body": "$t(getRunningV3:guide.source.body_{{kind}})",
       "body_production": "Jeder weitere Schritt liest von deinen Terminen: Aufteilung der Positionen, Prioritäten und wer gefragt werden kann. Wähle die Quelle, die zu deinem Team passt.",
       "body_staffing": "Jeder weitere Schritt liest von deinen Schichten: Aufteilung der Positionen, Prioritäten und wer gefragt werden kann. Wähle die Quelle, die zu deinem Team passt.",
+      "body_sport": "Jeder weitere Schritt liest von deinen Spielen: Aufteilung der Positionen, Prioritäten und wer gefragt werden kann. Wähle die Quelle, die zu deinem Team passt.",
       "points": [
         "Airtable-Sync bringt {{productions}} und {{showDates}} stündlich automatisch rein.",
         "Von Hand geht auch, und du kannst beides mischen.",
@@ -165,7 +168,8 @@
       ],
       "article": "$t(getRunningV3:guide.source.article_{{kind}})",
       "article_production": "Mehr über den Terminabgleich lesen",
-      "article_staffing": "Mehr über den Schichtabgleich lesen"
+      "article_staffing": "Mehr über den Schichtabgleich lesen",
+      "article_sport": "Mehr über den Spielabgleich lesen"
     },
     "connect": {
       "title": "Airtable verbinden",
@@ -182,6 +186,7 @@
       "body": "$t(getRunningV3:guide.map.body_{{kind}})",
       "body_production": "Ordne jede Airtable-Spalte dem Feld in ShowFlow zu, das sie darstellt, damit jeder Termin mit der richtigen Produktion, dem richtigen Datum und der richtigen Stadt ankommt.",
       "body_staffing": "Ordne jede Airtable-Spalte dem Feld in ShowFlow zu, das sie darstellt, damit jede Schicht mit dem richtigen Kunden, dem richtigen Datum und der richtigen Stadt ankommt.",
+      "body_sport": "Ordne jede Airtable-Spalte dem Feld in ShowFlow zu, das sie darstellt, damit jedes Spiel mit der richtigen Saison, dem richtigen Datum und der richtigen Stadt ankommt.",
       "points": [
         "Pflichtfelder müssen zugeordnet sein, bevor der Sync laufen kann.",
         "Optionale Felder kannst du jetzt oder später zuordnen.",
@@ -193,9 +198,11 @@
       "title": "$t(getRunningV3:guide.cities.title_{{kind}})",
       "title_production": "Stadt zu jedem Termin setzen",
       "title_staffing": "Stadt zu jeder Schicht setzen",
+      "title_sport": "Stadt zu jedem Spiel setzen",
       "body": "$t(getRunningV3:guide.cities.body_{{kind}})",
       "body_production": "Die Booking-Engine bietet einen Termin erst an, wenn sie weiß, in welcher Stadt er liegt. Ein Termin ohne Stadt bleibt liegen.",
       "body_staffing": "Die Booking-Engine bietet eine Schicht erst an, wenn klar ist, in welcher Stadt sie liegt. Eine Schicht ohne Stadt bleibt liegen.",
+      "body_sport": "Die Booking-Engine bietet ein Spiel erst an, wenn sie weiß, in welcher Stadt es liegt. Ein Spiel ohne Stadt bleibt liegen.",
       "points": [
         "Fehlende Stadt direkt in der Liste der {{showDates}} ergänzen.",
         "Die Rangfolge der {{casts}} wird pro Stadt gesetzt, das kommt also danach."
@@ -362,17 +369,20 @@
       "gapLineUnknown": "$t(getRunningV3:body.skills.gapLineUnknown_{{kind}})",
       "gapLineUnknown_production": "wird von einer Produktion gebraucht, und kein Artist bringt das mit.",
       "gapLineUnknown_staffing": "wird von einem Kunden gebraucht, und kein Teammitglied bringt das mit.",
+      "gapLineUnknown_sport": "wird von einer Saison gebraucht, und kein Auftragnehmer bringt das mit.",
       "gapReadError": "Wir konnten nicht prüfen, welche {{skills}} deine Positionen noch brauchen. Lade die Seite neu und versuche es erneut.",
       "artistReadError": "Wir konnten deine {{artists}} nicht laden, deshalb können wir nicht zeigen, wer was hat. Lade die Seite neu und versuche es erneut.",
       "assignError": "Die Änderung wurde nicht gespeichert. Versuche es erneut.",
       "noCatalog": "$t(getRunningV3:body.skills.noCatalog_{{kind}})",
       "noCatalog_production": "Noch keine Skills im Katalog. Lege unten einen an und setze ihn dann bei deinen Artists.",
       "noCatalog_staffing": "Noch keine Qualifikationen im Katalog. Lege unten eine an und setze sie dann bei deinen Personen.",
+      "noCatalog_sport": "Noch keine Rollen im Katalog. Lege unten eine an und setze sie dann bei deinen Auftragnehmern.",
       "noArtists": "Noch keine aktiven {{artists}}. Lege zuerst deine {{artists}} an und setze dann ihre {{skills}}.",
       "noArtistsLink": "Zu den {{artists}}",
       "catalogReadError": "$t(getRunningV3:body.skills.catalogReadError_{{kind}})",
       "catalogReadError_production": "Wir konnten deinen Skill Katalog nicht laden, deshalb können wir die Skills zur Auswahl nicht zeigen. Lade die Seite neu und versuche es erneut.",
       "catalogReadError_staffing": "Wir konnten deinen Qualifikationskatalog nicht laden, deshalb können wir die Qualifikationen zur Auswahl nicht zeigen. Lade die Seite neu und versuche es erneut.",
+      "catalogReadError_sport": "Wir konnten deinen Rollenkatalog nicht laden, deshalb können wir die Rollen zur Auswahl nicht zeigen. Lade die Seite neu und versuche es erneut.",
       "filterPlaceholder": "{{artists}} nach Namen suchen",
       "filterNoMatch": "Kein {{artist}} passt zu diesem Namen.",
       "showAll": "Alle {{count}} {{artists}} zeigen"
@@ -406,6 +416,7 @@
       "sub": "$t(getRunningV3:body.connect.sub_{{kind}})",
       "sub_production": "Füge deinen Token ein, dann wähle die Base und Tabelle mit deinen Terminen.",
       "sub_staffing": "Füge deinen Token ein, dann wähle die Base und Tabelle mit deinen Schichten.",
+      "sub_sport": "Füge deinen Token ein, dann wähle die Base und Tabelle mit deinen Spielen.",
       "manual": "Von Hand braucht keine Verbindung. Weiter, um {{productions}} hinzuzufügen.",
       "saveToken": "Token speichern",
       "connected": "Verbunden mit {{baseName}} › {{tableName}}.",
@@ -463,6 +474,7 @@
       "heading": "$t(getRunningV3:body.cities.heading_{{kind}})",
       "heading_production": "Jedem Termin eine Stadt zuordnen",
       "heading_staffing": "Jeder Schicht eine Stadt zuordnen",
+      "heading_sport": "Jedem Spiel eine Stadt zuordnen",
       "sub": "Verknüpfe jede importierte Stadt mit einer ShowFlow-Stadt, oder lege sie neu an, falls es sie noch nicht gibt.",
       "continue": "Weiter",
       "incomplete": "Verknüpfe oder erstelle jede Stadt, um fortzufahren.",
@@ -471,11 +483,13 @@
       "noDates": "$t(getRunningV3:body.cities.noDates_{{kind}})",
       "noDates_production": "Noch keine Termine. Lege deinen ersten Termin an und gib ihm dann eine Stadt.",
       "noDates_staffing": "Noch keine Schichten. Lege deine erste Schicht an und gib ihr dann eine Stadt.",
+      "noDates_sport": "Noch keine Spiele. Lege dein erstes Spiel an und gib ihm dann eine Stadt.",
       "noDatesLink": "Zu den {{productions}}",
       "missingHeading": "{{ShowDates}} ohne Stadt",
       "missingSub": "$t(getRunningV3:body.cities.missingSub_{{kind}})",
       "missingSub_production": "Wähle für jeden Termin eine Stadt. Ein Termin ohne Stadt kann nicht besetzt werden.",
       "missingSub_staffing": "Wähle für jede Schicht eine Stadt. Eine Schicht ohne Stadt kann nicht besetzt werden.",
+      "missingSub_sport": "Wähle für jedes Spiel eine Stadt. Ein Spiel ohne Stadt kann nicht besetzt werden.",
       "missingUnknownProduction": "{{production}} ohne Titel",
       "readError": "Wir konnten nicht prüfen, welche {{showDates}} noch eine Stadt brauchen. Lade die Seite neu und versuche es erneut.",
       "assignCity": "Stadt zuweisen",
@@ -483,6 +497,7 @@
       "assignFailed": "$t(getRunningV3:body.cities.assignFailed_{{kind}})",
       "assignFailed_production": "Wir konnten die Stadt nicht speichern. Der Termin hat weiterhin keine Stadt. Versuche es erneut.",
       "assignFailed_staffing": "Wir konnten die Stadt nicht speichern. Die Schicht hat weiterhin keine Stadt. Versuche es erneut.",
+      "assignFailed_sport": "Wir konnten die Stadt nicht speichern. Das Spiel hat weiterhin keine Stadt. Versuche es erneut.",
       "sheet": {
         "heading": "Deine {{showDates}} importieren",
         "sub": "Starte den Import, um deine {{showDates}} aus der Tabelle zu holen.",
@@ -498,6 +513,7 @@
         "heldNote": "$t(getRunningV3:body.cities.sheet.heldNote_{{kind}})",
         "heldNote_production": "Zurückgehaltene Zeilen brauchen eine Stadt, ein Datum oder eine Produktion, bevor sie importiert werden können. Verknüpfe die fehlenden Städte im Städtekatalog und starte den Import erneut.",
         "heldNote_staffing": "Zurückgehaltene Zeilen brauchen eine Stadt, ein Datum oder einen Kunden, bevor sie importiert werden können. Verknüpfe die fehlenden Städte im Städtekatalog und starte den Import erneut.",
+        "heldNote_sport": "Zurückgehaltene Zeilen brauchen eine Stadt, ein Datum oder eine Saison, bevor sie importiert werden können. Verknüpfe die fehlenden Städte im Städtekatalog und starte den Import erneut.",
         "manageLink": "Zu den Einstellungen"
       }
     },
@@ -521,13 +537,16 @@
       "empty": "$t(getRunningV3:body.productions.empty_{{kind}})",
       "empty_production": "Noch keine Produktionen. Lege deine erste an, um zu starten.",
       "empty_staffing": "Noch keine Kunden. Lege deinen ersten an, um zu starten.",
+      "empty_sport": "Noch keine Saisons. Lege deine erste an, um zu starten.",
       "readOnlyEmpty": "$t(getRunningV3:body.productions.readOnlyEmpty_{{kind}})",
       "readOnlyEmpty_production": "Noch keine Produktionen. Bitte einen Admin, eine anzulegen.",
       "readOnlyEmpty_staffing": "Noch keine Kunden. Bitte einen Admin, einen anzulegen.",
+      "readOnlyEmpty_sport": "Noch keine Saisons. Bitte einen Admin, eine anzulegen.",
       "readOnlyReason": "Um {{productions}} hinzuzufügen, brauchst du das Recht {{productions}} verwalten, das dieser Account nicht hat.",
       "noDates": "$t(getRunningV3:body.productions.noDates_{{kind}})",
       "noDates_production": "Füge mindestens einen Termin hinzu, um fortzufahren. Produktionen ohne Termine haben nichts zu besetzen.",
       "noDates_staffing": "Füge mindestens eine Schicht hinzu, um fortzufahren. Kunden ohne Schichten haben nichts zu besetzen.",
+      "noDates_sport": "Füge mindestens ein Spiel hinzu, um fortzufahren. Saisons ohne Spiele haben nichts zu besetzen.",
       "readError": "Wir konnten deine {{productions}} nicht laden. Lade die Seite neu und versuche es erneut."
     },
     "fee": {
