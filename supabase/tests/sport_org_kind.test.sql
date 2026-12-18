@@ -3,7 +3,7 @@
 -- automatic Everyone team is created.
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(22);
+SELECT plan(23);
 
 SET session_replication_role = replica;
 INSERT INTO auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at) VALUES
@@ -145,6 +145,16 @@ SELECT lives_ok(
 SELECT is(has_function_privilege('anon', 'public.seed_org_starter_catalog(uuid)', 'execute'), false, 'anon cannot execute seed_org_starter_catalog');
 SELECT is(has_function_privilege('authenticated', 'public.seed_org_starter_catalog(uuid)', 'execute'), false, 'authenticated cannot execute seed_org_starter_catalog');
 SELECT is(has_function_privilege('service_role', 'public.seed_org_starter_catalog(uuid)', 'execute'), true, 'service_role keeps execute on seed_org_starter_catalog');
+
+-- the real sport template and the German rename agree on the seeded roster name
+INSERT INTO public.organizations (id, name, slug, org_kind) VALUES
+  ('cccccccc-0000-4000-a000-0000000005e1','Sport Seeded De','sport-seeded-de','sport');
+SELECT public.seed_org_starter_catalog('cccccccc-0000-4000-a000-0000000005e1');
+INSERT INTO public.app_settings (org_id, key, value) VALUES ('cccccccc-0000-4000-a000-0000000005e1','org_language','"de"'::jsonb);
+SELECT results_eq(
+  $$ SELECT name FROM public.casts WHERE org_id='cccccccc-0000-4000-a000-0000000005e1' $$,
+  $$ VALUES ('Stammkader'::text) $$,
+  'a sport org seeded from the real template gets Stammkader when it chooses German');
 
 SELECT * FROM finish();
 ROLLBACK;
