@@ -445,7 +445,7 @@
     "recipientPhrase": "$t(hireOrdersPages:ordersCard.recipientPhrase_{{kind}})",
     "recipientPhrase_production": "die bestätigte Besetzung",
     "recipientPhrase_staffing": "das bestätigte Team",
-    "recipientPhrase_sport": "der bestätigte Kader",
+    "recipientPhrase_sport": "den bestätigten Kader",
     "generateCta": "{{HireOrder}} erzeugen",
     "noPermissionGenerate": "Du hast keine Berechtigung, {{HireOrders}} zu erzeugen",
     "noOrdersYet": "Noch keine {{HireOrders}}."

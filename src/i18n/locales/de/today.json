@@ -115,7 +115,7 @@
     "theCast": "$t(today:feed.theCast_{{kind}})",
     "theCast_production": "die Besetzung",
     "theCast_staffing": "das Team",
-    "theCast_sport": "der Kader",
+    "theCast_sport": "dem Kader",
     "justNow": "Gerade eben"
   },
   "toast": {
