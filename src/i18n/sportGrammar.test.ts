@@ -119,6 +119,12 @@ describe("german sport grammar", () => {
       expect(i18n.t("games", { ns: NS, count: 3 })).toBe("3 Spiele");
     });
 
+    it("renders a real catalog count key with the right noun form", () => {
+      const key = "stageChain.headline.artistImportedBodyOffers";
+      expect(i18n.t(key, { ns: "onboarding", lng: "de", count: 1 })).toContain("1 Spiel als nicht frei markiert");
+      expect(i18n.t(key, { ns: "onboarding", lng: "de", count: 3 })).toContain("3 Spiele als nicht frei markiert");
+    });
+
     it("keeps Auftragnehmer identical in both forms, so verbs must carry the number", () => {
       expect(i18n.t("people", { ns: NS, count: 1 })).toBe("1 Auftragnehmer");
       expect(i18n.t("people", { ns: NS, count: 3 })).toBe("3 Auftragnehmer");

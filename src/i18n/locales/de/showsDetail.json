@@ -186,7 +186,7 @@
     "pastDateWarning": "$t(showsDetail:showDateForm.pastDateWarning_{{kind}})",
     "pastDateWarning_production": "Dieser Termin liegt in der Vergangenheit. Du kannst ihn trotzdem speichern, zum Beispiel um eine bereits gespielte Show zu erfassen.",
     "pastDateWarning_staffing": "Diese Schicht liegt in der Vergangenheit. Du kannst sie trotzdem speichern, zum Beispiel um ein Projekt zu erfassen, das schon stattgefunden hat.",
-    "pastDateWarning_sport": "Dieses Spiel liegt in der Vergangenheit. Du kannst es trotzdem speichern, zum Beispiel um ein bereits gespieltes Spiel zu erfassen.",
+    "pastDateWarning_sport": "Dieses Spiel liegt in der Vergangenheit. Du kannst es trotzdem speichern, zum Beispiel um ein bereits ausgetragenes Spiel zu erfassen.",
     "movingDateNote": "$t(showsDetail:showDateForm.movingDateNote_{{kind}})",
     "movingDateNote_production": "Das Verschieben des Termins selbst benachrichtigt keine gebuchten Artists.",
     "movingDateNote_staffing": "Das Verschieben der Schicht selbst benachrichtigt keine gebuchten Personen.",
@@ -461,7 +461,7 @@
     "addSessionTimeDialog": "$t(showsDetail:tierTimeline.addSessionTimeDialog_{{kind}})",
     "addSessionTimeDialog_production": "Füge diesem Termin eine Session-Zeit hinzu, bevor du mit dem Anfragen beginnst.",
     "addSessionTimeDialog_staffing": "Füge dieser Schicht eine Session-Zeit hinzu, bevor du mit dem Anfragen beginnst.",
-    "addSessionTimeDialog_sport": "Füge diesem Spiel eine Session-Zeit hinzu, bevor du mit dem Anfragen beginnst.",
+    "addSessionTimeDialog_sport": "Füge diesem Spiel eine Startzeit hinzu, bevor du mit dem Anfragen beginnst.",
     "cancel": "Abbrechen",
     "openOffers": "Mit dem Anfragen beginnen"
   },

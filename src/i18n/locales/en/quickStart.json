@@ -147,7 +147,7 @@
       "title": "$t(quickStart:steps.parts.title_{{kind}})",
       "title_production": "Parts per {{show}}",
       "title_staffing": "{{Artists}} per {{showDate}}",
-      "title_sport": "Parts per {{show}}",
+      "title_sport": "Roster spots per {{show}}",
       "hint": "How many {{artists}} it needs"
     },
     "people": {
