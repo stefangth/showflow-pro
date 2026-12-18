@@ -1,10 +1,16 @@
 import { describe, it, expect } from "vitest";
 import { execSync } from "node:child_process";
+import ts from "typescript";
 import { createInstance, type i18n as I18n } from "i18next";
 import i18n from "@/i18n";
 import { applyVocabulary } from "@/features/i18n/vocabulary";
 import type { OrgKind, Vocabulary } from "@/lib/orgKind";
 import type { Lang } from "./config";
+import { interpolateVocabulary, VOCABULARY } from "@/lib/orgKind";
+import { termLabel, TERMS, type TermKey } from "./terms";
+import { HELP_ITEMS } from "@/lib/help/items";
+import { GLOSSARY } from "@/lib/help/glossary";
+import { MINIS } from "@/lib/minis";
 
 /**
  * Production and staffing orgs must render byte-identically when a new workspace type is
@@ -59,6 +65,70 @@ async function mainInstance(lang: Lang, vocab: Vocabulary): Promise<I18n> {
   return inst;
 }
 
+/**
+ * Load a module from origin/main (TypeScript source straight out of git, transpiled with
+ * the TypeScript compiler (esbuild refuses to run under jsdom), `@/` and relative imports resolved against origin/main too), so Help, the
+ * glossary and the page minis can be rendered "as they were". Modules are cached.
+ */
+const mainModules = new Map<string, Record<string, unknown>>();
+function loadMain(path: string): Record<string, unknown> {
+  const hit = mainModules.get(path);
+  if (hit) return hit;
+  const exports: Record<string, unknown> = {};
+  mainModules.set(path, exports);
+  const js = ts.transpileModule(git(`show origin/main:${path}`), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
+  const dir = path.replace(/\/[^/]*$/, "");
+  const resolve = (spec: string): string => {
+    const base = spec.startsWith("@/") ? `src/${spec.slice(2)}` : new URL(spec, `file:///${dir}/`).pathname.slice(1);
+    const norm = base.replace(/\/\.\//g, "/");
+    for (const cand of [`${norm}.ts`, `${norm}.tsx`, `${norm}/index.ts`]) {
+      try {
+        git(`cat-file -e origin/main:${cand}`);
+        return cand;
+      } catch {
+        /* try next */
+      }
+    }
+    throw new Error(`cannot resolve ${spec} from ${path}`);
+  };
+  const module = { exports };
+  new Function("module", "exports", "require", js)(module, exports, (spec: string) => loadMain(resolve(spec)));
+  return exports;
+}
+
+/** Every string leaf of a plain data structure, keyed by its path. */
+function leaves(node: unknown, path = "", out: Record<string, string> = {}): Record<string, string> {
+  if (typeof node === "string") out[path] = node;
+  else if (Array.isArray(node)) node.forEach((v, i) => leaves(v, `${path}[${i}]`, out));
+  else if (node && typeof node === "object") for (const [k, v] of Object.entries(node)) leaves(v, path ? `${path}.${k}` : k, out);
+  return out;
+}
+
+type VocabFn = (text: string, vocab: Vocabulary) => string;
+
+/** Help items, glossary entries, term labels and page minis, rendered the way the app
+ *  renders them (interpolateVocabulary over the kind's table), as path -> text. */
+function renderPlainCopy(
+  src: { help: unknown; glossary: unknown; minis: unknown; terms: Record<string, unknown>; label: (k: TermKey, l: Lang, kind: OrgKind) => string; interp: VocabFn },
+  kind: OrgKind,
+  lang: Lang,
+  vocab: Vocabulary,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  const add = (prefix: string, data: unknown) => {
+    for (const [p, text] of Object.entries(leaves(data))) {
+      // Only the viewer's language is rendered; the other language is a different run.
+      if (p.endsWith(`.${lang === "en" ? "de" : "en"}`)) continue;
+      out[`${prefix}.${p}`] = src.interp(text, vocab);
+    }
+  };
+  add("help", src.help);
+  add("glossary", src.glossary);
+  add("minis", src.minis);
+  for (const key of Object.keys(src.terms)) out[`termLabel.${key}`] = src.interp(src.label(key as TermKey, lang, kind), vocab);
+  return out;
+}
+
 const run = process.env.VOCAB_DIFF ? describe : describe.skip;
 
 run("production and staffing render identically to origin/main", () => {
@@ -89,6 +159,42 @@ run("production and staffing render identically to origin/main", () => {
           }
         }
         expect(rendered, "rendered nothing, the loader is broken").toBeGreaterThan(1000);
+        expect(diffs.length, `${diffs.length} differences from origin/main:\n${diffs.join("\n")}`).toBe(0);
+      });
+    }
+  }
+});
+
+run("Help, glossary, term labels and minis render identically to origin/main", () => {
+  for (const kind of STABLE_KINDS) {
+    for (const lang of LANGS) {
+      it(`${kind} / ${lang}`, () => {
+        const mainOrgKind = loadMain("src/lib/orgKind.ts") as { VOCABULARY: Record<string, Record<Lang, Vocabulary>>; interpolateVocabulary: VocabFn };
+        const mainTerms = loadMain("src/i18n/terms.ts") as { TERMS: Record<string, unknown>; termLabel: (k: TermKey, l: Lang, kind: OrgKind) => string };
+        const old = renderPlainCopy(
+          {
+            help: (loadMain("src/lib/help/items.ts") as { HELP_ITEMS: unknown }).HELP_ITEMS,
+            glossary: (loadMain("src/lib/help/glossary.ts") as { GLOSSARY: unknown }).GLOSSARY,
+            minis: (loadMain("src/lib/minis/index.ts") as { MINIS: unknown }).MINIS,
+            terms: mainTerms.TERMS,
+            label: mainTerms.termLabel,
+            interp: mainOrgKind.interpolateVocabulary,
+          },
+          kind,
+          lang,
+          mainOrgKind.VOCABULARY[kind][lang],
+        );
+        const now = renderPlainCopy(
+          { help: HELP_ITEMS, glossary: GLOSSARY, minis: MINIS, terms: TERMS, label: termLabel, interp: interpolateVocabulary },
+          kind,
+          lang,
+          VOCABULARY[kind][lang],
+        );
+        expect(Object.keys(old).length, "rendered nothing, the loader is broken").toBeGreaterThan(300);
+        const diffs: string[] = [];
+        for (const key of new Set([...Object.keys(old), ...Object.keys(now)])) {
+          if (old[key] !== now[key]) diffs.push(`${kind}/${lang} ${key}\n  main: ${old[key]}\n  now:  ${now[key]}`);
+        }
         expect(diffs.length, `${diffs.length} differences from origin/main:\n${diffs.join("\n")}`).toBe(0);
       });
     }
