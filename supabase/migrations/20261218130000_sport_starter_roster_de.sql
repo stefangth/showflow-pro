@@ -33,4 +33,5 @@ revoke all on function public.sport_starter_roster_de() from public, anon, authe
 drop trigger if exists sport_starter_roster_de on public.app_settings;
 create trigger sport_starter_roster_de
   after insert or update of value on public.app_settings
-  for each row execute function public.sport_starter_roster_de();
+  for each row when (new.key = 'org_language')
+  execute function public.sport_starter_roster_de();

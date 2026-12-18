@@ -67,6 +67,9 @@ revoke all on function public.provision_org(text,text,text,app_role,text) from p
 grant execute on function public.provision_org(text,text,text,app_role,text) to authenticated;
 
 insert into public.app_settings (org_id, key, value)
+-- The roster name "Main roster" (description "Default roster") is matched literally by
+-- public.sport_starter_roster_de() (20261218130000) to rename it "Stammkader" in German.
+-- Change both together.
 values (null, 'starter_catalog_template_sport', '{
   "skills": ["Anthem singer","Half time act","MC","DJ","Mascot","Dance team"],
   "cities": [],
