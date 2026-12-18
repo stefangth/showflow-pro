@@ -5,9 +5,11 @@
       "withDigest": "$t(bookingCopy:actionCopy.confirm.withDigest_{{kind}})",
       "withDigest_production": "Buchen gibt ihnen die Position. Der Artist sieht es sofort in der App. Die Buchungs-E-Mail geht mit dem täglichen Versand um {{time}} raus.",
       "withDigest_staffing": "Buchen gibt ihnen die Position. Das Teammitglied sieht es sofort in der App. Die Buchungs-E-Mail geht mit dem täglichen Versand um {{time}} raus.",
+      "withDigest_sport": "Buchen gibt ihnen die Position. Der Auftragnehmer sieht es sofort in der App. Die Buchungs-E-Mail geht mit dem täglichen Versand um {{time}} raus.",
       "appOnly": "$t(bookingCopy:actionCopy.confirm.appOnly_{{kind}})",
       "appOnly_production": "Buchen gibt ihnen die Position und benachrichtigt den Artist sofort in der App.",
-      "appOnly_staffing": "Buchen gibt ihnen die Position und benachrichtigt das Teammitglied sofort in der App."
+      "appOnly_staffing": "Buchen gibt ihnen die Position und benachrichtigt das Teammitglied sofort in der App.",
+      "appOnly_sport": "Buchen gibt ihnen die Position und benachrichtigt den Auftragnehmer sofort in der App."
     },
     "accept": {
       "holdTitle": "Zugesagt",
@@ -18,20 +20,25 @@
     "tierConceptNote": "$t(bookingCopy:actionCopy.tierConceptNote_{{kind}})",
     "tierConceptNote_production": "Besetzungen werden in Prioritätsreihenfolge angefragt. Das Anfragen startet mit der ersten Runde. Wenn sie den Termin nicht füllen kann, öffnest du die nächste Runde.",
     "tierConceptNote_staffing": "Teams werden in Prioritätsreihenfolge angefragt. Das Anfragen startet mit der ersten Runde. Wenn sie die Schicht nicht füllen kann, öffnest du die nächste Runde.",
+    "tierConceptNote_sport": "Kader werden in Prioritätsreihenfolge angefragt. Das Anfragen startet mit der ersten Runde. Wenn sie das Spiel nicht füllen kann, öffnest du die nächste Runde.",
     "dateSourceNote": "$t(bookingCopy:actionCopy.dateSourceNote_{{kind}})",
     "dateSourceNote_production": "Du kannst hier einen Termin von Hand hinzufügen. Wenn dein Workspace mit Airtable synchronisiert, aktualisieren sich diese Termine von selbst, und ein Termin, den du hier hinzufügst, wird von einer Synchronisierung nicht verändert.",
     "dateSourceNote_staffing": "Du kannst hier eine Schicht von Hand hinzufügen. Wenn dein Workspace mit Airtable synchronisiert, aktualisieren sich diese Schichten von selbst, und eine Schicht, die du hier hinzufügst, wird von einer Synchronisierung nicht verändert.",
+    "dateSourceNote_sport": "Du kannst hier ein Spiel von Hand hinzufügen. Wenn dein Workspace mit Airtable synchronisiert, aktualisieren sich diese Spiele von selbst, und ein Spiel, das du hier hinzufügst, wird von einer Synchronisierung nicht verändert.",
     "unrestrictedEligibility": "$t(bookingCopy:actionCopy.unrestrictedEligibility_{{kind}})",
     "unrestrictedEligibility_production": "Dieser Termin hat keine Besetzungsgrenzen, also kann jede Person in {{org}} hier gebucht werden.",
     "unrestrictedEligibility_staffing": "Diese Schicht hat keine Teamgrenzen, also kann jede Person in {{org}} hier gebucht werden.",
+    "unrestrictedEligibility_sport": "Dieses Spiel hat keine Kadergrenzen, also kann jede Person in {{org}} hier gebucht werden.",
     "cancel": {
       "title": "Buchung von {{artistName}} stornieren?",
       "understudyLine": "$t(bookingCopy:actionCopy.cancel.understudyLine_{{kind}})",
       "understudyLine_production": "Wenn {{artistName}} in der Hauptbesetzung ist, rückt die am längsten wartende Zweitbesetzung, die zugesagt hat, automatisch nach.",
       "understudyLine_staffing": "Wenn {{artistName}} im Hauptteam ist, rückt der am längsten wartende Ersatz, der zugesagt hat, automatisch nach.",
+      "understudyLine_sport": "Wenn {{artistName}} im Stammkader ist, rückt der am längsten wartende Ersatz, der zugesagt hat, automatisch nach.",
       "whoHearsFallback": "$t(bookingCopy:actionCopy.cancel.whoHearsFallback_{{kind}})",
       "whoHearsFallback_production": "Der Artist wird in der App benachrichtigt.",
-      "whoHearsFallback_staffing": "Das Teammitglied wird in der App benachrichtigt."
+      "whoHearsFallback_staffing": "Das Teammitglied wird in der App benachrichtigt.",
+      "whoHearsFallback_sport": "Der Auftragnehmer wird in der App benachrichtigt."
     }
   },
   "timingCopy": {
@@ -61,17 +68,21 @@
     "emptyWithShows": "$t(bookingCopy:slotsStep.emptyWithShows_{{kind}})",
     "emptyWithShows_production": "Jede aktive Produktion hat ihren Besetzungsplan bereits gesetzt.",
     "emptyWithShows_staffing": "Jeder aktive Kunde hat seinen Besetzungsplan bereits gesetzt.",
+    "emptyWithShows_sport": "Jede aktive Saison hat ihren Kaderplan bereits gesetzt.",
     "emptyNoShows": "$t(bookingCopy:slotsStep.emptyNoShows_{{kind}})",
     "emptyNoShows_production": "Noch keine Produktionen. Lege zuerst eine Produktion an, dann setze hier ihren Besetzungsplan.",
     "emptyNoShows_staffing": "Noch keine Kunden. Lege zuerst einen Kunden an, dann setze hier seinen Besetzungsplan.",
+    "emptyNoShows_sport": "Noch keine Saisons. Lege zuerst eine Saison an, dann setze hier ihren Kaderplan.",
     "addProduction": "{{Production}} anlegen",
     "mainLabel": "Haupt",
     "usLabel": "$t(bookingCopy:slotsStep.usLabel_{{kind}})",
     "usLabel_production": "ZB",
     "usLabel_staffing": "Ersatz",
+    "usLabel_sport": "Ersatz",
     "mainSlotName": "$t(bookingCopy:slotsStep.mainSlotName_{{kind}})",
     "mainSlotName_production": "Hauptbesetzung",
     "mainSlotName_staffing": "Hauptteam",
+    "mainSlotName_sport": "Stammkader",
     "understudySlotName": "{{Understudy}}",
     "save": "Besetzungsplan speichern",
     "toastSaved": "Besetzungsplan gespeichert",
@@ -79,7 +90,8 @@
       "noOrg": "Keine aktive Organisation",
       "enterMainCount": "$t(bookingCopy:slotsStep.errors.enterMainCount_{{kind}})",
       "enterMainCount_production": "Gib eine Anzahl für die Hauptbesetzung ein",
-      "enterMainCount_staffing": "Gib eine Anzahl für das Hauptteam ein"
+      "enterMainCount_staffing": "Gib eine Anzahl für das Hauptteam ein",
+      "enterMainCount_sport": "Gib eine Anzahl für den Stammkader ein"
     }
   },
   "cockpit": {

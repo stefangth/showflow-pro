@@ -12,6 +12,7 @@
         "needsYou": "$t(bookings:calendar.toolbar.keyHint.needsYou_{{kind}})",
         "needsYou_production": "Klick auf eine Karte öffnet den Termin",
         "needsYou_staffing": "Klick auf eine Karte öffnet die Schicht",
+        "needsYou_sport": "Klick auf eine Karte öffnet das Spiel",
         "month": "⏎ öffnen · Leertaste Vorschau",
         "monthArtist": "⏎ öffnen",
         "week": "⏎ / Leertaste öffnen",
@@ -34,7 +35,8 @@
     "fab": {
       "newDate": "$t(bookings:calendar.fab.newDate_{{kind}})",
       "newDate_production": "Neuer Termin",
-      "newDate_staffing": "Neue Schicht"
+      "newDate_staffing": "Neue Schicht",
+      "newDate_sport": "Neues Spiel"
     },
     "rail": {
       "statsTitle": "Dieser Monat"
@@ -96,6 +98,7 @@
         "expiresToday_one": "$t(bookings:calendar.needsYou.note.expiresToday_{{kind}}_one)",
         "expiresToday_production_one": "{{count}} Artist, der zugesagt hat, verliert die Position, wenn du ihn heute nicht buchst.",
         "expiresToday_staffing_one": "{{count}} Teammitglied, das zugesagt hat, verliert die Position, wenn du es heute nicht buchst.",
+        "expiresToday_sport_one": "{{count}} Auftragnehmer, der zugesagt hat, verliert die Position, wenn du ihn heute nicht buchst.",
         "expiresToday_other": "{{count}} {{Artists}}, die zugesagt haben, verlieren ihre Positionen, wenn du sie heute nicht buchst.",
         "atRisk": "{{slots}}, {{lead}}.",
         "atRiskSlots_one": "{{count}} offene Position",
@@ -106,14 +109,17 @@
         "readyToIssue": "$t(bookings:calendar.needsYou.note.readyToIssue_{{kind}})",
         "readyToIssue_production": "Die Besetzung ist gebucht und bereit für ihren Engagementvertrag.",
         "readyToIssue_staffing": "Das Team ist gebucht und bereit für seinen Arbeitsauftrag.",
+        "readyToIssue_sport": "Der Kader ist gebucht und bereit für seinen Vertrag.",
         "cancelled": "$t(bookings:calendar.needsYou.note.cancelled_{{kind}})",
         "cancelled_production": "Die Besetzung wurde über diese Absage noch nicht informiert.",
-        "cancelled_staffing": "Das Team wurde über diese Absage noch nicht informiert."
+        "cancelled_staffing": "Das Team wurde über diese Absage noch nicht informiert.",
+        "cancelled_sport": "Der Kader wurde über diese Absage noch nicht informiert."
       },
       "expires": "Antworten bis {{time}}",
       "understudyAbbrev": "$t(bookings:calendar.needsYou.understudyAbbrev_{{kind}})",
       "understudyAbbrev_production": "ZB",
       "understudyAbbrev_staffing": "Ersatz",
+      "understudyAbbrev_sport": "Ersatz",
       "queueOverview": "Übersicht Warteschlange",
       "clearedToday": "Heute erledigt",
       "undoLast": "Letzte rückgängig"
@@ -125,6 +131,7 @@
       "shortlistEmpty": "$t(bookings:calendar.queue.shortlistEmpty_{{kind}})",
       "shortlistEmpty_production": "Niemand kann für diesen Termin angefragt werden.",
       "shortlistEmpty_staffing": "Niemand kann für diese Schicht angefragt werden.",
+      "shortlistEmpty_sport": "Niemand kann für dieses Spiel angefragt werden.",
       "offerButton": "Anfragen",
       "rulesTitle": "Was hier landet",
       "rules": {
@@ -132,10 +139,12 @@
         "atRisk": "$t(bookings:calendar.queue.rules.atRisk_{{kind}})",
         "atRisk_production": "Ein Termin mit zu wenigen Personen innerhalb von {{days}} Tagen vor der Show.",
         "atRisk_staffing": "Eine Schicht mit zu wenigen Personen innerhalb von {{days}} Tagen vor dem Projekt.",
+        "atRisk_sport": "Ein Spiel mit zu wenigen Personen innerhalb von {{days}} Tagen vor dem Event.",
         "readyToIssue": "{{ShowDates}}, deren {{Cast}} gebucht und bereit für einen {{hireOrder}} ist.",
         "cancelled": "$t(bookings:calendar.queue.rules.cancelled_{{kind}})",
         "cancelled_production": "Stornierte Termine, über die die Besetzung noch nicht informiert wurde.",
-        "cancelled_staffing": "Stornierte Schichten, über die das Team noch nicht informiert wurde."
+        "cancelled_staffing": "Stornierte Schichten, über die das Team noch nicht informiert wurde.",
+        "cancelled_sport": "Stornierte Spiele, über die der Kader noch nicht informiert wurde."
       }
     },
     "agenda": {
@@ -208,6 +217,7 @@
     "cancelHint": "$t(bookings:artist.cancelHint_{{kind}})",
     "cancelHint_production": "Du musst einen bestätigten Termin absagen? Schreib deinem Production Team im Chat des Termins, dann aktualisieren sie die Buchung.",
     "cancelHint_staffing": "Du musst eine bestätigte Schicht absagen? Schreib deinem Buchungsteam im Chat der Schicht, dann aktualisieren sie die Buchung.",
+    "cancelHint_sport": "Du musst ein bestätigtes Spiel absagen? Schreib deinem Game-Ops-Team im Chat des Spiels, dann aktualisieren sie die Buchung.",
     "sortChronoLabel": "Datum",
     "loadError": "Deine Buchungen konnten nicht geladen werden. Bitte aktualisiere.",
     "hireOrderLink": "{{HireOrder}}",
@@ -215,6 +225,7 @@
     "emptyState": "$t(bookings:artist.emptyState_{{kind}})",
     "emptyState_production": "Noch keine Termine. Sobald du einer Besetzung hinzugefügt wirst, erscheinen Termine, für die du angefragt wirst, hier.",
     "emptyState_staffing": "Noch keine Schichten. Sobald du einem Team hinzugefügt wirst, erscheinen Schichten, für die du angefragt wirst, hier.",
+    "emptyState_sport": "Noch keine Spiele. Sobald du einem Kader hinzugefügt wirst, erscheinen Spiele, für die du angefragt wirst, hier.",
     "calendarEmpty": "Noch keine {{ShowDates}}"
   },
   "status": {
@@ -262,11 +273,13 @@
     "newDate": "$t(bookings:producer.newDate_{{kind}})",
     "newDate_production": "Neuer Termin",
     "newDate_staffing": "Neue Schicht",
+    "newDate_sport": "Neues Spiel",
     "datesMenu": {
       "aria": "Mehr Wege, {{ShowDates}} hinzuzufügen",
       "byHand": "$t(bookings:producer.datesMenu.byHand_{{kind}})",
       "byHand_production": "Neuer Termin von Hand",
       "byHand_staffing": "Neue Schicht von Hand",
+      "byHand_sport": "Neues Spiel von Hand",
       "airtable": "Aus Airtable importieren",
       "sheet": "Aus Tabelle importieren"
     },
@@ -274,6 +287,7 @@
       "title_one": "$t(bookings:producer.hireOrderReady.title_{{kind}}_one)",
       "title_production_one": "{{count}} Termin ist voll besetzt. Bereit für seinen Engagementvertrag.",
       "title_staffing_one": "{{count}} Schicht ist voll besetzt. Bereit für ihren Arbeitsauftrag.",
+      "title_sport_one": "{{count}} Spiel ist voll besetzt. Bereit für seinen Vertrag.",
       "title_other": "{{count}} {{ShowDates}} sind voll besetzt. Bereit für ihre {{hireOrders}}.",
       "description": "Erstelle die {{hireOrders}}, um die Engagements zu bestätigen und sie zur Gegenzeichnung zu versenden.",
       "cta": "{{HireOrders}} entwerfen"

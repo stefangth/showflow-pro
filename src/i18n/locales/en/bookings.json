@@ -104,6 +104,7 @@
       "understudyAbbrev": "$t(bookings:calendar.needsYou.understudyAbbrev_{{kind}})",
       "understudyAbbrev_production": "US",
       "understudyAbbrev_staffing": "Standby",
+      "understudyAbbrev_sport": "Standby",
       "queueOverview": "Queue overview",
       "clearedToday": "Cleared today",
       "undoLast": "Undo last"
