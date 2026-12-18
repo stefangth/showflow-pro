@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { resources } from './index';
-import { VOCABULARY } from '@/lib/orgKind';
+import { VOCABULARY, ORG_KINDS } from '@/lib/orgKind';
 
 /** Flatten a nested catalog to { 'dotted.key': stringValue } leaves. */
 function leaves(obj: unknown, prefix = '', out: Record<string, string> = {}): Record<string, string> {
@@ -247,13 +247,13 @@ function placeholders(value: string): string[] {
   return [...value.matchAll(/\{\{\s*(\w+)[^}]*\}\}/g)].map((m) => m[1]).filter((n) => !VOCAB.has(n)).sort();
 }
 
-/** The German per-kind sibling keys of an English key: `_production` / `_staffing` inserted
- *  before any `_one` / `_other` plural suffix (see keyParity.test.ts for the shape). */
+/** The German per-kind sibling keys of an English key: one `_<kind>` per ORG_KINDS entry,
+ *  inserted before any `_one` / `_other` plural suffix (see keyParity.test.ts for the shape). */
 function siblingKeys(key: string): string[] {
   const m = key.match(/_(one|other)$/);
   const base = m ? key.slice(0, -m[0].length) : key;
   const plural = m ? m[0] : '';
-  return [`${base}_production${plural}`, `${base}_staffing${plural}`];
+  return ORG_KINDS.map((kind) => `${base}_${kind}${plural}`);
 }
 
 // keyParity guards key shape, copyLint guards dashes/formal address, and the block above
@@ -270,11 +270,17 @@ describe('German values preserve English interpolation placeholders', () => {
         if (de[k] === undefined) return false;
         // A German value that is a `$t(...)` nesting reference carries no text of its own;
         // its placeholders live in the per-kind siblings, so check those instead.
-        const siblings = de[k].startsWith('$t(') ? siblingKeys(k).filter((s) => de[s] !== undefined) : [];
+        const nested = de[k].startsWith('$t(');
+        const siblings = nested ? siblingKeys(k).filter((s) => de[s] !== undefined) : [];
         const values = siblings.length > 0 ? siblings.map((s) => de[s]) : [de[k]];
         const expected = placeholders(en[k]).join(',');
         return values.some((v) => placeholders(v).join(',') !== expected);
       });
+      // A nested base key needs every workspace type's sibling; one missing key per line.
+      const missing = Object.keys(en)
+        .filter((k) => de[k]?.startsWith('$t('))
+        .flatMap((k) => siblingKeys(k).filter((s) => de[s] === undefined).map((s) => `${ns}.${s}`));
+      expect(missing.length, `German kind siblings missing (one per workspace type):\n${missing.join('\n')}`).toBe(0);
       expect(
         mismatched,
         `de placeholders differ from en: ${mismatched.join(', ')}`,

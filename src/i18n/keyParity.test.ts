@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { resources } from './index';
+import { ORG_KINDS, type OrgKind } from '@/lib/orgKind';
 
 /** Flatten a nested catalog object to a sorted list of dotted key paths. */
 function keyset(obj: unknown, prefix = ''): string[] {
@@ -19,8 +20,8 @@ function leaf(obj: unknown, dotted: string): unknown {
 // German may carry per-kind sibling keys that English does not need (English uses
 // vocabulary variables; German grammar sometimes cannot). The only allowed shape:
 //   base key present in both languages, German base value "$t(ns:path_{{kind}})",
-//   and BOTH `_production` and `_staffing` siblings present in German.
-const KIND_SIBLING = /^(.+)_(production|staffing)((?:_(?:one|other))?)$/;
+//   and one sibling per workspace type (every entry of ORG_KINDS) present in German.
+const KIND_SIBLING = new RegExp(`^(.+)_(${ORG_KINDS.join('|')})((?:_(?:one|other))?)$`);
 
 // English is the canonical shape; German must match it key-for-key. `fallbackLng: 'en'`
 // would otherwise let a missing German key silently render English in production.
@@ -40,17 +41,23 @@ describe('catalog key parity', () => {
       const de = new Set(deKeys);
       expect(enKeys.filter((k) => !de.has(k)), 'English keys missing in German').toEqual([]);
       const extra = deKeys.filter((k) => !en.has(k));
+      const missingSiblings = new Set<string>();
       for (const key of extra) {
         const m = key.match(KIND_SIBLING);
         expect(m, `${ns}.${key}: German-only key that is not a kind sibling`).not.toBeNull();
         const [, base, kind, plural] = m!;
         const baseKey = `${base}${plural}`;
         expect(en.has(baseKey), `${ns}.${key}: base key ${baseKey} missing in English`).toBe(true);
-        const twin = `${base}_${kind === 'production' ? 'staffing' : 'production'}${plural}`;
-        expect(de.has(twin), `${ns}.${key}: sibling ${twin} missing`).toBe(true);
+        for (const other of ORG_KINDS.filter((k) => k !== (kind as OrgKind))) {
+          const twin = `${base}_${other}${plural}`;
+          // Collected, not asserted inline, so the failure lists every gap one per line.
+          if (!de.has(twin)) missingSiblings.add(`${ns}.${twin}`);
+        }
         const baseValue = leaf(resources.de[ns], baseKey);
         expect(baseValue, `${ns}.${baseKey} must nest its siblings`).toBe(`$t(${ns}:${base}_{{kind}}${plural})`);
       }
+      const missingList = [...missingSiblings].sort();
+      expect(missingList.length, `German kind siblings missing (one per workspace type):\n${missingList.join('\n')}`).toBe(0);
     });
   }
 });
