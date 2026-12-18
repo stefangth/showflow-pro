@@ -320,6 +320,9 @@ const HIRE_ORDER_COPY_VOCAB_TEMPLATES: Record<"en" | "de", Partial<Record<CopyKe
     // agreement, so its templates above still swap. title_lead is safe: {{HireOrder}} is
     // masculine in both kinds (der Engagementvertrag / der Arbeitsauftrag).
     party_cast_reference: "{{Cast}}: {{castRef}}",
+    // {{RunOfShow}}="Ablaufplan" for production and staffing (byte-identical), "Spieltag-Ablauf" for sport.
+    running_order_heading_venue: "{{RunOfShow}}, {{venue}}",
+    running_order_heading: "{{RunOfShow}}",
   },
 };
 
