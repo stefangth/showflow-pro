@@ -3,7 +3,7 @@
 -- automatic Everyone team is created.
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(19);
+SELECT plan(22);
 
 SET session_replication_role = replica;
 INSERT INTO auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at) VALUES
@@ -141,6 +141,10 @@ SELECT results_eq(
 SELECT lives_ok(
   $$ INSERT INTO public.app_settings (org_id, key, value) VALUES (NULL,'org_language','"de"'::jsonb) ON CONFLICT (org_id, key) DO UPDATE SET value=EXCLUDED.value $$,
   'platform default org_language row is ignored');
+
+SELECT is(has_function_privilege('anon', 'public.seed_org_starter_catalog(uuid)', 'execute'), false, 'anon cannot execute seed_org_starter_catalog');
+SELECT is(has_function_privilege('authenticated', 'public.seed_org_starter_catalog(uuid)', 'execute'), false, 'authenticated cannot execute seed_org_starter_catalog');
+SELECT is(has_function_privilege('service_role', 'public.seed_org_starter_catalog(uuid)', 'execute'), true, 'service_role keeps execute on seed_org_starter_catalog');
 
 SELECT * FROM finish();
 ROLLBACK;

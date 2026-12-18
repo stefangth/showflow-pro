@@ -104,3 +104,7 @@ begin
   end loop;
 end;
 $$;
+-- Internal helper: only provision_org / set_org_kind (SECURITY DEFINER) call it. The 20260604
+-- migration revoked from public only, and Supabase default privileges had already granted
+-- EXECUTE to anon and authenticated, so close that here. service_role keeps its grant.
+revoke execute on function public.seed_org_starter_catalog(uuid) from public, anon, authenticated;
