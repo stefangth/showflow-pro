@@ -26,7 +26,7 @@
 1. **German article and noun mismatch under sport** ("der Spiel", "die Kader", "einen Event"): a German sport user reads correct grammar on every screen. Pinned by Task 3's `sportGrammar.test.ts`, run in every German task.
 2. **German singular equals plural** ("1 Auftragnehmer" / "3 Auftragnehmer" with a verb that must agree): count sentences read correctly in both forms. Pinned by Task 3's plural render case.
 3. **A literal `{{runOfShow}}` or `{{...}}` printed** in emails, PDFs, Help, glossary or minis, which do not go through i18next. Pinned by Task 4's interpolation test over Help, minis and the email and PDF copy maps.
-4. **A sport org seeing the theatre sample or the theatre starter catalog**: the sample card stays hidden and a new sport org gets sport roles. Pinned by Task 1's pgTAP assertions.
+4. **A sport org seeing the theatre sample or the theatre starter catalog**: the sample card stays hidden, a new sport org gets sport roles, and its roster reads "Stammkader" once it chooses German without ever overwriting an admin's own name. Pinned by Task 1 and Task 1b pgTAP assertions.
 5. **A code branch keyed on kind that misroutes sport** (`kind !== "staffing"` stays correct; a two-entry lookup would be `undefined`). Pinned by Task 1's typecheck: every kind-keyed map is `Record<OrgKind, ...>`.
 
 ---
@@ -75,11 +75,36 @@
   - Inserts the global `starter_catalog_template_sport` app setting: `{"skills":["Anthem singer","Half time act","MC","DJ","Mascot","Dance team"],"cities":[],"casts":[{"name":"Main roster","description":"Default roster"}]}`.
   - Re-creates `seed_org_starter_catalog` to read `starter_catalog_template_sport` when the org's kind is sport, else `starter_catalog_template`.
   - Adds `starter_catalog_template_sport` to the admin-only branch of the app-setting capability function wherever `starter_catalog_template` is listed (latest: `20260725121149_app_setting_capability_pdf_template_keys.sql`).
-  - Name "Main roster" stays English for every org (it is editable data, not copy). Owner's spec says "Stammkader" for German orgs: `provision_org` has no language at this point, so use "Main roster" and note this in the PR as a deviation for the owner.
+  - The seeded roster is "Main roster" for every org: `provision_org` has no language yet. Task 1b renames it to "Stammkader" when the org first chooses German (owner decision, 2026-12-18).
 
 - [ ] **Step 8: Run** `supabase test db` and `deno test --allow-all --node-modules-dir=none supabase/functions/`. Expected: PASS.
 
 - [ ] **Step 9: Commit** `add sport workspace type to registry and database`.
+
+### Task 1b: Rename the starter roster to "Stammkader" when a sport org chooses German
+
+**Files:**
+- Create: `supabase/migrations/<timestamp>_sport_starter_roster_de.sql` (timestamp after Task 1's)
+- Modify: `supabase/tests/sport_org_kind.test.sql`
+- Modify: `docs/system-map.md` and `src/data/systemMap.ts` (one entry for the new trigger, same PR, per the system-map rule)
+
+**Interfaces:**
+- Consumes: Task 1's seeded cast `name = 'Main roster'`, `description = 'Default roster'`.
+- Produces: trigger function `public.sport_starter_roster_de()`, fired `AFTER INSERT OR UPDATE OF value ON public.app_settings` for `key = 'org_language'`.
+
+Org language is the `app_settings` row `(org_id, key = 'org_language', value)`, written by `setOrgLanguage` in `src/data/settings.ts`.
+
+- [ ] **Step 1: Write the failing pgTAP cases**:
+  - A sport org provisioned, then `org_language` set to `"de"`: its cast is named `Stammkader`, with description `Standardkader`.
+  - The same org set back to `"en"` and then to `"de"` again: still exactly one cast, still `Stammkader` (idempotent, no duplicate).
+  - A sport org whose admin renamed the roster to `A-Team` before choosing German: it stays `A-Team`.
+  - A sport org that already has a cast named `Stammkader` next to `Main roster`: nothing is renamed (no unique clash).
+  - A production org with a cast named `Main roster` choosing German: no rename.
+  - `org_language` set to `"en"`: no rename.
+- [ ] **Step 2: Run** `supabase test db`. Expected: FAIL.
+- [ ] **Step 3: Write the migration.** The function is `SECURITY DEFINER`, `set search_path = public`. It acts only when `new.org_id is not null` and `new.value = '"de"'::jsonb` and the org's `org_kind = 'sport'`. It runs `update casts set name = 'Stammkader', description = 'Standardkader' where org_id = new.org_id and name = 'Main roster' and description = 'Default roster' and not exists (a cast named 'Stammkader' in that org)`. Attach the trigger `AFTER INSERT OR UPDATE OF value`. Check the sample read-only guard cannot be tripped: sample orgs never get the seeded roster, so the update matches no row there.
+- [ ] **Step 4: Run** `supabase test db`. Expected: PASS. Add the system-map entry: trigger `app_settings` org_language → `sport_starter_roster_de` → casts rename → "German starter roster name, sport only, one-shot".
+- [ ] **Step 5: Commit** `name the sport starter roster in german`.
 
 ### Task 2: Generalise the per-kind guards and pin production and staffing
 
