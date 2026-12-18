@@ -109,7 +109,7 @@ export function PageMini({ page }: { page: RegisteredPageKey }) {
       def={def}
       role={role}
       lang={lang}
-      art={resolveArt(ART[page], VOCABULARY[kind].en)}
+      art={resolveArt(ART[page], VOCABULARY[kind].en, { kind, lang })}
       dismissed={dismissed}
       onHide={dismiss}
       onResume={undismiss}

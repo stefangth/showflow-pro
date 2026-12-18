@@ -10,25 +10,31 @@ import { dfLocale, formatDateDMY, formatWallClock, getViewerFormat } from '@/lib
 import { intlLocale } from '@/lib/formats';
 
 const monthFirst = (): boolean => getViewerFormat().dateOrder === 'mdy';
+/** German writes the day as an ordinal with a dot and puts a comma after the weekday:
+ *  `Mittwoch, 30. Dezember`, `Mi., 30. Dez.`. */
+const german = (): boolean => dfLocale() !== undefined;
+
+/** The day first pattern for the app language. */
+const dayFirst = (en: string, de: string): string => (german() ? de : en);
 
 /** Day and short month: `30 Dec`, or `Dec 30` month first. */
 export function formatDayMonth(d: Date): string {
-  return format(d, monthFirst() ? 'MMM d' : 'd MMM', { locale: dfLocale() });
+  return format(d, monthFirst() ? 'MMM d' : dayFirst('d MMM', 'd. MMM'), { locale: dfLocale() });
 }
 
 /** Day, short month and year: `30 Dec 2026`, or `Dec 30, 2026` month first. */
 export function formatDayMonthYearShort(d: Date): string {
-  return format(d, monthFirst() ? 'MMM d, yyyy' : 'd MMM yyyy', { locale: dfLocale() });
+  return format(d, monthFirst() ? 'MMM d, yyyy' : dayFirst('d MMM yyyy', 'd. MMM yyyy'), { locale: dfLocale() });
 }
 
 /** Short weekday, day and short month: `Wed 30 Dec`, or `Wed, Dec 30` month first. */
 export function formatWeekdayDayMonth(d: Date): string {
-  return format(d, monthFirst() ? 'EEE, MMM d' : 'EEE d MMM', { locale: dfLocale() });
+  return format(d, monthFirst() ? 'EEE, MMM d' : dayFirst('EEE d MMM', 'EEE, d. MMM'), { locale: dfLocale() });
 }
 
 /** Full weekday, day and full month: `Wednesday 30 December`, or `Wednesday, December 30`. */
 export function formatFullWeekdayDayMonth(d: Date): string {
-  return format(d, monthFirst() ? 'EEEE, MMMM d' : 'EEEE d MMMM', { locale: dfLocale() });
+  return format(d, monthFirst() ? 'EEEE, MMMM d' : dayFirst('EEEE d MMMM', 'EEEE, d. MMMM'), { locale: dfLocale() });
 }
 
 /** A Date's local wall clock in the viewer's clock: `19:30` or `7:30 PM`. */
