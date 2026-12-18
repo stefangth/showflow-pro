@@ -6,6 +6,8 @@ import { TERMS, termLabel, type TermKey } from "@/i18n/terms";
 import { HELP_ITEMS } from "@/lib/help/items";
 import { GLOSSARY } from "@/lib/help/glossary";
 import { MINIS } from "@/lib/minis";
+import { resolveEmailCopy } from "@/lib/emailTemplates/emailCopy";
+import { resolveHireOrderCopy } from "@/lib/hireOrders/pdf/pdfCopy";
 
 /**
  * German sport grammar gate. Under the sport vocabulary, German copy picks its nouns from
@@ -106,6 +108,29 @@ describe("german sport grammar", () => {
       }
     }
     expect(found.length, `${found.length} sport grammar offenders:\n${found.join("\n")}`).toBe(0);
+  });
+
+  it("every German email and hire-order PDF string reads correctly under sport", () => {
+    const found: string[] = [];
+    for (const [k, v] of Object.entries(resolveEmailCopy(undefined, "de", SPORT))) found.push(...offences(`email ${k}`, v));
+    for (const [k, v] of Object.entries(resolveHireOrderCopy(undefined, "de", SPORT))) found.push(...offences(`pdf ${k}`, v));
+    expect(found.length, `${found.length} sport grammar offenders:\n${found.join("\n")}`).toBe(0);
+  });
+
+  it("sport German emails say Spiel in headings and Auftragnehmer in the PDF, nothing else changes", () => {
+    const email = resolveEmailCopy(undefined, "de", SPORT);
+    expect(email["offer-immediate.intro"]).toContain("das Spiel ist für Dich reserviert");
+    expect(email["offer-immediate.intro"]).toContain("kein anderes Spiel");
+    expect(email["offer-expiry-reminder.introSingular"]).toContain("um Dir das Spiel zu sichern");
+    expect(email["offer-expiry-reminder.headingSingular"]).toBe("Dieses Spiel braucht bald eine Antwort");
+    expect(email["tier-at-risk.heading"]).toBe("Dieses Spiel ist gefährdet");
+    const pdf = resolveHireOrderCopy(undefined, "de", SPORT);
+    expect(pdf.party_artist_label).toBe("Engagierter Auftragnehmer, der Auftragnehmer");
+    expect(pdf.signature_for_artist).toBe("Der Auftragnehmer · {{artistName}}");
+    // production and staffing German keep the literal defaults
+    const prod = resolveEmailCopy(undefined, "de", VOCABULARY.production.de);
+    expect(prod["tier-at-risk.heading"]).toBe("Dieser Termin ist gefährdet");
+    expect(resolveHireOrderCopy(undefined, "de", VOCABULARY.staffing.de).party_artist_label).toBe("Engagierter Artist, der Artist");
   });
 
   describe("count sentences", () => {

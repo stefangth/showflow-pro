@@ -326,6 +326,14 @@ const HIRE_ORDER_COPY_VOCAB_TEMPLATES: Record<"en" | "de", Partial<Record<CopyKe
   },
 };
 
+/** German overrides for the sport workspace type only: its {{artist}} is "Auftragnehmer"
+ *  (masculine like Artist), so the gendered labels can safely take the vocabulary word,
+ *  which the production templates deliberately cannot (staffing's neuter noun). */
+const HIRE_ORDER_COPY_SPORT_DE: Partial<Record<CopyKey, string>> = {
+  party_artist_label: "Engagierter {{Artist}}, der {{Artist}}",
+  signature_for_artist: "Der {{Artist}} · {{artistName}}",
+};
+
 /** Merge per-org overrides over the defaults, then substitute {{noun}} vocabulary
  *  variables. A blank/whitespace override falls back to the default; the result is always
  *  a complete record.
@@ -356,7 +364,10 @@ export function resolveHireOrderCopy(
     }
   }
   const table = vocab ?? PRODUCTION_VOCAB[locale];
-  const templates = HIRE_ORDER_COPY_VOCAB_TEMPLATES[locale];
+  const templates =
+    locale === "de" && table.kind === "sport"
+      ? { ...HIRE_ORDER_COPY_VOCAB_TEMPLATES.de, ...HIRE_ORDER_COPY_SPORT_DE }
+      : HIRE_ORDER_COPY_VOCAB_TEMPLATES[locale];
   for (const key of Object.keys(out) as CopyKey[]) {
     const overridden = out[key] !== base[key];
     let source = overridden ? out[key] : (templates[key] ?? out[key]);

@@ -768,6 +768,32 @@ const EMAIL_COPY_VOCAB_TEMPLATES: Record<EmailLocale, Partial<Record<EmailCopyKe
   },
 };
 
+/**
+ * German overrides for the sport workspace type only. Sport's {{showDate}} is "Spiel"
+ * (neuter), so the production article agreement ("der Termin", "keinen anderen Termin",
+ * "Dieser Termin") reads wrong, and the headings should say Spiel where the intro does.
+ * Layered over EMAIL_COPY_VOCAB_TEMPLATES.de by resolveEmailCopy when the resolved
+ * vocabulary is sport (vocab.kind === "sport"), so production and staffing never see it.
+ */
+const EMAIL_COPY_SPORT_DE: Partial<Record<EmailCopyKey, string>> = {
+  "offer-immediate.intro": "Du wurdest zu {{referenceLabel}} am {{where}} gefragt. Sag ja, und das {{showDate}} ist für Dich reserviert. Sag nein, und das wird Dir nicht angerechnet und wirkt sich auf kein anderes {{showDate}} aus. Antworte innerhalb von {{hours}} Stunden.",
+  "artist-offer-digest.intro": "Du hast {{count}} {{pendingOffer}}. Sag ja, und das {{showDate}} ist für Dich reserviert. Sag nein, und das wird Dir nicht angerechnet und wirkt sich auf kein anderes {{showDate}} aus.",
+  "artist-offer-digest.pendingOfferSingular": "{{ShowDate}} zum Beantworten",
+  "artist-offer-digest.pendingOfferPlural": "{{ShowDates}} zum Beantworten",
+  "offer-expiry-reminder.headingSingular": "Dieses {{showDate}} braucht bald eine Antwort",
+  "offer-expiry-reminder.headingPlural": "{{count}} {{ShowDates}} brauchen bald eine Antwort",
+  "offer-expiry-reminder.introSingular": "Eine Deiner Anfragen braucht innerhalb der nächsten 24 Stunden eine Antwort. Antworte bald, um Dir das {{showDate}} zu sichern.",
+  "artist-confirmation-digest.subjectUpdates": "Neuigkeiten zu Deinen {{ShowDates}} auf ShowFlow",
+  "artist-confirmation-digest.introUpdates": "Hier ist, was sich bei Deinen {{ShowDates}} geändert hat.",
+  "artist-confirmation-digest.ctaLabel": "Deine {{ShowDates}} ansehen",
+  "cast-escalation-requested.heading": "Dieses {{showDate}} braucht eine Entscheidung",
+  "cast-escalation-requested.ctaLabel": "Dieses {{showDate}} öffnen",
+  "tier-at-risk.heading": "Dieses {{showDate}} ist gefährdet",
+  "tier-at-risk.ctaLabel": "Dieses {{showDate}} ansehen",
+  "hire-order-issued.dateFallback": "Dein {{ShowDate}}",
+  "hire-order-countersigned.dateFallback": "Dein {{ShowDate}}",
+};
+
 /** Merge valid, non-blank per-org copy over a fresh complete default record, then
  *  substitute {{noun}} vocabulary variables. An explicit (non-blank) override for the
  *  CURRENT key always wins over a carried-forward legacy one; a present-but-blank
@@ -799,7 +825,10 @@ export function resolveEmailCopy(
     if (hasExplicitValue(value)) resolved[key] = value;
   }
   const table = vocab ?? PRODUCTION_VOCAB[locale];
-  const templates = EMAIL_COPY_VOCAB_TEMPLATES[locale];
+  const templates =
+    locale === "de" && table.kind === "sport"
+      ? { ...EMAIL_COPY_VOCAB_TEMPLATES.de, ...EMAIL_COPY_SPORT_DE }
+      : EMAIL_COPY_VOCAB_TEMPLATES[locale];
   for (const key of Object.keys(resolved) as EmailCopyKey[]) {
     const source = resolved[key] === base[key] ? (templates[key] ?? resolved[key]) : resolved[key];
     resolved[key] = substituteVocabulary(source, table);
