@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import i18n from "@/i18n";
-import { parseDateOnly, formatDateDMY, formatTimestampDMY, formatTimestampLocal, formatDateWithWeekday, toDateKey, isPastDate, PAST_DATE_TINT, pastRowClassName, weekdayShort, weekdayShortLabels, weekdayNarrow, formatDayMonthShortYear, formatMonthYear, formatDayMonthYear, formatFullWeekdayDate, formatClockTime, dateKeyInZone, formatTimeIn } from "./dates";
+import { parseDateOnly, formatDateDMY, formatTimestampDMY, formatTimestampLocal, formatDateWithWeekday, toDateKey, isPastDate, PAST_DATE_TINT, pastRowClassName, weekdayShort, weekdayShortLabels, weekdayNarrow, formatDayMonthShortYear, formatMonthYear, formatDayMonthYear, formatFullWeekdayDate, formatClockTime, dateKeyInZone, formatTimeIn, setViewerFormat, getViewerFormat, formatWallClock, formatClockIn } from "./dates";
 
 describe("parseDateOnly", () => {
   it("parses a YYYY-MM-DD string at local midnight (no UTC drift)", () => {
@@ -69,12 +69,12 @@ describe("locale-aware formatting", () => {
 
   it("uses German weekday names and Monday-first labels under de", async () => {
     await i18n.changeLanguage("de");
-    expect(formatDateWithWeekday("2026-04-23")).toBe("Do., 23/04/2026");
+    expect(formatDateWithWeekday("2026-04-23")).toBe("Do., 23.04.2026");
     expect(weekdayShort("2026-04-23")).toBe("Do.");
     expect(weekdayShortLabels()).toEqual(["Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa.", "So."]);
     expect(weekdayNarrow("2026-04-23")).toBe("D");
-    // dd/MM/yyyy stays numeric regardless of language.
-    expect(formatDateDMY("2026-04-23")).toBe("23/04/2026");
+    // German day first uses dots, as German readers expect.
+    expect(formatDateDMY("2026-04-23")).toBe("23.04.2026");
   });
 
   // formatMonthYear (calendar header): full month + year, weekday-free.
@@ -223,5 +223,32 @@ describe("viewer time zone", () => {
     setViewerTimeZone("Mars/Base");
     const at = new Date("2026-12-16T03:30:00Z");
     expect(inViewerZone(at)).toBe(at);
+  });
+});
+
+describe("viewer date and time format", () => {
+  afterEach(() => setViewerFormat(null));
+
+  it("writes US dates and a 12 hour clock", () => {
+    setViewerFormat({ dateOrder: "mdy", clock: "h12" });
+    expect(formatDateDMY("2026-12-30")).toBe("12/30/2026");
+    expect(formatDateWithWeekday("2026-12-30")).toBe("Wed, 12/30/2026");
+    expect(formatDayMonthYear("2026-12-30")).toBe("Dec 30, 2026");
+    expect(formatFullWeekdayDate("2026-12-30")).toBe("Wednesday, December 30, 2026");
+    expect(formatDayMonthShortYear("2026-12-30")).toBe("Dec 30, 2026");
+    expect(formatClockTime("19:30:00")).toBe("7:30 PM");
+    expect(formatWallClock("19:30:05", true)).toBe("7:30:05 PM");
+    expect(formatClockIn("Europe/Berlin", new Date("2026-12-30T18:30:00Z"))).toBe("7:30 PM");
+  });
+
+  it("writes year first dates", () => {
+    setViewerFormat({ dateOrder: "ymd", clock: "h23" });
+    expect(formatDateDMY("2026-12-30")).toBe("2026-12-30");
+    expect(formatClockTime("19:30:00")).toBe("19:30");
+  });
+
+  it("defaults to day first and 24 hour", () => {
+    expect(getViewerFormat()).toEqual({ dateOrder: "dmy", clock: "h23" });
+    expect(formatDateDMY("2026-12-30")).toBe("30/12/2026");
   });
 });

@@ -24,6 +24,9 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Token } from "@/components/ui/token";
 import { AUTOMATIC, TimeZonePicker } from "@/components/timeZones/TimeZonePicker";
+import { DateTimeFormatFields } from "@/components/formats/DateTimeFormatFields";
+import { useOrgDateFormat } from "@/hooks/useDateFormat";
+import { isClockStyle, isDateOrder } from "@/lib/formats";
 import { detectedTimeZone, isTimeZone } from "@/lib/timeZones";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { NOTIFICATION_CHANNELS, type NotificationChannel } from "@/lib/notificationCategories";
@@ -68,6 +71,8 @@ function GroupRow({ children, className }: { children: React.ReactNode; classNam
 
 export default function ProfilePage() {
   const { t } = useTranslation("profile");
+  const { t: tc } = useTranslation("common");
+  const workspaceFormat = useOrgDateFormat();
   const { user, hasRole } = useAuth();
   const { data: profile, isLoading } = useMyProfile();
   const updateProfile = useUpdateMyProfile();
@@ -225,6 +230,31 @@ export default function ProfilePage() {
                         }
                         automaticZone={detectedTimeZone()}
                         suggested={["Europe/Berlin"]}
+                        disabled={updateProfile.isPending}
+                      />
+                    </div>
+                  </GroupRow>
+                  <GroupRow className="flex-col items-stretch gap-2 sm:flex-row sm:items-start">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium">{tc("dateFormat.label")}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5 text-pretty">{tc("dateFormat.personalHelp")}</p>
+                    </div>
+                    <div className="w-full sm:w-64">
+                      {/* Saves on pick; "Workspace" stores null and follows the workspace format. */}
+                      <DateTimeFormatFields
+                        idPrefix="my"
+                        stacked
+                        workspace={workspaceFormat}
+                        value={{
+                          dateOrder: isDateOrder(profile?.date_order) ? profile.date_order : null,
+                          clock: isClockStyle(profile?.clock) ? profile.clock : null,
+                        }}
+                        onChange={(next) =>
+                          updateProfile.mutate(
+                            { date_order: next.dateOrder, clock: next.clock },
+                            { onSuccess: () => toast.success(tc("dateFormat.saved")), onError: (e) => toast.error((e as Error).message) },
+                          )
+                        }
                         disabled={updateProfile.isPending}
                       />
                     </div>

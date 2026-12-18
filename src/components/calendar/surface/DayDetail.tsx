@@ -1,8 +1,7 @@
-import { format } from 'date-fns';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { ActionGates, ArtistDateEntry, ArtistStatus, ProducerDateEntry, Tone } from '@/lib/calendar/types';
-import { dfLocale, toDateKey } from '@/lib/dates';
+import { toDateKey } from '@/lib/dates';
 import { dateKeyIn, zoneForDate } from '@/lib/timeZones';
 import { useWorkspaceZone } from '@/hooks/useWorkspaceZone';
 import { sessionLabel } from '@/lib/calendar/time';
@@ -17,6 +16,7 @@ import { runOfShowKindFor, type RunOfShowCardContext } from '@/lib/calendar/runO
 import { FillMeter } from './FillMeter';
 import { ArtistRunOfShowLink } from './ArtistRunOfShowLink';
 import { RunOfShowButton, RunOfShowStatusLine } from './RunOfShowCardParts';
+import { formatDayMonth, formatLocalClock, formatWeekdayDayMonth } from '@/lib/dateLabels';
 
 export interface DayDetailProps {
   role: 'producer' | 'artist';
@@ -97,7 +97,7 @@ function artistInfoTiles(
     tiles.push({
       key: 'expires',
       label: t('availability:calendar.day.expires'),
-      value: sameDay ? format(expiry, 'HH:mm') : format(expiry, 'd MMM', { locale: dfLocale() }),
+      value: sameDay ? formatLocalClock(expiry) : formatDayMonth(expiry),
       warn: true,
     });
   }
@@ -150,7 +150,7 @@ function buildRailHeader(
   t: DayTF,
   statusLabels?: Partial<Record<ArtistStatus, string>>,
 ): RailHeader {
-  const dateLabel = format(day, 'EEE d MMM', { locale: dfLocale() });
+  const dateLabel = formatWeekdayDayMonth(day);
   const entries = role === 'producer' ? producerEntries : artistEntries;
 
   if (entries.length === 0) {

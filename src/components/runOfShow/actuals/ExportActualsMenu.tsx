@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { termLabel } from '@/i18n/terms';
-import { formatTimestampLocal } from '@/lib/dates';
+import { formatClockIn, formatTimestampLocal } from '@/lib/dates';
 import type { ActualRow, ActualRun, ActualSummary } from '@/lib/runOfShow/actuals';
 import { buildActualsCsv, type ActualsExportLabels } from '@/lib/runOfShow/exportActualsCsv';
 import { csvDelimiterFor, downloadBlob, exportFileName } from '@/lib/runOfShow/exportCsv';
@@ -97,8 +97,8 @@ export function ExportActualsMenu(props: ExportActualsMenuProps) {
       const { renderRunOfShowActualsPdf } = await import('@/lib/runOfShow/pdf/renderRunOfShowActualsPdf');
       const { summary, zone } = props;
       const summaryLine = t('actuals.summaryLine', {
-        started: clockIn(zone, new Date(summary.startedMs), true),
-        ended: clockIn(zone, new Date(summary.endedMs), true),
+        started: formatClockIn(zone, new Date(summary.startedMs), true),
+        ended: formatClockIn(zone, new Date(summary.endedMs), true),
         length: formatDuration(summary.lengthSeconds),
         planned: formatDuration(summary.plannedLengthSeconds),
       });

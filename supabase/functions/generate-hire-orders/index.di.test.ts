@@ -2266,8 +2266,8 @@ Deno.test("issue renders, uploads to hire-orders/<org>/<order_no>.pdf, stamps is
     td.date_label !== "2026-06-15" && String(td.date_label).includes("2026"),
     `date_label was ${td.date_label}`,
   );
-  assert(String(td.engagement_dates_label).includes("Jun 15, 2026"));
-  assert(String(td.engagement_dates_label).includes("Jun 16, 2026"));
+  assert(String(td.engagement_dates_label).includes("15 Jun 2026"));
+  assert(String(td.engagement_dates_label).includes("16 Jun 2026"));
   assert(String(td.engagement_dates_label).includes("Huxleys"));
 
   // artist in-app notification (artist has a linked user_id)
@@ -2456,7 +2456,7 @@ Deno.test("resend reuses the stored document and stamps last_sent_at only after 
     templateData: Record<string, unknown>;
   }).templateData;
   assertEquals(templateData.is_fully_signed, true);
-  assert(String(templateData.engagement_dates_label).includes("Jun 16, 2026"));
+  assert(String(templateData.engagement_dates_label).includes("16 Jun 2026"));
   const sentUpdate = calls.find(
     (c) =>
       c.table === "hire_orders" && c.method === "update" &&

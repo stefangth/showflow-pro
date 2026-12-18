@@ -8,6 +8,7 @@ import { PRODUCER_TONES, TONE_BG, TONE_TEXT } from '@/lib/calendar/tone';
 import { toDateKey, weekdayShortLabels } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import { FillMeter } from './FillMeter';
+import { formatWallClock } from '@/lib/dates';
 
 /** Px per hour of the time grid. Positions/heights are derived from minutes,
  *  so this is layout math, not a color/token concern. */
@@ -67,7 +68,7 @@ function WeekBlockCard({
     >
       <span aria-hidden="true" className={cn('absolute inset-y-0 left-0 w-[3px]', toneSpec.railClass)} />
       <span className={cn('truncate pl-1.5 text-eyebrow tabular-nums', TONE_TEXT[toneSpec.tone])}>
-        {minutesToLabel(block.startMinutes)}
+        {formatWallClock(minutesToLabel(block.startMinutes))}
       </span>
       <p className={cn('truncate pl-1.5 text-caption font-semibold', TONE_TEXT[toneSpec.tone])}>{block.title}</p>
       <p className={cn('truncate pl-1.5 text-eyebrow', TONE_TEXT[toneSpec.tone])}>
@@ -183,7 +184,7 @@ export function WeekLens({ entries, anchor, onOpenEntry, today = new Date(), cla
               style={{ top: ((m - band.startMinutes) / 60) * HOUR_HEIGHT }}
               className="absolute right-1.5 -translate-y-1/2 text-eyebrow tabular-nums text-muted-foreground"
             >
-              {minutesToLabel(m)}
+              {formatWallClock(minutesToLabel(m))}
             </span>
           ))}
         </div>

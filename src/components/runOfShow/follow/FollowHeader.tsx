@@ -1,9 +1,10 @@
+import { formatClockIn } from '@/lib/dates';
 import { useTranslation } from 'react-i18next';
 import { StatusPill } from '@/components/ui/status-pill';
 import { TONES } from '@/components/ui/tones';
 import type { LiveRow, RunOfShowLiveState } from '@/lib/runOfShow/live';
 import { formatDuration } from '@/lib/runOfShow/timing';
-import { clockIn, zoneCity, zonesDiffer } from '@/lib/timeZones';
+import { zoneCity, zonesDiffer } from '@/lib/timeZones';
 import { cn } from '@/lib/utils';
 import { RUNNING_TONE } from '../live/useLiveClock';
 import { MARK, WithMetric } from '../live/WithMetric';
@@ -85,13 +86,13 @@ export function FollowHeader({
       )}
       {!tab && projectedEnd !== null && (
         <span className="text-caption text-muted-foreground">
-          <WithMetric text={t('follow.endsAbout', { time: MARK })} value={clockIn(venueZone, new Date(projectedEnd))} />
+          <WithMetric text={t('follow.endsAbout', { time: MARK })} value={formatClockIn(venueZone, new Date(projectedEnd))} />
           {differ && <> {t('live.venueTime', { city: zoneCity(venueZone) })}</>}
         </span>
       )}
       {differ && projectedEnd !== null && (
         <span className="text-caption text-muted-foreground">
-          <WithMetric text={t('live.yourTime', { time: MARK })} value={clockIn(viewerZone, new Date(projectedEnd))} />
+          <WithMetric text={t('live.yourTime', { time: MARK })} value={formatClockIn(viewerZone, new Date(projectedEnd))} />
         </span>
       )}
       {tab && actions && <span className="ml-auto flex flex-wrap gap-2">{actions}</span>}

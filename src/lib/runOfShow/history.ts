@@ -1,5 +1,7 @@
 import type { RunOfShowColumn } from '@/types';
 import type { RunOfShowVersion, RunOfShowVersionSummary } from '@/data/runOfShow';
+import { getViewerFormat } from '@/lib/dates';
+import { intlLocale } from '@/lib/formats';
 
 export interface VersionDayGroup {
   dayLabel: 'today' | 'yesterday' | string;
@@ -14,7 +16,7 @@ function dayStart(d: Date): number {
 export function groupVersionsByDay(versions: RunOfShowVersion[], now: Date, lang: string): VersionDayGroup[] {
   const today = dayStart(now);
   const yesterday = dayStart(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
-  const fmt = new Intl.DateTimeFormat(lang, { weekday: 'long', day: 'numeric', month: 'long' });
+  const fmt = new Intl.DateTimeFormat(intlLocale(lang, getViewerFormat()), { weekday: 'long', day: 'numeric', month: 'long' });
   const groups: VersionDayGroup[] = [];
   const index = new Map<number, VersionDayGroup>();
   for (const v of versions) {

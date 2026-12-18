@@ -5,6 +5,7 @@
 // resolves is_demo orgs. Ships dark.
 import { preflight, json } from "../_shared/http.ts";
 import { realDeps, type Deps } from "../_shared/deps.ts";
+import { orgDateFormat } from "../_shared/dateFormats.ts";
 
 interface LinkRow { org_id: string; expires_at: string; revoked_at: string | null; }
 
@@ -113,6 +114,8 @@ async function buildSnapshot(deps: Deps, orgId: string, orgName: string) {
   return {
     org: { label: state?.prospect_label ?? orgName, volume: state?.volume ?? "full" },
     generatedAt: deps.now().toISOString(),
+    // The workspace date and time format, so the tour reads like the workspace.
+    dateFormat: await orgDateFormat(deps.admin, orgId),
     kpis: { upcomingDates, confirmedBookings, fillRate, hireOrdersIssued },
     shows: shows.map((s) => ({ label: showLabel(s) })),
     dates: dates.map((d) => ({

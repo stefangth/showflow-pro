@@ -28,7 +28,7 @@ import type { ArtistDateEntry, ArtistStatus } from '@/lib/calendar/types';
 import { respondToOffer } from '@/data/bookings';
 import { fetchMyActiveBookedDates } from '@/data/artists';
 import { acceptConsequenceNote } from '@/lib/bookings/actionCopy';
-import { formatDateDMY, formatDayMonthShortYear, parseDateOnly, toDateKey } from '@/lib/dates';
+import { formatDateDMY, formatDayMonthShortYear, formatWallClock, parseDateOnly, toDateKey } from '@/lib/dates';
 import { useBookingFlow, useFlowTimes } from '@/hooks/useBookingFlow';
 import { BOOKING_FLOW_DEFAULTS } from '@/lib/bookingFlow';
 import { describeTonightStandalone } from '@/lib/bookings/timingCopy';
@@ -83,7 +83,7 @@ function ArtistAvailability() {
   // First-run chrome (screen 08): one step, retires once a date is blocked.
   const { data: blockedCount = 0 } = useMyBlockedDatesCount(artist?.id ?? null);
   const flowTimes = timesQ.data ?? DEFAULT_FLOW_TIMES;
-  const digestLabel = `${String(flowTimes.offerDigestHour).padStart(2, '0')}:00`;
+  const digestLabel = formatWallClock(`${String(flowTimes.offerDigestHour).padStart(2, '0')}:00`);
   const blockFormRef = useRef<HTMLFormElement>(null);
   const focusBlockForm = () => {
     blockFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });

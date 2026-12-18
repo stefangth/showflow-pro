@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { dfLocale } from "@/lib/dates";
 import type { BouncedAsk } from "@/lib/autopilot/today";
 import { joinNames } from "./joinNames";
+import { formatLocalClock } from "@/lib/dateLabels";
 
 interface BouncedAsksBannerProps {
   bounced: BouncedAsk[];
@@ -25,7 +26,8 @@ export function BouncedAsksBanner({ bounced, onFix, onDismiss }: BouncedAsksBann
     Array.from(new Set(bounced.map((b) => b.artistName))),
     i18n.language,
   );
-  const when = format(new Date(first.bouncedAt), "EEEE 'at' HH:mm", { locale: dfLocale() });
+  const bouncedAt = new Date(first.bouncedAt);
+  const when = `${format(bouncedAt, "EEEE 'at'", { locale: dfLocale() })} ${formatLocalClock(bouncedAt)}`;
 
   return (
     <div className="flex items-center gap-3 rounded-card border border-border bg-[var(--red-100)] p-4">

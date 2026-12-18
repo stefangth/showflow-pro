@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { format, formatDistanceToNow } from 'date-fns';
+import { formatDistanceToNow } from 'date-fns';
 import { ListOrdered } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -16,7 +16,8 @@ import { useFeature } from '@/hooks/useEntitlements';
 import { useBookingFlow } from '@/hooks/useBookingFlow';
 import { BOOKING_FLOW_DEFAULTS } from '@/lib/bookingFlow';
 import { bookingStatusLabels } from '@/lib/flowCopy';
-import { dfLocale, parseDateOnly } from '@/lib/dates';
+import { dfLocale, formatClockTime, formatWallClock, parseDateOnly } from '@/lib/dates';
+import { formatWeekdayDayMonth } from '@/lib/dateLabels';
 import { dateKeyIn } from '@/lib/timeZones';
 import { useWorkspaceZone } from '@/hooks/useWorkspaceZone';
 import { viewForMyDate, wholeMinutes, type MyMoment } from '@/lib/runOfShow/myMoments';
@@ -39,7 +40,7 @@ function MetricSentence({ text, n, className }: { text: (n: string) => string; n
 }
 
 function clock(value: string): string {
-  return value.slice(0, 5);
+  return formatClockTime(value);
 }
 
 /** Length of a row in whole minutes (floored like offsets, at least 1); null when untimed. */
@@ -108,7 +109,7 @@ export function ArtistNextShowCard() {
               {relative ? (
                 t(`artist.nextShow.${relative}`)
               ) : (
-                <Metric size="body">{format(parseDateOnly(next.date), 'EEE d MMM', { locale: dfLocale() })}</Metric>
+                <Metric size="body">{formatWeekdayDayMonth(parseDateOnly(next.date))}</Metric>
               )}
               {next.venue ? ` · ${next.venue}` : ''}
               {anchor && (
@@ -239,7 +240,7 @@ export function ArtistNextShowCard() {
 function RowTime({ startClock, offsetSeconds, strong = false }: { startClock: string | null; offsetSeconds: number; strong?: boolean }) {
   const { t } = useTranslation('dashboard');
   if (startClock) {
-    return <Metric size="body" className={strong ? 'font-semibold' : undefined}>{startClock}</Metric>;
+    return <Metric size="body" className={strong ? 'font-semibold' : undefined}>{formatWallClock(startClock)}</Metric>;
   }
   return (
     <MetricSentence
@@ -261,7 +262,7 @@ function MomentHero({ moment }: { moment: MyMoment }) {
         <div className="flex shrink-0 flex-col gap-0.5">
           <Eyebrow tone="accent">{t('artist.nextShow.onAt')}</Eyebrow>
           <Metric size="lg" className="text-display-sm leading-none text-accent-text">
-            {moment.startClock}
+            {formatWallClock(moment.startClock)}
           </Metric>
         </div>
       )}

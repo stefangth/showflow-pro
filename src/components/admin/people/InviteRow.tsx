@@ -1,4 +1,3 @@
-import { format } from "date-fns";
 import { useTranslation } from "react-i18next";
 import { Mail } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -6,6 +5,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { roleLabel } from "@/config/app.config";
 import { useOrgKind } from "@/hooks/useOrgKind";
 import type { Invitation } from "@/data/invitations";
+import { formatDateDMY } from "@/lib/dates";
 
 export interface InviteRowProps {
   invite: Invitation;
@@ -43,7 +43,7 @@ export function InviteRow({ invite }: InviteRowProps) {
         <div className="flex min-w-0 flex-col gap-0.5">
           <p className="truncate text-sm font-medium text-muted-foreground" title={invite.email}>{invite.email}</p>
           {invite.created_at && (
-            <p className="truncate text-xs text-muted-foreground">{t("inviteRow.invited", { date: format(new Date(invite.created_at), "dd/MM/yyyy") })}</p>
+            <p className="truncate text-xs text-muted-foreground">{t("inviteRow.invited", { date: formatDateDMY(new Date(invite.created_at)) })}</p>
           )}
         </div>
       </div>

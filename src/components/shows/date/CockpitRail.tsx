@@ -7,6 +7,8 @@ import { MARK, WithMetric } from "@/components/runOfShow/live/WithMetric";
 import type { ActivityItem, UpNextItem } from "@/lib/bookingCockpit";
 import { formatDuration } from "@/lib/runOfShow/timing";
 import type { ShowDateFormFocus } from "@/components/shows/ShowDateFormDialog";
+import { formatClockIn } from "@/lib/dates";
+import { formatDayMonthIn } from "@/lib/dateLabels";
 
 export interface CockpitRailProps {
   times: string | null; // "14:00 / 19:30"
@@ -59,10 +61,8 @@ export interface CockpitRailProps {
 // (passed in as `stampZone`), so "11:04" is the time on the reader's own clock.
 const dayKey = (d: Date, zone: string): string =>
   new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
-const clock = (d: Date, zone: string): string =>
-  new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
-const dayMonth = (d: Date, zone: string): string =>
-  new Intl.DateTimeFormat("en-GB", { timeZone: zone, day: "2-digit", month: "short" }).format(d);
+const clock = (d: Date, zone: string): string => formatClockIn(zone, d);
+const dayMonth = (d: Date, zone: string): string => formatDayMonthIn(zone, d, true);
 
 /** ISO timestamp -> compact stamp for the activity column: a clock time ("11:04") when
  *  the entry falls on the same day as the newest one, else a date ("09 Mar"), both in

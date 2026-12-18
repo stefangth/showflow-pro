@@ -2,6 +2,7 @@ import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
 import { HIRE_ORDER_THEME_DEFAULTS } from '@/lib/hireOrders/pdf/pdfTheme';
 import type { ActualRow } from '../actuals';
 import { actualsItemCells, type ActualsExportLabels } from '../exportActualsCsv';
+import { formatClockIn } from '../../dates';
 import { PDF_PAGE, softBreakLongWords } from './pdfLayout';
 
 // The PDF reuses the hire-order PDF palette, the one place raw colours for react-pdf live.
@@ -96,7 +97,7 @@ export function RunOfShowActualsPdfDocument(input: RunOfShowActualsPdfInput) {
               </Text>
             );
           }
-          const c = actualsItemCells(row, input.zone, labels);
+          const c = actualsItemCells(row, input.zone, labels, formatClockIn);
           const cells: [keyof typeof WIDTHS, string, boolean][] = [
             ['title', c.title, false],
             ['plannedStart', c.plannedStart, true],

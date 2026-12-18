@@ -7,6 +7,7 @@ import { ArrowLeft } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useOrgKind } from "@/hooks/useOrgKind";
+import { useOrgDateFormat } from "@/hooks/useDateFormat";
 import { VOCABULARY } from "@/lib/orgKind";
 import { useCan } from "@/hooks/useCapabilities";
 import { useDerivedDraft } from "@/hooks/useDerivedDraft";
@@ -141,16 +142,19 @@ function TemplateEditorWorkspace({ orgId, readOnly }: { orgId: string | null; re
     () => (termsQuery.data ? resolveTermsClauses(termsQuery.data, null) : null),
     [termsQuery.data],
   );
+  // A hire order prints in the workspace date and time format, so the preview does too.
+  const dateFormat = useOrgDateFormat();
   const renderInput = useMemo(
     () =>
       sampleRenderInput({
         copy,
         theme,
+        dateFormat,
         highlightRole: selected === "document" ? undefined : selected,
         letterhead: letterheadQuery.data ?? null,
         terms: termsClauses,
       }),
-    [copy, theme, selected, letterheadQuery.data, termsClauses],
+    [copy, theme, dateFormat, selected, letterheadQuery.data, termsClauses],
   );
 
   const save = useMutation({

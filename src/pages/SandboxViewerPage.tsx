@@ -23,6 +23,7 @@ import { BrandWordmark } from "@/components/brand/BrandWordmark";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchSandboxSnapshot } from "@/data/demo";
 import { formatDateDMY, formatTimestampDMY } from "@/lib/dates";
+import { usePageDateFormat } from "@/hooks/useDateFormat";
 
 /** Cap on visible date rows; the snapshot itself is already capped upstream, this is a
  *  belt-and-braces render limit so a larger-than-expected snapshot never floods the page. */
@@ -85,6 +86,8 @@ export default function SandboxViewerPage() {
     queryFn: () => fetchSandboxSnapshot(supabase, token as string),
     enabled: !!token,
   });
+  // The tour reads in the demo workspace's date and time format.
+  usePageDateFormat(data?.ok ? data.snapshot?.dateFormat : undefined);
 
   // Treat a genuine query error, a missing :token (query stays idle), or an
   // explicit ok:false from the edge function all as the same "invalid link"

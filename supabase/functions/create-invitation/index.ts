@@ -1,4 +1,5 @@
 import { preflight, json } from "../_shared/http.ts";
+import { orgDateFormat } from "../_shared/dateFormats.ts";
 import { requireOrgRole } from "../_shared/auth.ts";
 import { requireCapability } from "../_shared/capabilities.ts";
 import type { TablesInsert } from "../_shared/database.types.ts";
@@ -180,7 +181,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
           token: invite.token,
           inviterEmail: inviter.email,
           inviterName: inviter.name,
-          expiresOn: formatExpiresOn(invite.expires_at),
+          expiresOn: formatExpiresOn(invite.expires_at, await orgDateFormat(deps.admin, body.org_id)),
           offersExpected,
           appOrigin,
           idempotencyKey: `org-invitation-${invite.id}`,

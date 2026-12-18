@@ -35,6 +35,7 @@ import type {
   HireOrderLetterhead,
   HireOrderTerm,
   OrderData,
+  PdfDateFormat,
   RenderInput,
   RenderSignature,
 } from "./docTypes.ts";
@@ -150,6 +151,8 @@ export interface SampleRenderOptions {
   generatedAtIso?: string;
   /** Weekday + money locale (see RenderInput.locale). Omitted -> English. */
   locale?: "en" | "de";
+  /** Workspace date and time format (see RenderInput.dateFormat). Omitted -> dd/MM/yyyy, 24 hour. */
+  dateFormat?: PdfDateFormat;
 }
 
 /** Compose the whole sample document. Both preview surfaces go through this,
@@ -163,6 +166,7 @@ export function sampleRenderInput(options: SampleRenderOptions = {}): RenderInpu
     copy: options.copy,
     theme: options.theme,
     locale: options.locale,
+    dateFormat: options.dateFormat,
     highlightRole: options.highlightRole,
     letterhead: sampleLetterhead(options.letterhead),
     terms: sampleTerms(options.terms),

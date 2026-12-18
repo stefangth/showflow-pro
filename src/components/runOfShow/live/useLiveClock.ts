@@ -1,5 +1,5 @@
+import { formatClockIn } from '@/lib/dates';
 import type { Tone } from '@/components/ui/tones';
-import { clockIn } from '@/lib/timeZones';
 import { useServerNow } from '@/hooks/useRunOfShowLive';
 import {
   elapsedSeconds,
@@ -20,7 +20,7 @@ export const RUNNING_TONE: Record<'ahead' | 'on' | 'behind', Tone> = { ahead: 'c
 
 /** Wall-clock time as HH:mm:ss in `zone`: the venue zone of the date (city, else workspace). */
 export function venueClock(ms: number, zone: string): string {
-  return clockIn(zone, new Date(ms), true);
+  return formatClockIn(zone, new Date(ms), true);
 }
 
 /** Everything the live bar and the phone layout read from the live state, ticking on the server clock. */

@@ -1,4 +1,5 @@
 import { SYSTEM_HEALTH } from "@/config/app.config";
+import { formatWeekdayDayMonth } from "@/lib/dateLabels";
 
 /** One health_daily row as returned by get_health_daily. Mirrors the table's columns. */
 export interface HealthDay {
@@ -98,9 +99,7 @@ export function describeUptimeDay(cell: UptimeCell): string {
   // Parsed as local midnight, not `new Date('YYYY-MM-DD')` (which parses as UTC and can render
   // the previous day for viewers west of Greenwich).
   const [y, m, d] = cell.day.split("-").map(Number);
-  const label = new Date(y, m - 1, d).toLocaleDateString(undefined, {
-    weekday: "short", day: "numeric", month: "short",
-  });
+  const label = formatWeekdayDayMonth(new Date(y, m - 1, d));
   if (cell.state === "nodata" && cell.runs === 0) return `${label} · no data recorded`;
 
   const parts = [label, `${cell.runs} runs`];

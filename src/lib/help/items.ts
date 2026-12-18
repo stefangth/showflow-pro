@@ -790,11 +790,27 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     },
   },
   {
+    id: 'A3.28', role: 'admin', stage: 3, status: 'new', surface: 'Settings · Organization', updated: '2026-12-18',
+    q: { en: 'How do I get dates month first or times with AM and PM?', de: 'Wie zeige ich das Datum mit dem Monat zuerst oder Uhrzeiten mit AM und PM?' },
+    a: {
+      en: 'Open Settings, Organization, and pick under Date and time format. Dates sets the order: day first (30/12/2026), month first (12/30/2026) or year first (2026-12-30). Clock picks 24-hour (19:30) or 12-hour (7:30 PM). This is the workspace format: emails, {{hireOrders}}, share links and the timer use it, and so does everyone who has not picked their own under Account. {{HireOrders}} issued before a change keep the dates they were issued with. Only admins can change it.',
+      de: 'Öffne die Einstellungen unter Organisation und wähle beim Datums- und Zeitformat. Datum legt die Reihenfolge fest: Tag zuerst (30.12.2026), Monat zuerst (12/30/2026) oder Jahr zuerst (2026-12-30). Uhrzeit wählt 24 Stunden (19:30) oder 12 Stunden (7:30 PM). Das ist das Format des Arbeitsbereichs: E-Mails, {{hireOrders}}, geteilte Links und der Timer nutzen es, ebenso alle, die unter Konto kein eigenes gewählt haben. Bereits ausgestellte {{hireOrders}} behalten ihre Daten. Nur Admins können es ändern.',
+    },
+  },
+  {
     id: 'R1.2', role: 'artist', stage: 1, status: 'new', surface: 'Account · Time zone', updated: '2026-12-17',
     q: { en: 'Why are some times shown twice, and how do I set my time zone?', de: 'Warum stehen manche Zeiten doppelt, und wie stelle ich meine Zeitzone ein?' },
     a: {
       en: 'Start times are always shown in the time of the venue. When your own clock differs, for example on tour, you also see the time where you are, marked your time. Your answer-by deadlines, chat, notifications and the times in your emails use your own zone. It follows your device by default, which is Automatic under Account, Time zone. Pick a fixed zone there if you prefer.',
       de: 'Startzeiten stehen immer in der Zeit des Veranstaltungsorts. Wenn deine eigene Uhr anders geht, etwa auf Tour, siehst du zusätzlich die Zeit bei dir, markiert als deine Zeit. Deine Antwortfristen, der Chat, Benachrichtigungen und die Uhrzeiten in deinen E-Mails nutzen deine eigene Zone. Sie folgt standardmäßig deinem Gerät, das ist Automatisch unter Konto, Zeitzone. Dort kannst du auch eine feste Zone wählen.',
+    },
+  },
+  {
+    id: 'R1.3', role: 'artist', stage: 1, status: 'new', surface: 'Account · Date and time format', updated: '2026-12-18',
+    q: { en: 'Can I see times with AM and PM, or dates month first?', de: 'Kann ich Uhrzeiten mit AM und PM oder das Datum mit dem Monat zuerst sehen?' },
+    a: {
+      en: 'Yes. Under Account, Date and time format, pick the order of dates and a 12-hour or 24-hour clock. Your choice changes how dates and times read for you in the app and in your own emails. Leave it on Workspace to use your workspace format. {{HireOrders}} and share links always use the workspace format, so everyone reads the same document. You can type a time either way, such as 19:30 or 7:30 pm.',
+      de: 'Ja. Unter Konto, Datums- und Zeitformat wählst du die Reihenfolge im Datum und eine Uhr mit 12 oder 24 Stunden. Deine Wahl ändert, wie Datum und Uhrzeit für dich in der App und in deinen eigenen E-Mails stehen. Lass es auf Arbeitsbereich, um das Format deines Arbeitsbereichs zu nutzen. {{HireOrders}} und geteilte Links nutzen immer das Format des Arbeitsbereichs, damit alle dasselbe Dokument lesen. Eine Uhrzeit kannst du so oder so eintippen, etwa 19:30 oder 7:30 pm.',
     },
   },
   {

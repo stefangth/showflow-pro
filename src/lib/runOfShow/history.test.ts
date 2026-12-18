@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { RunOfShowVersion } from '@/data/runOfShow';
+import { setViewerFormat } from '@/lib/dates';
 import { groupVersionsByDay, summaryClauses, checkpointReasonKey, versionTime, nameInitials } from './history';
 
 const v = (id: string, lastEditAt: string, createdAt: string = lastEditAt): RunOfShowVersion => ({
@@ -35,6 +36,18 @@ describe('groupVersionsByDay', () => {
       ['date', ['d']],
     ]);
     expect(groups[2].dayLabel).toContain('10');
+  });
+
+  it('writes the day label in the viewer date order', () => {
+    const now = new Date(2026, 11, 16, 12, 0);
+    const older = [v('d', new Date(2026, 11, 10, 9, 0).toISOString())];
+    expect(groupVersionsByDay(older, now, 'en')[0].dayLabel).toBe('Thursday 10 December');
+    setViewerFormat({ dateOrder: 'mdy', clock: 'h12' });
+    try {
+      expect(groupVersionsByDay(older, now, 'en')[0].dayLabel).toBe('Thursday, December 10');
+    } finally {
+      setViewerFormat(null);
+    }
   });
 
   it('groups by the last edit time, not the creation time', () => {

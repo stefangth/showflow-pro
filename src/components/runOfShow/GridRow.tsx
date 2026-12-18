@@ -14,6 +14,7 @@ import {
 import { RUN_OF_SHOW_LIMITS } from "@/lib/runOfShow/limits";
 import type { RowLiveStatus } from "@/lib/runOfShow/live";
 import { formatDuration } from "@/lib/runOfShow/timing";
+import { formatWallClock } from "@/lib/dates";
 import type { RunOfShowViewRow } from "@/lib/runOfShow/viewModel";
 import { cn } from "@/lib/utils";
 import { GRID_WIDTH, HANDLE_PX, MENU_PX, PIN_CELL, PIN_EDGE } from "./gridLayout";
@@ -114,7 +115,7 @@ export function GridRow({
     row.title !== "" ||
     row.artists.length > 0 ||
     Object.values(row.cells).some((v) => v !== "");
-  const time = row.startClock ?? formatDuration(row.offsetSeconds);
+  const time = row.startClock !== null ? formatWallClock(row.startClock) : formatDuration(row.offsetSeconds);
   // Only a timed item takes part in the live show (A0): everything else stays as it is.
   const live = isItem && !untimed ? liveStatus : undefined;
   const isDone = live === "done";

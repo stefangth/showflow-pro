@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { buildUptimeCells, uptimePercent, describeUptimeDay, type HealthDay } from "@/lib/uptime";
+import { setViewerFormat } from "@/lib/dates";
 
 // Pinned to a UTC instant, not a local one: the cells are keyed by UTC day, so a local
 // construction would shift the expected keys on a developer machine outside UTC.
@@ -152,8 +153,17 @@ describe("describeUptimeDay", () => {
     // and renders as 3 Aug for any viewer west of Greenwich.
     expect(describeUptimeDay({
       day: "2026-08-04", state: "nodata", runs: 0, failures: 0, rejected: 0, worstStatus: null,
-    })).toContain(new Date(2026, 7, 4).toLocaleDateString(undefined, {
-      weekday: "short", day: "numeric", month: "short",
-    }));
+    })).toContain("Tue 4 Aug");
+  });
+
+  it("writes the day label month first when the viewer reads month first", () => {
+    setViewerFormat({ dateOrder: "mdy", clock: "h12" });
+    try {
+      expect(describeUptimeDay({
+        day: "2026-08-04", state: "nodata", runs: 0, failures: 0, rejected: 0, worstStatus: null,
+      })).toContain("Tue, Aug 4");
+    } finally {
+      setViewerFormat(null);
+    }
   });
 });

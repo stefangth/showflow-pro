@@ -75,5 +75,20 @@
     "automatic": "Automatisch",
     "automaticHint": "Folgt diesem Gerät. Gerade {{city}}, {{offset}}",
     "sameAsWorkspace": "Wie Arbeitsbereich"
+  },
+  "dateFormat": {
+    "label": "Datums- und Zeitformat",
+    "dates": "Datum",
+    "clock": "Uhrzeit",
+    "dayFirst": "Tag zuerst",
+    "monthFirst": "Monat zuerst",
+    "yearFirst": "Jahr zuerst",
+    "h23": "24 Stunden",
+    "h12": "12 Stunden",
+    "workspace": "Arbeitsbereich",
+    "example": "Beispiel",
+    "personalHelp": "So werden Datum und Uhrzeit für dich geschrieben, in der App und in deinen E-Mails. {{HireOrders}} und geteilte Links nutzen das Format des Arbeitsbereichs.",
+    "workspaceHelp": "So werden Datum und Uhrzeit in diesem Arbeitsbereich geschrieben. Das gilt auch für E-Mails, {{hireOrders}} und geteilte Links. Jede Person kann unter Konto ihr eigenes Format wählen.",
+    "saved": "Format gespeichert"
   }
 }

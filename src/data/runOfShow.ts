@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DisplayFormat } from "@/lib/formats";
 import type { Database } from "@/integrations/supabase/types";
 import type {
   InsertRunOfShowRowArgs,
@@ -580,6 +581,8 @@ export interface RunOfShowPublicSnapshot {
   updatedAt: string;
   orgKind: OrgKind;
   allowGerman: boolean;
+  /** The workspace date and time format. Absent on responses from before formats existed. */
+  dateFormat?: DisplayFormat;
 }
 
 /**
@@ -642,6 +645,8 @@ export interface RunOfShowPublicTimer {
   updatedAt: string;
   orgKind: OrgKind;
   allowGerman: boolean;
+  /** The workspace date and time format. Absent on responses from before formats existed. */
+  dateFormat?: DisplayFormat;
 }
 
 const LIVE_STATE_NAMES: readonly string[] = ["idle", "live", "paused", "ended"];

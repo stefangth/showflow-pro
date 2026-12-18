@@ -113,7 +113,7 @@ Deno.test("resend-invitation DI: sends the role label, roleKey, renewed expiresO
   // exact calendar day (formatExpiresOn, no arithmetic), not a value invented or
   // refreshed by this endpoint. The email's remedy sentence, not date math, covers the
   // short-lived action link and the window's partly-elapsed final day.
-  assertEquals(msg.templateData.expiresOn, "September 11, 2026");
+  assertEquals(msg.templateData.expiresOn, "11 September 2026");
   assertEquals(msg.templateData.inviterName, "Original Inviter");
 });
 
@@ -185,7 +185,7 @@ Deno.test("resend-invitation DI: a resend inside the invitation's final 48 hours
   const emails = invokeCalls.filter((c) => c.name === "send-transactional-email");
   assertEquals(emails.length, 1);
   const msg = emails[0].body as { templateData: { expiresOn?: string } };
-  assertEquals(msg.templateData.expiresOn, "September 11, 2026");
+  assertEquals(msg.templateData.expiresOn, "11 September 2026");
 });
 
 Deno.test("resend-invitation DI: renews the invitation through the database RPC", async () => {

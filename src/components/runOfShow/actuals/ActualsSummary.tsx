@@ -1,10 +1,11 @@
+import { formatClockIn } from '@/lib/dates';
 import { useTranslation } from 'react-i18next';
 
 import { Card } from '@/components/ui/card';
 import { Metric } from '@/components/ui/metric';
 import { TONES } from '@/components/ui/tones';
 import { cn } from '@/lib/utils';
-import { clockIn, zonesDiffer } from '@/lib/timeZones';
+import { zonesDiffer } from '@/lib/timeZones';
 import { formatDuration } from '@/lib/runOfShow/timing';
 import type { ActualSummary, DiffTone } from '@/lib/runOfShow/actuals';
 import { MARK, WithMetric } from '../live/WithMetric';
@@ -50,7 +51,7 @@ export function ActualsSummary({
   const { t } = useTranslation('runOfShow');
   const differs = zonesDiffer(venueZone, viewerZone, new Date(summary.startedMs));
   const yourTime = (ms: number) => (
-    <WithMetric text={t('actuals.yourTime', { time: MARK })} value={clockIn(viewerZone, new Date(ms), true)} />
+    <WithMetric text={t('actuals.yourTime', { time: MARK })} value={formatClockIn(viewerZone, new Date(ms), true)} />
   );
   const planned = (text: string) => <WithMetric text={t('actuals.planned', { time: MARK })} value={text} />;
   const big = (text: string, tone?: DiffTone) => (

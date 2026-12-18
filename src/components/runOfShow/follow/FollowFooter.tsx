@@ -1,10 +1,10 @@
+import { formatClockIn } from '@/lib/dates';
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Label } from '@/components/ui/label';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Switch } from '@/components/ui/switch';
 import { useViewerZone } from '@/hooks/useWorkspaceZone';
-import { clockIn } from '@/lib/timeZones';
 import { MARK, WithMetric } from '../live/WithMetric';
 
 /** While tracking, "Updated" re-reads the clock this often. */
@@ -22,7 +22,7 @@ function UpdatedLine({ updatedAt, tracking, zone }: { updatedAt: Date; tracking:
   const shown = tracking ? new Date(Math.max(now, updatedAt.getTime())) : updatedAt;
   return (
     <p className="m-0 text-caption text-muted-foreground">
-      <WithMetric text={t('follow.updated', { time: MARK })} value={clockIn(zone, shown, true)} size="inline" />
+      <WithMetric text={t('follow.updated', { time: MARK })} value={formatClockIn(zone, shown, true)} size="inline" />
     </p>
   );
 }

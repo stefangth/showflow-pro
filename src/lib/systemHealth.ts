@@ -1,4 +1,5 @@
 import type { Tone } from "@/components/ui/tones";
+import { formatTimestampLocal } from "@/lib/dates";
 
 export type HealthState = "operational" | "pending" | "degraded" | "down" | "stale";
 export type CronStatus = "healthy" | "failing" | "stale" | "unknown";
@@ -50,7 +51,7 @@ export function describeOutcomeParts(o: EdgeFnOutcome): { status: string; rest: 
   // shape is only partly verified, so an unparseable value drops the segment rather
   // than rendering "Invalid Date" into the tooltip.
   const at = o.at ? new Date(o.at) : null;
-  if (at && !Number.isNaN(at.getTime())) rest.push(at.toLocaleString());
+  if (at && !Number.isNaN(at.getTime()) && o.at) rest.push(formatTimestampLocal(o.at));
   return { status, rest: rest.join(" · ") };
 }
 

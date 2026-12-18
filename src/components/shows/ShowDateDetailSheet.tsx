@@ -36,7 +36,7 @@ import { resolveNextOfferTarget } from '@/lib/offerTarget';
 import { useTierCastMap, useTierLadderCounts } from '@/hooks/useTierLadder';
 import { BOOKING_FLOW_DEFAULTS, referenceLabel, type FlowTimes } from '@/lib/bookingFlow';
 import { ROUTES, BOOKING_ENGINE_DEFAULTS } from '@/config/app.config';
-import { formatDateDMY, formatFullWeekdayDate, formatTimeShort } from '@/lib/dates';
+import { formatClockTime, formatDateDMY, formatFullWeekdayDate, formatTimeShort } from '@/lib/dates';
 import {
   openOfferTier, fetchOfferTiers, fetchOpenedTiers, closeOfferTier,
   dryRunOfferTier, createBooking, updateBookingStatusGuarded, bulkConfirmSoftBooked,
@@ -844,7 +844,7 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
   const sessionTimes = showDate
     ? [showDate.session_1, showDate.session_2, showDate.session_3]
         .filter(Boolean)
-        .map((t) => (t as string).slice(0, 5))
+        .map((t) => formatClockTime(t as string))
         .join(' / ')
     : '';
   // Venue times are in the date's zone (city, else workspace). When the viewer's clock

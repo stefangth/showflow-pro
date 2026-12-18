@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/features/auth/AuthContext";
-import { fetchMyProfile, updateMyProfile } from "@/data/profiles";
+import { fetchMyProfile, updateMyProfile, type MyProfilePatch } from "@/data/profiles";
 
 /** The signed-in user's profile row. */
 export function useMyProfile() {
@@ -18,7 +18,7 @@ export function useUpdateMyProfile() {
   const qc = useQueryClient();
   const { user } = useAuth();
   return useMutation({
-    mutationFn: (patch: { display_name?: string | null; phone?: string | null; time_zone?: string | null }) => {
+    mutationFn: (patch: MyProfilePatch) => {
       if (!user?.id) throw new Error("Not signed in");
       return updateMyProfile(supabase, user.id, patch);
     },

@@ -9,6 +9,19 @@ export interface MyProfile {
   time_zone: string | null;
   /** Zone the device last reported at sign-in. */
   detected_time_zone: string | null;
+  /** Chosen date order (dmy, mdy, ymd); null means the workspace format. */
+  date_order: string | null;
+  /** Chosen clock (h23, h12); null means the workspace format. */
+  clock: string | null;
+}
+
+/** The editable profile fields. */
+export interface MyProfilePatch {
+  display_name?: string | null;
+  phone?: string | null;
+  time_zone?: string | null;
+  date_order?: string | null;
+  clock?: string | null;
 }
 
 /** The signed-in user's global profile row (or null). */
@@ -18,7 +31,7 @@ export async function fetchMyProfile(
 ): Promise<MyProfile | null> {
   const { data, error } = await client
     .from("profiles")
-    .select("user_id, display_name, phone, time_zone, detected_time_zone")
+    .select("user_id, display_name, phone, time_zone, detected_time_zone, date_order, clock")
     .eq("user_id", userId)
     .maybeSingle();
   if (error) throw error;
@@ -29,7 +42,7 @@ export async function fetchMyProfile(
 export async function updateMyProfile(
   client: SupabaseClient<Database>,
   userId: string,
-  patch: { display_name?: string | null; phone?: string | null; time_zone?: string | null },
+  patch: MyProfilePatch,
 ): Promise<void> {
   const { error } = await client.from("profiles").update(patch).eq("user_id", userId);
   if (error) throw error;

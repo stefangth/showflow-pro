@@ -7,6 +7,7 @@ import { SpeakerTimer } from '@/components/runOfShow/timer/SpeakerTimer';
 import { toLiveRow } from '@/components/runOfShow/follow/followTiming';
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePublicVocabulary } from '@/features/i18n/usePublicVocabulary';
+import { useViewerFormatBridge } from '@/hooks/useDateFormat';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useMyBookingStatusOnDate } from '@/hooks/useMyBookingStatusOnDate';
 import { useRunOfShowAccess } from '@/hooks/useRunOfShowAccess';
@@ -91,6 +92,8 @@ export default function RunOfShowTimerPage() {
   const back = useRunOfShowBackLink();
   const orgZone = useWorkspaceZone();
   const viewerZone = useViewerZone();
+  // No AppLayout here either, so set the signed-in person's date and time format ourselves.
+  useViewerFormatBridge();
   const dateQuery = useRunOfShowDate(showDateId);
   const date = dateQuery.data ?? null;
   const myBooking = useMyBookingStatusOnDate(showDateId);

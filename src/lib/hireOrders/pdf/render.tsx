@@ -29,7 +29,7 @@
 import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "./pdfDeps.ts";
 import { registerFonts } from "./pdfDeps.ts";
 import type { ReactElement } from "./pdfDeps.ts";
-import { type EngagementDate, type OrderData, type RenderInput } from "./docTypes.ts";
+import { type EngagementDate, type OrderData, type PdfDateFormat, type RenderInput } from "./docTypes.ts";
 import { formatMoney } from "../money.ts";
 import { feeBreakdownReconciles } from "../feeBasis.ts";
 import { applyTokens, HIRE_ORDER_COPY_DEFAULTS, type HireOrderCopy } from "./pdfCopy.ts";
@@ -275,12 +275,37 @@ function str(data: OrderData, key: keyof OrderData): string {
 }
 
 /**
- * `dd/MM/yyyy` from a `YYYY-MM-DD` string, sliced rather than parsed so no
- * timezone can shift the day (same reasoning as formatOrderNo).
+ * A `YYYY-MM-DD` string as a numeric date, sliced rather than parsed so no
+ * timezone can shift the day (same reasoning as formatOrderNo). Without a
+ * workspace format this is `dd/MM/yyyy`, exactly as before. With one, the
+ * date order follows it (month first 12/30/2026, year first 2026-12-30), and
+ * German day first uses dots (30.12.2026), matching the screens.
  */
-function formatDateDMY(dateOnly: string): string {
+export function formatDateDMY(dateOnly: string, format?: PdfDateFormat, locale: "en" | "de" = "en"): string {
   if (!/^\d{4}-\d{2}-\d{2}/.test(dateOnly)) return dateOnly;
-  return `${dateOnly.slice(8, 10)}/${dateOnly.slice(5, 7)}/${dateOnly.slice(0, 4)}`;
+  const y = dateOnly.slice(0, 4);
+  const m = dateOnly.slice(5, 7);
+  const d = dateOnly.slice(8, 10);
+  if (!format) return `${d}/${m}/${y}`;
+  if (format.dateOrder === "mdy") return `${m}/${d}/${y}`;
+  if (format.dateOrder === "ymd") return `${y}-${m}-${d}`;
+  return locale === "de" ? `${d}.${m}.${y}` : `${d}/${m}/${y}`;
+}
+
+/** `HH:MM` on the workspace clock: unchanged for 24 hour, `7:30 PM` for 12 hour. */
+export function formatClockHM(hour: number, minute: number, format?: PdfDateFormat): string {
+  const mm = String(minute).padStart(2, "0");
+  if (format?.clock !== "h12") return `${String(hour).padStart(2, "0")}:${mm}`;
+  const h12 = hour % 12 === 0 ? 12 : hour % 12;
+  return `${h12}:${mm} ${hour < 12 ? "AM" : "PM"}`;
+}
+
+/** A running-order time (`HH:MM` or `HH:MM:SS`) on the workspace clock.
+ *  Anything that is not a time is returned unchanged. */
+export function formatSessionTime(value: string, format?: PdfDateFormat): string {
+  const match = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(value.trim());
+  if (!match || format?.clock !== "h12") return value;
+  return formatClockHM(Number(match[1]), Number(match[2]), format);
 }
 
 /** Weekday for a `YYYY-MM-DD` string, pinned to UTC so it is deterministic.
@@ -293,25 +318,23 @@ export function weekdayOf(dateOnly: string, locale: "en" | "de" = "en"): string 
   return d.toLocaleDateString(locale === "de" ? "de-DE" : "en-GB", { weekday: "long", timeZone: "UTC" });
 }
 
-/** `dd/MM/yyyy` from a full ISO timestamp, on the UTC calendar date. */
-function formatIsoDMY(iso: string): string {
+/** A full ISO timestamp as a numeric date, on the UTC calendar date. */
+function formatIsoDMY(iso: string, format?: PdfDateFormat, locale: "en" | "de" = "en"): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return formatDateDMY(d.toISOString().slice(0, 10));
+  return formatDateDMY(d.toISOString().slice(0, 10), format, locale);
 }
 
 /**
- * `dd/MM/yyyy HH:MM` (UTC) from a full ISO timestamp. The signature certificate
+ * Date and `HH:MM` (UTC) from a full ISO timestamp. The signature certificate
  * is an audit record, so it needs minute precision: two signatures on the same
  * calendar day render identically with a date alone. Hour/minute are read on the
  * UTC clock (deterministic, matches the "(UTC)" label the row carries).
  */
-function formatIsoDateTimeUTC(iso: string): string {
+export function formatIsoDateTimeUTC(iso: string, format?: PdfDateFormat, locale: "en" | "de" = "en"): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  const hh = String(d.getUTCHours()).padStart(2, "0");
-  const mm = String(d.getUTCMinutes()).padStart(2, "0");
-  return `${formatDateDMY(d.toISOString().slice(0, 10))} ${hh}:${mm}`;
+  return `${formatDateDMY(d.toISOString().slice(0, 10), format, locale)} ${formatClockHM(d.getUTCHours(), d.getUTCMinutes(), format)}`;
 }
 
 /** `sessions` is a list of time strings; anything else renders no rows. */
@@ -365,6 +388,9 @@ function HireOrderDoc(input: RenderInput & { available?: ReadonlySet<FontFamilyK
   // English orgs render byte-identically to before.
   const locale = input.locale ?? "en";
   const moneyLocale = locale === "de" ? "de-DE" : "en-US";
+  // Dates and running-order times follow the workspace format when the caller
+  // passes one; absent means the previous dd/MM/yyyy and 24 hour output.
+  const fmt = input.dateFormat;
 
   const artist = str(data, "artist_name");
   const email = str(data, "recipient_email");
@@ -405,8 +431,8 @@ function HireOrderDoc(input: RenderInput & { available?: ReadonlySet<FontFamilyK
       : "";
   const isAggregate = engagementDates.length > 1;
   const dateLabel = isAggregate
-    ? engagementDates.map((item) => formatDateDMY(item.date)).join(" · ")
-    : formatDateDMY(date);
+    ? engagementDates.map((item) => formatDateDMY(item.date, fmt, locale)).join(" · ")
+    : formatDateDMY(date, fmt, locale);
   const billing = role && cast
     ? applyTokens(copy.billing_role_and_cast, { role, castRef: cast })
     : cast
@@ -497,14 +523,14 @@ function HireOrderDoc(input: RenderInput & { available?: ReadonlySet<FontFamilyK
               {engagementDates.map((item) => (
                 <View key={item.show_date_id}>
                   <View style={s.engagementDateRow} wrap={false}>
-                    <Text style={s.engagementDateValue}>{formatDateDMY(item.date)}</Text>
+                    <Text style={s.engagementDateValue}>{formatDateDMY(item.date, fmt, locale)}</Text>
                     <Text style={s.engagementDatePlace}>{item.venue ?? ""}</Text>
                     <Text style={s.engagementDateCity}>{item.city ?? ""}</Text>
                   </View>
                   {(item.sessions ?? []).map((time, i) => (
                     <View key={i} style={s.tableRow} wrap={false}>
                       <Text style={[s.cellLabel, s.colCall]}>{applyTokens(copy.session_label, { n: i + 1 })}</Text>
-                      <Text style={[s.cellTime, s.colTime]}>{time}</Text>
+                      <Text style={[s.cellTime, s.colTime]}>{formatSessionTime(time, fmt)}</Text>
                     </View>
                   ))}
                 </View>
@@ -528,7 +554,7 @@ function HireOrderDoc(input: RenderInput & { available?: ReadonlySet<FontFamilyK
               {sessions.map((time, i) => (
                 <View key={i} style={s.tableRow} wrap={false}>
                   <Text style={[s.cellLabel, s.colCall]}>{applyTokens(copy.session_label, { n: i + 1 })}</Text>
-                  <Text style={[s.cellTime, s.colTime]}>{time}</Text>
+                  <Text style={[s.cellTime, s.colTime]}>{formatSessionTime(time, fmt)}</Text>
                 </View>
               ))}
             </View>
@@ -587,7 +613,7 @@ function HireOrderDoc(input: RenderInput & { available?: ReadonlySet<FontFamilyK
               ? <Image style={s.sigMarkImage} src={letterhead.agent_signature_data_url} />
               : null}
             <View style={s.signatureLine} />
-            <Text style={s.signatureHint}>{applyTokens(copy.signature_producer_hint, { date: formatDateDMY(date) })}</Text>
+            <Text style={s.signatureHint}>{applyTokens(copy.signature_producer_hint, { date: formatDateDMY(date, fmt, locale) })}</Text>
           </View>
           <View style={s.signatureGap} />
           <View style={s.signature}>
@@ -599,7 +625,7 @@ function HireOrderDoc(input: RenderInput & { available?: ReadonlySet<FontFamilyK
               : null}
             <View style={s.signatureLine} />
             <Text style={s.signatureHint}>
-              {signature ? applyTokens(copy.signature_signed_electronically, { date: formatIsoDMY(signature.signedAtIso) }) : copy.signature_artist_hint}
+              {signature ? applyTokens(copy.signature_signed_electronically, { date: formatIsoDMY(signature.signedAtIso, fmt, locale) }) : copy.signature_artist_hint}
             </Text>
           </View>
         </View>
@@ -610,7 +636,7 @@ function HireOrderDoc(input: RenderInput & { available?: ReadonlySet<FontFamilyK
             can push the document past one page. */}
         <View style={s.footer} fixed>
           <Text style={s.footerMono}>{orderNo}</Text>
-          <Text style={s.footerText}>{applyTokens(copy.footer_generated, { date: formatIsoDMY(generatedAtIso) })}</Text>
+          <Text style={s.footerText}>{applyTokens(copy.footer_generated, { date: formatIsoDMY(generatedAtIso, fmt, locale) })}</Text>
           <Text
             style={s.footerMono}
             render={({ pageNumber, totalPages }) => `Page ${pageNumber} / ${totalPages}`}
@@ -624,14 +650,14 @@ function HireOrderDoc(input: RenderInput & { available?: ReadonlySet<FontFamilyK
           <View style={s.certRow}><Text style={s.certLabel}>{copy.cert_signer}</Text><Text style={s.certValue}>{signature.signerName}</Text></View>
           {signature.signerEmail ? <View style={s.certRow}><Text style={s.certLabel}>{copy.cert_email}</Text><Text style={s.certValue}>{signature.signerEmail}</Text></View> : null}
           <View style={s.certRow}><Text style={s.certLabel}>{copy.cert_method}</Text><Text style={s.certValue}>{signature.method === "drawn" ? copy.cert_method_drawn : copy.cert_method_typed}</Text></View>
-          <View style={s.certRow}><Text style={s.certLabel}>{copy.cert_signed_at}</Text><Text style={s.certValue}>{applyTokens(copy.cert_signed_at_value, { datetime: formatIsoDateTimeUTC(signature.signedAtIso) })}</Text></View>
+          <View style={s.certRow}><Text style={s.certLabel}>{copy.cert_signed_at}</Text><Text style={s.certValue}>{applyTokens(copy.cert_signed_at_value, { datetime: formatIsoDateTimeUTC(signature.signedAtIso, fmt, locale) })}</Text></View>
           {signature.ip ? <View style={s.certRow}><Text style={s.certLabel}>{copy.cert_ip}</Text><Text style={s.certValue}>{signature.ip}</Text></View> : null}
           {signature.userAgent ? <View style={s.certRow}><Text style={s.certLabel}>{copy.cert_device}</Text><Text style={s.certValue}>{signature.userAgent}</Text></View> : null}
           <View style={s.certRow}><Text style={s.certLabel}>{copy.cert_sha}</Text><Text style={s.certValueMono}>{signature.documentSha256}</Text></View>
           <Text style={s.certConsent}>{signature.consentText}</Text>
           <View style={s.footer} fixed>
             <Text style={s.footerMono}>{orderNo}</Text>
-            <Text style={s.footerText}>{applyTokens(copy.footer_generated, { date: formatIsoDMY(generatedAtIso) })}</Text>
+            <Text style={s.footerText}>{applyTokens(copy.footer_generated, { date: formatIsoDMY(generatedAtIso, fmt, locale) })}</Text>
             <Text style={s.footerMono} render={({ pageNumber, totalPages }) => `Page ${pageNumber} / ${totalPages}`} />
           </View>
         </Page>

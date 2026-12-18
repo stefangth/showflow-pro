@@ -122,6 +122,12 @@
       "source": "src/lib/timeZones.ts",
       "target": "supabase/functions/_shared/timeZones.ts",
       "why": "Time zone helpers (venue zone, wall clock to instant, daily send hour). App and edge functions must agree on the same conversion."
+    },
+    {
+      "mode": "file",
+      "source": "src/lib/formats.ts",
+      "target": "supabase/functions/_shared/formats.ts",
+      "why": "Regional date and time formats (date order, 12 or 24 hour clock). Emails and PDFs must write dates the same way the app does."
     }
   ]
 }

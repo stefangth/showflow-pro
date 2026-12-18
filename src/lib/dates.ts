@@ -8,6 +8,26 @@ import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
 import i18n from '@/i18n';
 import { clockIn, dateKeyIn, isTimeZone, zoneOffsetMinutes } from '@/lib/timeZones';
+import { DEFAULT_FORMAT, formatClock, intlLocale, numericDate, type DisplayFormat } from '@/lib/formats';
+
+/**
+ * The viewer's date and time format (date order + 12/24 hour clock): their profile
+ * choice, else the workspace's. Set once per render of the app shell by
+ * `useViewerFormatBridge`; public pages (share links) set the workspace format.
+ */
+let viewerFormat: DisplayFormat = DEFAULT_FORMAT;
+
+export function setViewerFormat(next: DisplayFormat | null | undefined): void {
+  viewerFormat = next ?? DEFAULT_FORMAT;
+}
+
+/** The format the shared formatters currently write in. */
+export function getViewerFormat(): DisplayFormat {
+  return viewerFormat;
+}
+
+const lang = (): string => i18n.language ?? 'en';
+const monthFirst = (): boolean => viewerFormat.dateOrder === 'mdy';
 
 /**
  * The viewer's time zone for personal moments (answer-by deadlines, chat, notifications,
@@ -48,10 +68,11 @@ export function parseDateOnly(dateStr: string): Date {
   return new Date(dateStr + 'T00:00:00');
 }
 
-/** Format a `YYYY-MM-DD` string (or Date) as `dd/MM/yyyy`. */
+/** Format a `YYYY-MM-DD` string (or Date) as numbers in the viewer's date order:
+ *  `30/12/2026`, `12/30/2026`, `2026-12-30`, or `30.12.2026` in German. */
 export function formatDateDMY(input: string | Date): string {
   const d = typeof input === 'string' ? parseDateOnly(input) : input;
-  return format(d, 'dd/MM/yyyy');
+  return numericDate(d.getFullYear(), d.getMonth() + 1, d.getDate(), lang(), viewerFormat);
 }
 
 /**
@@ -67,7 +88,7 @@ export function formatDateDMY(input: string | Date): string {
  */
 export function formatTimestampDMY(input: string): string {
   const d = new Date(input);
-  return format(new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()), 'dd/MM/yyyy');
+  return numericDate(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), lang(), viewerFormat);
 }
 
 /** Format an ISO timestamp in the app language's date and time, e.g.
@@ -78,28 +99,40 @@ export function formatTimestampDMY(input: string): string {
  *  regional locale so date order stays day-first regardless of the visitor's
  *  browser region. */
 export function formatTimestampLocal(input: string): string {
-  const locale = i18n.language?.startsWith('de') ? 'de-DE' : 'en-GB';
-  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: viewerZone }).format(new Date(input));
+  return new Intl.DateTimeFormat(intlLocale(lang(), viewerFormat), {
+    dateStyle: "medium", timeStyle: "short", hourCycle: viewerFormat.clock, timeZone: viewerZone,
+  }).format(new Date(input));
 }
 
 /** Format just the local time of an ISO timestamp, e.g. `17:00` (`17:00` in
  *  German). For compact "expires at" labels where the day is already implied. */
 export function formatTimeShort(input: string): string {
-  const locale = i18n.language?.startsWith('de') ? 'de-DE' : 'en-GB';
-  return new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone: viewerZone }).format(new Date(input));
+  return formatClock(clockIn(viewerZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone, new Date(input)), viewerFormat);
 }
 
 /** A Postgres `time` value (`19:30:00`) as the clock time people read (`19:30`). Session
  *  times are wall-clock values with no date or zone, so this is a plain cut, not a
  *  timezone conversion. */
 export function formatClockTime(time: string): string {
-  return time.slice(0, 5);
+  return formatClock(time.slice(0, 5), viewerFormat);
+}
+
+/** A 24 hour wall clock (`19:30`, `19:30:05`) in the viewer's clock (`7:30 PM`).
+ *  `keepSeconds` keeps a seconds part when the input has one. */
+export function formatWallClock(hhmm: string, keepSeconds = false): string {
+  return formatClock(hhmm, viewerFormat, keepSeconds);
+}
+
+/** The wall clock of an instant in `zone`, written in the viewer's clock, e.g. `7:30 PM`.
+ *  Display only: `clockIn` stays the 24 hour value for anything that computes. */
+export function formatClockIn(zone: string, at: Date, seconds = false): string {
+  return formatClock(clockIn(zone, at, seconds), viewerFormat, seconds);
 }
 
 /** Format with weekday + dd/MM/yyyy, e.g. `Mon, 23/04/2026` (`Mo, 23/04/2026` in German). */
 export function formatDateWithWeekday(input: string | Date): string {
   const d = typeof input === 'string' ? parseDateOnly(input) : input;
-  return format(d, 'EEE, dd/MM/yyyy', { locale: dfLocale() });
+  return `${format(d, 'EEE', { locale: dfLocale() })}, ${formatDateDMY(d)}`;
 }
 
 /** Format a date-only string/Date as the full month name + year, e.g. `April 2026`
@@ -115,14 +148,14 @@ export function formatMonthYear(input: string | Date): string {
  *  shape, so English output is byte-identical to the previous inline `format`. */
 export function formatDayMonthYear(input: string | Date): string {
   const d = typeof input === 'string' ? parseDateOnly(input) : input;
-  return format(d, 'dd MMM yyyy', { locale: dfLocale() });
+  return format(d, monthFirst() ? 'MMM d, yyyy' : 'dd MMM yyyy', { locale: dfLocale() });
 }
 
 /** Format a date-only string/Date as full weekday + day + full month + year, e.g.
  *  `Thursday, 23 April 2026` (`Donnerstag, 23 April 2026` in German). */
 export function formatFullWeekdayDate(input: string | Date): string {
   const d = typeof input === 'string' ? parseDateOnly(input) : input;
-  return format(d, 'EEEE, d MMMM yyyy', { locale: dfLocale() });
+  return format(d, monthFirst() ? 'EEEE, MMMM d, yyyy' : 'EEEE, d MMMM yyyy', { locale: dfLocale() });
 }
 
 /** Convert a Date back to `YYYY-MM-DD` (used as DB key). */
@@ -154,7 +187,7 @@ export function weekdayNarrow(input: string | Date): string {
  *  (`23. Apr. 2026` in German). English keeps the en-GB day-first order. */
 export function formatDayMonthShortYear(input: string | Date): string {
   const d = typeof input === 'string' ? parseDateOnly(input) : input;
-  const locale = i18n.language?.startsWith('de') ? 'de' : 'en-GB';
+  const locale = i18n.language?.startsWith('de') ? 'de' : intlLocale(lang(), viewerFormat);
   return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }).format(d);
 }
 
@@ -180,7 +213,7 @@ export function dateKeyInZone(date: Date, zone: string): string {
 
 /** Wall-clock time of an ISO timestamp in `zone` as `HH:mm`. */
 export function formatTimeIn(input: string, zone: string): string {
-  return clockIn(zone, new Date(input));
+  return formatClockIn(zone, new Date(input));
 }
 
 /**

@@ -8,9 +8,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CHAT_ARCHIVE_DAYS } from '@/config/app.config';
-import { differenceInCalendarDays, format } from 'date-fns';
+import { differenceInCalendarDays } from 'date-fns';
 import { MessageSquare } from 'lucide-react';
-import { parseDateOnly } from '@/lib/dates';
+import { formatFullWeekdayDate, parseDateOnly } from '@/lib/dates';
 import { useReferenceField } from '@/hooks/useBookingFlow';
 import { referenceLabel } from '@/lib/bookingFlow';
 import { ShowDateDetailSheet } from '@/components/shows/ShowDateDetailSheet';
@@ -69,7 +69,7 @@ export default function ChatsListPage() {
                   <div>
                     <p className="font-medium">{referenceLabel({ reference, show: c.show_date?.show ?? null, custom: null, customFieldKey })}</p>
                     <p className="text-sm text-muted-foreground">
-                      {c.show_date?.date && format(parseDateOnly(c.show_date.date), 'EEEE, MMM d, yyyy')}
+                      {c.show_date?.date && formatFullWeekdayDate(c.show_date.date)}
                     </p>
                   </div>
                   <Badge variant="secondary">{t('list.open')}</Badge>

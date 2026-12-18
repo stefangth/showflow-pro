@@ -38,6 +38,7 @@ import type {
   StageChainResult,
   StageVariant,
 } from "./stageChain.types";
+import { formatWallClock, getViewerFormat } from "@/lib/dates";
 
 /** Namespace-bound translator the composer reads all copy from (the `onboarding` catalog). */
 type OnbT = TFunction<"onboarding">;
@@ -48,15 +49,16 @@ type OnbT = TFunction<"onboarding">;
 
 /** Seam: `09:00` in the demo copy becomes the org's configured digest hour. */
 function fmtHour(hour: number): string {
-  return `${String(hour).padStart(2, "0")}:00`;
+  return formatWallClock(`${String(hour).padStart(2, "0")}:00`);
 }
 
 const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** "2026-08-04T00:00:00Z" -> "4 Aug". UTC getters so the result is timezone-safe. */
+/** "2026-08-04T00:00:00Z" -> "4 Aug" ("Aug 4" month first). UTC getters so the result is timezone-safe. */
 function fmtDate(iso: string): string {
   const d = new Date(iso);
-  return `${d.getUTCDate()} ${MONTHS_SHORT[d.getUTCMonth()]}`;
+  const month = MONTHS_SHORT[d.getUTCMonth()];
+  return getViewerFormat().dateOrder === "mdy" ? `${month} ${d.getUTCDate()}` : `${d.getUTCDate()} ${month}`;
 }
 
 /** Seam: the provenance line, ported from the task brief. */

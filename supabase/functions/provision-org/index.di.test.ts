@@ -73,7 +73,7 @@ Deno.test("provision-org: sends the role label, roleKey, and expiresOn derived f
   assertEquals(msg.templateData.roleKey, "admin");
   // The exact calendar day of the row's expires_at (formatExpiresOn, no arithmetic);
   // the expiryLine's remedy sentence owns the edges a date cannot.
-  assertEquals(msg.templateData.expiresOn, "August 24, 2026");
+  assertEquals(msg.templateData.expiresOn, "24 August 2026");
 });
 
 Deno.test("provision-org: always uses the generic ShowFlow team inviter line, even when the operator has a display name on file, and never resolves or forwards their personal name or email", async () => {

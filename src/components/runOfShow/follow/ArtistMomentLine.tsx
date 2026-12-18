@@ -1,3 +1,4 @@
+import { formatClockIn, formatWallClock } from '@/lib/dates';
 import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
@@ -6,7 +7,7 @@ import type { LiveRow, RunOfShowLiveState } from '@/lib/runOfShow/live';
 import { wholeMinutes, type MyMoment } from '@/lib/runOfShow/myMoments';
 import { nextMoment } from './nextMoment';
 import type { RunOfShowViewRow } from '@/lib/runOfShow/viewModel';
-import { clockIn, zonesDiffer } from '@/lib/timeZones';
+import { zonesDiffer } from '@/lib/timeZones';
 import { MARK, WithMetric } from '../live/WithMetric';
 
 /** Placeholder for the row title inside a moment sentence. */
@@ -21,14 +22,14 @@ export function NextMoment({ title, at, venueZone, viewerZone }: { title: string
     <>
       {parts.map((part, i) => (
         <Fragment key={i}>
-          <WithMetric text={part} value={clockIn(venueZone, when)} className="font-medium text-foreground" />
+          <WithMetric text={part} value={formatClockIn(venueZone, when)} className="font-medium text-foreground" />
           {i < parts.length - 1 && <span className="font-medium text-foreground">{title}</span>}
         </Fragment>
       ))}
       {zonesDiffer(venueZone, viewerZone, when) && (
         <>
           {' '}
-          <WithMetric text={t('live.yourTime', { time: MARK })} value={clockIn(viewerZone, when)} />
+          <WithMetric text={t('live.yourTime', { time: MARK })} value={formatClockIn(viewerZone, when)} />
         </>
       )}
     </>
@@ -92,7 +93,7 @@ export function ArtistNextMomentLine({
 
 /** The first moment's time: its clock, or "+12 min" from the start when the date has no session time. */
 function momentTime(m: MyMoment, t: (key: string, opts?: Record<string, unknown>) => string): string {
-  return m.startClock ?? t('tab.momentOffset', { minutes: wholeMinutes(m.offsetSeconds) });
+  return m.startClock !== null ? formatWallClock(m.startClock) : t('tab.momentOffset', { minutes: wholeMinutes(m.offsetSeconds) });
 }
 
 /**

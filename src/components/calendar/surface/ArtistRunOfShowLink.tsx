@@ -4,6 +4,7 @@ import { Link, useInRouterContext } from 'react-router-dom';
 import { runOfShowPath } from '@/config/app.config';
 import { termLabel } from '@/i18n/terms';
 import { cn } from '@/lib/utils';
+import { formatWallClock } from '@/lib/dates';
 import { Metric } from '@/components/ui/metric';
 
 interface ArtistRunOfShowLinkProps {
@@ -33,7 +34,7 @@ export function ArtistRunOfShowLink({ dateId, onAt, testId, className }: ArtistR
           {' · '}
           {t('calendar.allDates.runOfShowOnAt')}{' '}
           <Metric size="inline" className="text-xs font-semibold">
-            {onAt}
+            {formatWallClock(onAt)}
           </Metric>
         </>
       )}

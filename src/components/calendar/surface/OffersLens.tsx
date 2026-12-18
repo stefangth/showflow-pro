@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Eyebrow } from '@/components/ui/eyebrow';
 import { anchorProps } from '@/lib/demo/anchors';
+import { formatDayMonth } from '@/lib/dateLabels';
 
 export interface AnsweredTodayRow {
   date: string;
@@ -230,7 +231,7 @@ export function OffersLens({
             className="flex items-center gap-3 border-b border-border/60 px-3.5 py-2.5 last:border-b-0"
           >
             <span className="w-[52px] shrink-0 text-xs font-medium tabular-nums text-muted-foreground">
-              {format(entry.date, 'd MMM', { locale: dfLocale() })}
+              {formatDayMonth(entry.date)}
             </span>
             <span className="min-w-0 flex-1 truncate text-control font-medium text-foreground">
               {entryTitle(entry)}

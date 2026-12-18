@@ -13,6 +13,7 @@ import { StageMark } from "@/components/brand/StageMark";
 import { BrandWordmark } from "@/components/brand/BrandWordmark";
 import { RunOfShowReadList, RunOfShowReadTable } from "@/components/runOfShow/RunOfShowReadTable";
 import { usePublicVocabulary } from "@/features/i18n/usePublicVocabulary";
+import { usePageDateFormat } from "@/hooks/useDateFormat";
 import { useRunOfShowPublicSnapshot } from "@/hooks/useRunOfShow";
 import { useBuiltinColumnLabels } from "@/hooks/useBuiltinColumnLabels";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -110,6 +111,8 @@ export default function RunOfShowSharePage() {
   const viewerZone = useViewerZone();
   const refusal = data && data.ok === false ? data.reason : null;
   usePublicVocabulary(anySnapshot?.orgKind ?? null, anySnapshot ? anySnapshot.allowGerman : null);
+  // A shared page reads in the workspace date and time format, for every viewer.
+  usePageDateFormat(anySnapshot?.dateFormat);
   // Default names of built-ins the sheet did not rename, in the viewer's language and vocabulary.
   const builtinLabels = useBuiltinColumnLabels();
   const phone = useIsMobile();

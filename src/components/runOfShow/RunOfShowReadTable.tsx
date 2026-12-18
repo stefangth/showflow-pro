@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/table';
 import type { DisplayColumn } from '@/lib/runOfShow/columns';
 import { formatDuration } from '@/lib/runOfShow/timing';
+import { formatWallClock } from '@/lib/dates';
 import { notTimedHostKey, type RunOfShowViewRow } from '@/lib/runOfShow/viewModel';
 import { cn } from '@/lib/utils';
 import { pinnedLefts } from '@/lib/runOfShow/pinnedColumns';
@@ -96,7 +97,7 @@ function NotTimedPill() {
 function StartValue({ row }: { row: RunOfShowViewRow }) {
   return (
     <Metric size="body" className={cn(!row.timed && 'text-muted-foreground')}>
-      {row.startClock ?? formatDuration(row.offsetSeconds)}
+      {row.startClock !== null ? formatWallClock(row.startClock) : formatDuration(row.offsetSeconds)}
     </Metric>
   );
 }

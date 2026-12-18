@@ -6,6 +6,7 @@ import { redactEmail, redactEmailsInText } from "@/lib/identity";
 import { Token } from "@/components/ui/token";
 import { EMAIL_HEALTH } from "@/config/app.config";
 import { healthTone, healthLabel, type EmailHealth, type HealthState } from "@/lib/systemHealth";
+import { formatTimestampLocal } from "@/lib/dates";
 
 const pct = (n: number) => `${(n * 100).toFixed(n >= 0.01 || n === 0 ? 1 : 2)}%`;
 const toneForRate = (rate: number, warn: number, down: number) =>
@@ -79,7 +80,7 @@ export function EmailDeliveryPanel({
                 <Badge variant="outline" className={`text-eyebrow ${badge(i.status)}`}>{i.status}</Badge>
                 <Token className="text-xs text-muted-foreground">{redactEmail(i.recipientEmail)}</Token>
                 <span className="flex-1 truncate text-xs text-muted-foreground">{redactEmailsInText(i.errorMessage) ?? i.templateName}</span>
-                <span className="text-xs text-muted-foreground">{new Date(i.occurredAt).toLocaleString()}</span>
+                <span className="text-xs text-muted-foreground">{formatTimestampLocal(i.occurredAt)}</span>
               </div>
             ))}
             {h.recentIssues.length === 0 && <p className="text-sm text-muted-foreground">No delivery issues in this window.</p>}
@@ -88,7 +89,7 @@ export function EmailDeliveryPanel({
 
         <div className="border-t border-border pt-3 text-xs text-muted-foreground">
           {h.lastEventAt
-            ? `Delivery webhook healthy — last Resend event ${new Date(h.lastEventAt).toLocaleString()}.`
+            ? `Delivery webhook healthy — last Resend event ${formatTimestampLocal(h.lastEventAt)}.`
             : "No delivery events received yet — if sends continue with none, this domain reads Stale (check the Resend webhook)."}
         </div>
       </CardContent>

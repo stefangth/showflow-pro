@@ -14,6 +14,7 @@ import { buildAgendaRows, type AgendaGrouping } from '@/lib/calendar/agendaRows'
 import type { RunOfShowCardContext } from '@/lib/calendar/runOfShowAction';
 import { FillMeter } from './FillMeter';
 import { RunOfShowButton } from './RunOfShowCardParts';
+import { formatDayMonth } from '@/lib/dateLabels';
 
 const AGENDA_GROUPING_STORAGE_KEY = 'showflow.calendar.agendaGrouping';
 
@@ -164,7 +165,7 @@ export function AgendaLens({ entries, onOpenEntry, onAction, actionGates, runOfS
         <div key={week.key} data-testid={`agenda-week-${week.key}`}>
           <div className="flex items-baseline gap-2.5 pb-2">
             <Eyebrow className="text-primary">
-              {t('calendar.agenda.weekOfHeading', { weekStart: format(week.weekStart, 'd MMM', { locale: dfLocale() }) })}
+              {t('calendar.agenda.weekOfHeading', { weekStart: formatDayMonth(week.weekStart) })}
             </Eyebrow>
             <span className="text-eyebrow tabular-nums text-muted-foreground">
               {t('calendar.agenda.dateCount', { count: week.entries.length })}

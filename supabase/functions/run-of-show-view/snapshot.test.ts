@@ -84,6 +84,7 @@ Deno.test("buildPublicSnapshot keeps visible columns in order and only their str
     updatedAt: "2026-06-01T10:00:00+00:00",
     orgKind: "production",
     allowGerman: false,
+    dateFormat: { dateOrder: "dmy", clock: "h23" },
   });
 });
 
@@ -262,8 +263,8 @@ Deno.test("payload guard: the snapshot carries exactly the allowed keys at every
   }));
   const keys = (o: object) => Object.keys(o).sort();
   assertEquals(keys(snap), [
-    "allowGerman", "columns", "date", "kind", "live", "orgKind", "rows", "sessions", "show", "timeZone", "updatedAt",
-    "venue",
+    "allowGerman", "columns", "date", "dateFormat", "kind", "live", "orgKind", "rows", "sessions", "show", "timeZone",
+    "updatedAt", "venue",
   ]);
   assertEquals(keys(snap.live), PUBLIC_LIVE_KEYS);
   assertEquals(keys(snap.show), ["program", "subProgram"]);
@@ -339,6 +340,7 @@ Deno.test("etagFor changes when any one input changes", async () => {
     { ...BASE_PARTS, liveState: "idle" },
     { ...BASE_PARTS, liveState: "live" },
     { ...BASE_PARTS, liveUpdatedAt: "2026-06-01T11:59:00+00:00" },
+    { ...BASE_PARTS, dateFormat: { dateOrder: "mdy", clock: "h12" } },
   ];
   for (const v of variants) assertEquals((await etagFor(v)) === base, false);
 });
@@ -643,7 +645,8 @@ Deno.test("buildPublicLive guard: exactly the public keys, never an id, caller, 
 });
 
 const TIMER_KEYS = [
-  "allowGerman", "date", "kind", "live", "orgKind", "plannedMinutes", "rows", "sessions", "show", "timeZone", "updatedAt",
+  "allowGerman", "date", "dateFormat", "kind", "live", "orgKind", "plannedMinutes", "rows", "sessions", "show", "timeZone",
+  "updatedAt",
 ];
 
 function timerInput(o: Partial<SnapshotInput> = {}) {
@@ -718,4 +721,10 @@ Deno.test("sheet snapshot: Time and Length hidden strip the live block's timing 
   for (const field of TIMING_FIELDS) assertEquals(snap.live[field], null, field);
   assertEquals(snap.live.currentPosition, 5);
   assertEquals(snap.live.state, "live");
+});
+
+Deno.test("the snapshot carries the workspace date and time format", () => {
+  const us = { dateOrder: "mdy", clock: "h12" } as const;
+  assertEquals(buildPublicSnapshot(input({ dateFormat: us })).dateFormat, us);
+  assertEquals(buildTimerSnapshot(timerInput({ dateFormat: us })).dateFormat, us);
 });

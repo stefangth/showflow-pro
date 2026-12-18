@@ -1,14 +1,22 @@
 import { format } from 'date-fns';
 
-import { dfLocale, parseDateOnly } from '@/lib/dates';
+import { dfLocale, formatClockIn, parseDateOnly } from '@/lib/dates';
+import { formatWeekdayDayMonth } from '@/lib/dateLabels';
 import type { ActualRun } from '@/lib/runOfShow/actuals';
 import { clockIn, dateKeyIn } from '@/lib/timeZones';
 
-/** "Fri 19 Dec, 19:31": the run's first start in the date's zone. Shared by the run picker and the export. */
+/** "Fri 19 Dec, 19:31": the run's first start in the date's zone, fixed 24 hour form for the export. */
 export function runWhenLabel(run: ActualRun, zone: string, seconds = false): string {
   const at = new Date(run.startedAt);
   const day = format(parseDateOnly(dateKeyIn(zone, at)), 'EEE d MMM', { locale: dfLocale() });
   return `${day}, ${clockIn(zone, at, seconds)}`;
+}
+
+/** The run picker's on-screen label: the same moment in the viewer's date and clock format. */
+function runWhenDisplay(run: ActualRun, zone: string, seconds = false): string {
+  const at = new Date(run.startedAt);
+  const day = formatWeekdayDayMonth(parseDateOnly(dateKeyIn(zone, at)));
+  return `${day}, ${formatClockIn(zone, at, seconds)}`;
 }
 
 /**
@@ -18,7 +26,7 @@ export function runWhenLabel(run: ActualRun, zone: string, seconds = false): str
 export function runWhenLabels(runs: ActualRun[], zone: string): string[] {
   const minute = runs.map((r) => `${r.kind}|${runWhenLabel(r, zone)}`);
   return runs.map((r, i) =>
-    runWhenLabel(r, zone, minute.some((m, j) => j !== i && m === minute[i])),
+    runWhenDisplay(r, zone, minute.some((m, j) => j !== i && m === minute[i])),
   );
 }
 

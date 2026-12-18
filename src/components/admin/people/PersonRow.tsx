@@ -1,4 +1,3 @@
-import { format } from "date-fns";
 import { useTranslation } from "react-i18next";
 import { Copy, X, RefreshCw, Mail, Settings as SettingsIcon } from "lucide-react";
 import { type AppRole, roleLabel, roleDescription } from "@/config/app.config";
@@ -13,6 +12,8 @@ import {
 import { IconTooltip } from "@/components/common/IconTooltip";
 import { ROLE_OPTIONS } from "./roleOptions";
 import type { Person } from "./peopleMatch";
+import { formatDateDMY } from "@/lib/dates";
+import { formatLocalDateTime } from "@/lib/dateLabels";
 
 export interface PersonRowProps {
   person: Person;
@@ -75,13 +76,13 @@ export function PersonRow({
   // (and how often) — e.g. "Invited 09/08/2026 · Resent 2× · last 10/08/2026 14:30". The
   // timestamp carries the year to match the sibling "Invited"/"Last seen" metas (an invite can
   // sit pending across a year boundary before it's resent, so the year isn't redundant).
-  const resentAt = inv?.last_resent_at ? format(new Date(inv.last_resent_at), "dd/MM/yyyy HH:mm") : "";
+  const resentAt = inv?.last_resent_at ? formatLocalDateTime(new Date(inv.last_resent_at)) : "";
   const resentMeta = inv?.last_resent_at
     ? ` · ${(inv.resent_count ?? 1) > 1 ? t("personRow.resentMultiple", { num: inv.resent_count, date: resentAt }) : t("personRow.resentOnce", { date: resentAt })}`
     : "";
   const meta = invited
-    ? (inv?.created_at ? t("personRow.invited", { date: format(new Date(inv.created_at), "dd/MM/yyyy") }) : t("personRow.awaitingAcceptance")) + resentMeta
-    : (person.lastSignInAt ? t("personRow.lastSeen", { date: format(new Date(person.lastSignInAt), "dd/MM/yyyy HH:mm") }) : t("personRow.neverSignedIn"));
+    ? (inv?.created_at ? t("personRow.invited", { date: formatDateDMY(new Date(inv.created_at)) }) : t("personRow.awaitingAcceptance")) + resentMeta
+    : (person.lastSignInAt ? t("personRow.lastSeen", { date: formatLocalDateTime(new Date(person.lastSignInAt)) }) : t("personRow.neverSignedIn"));
 
   return (
     <div role="listitem" className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:gap-4">

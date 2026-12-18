@@ -27,6 +27,8 @@ export function actualsItemCells(
   row: ItemRow,
   zone: string,
   labels: ActualsExportLabels,
+  /** How a clock time is written. The CSV keeps the 24 hour `clockIn`; the PDF passes the reader's clock. */
+  clock: (zone: string, at: Date, seconds?: boolean) => string = clockIn,
 ): { title: string; plannedStart: string; actualStart: string; plannedLength: string; actualLength: string; difference: string } {
   let difference = labels.notPlayed;
   if (row.diffSeconds !== null) {
@@ -35,8 +37,8 @@ export function actualsItemCells(
   }
   return {
     title: row.removed ? `${row.title} (${labels.removed})` : row.title,
-    plannedStart: row.plannedStartMs === null ? '' : clockIn(zone, new Date(row.plannedStartMs)),
-    actualStart: row.actualStartMs === null ? '' : clockIn(zone, new Date(row.actualStartMs), true),
+    plannedStart: row.plannedStartMs === null ? '' : clock(zone, new Date(row.plannedStartMs)),
+    actualStart: row.actualStartMs === null ? '' : clock(zone, new Date(row.actualStartMs), true),
     plannedLength: formatDuration(row.plannedSeconds),
     actualLength: row.actualSeconds === null ? '' : formatDuration(row.actualSeconds),
     difference,

@@ -159,7 +159,7 @@ Deno.test("create-invitation DI: sends roleKey, expiresOn (from the invitation r
   assertEquals(msg.templateData.roleKey, "producer");
   // The exact calendar day of the row's expires_at (formatExpiresOn, no arithmetic);
   // the expiryLine's remedy sentence owns the edges a date cannot.
-  assertEquals(msg.templateData.expiresOn, "August 24, 2026");
+  assertEquals(msg.templateData.expiresOn, "24 August 2026");
   assertEquals(msg.templateData.inviterName, "Jane Admin");
 });
 

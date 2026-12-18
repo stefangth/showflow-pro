@@ -1,9 +1,8 @@
-import { format } from "date-fns";
 import { Trans, useTranslation } from "react-i18next";
 import { Term } from "@/components/help/Term";
-import { dfLocale } from "@/lib/dates";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { anchorProps } from "@/lib/demo/anchors";
+import { formatFullWeekdayDayMonth } from "@/lib/dateLabels";
 
 interface TodayHeaderProps {
   openCount: number;
@@ -55,7 +54,7 @@ export function TodayHeader({
   return (
     <div {...anchorProps("today.header")}>
       <Eyebrow tone="accent">
-        {format(today, "EEEE d MMMM", { locale: dfLocale() })}
+        {formatFullWeekdayDayMonth(today)}
       </Eyebrow>
       <h1 className="m-0 mt-1 text-display-sm font-semibold tracking-[-0.6px]">
         {done ? t("header.headlineDone") : t("header.headline", { count: openCount })}

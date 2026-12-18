@@ -3,6 +3,7 @@ import type { SyncLogSummary, UnresolvedRecord } from "@/data/airtableSync";
 import type { AirtableSettings } from "@/data/airtableSettings";
 import type { AirtableFieldMap } from "@/data/airtableMapping";
 import { nextSyncAt, formatInterval } from "@/lib/airtablePoll";
+import { formatLocalClock } from "@/lib/dateLabels";
 
 export type ConsoleMode = "setup" | "healthy" | "live" | "error";
 export type HeldCategory = "missing_date" | "unlinked_program" | "unlinked_city" | "unrecognized";
@@ -33,10 +34,10 @@ export interface HeldCause {
   records: UnresolvedRecord[];
 }
 
-/** Local wall-clock time for an ISO string, or "not yet" when there is none. */
+/** Local wall-clock time for an ISO string in the viewer's clock, or "not yet" when there is none. */
 export function runClock(iso: string | null): string {
   return iso
-    ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    ? formatLocalClock(new Date(iso))
     : "not yet";
 }
 

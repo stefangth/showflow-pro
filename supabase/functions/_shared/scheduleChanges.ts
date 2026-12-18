@@ -1,6 +1,7 @@
 /** Pure helpers for schedule-change detection/coalescing, shared by the
  *  confirmation digest and the digest email template. No I/O. */
 
+import { DEFAULT_FORMAT, formatClock, type DisplayFormat } from "./formats.ts";
 import type { TemplateData } from "./transactional-email-templates/registry.ts";
 
 export type SessionChangeKind = "session_added" | "session_removed" | "session_retimed";
@@ -36,9 +37,9 @@ export function classifySessionChange(oldVal: string | null, newVal: string | nu
   return "session_retimed";
 }
 
-/** 'HH:MM:SS' | 'HH:MM' → 'HH:MM'; null → '—'. */
-export function fmtTime(t: string | null): string {
-  return t ? t.slice(0, 5) : "—";
+/** 'HH:MM:SS' | 'HH:MM' in the reader's clock ('19:30' or '7:30 PM'); null → '—'. */
+export function fmtTime(t: string | null, f: DisplayFormat = DEFAULT_FORMAT): string {
+  return t ? formatClock(t.slice(0, 5), f) : "—";
 }
 
 /** Coalesce many change-log rows into one net summary per show_date:
@@ -80,17 +81,17 @@ export function coalesceChangeRows(rows: ChangeLogRow[]): CoalescedDateChange[] 
 }
 
 /** Human one-liner for one slot change. */
-export function describeSessionChange(s: CoalescedSession): string {
+export function describeSessionChange(s: CoalescedSession, f: DisplayFormat = DEFAULT_FORMAT): string {
   const label = `Session ${s.slot}`;
-  if (s.kind === "session_added") return `${label} added (${fmtTime(s.new)})`;
+  if (s.kind === "session_added") return `${label} added (${fmtTime(s.new, f)})`;
   if (s.kind === "session_removed") return `${label} removed`;
-  return `${label} now ${fmtTime(s.new)} (was ${fmtTime(s.old)})`;
+  return `${label} now ${fmtTime(s.new, f)} (was ${fmtTime(s.old, f)})`;
 }
 
 /** Human summary for a whole date's coalesced change. */
-export function describeDateChanges(c: CoalescedDateChange): string {
+export function describeDateChanges(c: CoalescedDateChange, f: DisplayFormat = DEFAULT_FORMAT): string {
   if (c.cancelled) return "Date cancelled";
-  return c.sessions.map(describeSessionChange).join("; ");
+  return c.sessions.map((s) => describeSessionChange(s, f)).join("; ");
 }
 
 /** Adaptive digest subject: neutral when the email carries more than confirmations. */

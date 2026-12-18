@@ -8,6 +8,7 @@ import { sessionLabel } from '@/lib/calendar/time';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ArtistRunOfShowLink } from './ArtistRunOfShowLink';
+import { formatDayMonth } from '@/lib/dateLabels';
 
 interface AllDatesHeader {
   label: string;
@@ -98,7 +99,7 @@ export function AllDatesLens({ entries, onBlock, hireOrderHref, statusLabels, to
           >
             <div className="flex items-center gap-2 md:contents">
               <span className="text-control font-medium tabular-nums text-foreground md:w-24 md:shrink-0">
-                {format(entry.date, 'd MMM', { locale: dfLocale() })}
+                {formatDayMonth(entry.date)}
               </span>
               <span className="text-xs text-muted-foreground md:w-[42px] md:shrink-0">{format(entry.date, 'EEE', { locale: dfLocale() })}</span>
             </div>

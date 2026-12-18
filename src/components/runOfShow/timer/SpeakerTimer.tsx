@@ -1,3 +1,4 @@
+import { formatClockIn } from '@/lib/dates';
 import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Metric } from '@/components/ui/metric';
@@ -6,7 +7,7 @@ import { StatusPill } from '@/components/ui/status-pill';
 import { TONES, type Tone } from '@/components/ui/tones';
 import { formatTimerClock, type TimerFace, type TimerPhase } from '@/lib/runOfShow/timer';
 import { formatDuration } from '@/lib/runOfShow/timing';
-import { clockIn, zoneCity, zonesDiffer } from '@/lib/timeZones';
+import { zoneCity, zonesDiffer } from '@/lib/timeZones';
 import { cn } from '@/lib/utils';
 import { MARK, WithMetric } from '../live/WithMetric';
 import { RUNNING_TONE, venueClock } from '../live/useLiveClock';
@@ -53,11 +54,11 @@ export function SpeakerTimer({ showTitle, face, nowMs, venueZone, viewerZone, re
 
   const atClock = (ms: number, text: string) => (
     <>
-      <WithMetric text={text} value={clockIn(venueZone, new Date(ms))} />
+      <WithMetric text={text} value={formatClockIn(venueZone, new Date(ms))} />
       {differ && (
         <>
           {' '}
-          <WithMetric text={t('live.yourTime', { time: MARK })} value={clockIn(viewerZone, new Date(ms))} />
+          <WithMetric text={t('live.yourTime', { time: MARK })} value={formatClockIn(viewerZone, new Date(ms))} />
         </>
       )}
     </>
@@ -75,7 +76,7 @@ export function SpeakerTimer({ showTitle, face, nowMs, venueZone, viewerZone, re
   const clock =
     face.phase === 'ended'
       ? face.endedAtMs !== null
-        ? clockIn(venueZone, new Date(face.endedAtMs))
+        ? formatClockIn(venueZone, new Date(face.endedAtMs))
         : null
       : formatTimerClock(face);
   const clockTone =
@@ -126,7 +127,7 @@ export function SpeakerTimer({ showTitle, face, nowMs, venueZone, viewerZone, re
             <span>
               <WithMetric
                 text={t('live.yourTime', { time: MARK })}
-                value={clockIn(viewerZone, new Date(nowMs), true)}
+                value={formatClockIn(viewerZone, new Date(nowMs), true)}
                 className="text-lead text-accent-50"
               />
             </span>
@@ -143,7 +144,7 @@ export function SpeakerTimer({ showTitle, face, nowMs, venueZone, viewerZone, re
         )}
         {face.phase === 'ended' && face.endedAtMs !== null && differ && (
           <p className="m-0 text-lead text-accent-200">
-            <WithMetric text={t('live.yourTime', { time: MARK })} value={clockIn(viewerZone, new Date(face.endedAtMs))} />
+            <WithMetric text={t('live.yourTime', { time: MARK })} value={formatClockIn(viewerZone, new Date(face.endedAtMs))} />
           </p>
         )}
         {face.progress !== null && (

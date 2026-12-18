@@ -190,6 +190,22 @@ describe("ShowDateFormDialog", () => {
       expect(updateShowDate.mock.calls[0][2]).toEqual({ notes: null, duration_minutes: 105 });
     });
 
+    it("accepts a session time typed on a 12 hour clock and saves it as 24 hour", async () => {
+      renderWithProviders(<ShowDateFormDialog open onOpenChange={() => {}} mode="edit" showDate={base} />);
+      fireEvent.change(screen.getByLabelText(/session 1/i), { target: { value: "7:45 pm" } });
+      fireEvent.click(screen.getByRole("button", { name: /save date/i }));
+      await waitFor(() => expect(updateShowDate).toHaveBeenCalled());
+      expect(updateShowDate.mock.calls[0][2]).toMatchObject({ session_1: "19:45" });
+    });
+
+    it("rejects a session time it cannot read", async () => {
+      renderWithProviders(<ShowDateFormDialog open onOpenChange={() => {}} mode="edit" showDate={base} />);
+      fireEvent.change(screen.getByLabelText(/session 1/i), { target: { value: "late" } });
+      fireEvent.click(screen.getByRole("button", { name: /save date/i }));
+      expect(await screen.findByText(/use a time like/i)).toBeInTheDocument();
+      expect(updateShowDate).not.toHaveBeenCalled();
+    });
+
     it("focuses the field the caller asked for", async () => {
       renderWithProviders(<ShowDateFormDialog open onOpenChange={() => {}} mode="edit" showDate={base} focusField="plannedLength" />);
       await waitFor(() => expect(screen.getByLabelText(/planned length/i)).toHaveFocus());
