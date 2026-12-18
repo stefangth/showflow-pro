@@ -153,8 +153,7 @@ switching an existing org to Sport does not add or remove catalog rows.
 surface asserts sport words; `vocabularyDiff` proves production unchanged; an e2e or component
 check that a sport org's sidebar reads Games & Bookings / Seasons / Contractors.
 
-**Release.** Changelog entry (user-facing: "Sports workspace type"), version bump per the
-same-day rule. Help center: add a line on choosing the Sports workspace type (EN + DE).
+**Release.** No changelog entry or version bump (part of 2.0.0, owner 2026-12-18). Help center: add a line on choosing the Sports workspace type (EN + DE).
 
 ### PR 2: sport sample workspaces
 
@@ -191,9 +190,7 @@ same-day rule. Help center: add a line on choosing the Sports workspace type (EN
   reads wrong under sport.
 - **Same singular and plural in German** (Auftragnehmer, Kader): no new mechanism; a sentence
   that reads wrong gets reworded or a sibling.
-- **Release:** PR 1 takes the next version on its merge day with a "Sports workspace type"
-  changelog entry; PR 2 adds one line ("Sports sample workspace") to whichever release it
-  lands in.
+- **Release:** no changelog entry and no version bump; owner decision 2026-12-18: this ships as part of 2.0.0.
 
 ## Left to the builder
 

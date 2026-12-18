@@ -195,15 +195,11 @@ Per task:
 **Files:**
 - Modify: `e2e/org-kind.spec.ts` (new test: admin switches to Sports in Settings; the sidebar reads "Games & Bookings", "Seasons", "Contractors"; restore production)
 - Modify: `src/lib/help/items.ts` (one EN + DE item: "Choosing the Sports workspace type", Du-form, vocabulary-neutral)
-- Modify: `public/changelog.md`, regenerate `public/changelog.json` with `deno run --allow-read --allow-write scripts/changelog-to-json.ts`
-- Modify: `package.json` version and `APP_META.VERSION` in `src/config/app.config.ts` (next minor after the current `2.0.0` on the merge day, folded into a same-day release if one exists)
+- No changelog entry and no version bump: owner decision (2026-12-18), this ships as part of 2.0.0.
 - Check: `docs/system-map.md` + `src/data/systemMap.ts`. If provisioning or starter-catalog seeding is mapped, note the per-kind template; if not, no change.
 
 - [ ] **Step 1: Write the e2e test.** Run `npx playwright test --config=e2e/playwright.config.ts e2e/org-kind.spec.ts` against the local stack (`npm run local:up`). Expected: FAIL only if a sidebar label is wrong, else PASS. Fix any label.
-- [ ] **Step 2:** Add the Help item and the changelog entry:
-  > `- **Sports workspace type** — Pick Sports in Settings and ShowFlow talks about games, contractors, rosters and seasons, and calls the run of show your game day rundown.`
-
-  (Use a colon in place of the dash if the changelog lint flags it; the house form is `- **Title** — description`.)
+- [ ] **Step 2:** Add the Help item.
 - [ ] **Step 3: Run** `npm run verify:fast` and `VOCAB_DIFF=1 npx vitest run src/i18n/vocabularyStable.test.ts`. Expected: all green; zero stability differences.
 - [ ] **Step 4: Visual check.** Start `npm run dev` on the local stack, switch an org to Sports and screenshot the sidebar, Shows & Bookings, a date page and the run of show in EN and DE for the PR description.
-- [ ] **Step 5: Commit** `add sports workspace type release notes and e2e`.
+- [ ] **Step 5: Commit** `add sports workspace type help item and e2e`.
