@@ -184,10 +184,10 @@
       "openFooterLabel": "Offen"
     },
     "runOfShow": {
-      "title": "Ablaufplan",
-      "create": "Ablaufplan erstellen",
-      "edit": "Ablaufplan bearbeiten",
-      "view": "Ablaufplan ansehen",
+      "title": "{{RunOfShow}}",
+      "create": "{{RunOfShow}} erstellen",
+      "edit": "{{RunOfShow}} bearbeiten",
+      "view": "{{RunOfShow}} ansehen",
       "notStarted": "Noch nicht begonnen",
       "rows_one": "{{value}} Zeile",
       "rows_other": "{{value}} Zeilen",

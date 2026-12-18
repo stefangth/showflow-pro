@@ -30,6 +30,7 @@ const IDENTICAL_OK: Record<string, string> = {
   'availability.calendar.allDates.headerShow': 'whole value is one vocabulary variable, resolved per language by the vocabulary table',
   'availability.calendar.allDates.hireOrder': 'whole value is one vocabulary variable, resolved per language by the vocabulary table',
 
+  'bookings.calendar.runOfShow.title': 'whole value is one vocabulary variable, resolved per language by the vocabulary table',
   'bookings.calendar.header.title': 'whole value is one vocabulary variable, resolved per language by the vocabulary table',
   'bookings.calendar.needsYou.scopeChips.ready-to-issue': 'whole value is one vocabulary variable, resolved per language by the vocabulary table',
   'bookings.artist.hireOrderLink': 'whole value is one vocabulary variable, resolved per language by the vocabulary table',
@@ -108,6 +109,7 @@ const IDENTICAL_OK: Record<string, string> = {
   'settingsEmailTemplates.emailEditorMeta.sections.footer': 'loanword "Footer"',
 
   // settingsRolesRights
+  'settingsRolesRights.capabilityGroups.runOfShow': 'whole value is one vocabulary variable, resolved per language by the vocabulary table',
   'settingsRolesRights.tab.presets.standard': '"Standard" is identical in German',
   'settingsRolesRights.editingPicker.productionTeam': 'whole value is one vocabulary variable, so both languages carry the same token and the noun resolves per language at runtime',
   'settingsRolesRights.changeLog.transition': 'interpolation + arrow only ("{{from}} -> {{to}}")',

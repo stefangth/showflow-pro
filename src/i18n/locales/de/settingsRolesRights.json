@@ -184,8 +184,8 @@
       "description": "Das {{roleProducer}} kann E-Mail-Texte und das Branding ändern."
     },
     "producer_can_edit_run_of_show": {
-      "label": "Ablaufplan bearbeiten",
-      "description": "Das {{roleProducer}} kann Ablaufpläne erstellen, kopieren und teilen."
+      "label": "{{RunOfShow}} bearbeiten",
+      "description": "Das {{roleProducer}} kann {{runsOfShow}} erstellen, kopieren und teilen."
     }
   },
   "capabilityGroups": {
@@ -197,6 +197,6 @@
     "settingsAndOrganization": "Einstellungen & Organisation",
     "integrations": "Integrationen",
     "email": "E-Mail",
-    "runOfShow": "Ablaufplan"
+    "runOfShow": "{{RunOfShow}}"
   }
 }

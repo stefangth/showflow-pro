@@ -28,7 +28,7 @@ export const TERMS = {
 export type TermKey = keyof typeof TERMS;
 
 /** Terms whose label is a workspace-type noun; the rest are kind-independent. */
-const KIND_TERMS = { cast: 'Cast', understudy: 'Understudy', hireOrder: 'HireOrder' } as const satisfies Partial<Record<TermKey, VocabKey>>;
+const KIND_TERMS = { cast: 'Cast', understudy: 'Understudy', hireOrder: 'HireOrder', runOfShow: 'RunOfShow' } as const satisfies Partial<Record<TermKey, VocabKey>>;
 
 export function termLabel(key: TermKey, lang: Lang, kind: OrgKind = DEFAULT_ORG_KIND): string {
   const vocabKey = (KIND_TERMS as Partial<Record<TermKey, VocabKey>>)[key];

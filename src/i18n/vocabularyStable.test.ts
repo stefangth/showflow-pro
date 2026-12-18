@@ -109,7 +109,7 @@ type VocabFn = (text: string, vocab: Vocabulary) => string;
 /** Help items, glossary entries, term labels and page minis, rendered the way the app
  *  renders them (interpolateVocabulary over the kind's table), as path -> text. */
 function renderPlainCopy(
-  src: { help: unknown; glossary: unknown; minis: unknown; terms: Record<string, unknown>; label: (k: TermKey, l: Lang, kind: OrgKind) => string; interp: VocabFn },
+  src: { help: unknown; glossary: unknown; minis: unknown; terms: Record<string, unknown>; label: (k: TermKey, l: Lang, kind: OrgKind) => string; interp: VocabFn; enVocab: Vocabulary },
   kind: OrgKind,
   lang: Lang,
   vocab: Vocabulary,
@@ -119,7 +119,8 @@ function renderPlainCopy(
     for (const [p, text] of Object.entries(leaves(data))) {
       // Only the viewer's language is rendered; the other language is a different run.
       if (p.endsWith(`.${lang === "en" ? "de" : "en"}`)) continue;
-      out[`${prefix}.${p}`] = src.interp(text, vocab);
+      // A Help item's `surface` chip is an English label in both languages, so it reads the English table.
+      out[`${prefix}.${p}`] = src.interp(text, p.endsWith(".surface") ? src.enVocab : vocab);
     }
   };
   add("help", src.help);
@@ -179,13 +180,14 @@ run("Help, glossary, term labels and minis render identically to origin/main", (
             terms: mainTerms.TERMS,
             label: mainTerms.termLabel,
             interp: mainOrgKind.interpolateVocabulary,
+            enVocab: mainOrgKind.VOCABULARY[kind].en,
           },
           kind,
           lang,
           mainOrgKind.VOCABULARY[kind][lang],
         );
         const now = renderPlainCopy(
-          { help: HELP_ITEMS, glossary: GLOSSARY, minis: MINIS, terms: TERMS, label: termLabel, interp: interpolateVocabulary },
+          { help: HELP_ITEMS, glossary: GLOSSARY, minis: MINIS, terms: TERMS, label: termLabel, interp: interpolateVocabulary, enVocab: VOCABULARY[kind].en },
           kind,
           lang,
           VOCABULARY[kind][lang],

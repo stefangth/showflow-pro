@@ -109,7 +109,7 @@
   "wizard": {
     "step1": "Engagement bestätigen",
     "step2": "Honorare und Anzahlung",
-    "step3": "Ablaufplan",
+    "step3": "{{RunOfShow}}",
     "step4": "Prüfen und ausstellen",
     "reviewArtist": "{{Artist}}",
     "reviewRecipientEmail": "Empfänger E-Mail",
@@ -185,13 +185,14 @@
     "eachDateSynced": "$t(hireOrdersPages:wizard.eachDateSynced_{{kind}})",
     "eachDateSynced_production": "Jeder Termin startet mit seinem synchronisierten Ablaufplan. Bearbeite einen Termin, um nur diesen zu überschreiben.",
     "eachDateSynced_staffing": "Jede Schicht startet mit ihrem synchronisierten Ablaufplan. Bearbeite eine Schicht, um nur diese zu überschreiben.",
+    "eachDateSynced_sport": "Jedes Spiel startet mit seinem synchronisierten Spieltag-Ablauf. Bearbeite ein Spiel, um nur dieses zu überschreiben.",
     "copyToAllAria": "Auf alle {{ShowDates}} kopieren ({{label}})",
     "copiedDuration": "Diese Dauer auf alle {{ShowDates}} angewendet",
     "copyToAll": "Auf alle {{ShowDates}} kopieren",
     "dateSessionLabelAria": "{{label}} Bezeichnung von Durchgang {{index}}",
     "dateSessionTimeAria": "{{label}} Zeit von Durchgang {{index}}",
     "dateRemoveSessionAria": "{{label}} Durchgang {{index}} entfernen",
-    "runningOrderAria": "{{label}} Ablaufplan",
+    "runningOrderAria": "{{label}} {{runOfShow}}",
     "reviewFee": "Honorar",
     "artistDatesAria": "{{name}} {{ShowDates}}",
     "reviewDurationLabel": "Dauer",
@@ -417,7 +418,7 @@
     "agentEmailPlaceholder": "E-Mail des Agenten",
     "letterheadError": "Dein Organisationsbriefkopf konnte nicht geladen werden. Dieser {{HireOrder}} nutzt deinen gespeicherten Standard.",
     "letterheadHint": "Vorausgefüllt aus deinem Organisationsbriefkopf.",
-    "infoNote": "Das PDF enthält den Ablaufplan und einen Gegenzeichnungsblock. {{Artists}} erhalten es per E-Mail.",
+    "infoNote": "Das PDF enthält den {{runOfShow}} und einen Gegenzeichnungsblock. {{Artists}} erhalten es per E-Mail.",
     "previewPdf": "PDF Vorschau"
   },
   "ordersCard": {

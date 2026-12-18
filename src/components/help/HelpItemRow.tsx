@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next';
 import type { Lang } from '@/i18n/config';
 import type { HelpItem } from '@/lib/help/items';
 import { Token } from '@/components/ui/token';
-import { interpolateVocabulary } from '@/lib/orgKind';
+import { VOCABULARY, interpolateVocabulary } from '@/lib/orgKind';
 import { useVocabulary } from '@/hooks/useVocabulary';
+import { useOrgKind } from '@/hooks/useOrgKind';
 
 export function HelpItemRow({
   item,
@@ -19,6 +20,7 @@ export function HelpItemRow({
 }) {
   const { t } = useTranslation('help');
   const vocab = useVocabulary();
+  const kind = useOrgKind();
   return (
     // The id is the scroll anchor for `/help?item=<id>` deep links (see HelpPage).
     <div id={`help-${item.id}`} className="border-b-[0.5px] border-border last:border-b-0">
@@ -46,7 +48,8 @@ export function HelpItemRow({
           <p className="mb-2.5 max-w-[78ch] text-sm leading-relaxed text-foreground">{interpolateVocabulary(item.a[lang], vocab)}</p>
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded bg-well-tint px-1.5 py-0.5 text-eyebrow text-muted-foreground">
-              {item.surface}
+              {/* The surface chip is an English label in both languages, so it reads the English table. */}
+              {interpolateVocabulary(item.surface, VOCABULARY[kind].en)}
             </span>
             <Token className="text-eyebrow text-muted-foreground/60">{item.id}</Token>
           </div>

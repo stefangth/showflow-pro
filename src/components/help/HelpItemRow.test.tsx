@@ -24,4 +24,14 @@ describe('HelpItemRow', () => {
     });
     expect(screen.getByText('How do I add one staff member?')).toBeInTheDocument();
   });
+
+  it('reads the English vocabulary in the surface chip, whatever the language', () => {
+    const withSurface: HelpItem = { ...item, surface: 'Date · {{RunOfShow}} tab' };
+    renderWithProviders(<HelpItemRow item={withSurface} lang="de" open onToggle={() => {}} />, {
+      authOverrides: {
+        currentOrg: { id: 'o1', name: 'A', slug: 'a', status: 'active', is_demo: false, org_kind: 'sport', org_kind_set_at: null },
+      },
+    });
+    expect(screen.getByText('Date · Game day rundown tab')).toBeInTheDocument();
+  });
 });
