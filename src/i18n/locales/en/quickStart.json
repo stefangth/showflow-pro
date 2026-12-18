@@ -46,7 +46,10 @@
     "add": "Add a {{showDate}}"
   },
   "mainCast": {
-    "defaultName": "Main {{cast}}",
+    "defaultName": "$t(quickStart:mainCast.defaultName_{{kind}})",
+    "defaultName_production": "Main {{cast}}",
+    "defaultName_staffing": "Main {{cast}}",
+    "defaultName_sport": "Game day roster",
     "nameLabel": "Name",
     "membersLabel": "Members",
     "empty": "No active {{artists}} yet. Add them in the step before.",

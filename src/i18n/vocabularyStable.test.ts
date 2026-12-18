@@ -140,6 +140,7 @@ function renderPlainCopy(
  */
 const OWNER_APPROVED_CHANGES: Record<string, string> = {
   "help.A3.21.a.de": "owner approved article-free rewording, 2026-12-18",
+  "help.P4.19.a.en": "owner approved rewording, 2026-12-18",
 };
 /** Allowlisted keys seen as rendered in at least one run (the other language's runs skip them). */
 const seenApproved = new Set<string>();

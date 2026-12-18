@@ -22,6 +22,7 @@ const VOCAB_TOKEN = new RegExp(`\\{\\{\\s*(${Object.keys(SPORT).join("|")})\\s*[
 
 // "(?![\w-])" keeps compounds ("der Event-Liste", "die Saison-Ansicht") and plurals ("Spiele") out.
 const BANNED: { name: string; re: RegExp }[] = [
+  { name: "retired planner role word", re: /Game[ -]Ops/ },
   { name: "wrong article before neuter Spiel/Event", re: /\b(der|die|den|einen|eine|keine|keinen|deine|deinen|seine|ihre)\s+(Spiel|Event)(?![\w-])/i },
   {
     name: "wrong article before masculine Auftragnehmer/Kader/Vertrag/Ersatz/Spieltag-Ablauf",
@@ -138,6 +139,14 @@ describe("german sport grammar", () => {
     expect(i18n.t("library.templates.offerFirstHint", { ns: "settingsRunOfShow", lng: "en" })).toContain("Picking an Event here");
     expect(i18n.t("showDateForm.pickDate", { ns: "showsDetail", lng: "de" })).toBe("Datum wählen");
     expect(i18n.t("requiredSkillsSection.fromShow", { ns: "showsDetail", lng: "de" })).toBe("Aus der Saison");
+  });
+
+  it("the sport Quick start roster name differs from the seeded starter roster", () => {
+    // Seeded by seed_org_starter_catalog ("Main roster") and renamed to "Stammkader" when the org picks German.
+    expect(i18n.t("mainCast.defaultName", { ns: "quickStart", lng: "de" })).toBe("Spieltagskader");
+    expect(i18n.t("mainCast.defaultName", { ns: "quickStart", lng: "de" })).not.toBe("Stammkader");
+    expect(i18n.t("mainCast.defaultName", { ns: "quickStart", lng: "en" })).toBe("Game day roster");
+    expect(i18n.t("mainCast.defaultName", { ns: "quickStart", lng: "en" })).not.toBe("Main roster");
   });
 
   describe("count sentences", () => {

@@ -13,7 +13,7 @@
     "notParticipant": "$t(chats:panel.notParticipant_{{kind}})",
     "notParticipant_production": "Der Chat steht nur dem Production Team, Admins und Artists offen, die für diesen Termin gebucht sind oder zugesagt haben.",
     "notParticipant_staffing": "Der Chat steht nur dem Buchungsteam, Admins und Personen offen, die für diese Schicht gebucht sind oder zugesagt haben.",
-    "notParticipant_sport": "Der Chat steht nur dem Game-Ops-Team, Admins und Auftragnehmern offen, die für dieses Spiel gebucht sind oder zugesagt haben.",
+    "notParticipant_sport": "Der Chat steht nur dem Spielleitungsteam, Admins und Auftragnehmern offen, die für dieses Spiel gebucht sind oder zugesagt haben.",
     "archivedNotice": "$t(chats:panel.archivedNotice_{{kind}})",
     "archivedNotice_production": "Dieser Chat wurde {{days}} Tage nach der Show archiviert.",
     "archivedNotice_staffing": "Dieser Chat wurde {{days}} Tage nach dem Projekt archiviert.",

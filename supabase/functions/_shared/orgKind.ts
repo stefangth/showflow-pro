@@ -132,7 +132,7 @@ export const VOCABULARY: Record<OrgKind, Record<OrgKindLang, Vocabulary>> = {
       understudy: "Ersatz", understudies: "Ersatzleute", Understudy: "Ersatz", Understudies: "Ersatzleute",
       skill: "Rolle", skills: "Rollen", Skill: "Rolle", Skills: "Rollen",
       hireOrder: "Vertrag", hireOrders: "Verträge", HireOrder: "Vertrag", HireOrders: "Verträge",
-      roleProducer: "Game Ops",
+      roleProducer: "Spielleitungsteam",
       runOfShow: "Spieltag-Ablauf", runsOfShow: "Spieltag-Abläufe", RunOfShow: "Spieltag-Ablauf", RunsOfShow: "Spieltag-Abläufe",
       kind: "sport",
     },

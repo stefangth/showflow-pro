@@ -40,7 +40,7 @@ staffing orgs see no change at all.
 | `understudy` | understudy | standby | Ersatz | m |
 | `skill` | skill | role | Rolle | f |
 | `hireOrder` | contract | contract | Vertrag | m |
-| `roleProducer` | Production Team | Game ops | Game Ops | n (as "das Game-Ops-Team" where an article is needed) |
+| `roleProducer` | Production Team | Game ops | Spielleitungsteam | n (owner decision 2026-12-18; replaces "Game Ops") |
 | `runOfShow` (new key, module name) | run of show | game day rundown | Spieltag-Ablauf | m |
 
 Plurals: events, games, contractors, seasons, rosters, standbys, roles, contracts /

@@ -49,7 +49,7 @@
     "defaultName": "$t(quickStart:mainCast.defaultName_{{kind}})",
     "defaultName_production": "Hauptbesetzung",
     "defaultName_staffing": "Hauptteam",
-    "defaultName_sport": "Stammkader",
+    "defaultName_sport": "Spieltagskader",
     "nameLabel": "Name",
     "membersLabel": "Mitglieder",
     "empty": "Noch keine aktiven {{artists}}. Füge sie im Schritt davor hinzu.",
