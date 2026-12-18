@@ -7,6 +7,7 @@ import {
   ORG_KIND_LABELS,
   VOCABULARY,
   interpolateVocabulary,
+  QUICK_START,
 } from "./orgKind";
 
 const DASH = /[–—]/;
@@ -15,7 +16,7 @@ describe("orgKind registry", () => {
   it("lists production first and defaults to it", () => {
     expect(ORG_KINDS[0]).toBe("production");
     expect(DEFAULT_ORG_KIND).toBe("production");
-    expect(ORG_KINDS).toEqual(["production", "staffing"]);
+    expect(ORG_KINDS).toEqual(["production", "staffing", "sport"]);
   });
 
   it("isOrgKind / coerceOrgKind narrow safely", () => {
@@ -23,6 +24,8 @@ describe("orgKind registry", () => {
     expect(isOrgKind("Staffing")).toBe(false);
     expect(isOrgKind(null)).toBe(false);
     expect(coerceOrgKind("staffing")).toBe("staffing");
+    expect(isOrgKind("sport")).toBe(true);
+    expect(coerceOrgKind("sport")).toBe("sport");
     expect(coerceOrgKind("circus")).toBe("production");
     expect(coerceOrgKind(undefined)).toBe("production");
   });
@@ -81,5 +84,59 @@ describe("interpolateVocabulary", () => {
   });
   it("is the identity on text without variables", () => {
     expect(interpolateVocabulary("plain", vocab)).toBe("plain");
+  });
+});
+
+describe("sport workspace type", () => {
+  it("has the approved English vocabulary", () => {
+    expect(VOCABULARY.sport.en).toEqual({
+      show: "event", shows: "events", Show: "Event", Shows: "Events",
+      showDate: "game", showDates: "games", ShowDate: "Game", ShowDates: "Games",
+      artist: "contractor", artists: "contractors", Artist: "Contractor", Artists: "Contractors",
+      production: "season", productions: "seasons", Production: "Season", Productions: "Seasons",
+      cast: "roster", casts: "rosters", Cast: "Roster", Casts: "Rosters",
+      understudy: "standby", understudies: "standbys", Understudy: "Standby", Understudies: "Standbys",
+      skill: "role", skills: "roles", Skill: "Role", Skills: "Roles",
+      hireOrder: "contract", hireOrders: "contracts", HireOrder: "Contract", HireOrders: "Contracts",
+      roleProducer: "Game ops",
+      runOfShow: "game day rundown", runsOfShow: "game day rundowns", RunOfShow: "Game day rundown", RunsOfShow: "Game day rundowns",
+      kind: "sport",
+    });
+  });
+
+  it("has the approved German vocabulary", () => {
+    expect(VOCABULARY.sport.de).toEqual({
+      show: "Event", shows: "Events", Show: "Event", Shows: "Events",
+      showDate: "Spiel", showDates: "Spiele", ShowDate: "Spiel", ShowDates: "Spiele",
+      artist: "Auftragnehmer", artists: "Auftragnehmer", Artist: "Auftragnehmer", Artists: "Auftragnehmer",
+      production: "Saison", productions: "Saisons", Production: "Saison", Productions: "Saisons",
+      cast: "Kader", casts: "Kader", Cast: "Kader", Casts: "Kader",
+      understudy: "Ersatz", understudies: "Ersatzleute", Understudy: "Ersatz", Understudies: "Ersatzleute",
+      skill: "Rolle", skills: "Rollen", Skill: "Rolle", Skills: "Rollen",
+      hireOrder: "Vertrag", hireOrders: "Verträge", HireOrder: "Vertrag", HireOrders: "Verträge",
+      roleProducer: "Game Ops",
+      runOfShow: "Spieltag-Ablauf", runsOfShow: "Spieltag-Abläufe", RunOfShow: "Spieltag-Ablauf", RunsOfShow: "Spieltag-Abläufe",
+      kind: "sport",
+    });
+  });
+
+  it("keeps the run of show forms for production and staffing", () => {
+    for (const kind of ["production", "staffing"] as const) {
+      const en = VOCABULARY[kind].en;
+      expect([en.runOfShow, en.runsOfShow, en.RunOfShow, en.RunsOfShow])
+        .toEqual(["run of show", "runs of show", "Run of show", "Runs of show"]);
+      const de = VOCABULARY[kind].de;
+      expect([de.runOfShow, de.runsOfShow, de.RunOfShow, de.RunsOfShow])
+        .toEqual(["Ablaufplan", "Ablaufpläne", "Ablaufplan", "Ablaufpläne"]);
+    }
+  });
+
+  it("has picker labels", () => {
+    expect(ORG_KIND_LABELS.sport.en).toEqual({ title: "Sports", desc: "Games, contractors, rosters and seasons." });
+    expect(ORG_KIND_LABELS.sport.de).toEqual({ title: "Sport", desc: "Spiele, Auftragnehmer, Kader und Saisons." });
+  });
+
+  it("quick start equals production", () => {
+    expect(QUICK_START.sport).toEqual(QUICK_START.production);
   });
 });

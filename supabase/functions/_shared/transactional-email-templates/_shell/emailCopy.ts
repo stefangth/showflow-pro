@@ -657,7 +657,9 @@ export const PRODUCTION_VOCAB: Record<EmailLocale, Record<string, string>> = {
     understudy: "understudy", understudies: "understudies", Understudy: "Understudy", Understudies: "Understudies",
     skill: "skill", skills: "skills", Skill: "Skill", Skills: "Skills",
     hireOrder: "contract", hireOrders: "contracts", HireOrder: "Contract", HireOrders: "Contracts",
-    roleProducer: "Production Team", kind: "production",
+    roleProducer: "Production Team",
+    runOfShow: "run of show", runsOfShow: "runs of show", RunOfShow: "Run of show", RunsOfShow: "Runs of show",
+    kind: "production",
   },
   de: {
     show: "Show", shows: "Shows", Show: "Show", Shows: "Shows",
@@ -668,7 +670,9 @@ export const PRODUCTION_VOCAB: Record<EmailLocale, Record<string, string>> = {
     understudy: "Zweitbesetzung", understudies: "Zweitbesetzungen", Understudy: "Zweitbesetzung", Understudies: "Zweitbesetzungen",
     skill: "Skill", skills: "Skills", Skill: "Skill", Skills: "Skills",
     hireOrder: "Engagementvertrag", hireOrders: "Engagementverträge", HireOrder: "Engagementvertrag", HireOrders: "Engagementverträge",
-    roleProducer: "Production Team", kind: "production",
+    roleProducer: "Production Team",
+    runOfShow: "Ablaufplan", runsOfShow: "Ablaufpläne", RunOfShow: "Ablaufplan", RunsOfShow: "Ablaufpläne",
+    kind: "production",
   },
 };
 

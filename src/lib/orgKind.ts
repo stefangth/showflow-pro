@@ -5,14 +5,14 @@
 // Spec: docs/superpowers/specs/2026-09-14-org-kind-workspace-type-design.md
 
 // >>> ORG KIND REGISTRY MIRROR (keep byte-identical with the twin file) >>>
-export type OrgKind = "production" | "staffing";
+export type OrgKind = "production" | "staffing" | "sport";
 export type OrgKindLang = "en" | "de";
 
-export const ORG_KINDS: readonly OrgKind[] = ["production", "staffing"];
+export const ORG_KINDS: readonly OrgKind[] = ["production", "staffing", "sport"];
 export const DEFAULT_ORG_KIND: OrgKind = "production";
 
 export function isOrgKind(v: unknown): v is OrgKind {
-  return v === "production" || v === "staffing";
+  return v === "production" || v === "staffing" || v === "sport";
 }
 
 /** Narrow any stored value to an OrgKind; anything unknown is production. */
@@ -29,6 +29,10 @@ export const ORG_KIND_LABELS: Record<OrgKind, Record<OrgKindLang, { title: strin
   staffing: {
     en: { title: "Staffing agency", desc: "Clients, shifts, staff and teams." },
     de: { title: "Personalagentur", desc: "Kunden, Schichten, Teammitglieder und Teams." },
+  },
+  sport: {
+    en: { title: "Sports", desc: "Games, contractors, rosters and seasons." },
+    de: { title: "Sport", desc: "Spiele, Auftragnehmer, Kader und Saisons." },
   },
 };
 
@@ -48,6 +52,7 @@ export type VocabKey =
   | "skill" | "skills" | "Skill" | "Skills"
   | "hireOrder" | "hireOrders" | "HireOrder" | "HireOrders"
   | "roleProducer"
+  | "runOfShow" | "runsOfShow" | "RunOfShow" | "RunsOfShow"
   | "kind";
 
 export type Vocabulary = Record<VocabKey, string>;
@@ -63,7 +68,8 @@ export const VOCABULARY: Record<OrgKind, Record<OrgKindLang, Vocabulary>> = {
       understudy: "understudy", understudies: "understudies", Understudy: "Understudy", Understudies: "Understudies",
       skill: "skill", skills: "skills", Skill: "Skill", Skills: "Skills",
       hireOrder: "contract", hireOrders: "contracts", HireOrder: "Contract", HireOrders: "Contracts",
-      roleProducer: "Production Team", kind: "production",
+      roleProducer: "Production Team", runOfShow: "run of show", runsOfShow: "runs of show", RunOfShow: "Run of show", RunsOfShow: "Runs of show",
+      kind: "production",
     },
     de: {
       show: "Show", shows: "Shows", Show: "Show", Shows: "Shows",
@@ -74,7 +80,8 @@ export const VOCABULARY: Record<OrgKind, Record<OrgKindLang, Vocabulary>> = {
       understudy: "Zweitbesetzung", understudies: "Zweitbesetzungen", Understudy: "Zweitbesetzung", Understudies: "Zweitbesetzungen",
       skill: "Skill", skills: "Skills", Skill: "Skill", Skills: "Skills",
       hireOrder: "Engagementvertrag", hireOrders: "Engagementverträge", HireOrder: "Engagementvertrag", HireOrders: "Engagementverträge",
-      roleProducer: "Production Team", kind: "production",
+      roleProducer: "Production Team", runOfShow: "Ablaufplan", runsOfShow: "Ablaufpläne", RunOfShow: "Ablaufplan", RunsOfShow: "Ablaufpläne",
+      kind: "production",
     },
   },
   staffing: {
@@ -87,7 +94,8 @@ export const VOCABULARY: Record<OrgKind, Record<OrgKindLang, Vocabulary>> = {
       understudy: "standby", understudies: "standbys", Understudy: "Standby", Understudies: "Standbys",
       skill: "qualification", skills: "qualifications", Skill: "Qualification", Skills: "Qualifications",
       hireOrder: "work order", hireOrders: "work orders", HireOrder: "Work order", HireOrders: "Work orders",
-      roleProducer: "Booking team", kind: "staffing",
+      roleProducer: "Booking team", runOfShow: "run of show", runsOfShow: "runs of show", RunOfShow: "Run of show", RunsOfShow: "Runs of show",
+      kind: "staffing",
     },
     de: {
       show: "Projekt", shows: "Projekte", Show: "Projekt", Shows: "Projekte",
@@ -98,7 +106,36 @@ export const VOCABULARY: Record<OrgKind, Record<OrgKindLang, Vocabulary>> = {
       understudy: "Ersatz", understudies: "Ersatzkräfte", Understudy: "Ersatz", Understudies: "Ersatzkräfte",
       skill: "Qualifikation", skills: "Qualifikationen", Skill: "Qualifikation", Skills: "Qualifikationen",
       hireOrder: "Arbeitsauftrag", hireOrders: "Arbeitsaufträge", HireOrder: "Arbeitsauftrag", HireOrders: "Arbeitsaufträge",
-      roleProducer: "Buchungsteam", kind: "staffing",
+      roleProducer: "Buchungsteam", runOfShow: "Ablaufplan", runsOfShow: "Ablaufpläne", RunOfShow: "Ablaufplan", RunsOfShow: "Ablaufpläne",
+      kind: "staffing",
+    },
+  },
+  sport: {
+    en: {
+      show: "event", shows: "events", Show: "Event", Shows: "Events",
+      showDate: "game", showDates: "games", ShowDate: "Game", ShowDates: "Games",
+      artist: "contractor", artists: "contractors", Artist: "Contractor", Artists: "Contractors",
+      production: "season", productions: "seasons", Production: "Season", Productions: "Seasons",
+      cast: "roster", casts: "rosters", Cast: "Roster", Casts: "Rosters",
+      understudy: "standby", understudies: "standbys", Understudy: "Standby", Understudies: "Standbys",
+      skill: "role", skills: "roles", Skill: "Role", Skills: "Roles",
+      hireOrder: "contract", hireOrders: "contracts", HireOrder: "Contract", HireOrders: "Contracts",
+      roleProducer: "Game ops",
+      runOfShow: "game day rundown", runsOfShow: "game day rundowns", RunOfShow: "Game day rundown", RunsOfShow: "Game day rundowns",
+      kind: "sport",
+    },
+    de: {
+      show: "Event", shows: "Events", Show: "Event", Shows: "Events",
+      showDate: "Spiel", showDates: "Spiele", ShowDate: "Spiel", ShowDates: "Spiele",
+      artist: "Auftragnehmer", artists: "Auftragnehmer", Artist: "Auftragnehmer", Artists: "Auftragnehmer",
+      production: "Saison", productions: "Saisons", Production: "Saison", Productions: "Saisons",
+      cast: "Kader", casts: "Kader", Cast: "Kader", Casts: "Kader",
+      understudy: "Ersatz", understudies: "Ersatzleute", Understudy: "Ersatz", Understudies: "Ersatzleute",
+      skill: "Rolle", skills: "Rollen", Skill: "Rolle", Skills: "Rollen",
+      hireOrder: "Vertrag", hireOrders: "Verträge", HireOrder: "Vertrag", HireOrders: "Verträge",
+      roleProducer: "Game Ops",
+      runOfShow: "Spieltag-Ablauf", runsOfShow: "Spieltag-Abläufe", RunOfShow: "Spieltag-Ablauf", RunsOfShow: "Spieltag-Abläufe",
+      kind: "sport",
     },
   },
 };
@@ -128,4 +165,5 @@ export type QuickStartStepKey =
 export const QUICK_START: Record<OrgKind, readonly QuickStartStepKey[]> = {
   staffing: ["first_catalog", "first_date", "parts", "people", "send"],
   production: ["first_catalog", "first_date", "parts", "people", "main_cast", "send"],
+  sport: ["first_catalog", "first_date", "parts", "people", "main_cast", "send"],
 };

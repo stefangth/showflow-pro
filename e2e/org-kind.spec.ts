@@ -8,9 +8,10 @@ import { adminClient } from "./helpers/supabase";
 import { BOOTSTRAP_ORG_ID } from "./helpers/users";
 import { loginAsAndAwaitDashboard, navViaSidebar } from "./helpers/auth";
 import { seedConsent } from "./helpers/consent";
+import type { OrgKind } from "../src/lib/orgKind";
 import { TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD } from "./global-setup";
 
-async function setKind(kind: "production" | "staffing"): Promise<void> {
+async function setKind(kind: OrgKind): Promise<void> {
   const { error } = await adminClient().from("organizations").update({ org_kind: kind, org_kind_set_at: null }).eq("id", BOOTSTRAP_ORG_ID);
   if (error) throw error;
 }
