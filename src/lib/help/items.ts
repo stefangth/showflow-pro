@@ -919,10 +919,10 @@ export const HELP_ITEMS: readonly HelpItem[] = [
   },
   {
     id: 'A3.29', role: 'admin', stage: 3, status: 'new', surface: 'Settings, Organization', updated: '2026-12-18',
-    q: { en: 'How do I choose the Sports workspace type?', de: 'Wie wähle ich den Workspace-Typ Sport?' },
+    q: { en: 'How do I choose the Sports workspace type?', de: 'Wie wähle ich den Arbeitsbereich-Typ Sport?' },
     a: {
-      en: 'Open Settings, then Organization, and choose Sports under Workspace type. The app then speaks sport: {{showDates}}, {{productions}}, {{casts}} and {{artists}} are named the way a club or league runs its season, and the emails and {{hireOrder}} PDFs follow. A new Sports workspace also starts with a sport starter catalog instead of the theatre one. Switching changes only the words, never your data, and you can switch back at any time. Standby stays available and works as it does in every type.',
-      de: 'Öffne Einstellungen, dann Organisation, und wähle unter Workspace-Typ den Eintrag Sport. Danach spricht die App Sport: {{ShowDates}}, {{Productions}}, {{Casts}} und {{Artists}} heißen so, wie ein Verein oder eine Liga seine Saison führt, und die E-Mails und {{HireOrder}}-PDFs folgen. Ein neuer Sport-Arbeitsbereich startet außerdem mit einem Sport-Startkatalog statt dem Theater-Katalog. Ein Wechsel ändert nur die Wörter, nie deine Daten, und du kannst jederzeit zurückwechseln. Standby bleibt verfügbar und funktioniert in jedem Typ gleich.',
+      en: 'Open Settings, then Organization, and choose Sports under Workspace type. In Sports the app calls things games, seasons, rosters and contractors, and the emails and the PDFs of your {{hireOrders}} follow. A new Sports workspace also starts with a sport starter catalog instead of the theatre one. Switching changes only the words, never your data, and you can switch back at any time.',
+      de: 'Öffne Einstellungen, dann Organisation, und wähle unter Arbeitsbereich-Typ den Eintrag Sport. In Sport heißen die Dinge Spiele, Saisons, Kader und Auftragnehmer, und die E-Mails und die PDFs deiner {{hireOrders}} folgen. Ein neuer Sport-Arbeitsbereich startet außerdem mit einem Sport-Startkatalog statt des Theaterkatalogs. Ein Wechsel ändert nur die Wörter, nie deine Daten, und du kannst jederzeit zurückwechseln.',
     },
   },
 ] as const;

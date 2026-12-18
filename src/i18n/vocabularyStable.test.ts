@@ -220,6 +220,10 @@ run("Help, glossary, term labels and minis render identically to origin/main", (
           }
           if (differs) diffs.push(`${kind}/${lang} ${key}\n  main: ${old[key]}\n  now:  ${now[key]}`);
         }
+        for (const [key, reason] of Object.entries(OWNER_APPROVED_CHANGES)) {
+          expect(key in old || key in now, `OWNER_APPROVED_CHANGES key ${key} matches no rendered key`).toBe(true);
+          expect(reason.trim().length, `OWNER_APPROVED_CHANGES key ${key} needs a reason (owner + date)`).toBeGreaterThan(0);
+        }
         for (const id of added) console.log(`added: ${id}`);
         expect(staleAllowances, "OWNER_APPROVED_CHANGES lists keys that no longer differ; remove them").toEqual([]);
         expect(diffs.length, `${diffs.length} differences from origin/main:\n${diffs.join("\n")}`).toBe(0);
