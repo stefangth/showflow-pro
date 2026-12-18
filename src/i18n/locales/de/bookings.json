@@ -215,9 +215,9 @@
   },
   "artist": {
     "cancelHint": "$t(bookings:artist.cancelHint_{{kind}})",
-    "cancelHint_production": "Du musst einen bestätigten Termin absagen? Schreib deinem Production Team im Chat des Termins, dann aktualisiert es die Buchung.",
+    "cancelHint_production": "Du musst einen bestätigten Termin absagen? Schreib deinem Production Team im Chat des Termins, dann aktualisieren sie die Buchung.",
     "cancelHint_staffing": "Du musst eine bestätigte Schicht absagen? Schreib deinem Buchungsteam im Chat der Schicht, dann aktualisieren sie die Buchung.",
-    "cancelHint_sport": "Du musst ein bestätigtes Spiel absagen? Schreib deinem Game-Ops-Team im Chat des Spiels, dann aktualisieren sie die Buchung.",
+    "cancelHint_sport": "Du musst ein bestätigtes Spiel absagen? Schreib deinem Game-Ops-Team im Chat des Spiels, dann aktualisiert es die Buchung.",
     "sortChronoLabel": "Datum",
     "loadError": "Deine Buchungen konnten nicht geladen werden. Bitte aktualisiere.",
     "hireOrderLink": "{{HireOrder}}",
