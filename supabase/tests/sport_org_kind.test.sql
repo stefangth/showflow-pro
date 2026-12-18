@@ -3,7 +3,7 @@
 -- automatic Everyone team is created.
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(11);
+SELECT plan(19);
 
 SET session_replication_role = replica;
 INSERT INTO auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at) VALUES
@@ -75,6 +75,72 @@ SELECT is(public.sample_available('sport','en'), false, 'no sample for sport, so
 INSERT INTO public.artists (org_id, name, status) VALUES ('cccccccc-0000-4000-a000-0000000005c1','Sport Ann','active');
 SELECT is((SELECT count(*)::int FROM public.casts WHERE org_id='cccccccc-0000-4000-a000-0000000005c1' AND auto_kind='everyone'),
   0, 'sport org gets no automatic Everyone team');
+
+-- German starter roster rename (sport_starter_roster_de)
+SET session_replication_role = replica;
+INSERT INTO public.organizations (id, name, slug, org_kind) VALUES
+  ('cccccccc-0000-4000-a000-0000000005d1','Sport De','sport-de','sport'),
+  ('cccccccc-0000-4000-a000-0000000005d2','Sport Renamed','sport-renamed','sport'),
+  ('cccccccc-0000-4000-a000-0000000005d3','Sport Clash','sport-clash','sport'),
+  ('cccccccc-0000-4000-a000-0000000005d4','Prod Roster','prod-roster','production'),
+  ('cccccccc-0000-4000-a000-0000000005d5','Sport En','sport-en','sport');
+INSERT INTO public.casts (org_id, name, description) VALUES
+  ('cccccccc-0000-4000-a000-0000000005d1','Main roster','Default roster'),
+  ('cccccccc-0000-4000-a000-0000000005d2','A-Team','Default roster'),
+  ('cccccccc-0000-4000-a000-0000000005d3','Main roster','Default roster'),
+  ('cccccccc-0000-4000-a000-0000000005d3','Stammkader','Own'),
+  ('cccccccc-0000-4000-a000-0000000005d4','Main roster','Default roster'),
+  ('cccccccc-0000-4000-a000-0000000005d5','Main roster','Default roster');
+SET session_replication_role = DEFAULT;
+
+INSERT INTO public.app_settings (org_id, key, value) VALUES ('cccccccc-0000-4000-a000-0000000005d1','org_language','"de"'::jsonb);
+SELECT results_eq(
+  $$ SELECT name, description FROM public.casts WHERE org_id='cccccccc-0000-4000-a000-0000000005d1' $$,
+  $$ VALUES ('Stammkader'::text,'Standardkader'::text) $$,
+  'sport org choosing German gets Stammkader');
+
+UPDATE public.app_settings SET value='"en"'::jsonb WHERE org_id='cccccccc-0000-4000-a000-0000000005d1' AND key='org_language';
+UPDATE public.app_settings SET value='"de"'::jsonb WHERE org_id='cccccccc-0000-4000-a000-0000000005d1' AND key='org_language';
+SELECT results_eq(
+  $$ SELECT count(*)::int, min(name) FROM public.casts WHERE org_id='cccccccc-0000-4000-a000-0000000005d1' $$,
+  $$ VALUES (1, 'Stammkader'::text) $$,
+  'switching en then de again keeps one Stammkader');
+
+INSERT INTO public.app_settings (org_id, key, value) VALUES ('cccccccc-0000-4000-a000-0000000005d2','org_language','"de"'::jsonb);
+SELECT results_eq(
+  $$ SELECT name FROM public.casts WHERE org_id='cccccccc-0000-4000-a000-0000000005d2' $$,
+  $$ VALUES ('A-Team'::text) $$,
+  'an admin-renamed roster is left alone');
+
+INSERT INTO public.app_settings (org_id, key, value) VALUES ('cccccccc-0000-4000-a000-0000000005d3','org_language','"de"'::jsonb);
+SELECT results_eq(
+  $$ SELECT name FROM public.casts WHERE org_id='cccccccc-0000-4000-a000-0000000005d3' ORDER BY name COLLATE "C" $$,
+  $$ VALUES ('Main roster'::text),('Stammkader') $$,
+  'an existing Stammkader blocks the rename');
+
+INSERT INTO public.app_settings (org_id, key, value) VALUES ('cccccccc-0000-4000-a000-0000000005d4','org_language','"de"'::jsonb);
+SELECT results_eq(
+  $$ SELECT name FROM public.casts WHERE org_id='cccccccc-0000-4000-a000-0000000005d4' $$,
+  $$ VALUES ('Main roster'::text) $$,
+  'a production org is not renamed');
+
+INSERT INTO public.app_settings (org_id, key, value) VALUES ('cccccccc-0000-4000-a000-0000000005d5','org_language','"en"'::jsonb);
+SELECT results_eq(
+  $$ SELECT name FROM public.casts WHERE org_id='cccccccc-0000-4000-a000-0000000005d5' $$,
+  $$ VALUES ('Main roster'::text) $$,
+  'English does not rename');
+
+-- later German choice renames the roster (en first, then de)
+UPDATE public.app_settings SET value='"de"'::jsonb WHERE org_id='cccccccc-0000-4000-a000-0000000005d5' AND key='org_language';
+SELECT results_eq(
+  $$ SELECT name FROM public.casts WHERE org_id='cccccccc-0000-4000-a000-0000000005d5' $$,
+  $$ VALUES ('Stammkader'::text) $$,
+  'en then de renames on the update');
+
+-- a platform default row (org_id null) does nothing and does not error
+SELECT lives_ok(
+  $$ INSERT INTO public.app_settings (org_id, key, value) VALUES (NULL,'org_language','"de"'::jsonb) ON CONFLICT (org_id, key) DO UPDATE SET value=EXCLUDED.value $$,
+  'platform default org_language row is ignored');
 
 SELECT * FROM finish();
 ROLLBACK;

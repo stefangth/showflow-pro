@@ -10,7 +10,7 @@ describe("systemMap data", () => {
     expect(by("cron")).toBe(14);
     expect(by("user")).toBe(4);
     expect(by("fn")).toBe(31);
-    expect(by("db")).toBe(19);
+    expect(by("db")).toBe(20);
     expect(by("fx")).toBe(13);
   });
 

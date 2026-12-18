@@ -979,6 +979,21 @@ export const SYSTEM_MAP_NODES: SystemMapNode[] = [
     },
   },
   {
+    id: "d_sport_roster_de",
+    column: "db",
+    kind: "db",
+    label: "casts: German sport starter roster",
+    sub: "sport orgs only, one-shot",
+    subsystems: ["booking"],
+    detail: {
+      Trigger:
+        "sport_starter_roster_de fires AFTER INSERT OR UPDATE OF value on app_settings for the org_language key. When the value becomes German for a sport org it renames the seeded cast Main roster (description Default roster) to Stammkader (Standardkader)",
+      Guard:
+        "one-shot: it matches only the untouched seeded name and description, so an admin's own roster name is never overwritten, a repeat run matches nothing, and an org that already has a cast named Stammkader is skipped. Production and staffing orgs, platform default rows and English do nothing",
+      Cite: "20261218130000_sport_starter_roster_de.sql",
+    },
+  },
+  {
     id: "d_sample_guard",
     column: "db",
     kind: "db",
