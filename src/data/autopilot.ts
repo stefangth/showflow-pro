@@ -12,10 +12,10 @@
 // `org_id` column (`booking_audit_log`) — there the join is onto an
 // org-scoped parent row instead.
 
-import { format } from "date-fns";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { dfLocale, formatTimeIn, parseDateOnly } from "@/lib/dates";
+import { formatTimeIn, parseDateOnly } from "@/lib/dates";
+import { formatDayMonth, formatWeekdayClock } from "@/lib/dateLabels";
 import { zoneForDate } from "@/lib/timeZones";
 import { fetchOfferTiers, fetchOpenedTiers } from "./bookings";
 import {
@@ -34,9 +34,9 @@ import {
   type LapsedOffersInput,
 } from "@/lib/autopilot/today";
 
-/** "12 Sep" — day + short month, no year (the board never spans a year boundary). */
+/** "12 Sep" (or "Sep 12" month first): day + short month, no year (the board never spans a year boundary). */
 function shortDate(dateKey: string): string {
-  return format(parseDateOnly(dateKey), "d MMM", { locale: dfLocale() });
+  return formatDayMonth(parseDateOnly(dateKey));
 }
 
 /**
@@ -616,7 +616,7 @@ export async function fetchAutopilotFeed(
       names: "",
       show: title,
       date: shortDate(first.show_date.date),
-      at: format(new Date(actedTimes[actedTimes.length - 1]), "EEE HH:mm", { locale: dfLocale() }),
+      at: formatWeekdayClock(new Date(actedTimes[actedTimes.length - 1])),
       actedAt: actedTimes[0],
       latestAt: actedTimes[actedTimes.length - 1],
       emailedAt: group.find((r) => r.digest_sent_at)?.digest_sent_at ?? null,
@@ -688,7 +688,7 @@ export async function fetchAutopilotFeed(
       names: names.join(", "),
       show: title,
       date: shortDate(showDate.date),
-      at: format(new Date(actedTimes[actedTimes.length - 1]), "EEE HH:mm", { locale: dfLocale() }),
+      at: formatWeekdayClock(new Date(actedTimes[actedTimes.length - 1])),
       actedAt: actedTimes[0],
       latestAt: actedTimes[actedTimes.length - 1],
       emailedAt: group.find((r) => r.booking?.confirmation_digest_sent_at)?.booking?.confirmation_digest_sent_at ?? null,
@@ -740,7 +740,7 @@ export async function fetchAutopilotFeed(
       names: "",
       show: title,
       date: shortDate(showDate.date),
-      at: format(new Date(actedTimes[actedTimes.length - 1]), "EEE HH:mm", { locale: dfLocale() }),
+      at: formatWeekdayClock(new Date(actedTimes[actedTimes.length - 1])),
       actedAt: actedTimes[0],
       latestAt: actedTimes[actedTimes.length - 1],
       emailedAt: null,
@@ -783,7 +783,7 @@ export async function fetchAutopilotFeed(
         names: names.join(", "),
         show: title,
         date: shortDate(d.date),
-        at: format(new Date(d.cast_notified_at), "EEE HH:mm", { locale: dfLocale() }),
+        at: formatWeekdayClock(new Date(d.cast_notified_at)),
         actedAt: d.cast_notified_at,
         latestAt: d.cast_notified_at,
         emailedAt: d.cast_notified_at,

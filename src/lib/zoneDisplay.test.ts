@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { setViewerFormat } from "./dates";
 import { sessionsInZone } from "./zoneDisplay";
 
 describe("sessionsInZone", () => {
@@ -13,5 +14,14 @@ describe("sessionsInZone", () => {
 
   it("names the previous day for a zone behind the venue", () => {
     expect(sessionsInZone("2026-12-17", ["01:00"], "Europe/Berlin", "America/New_York")).toBe("19:00 Wed");
+  });
+
+  it("writes the times in the viewer's 12 hour clock", () => {
+    setViewerFormat({ dateOrder: "mdy", clock: "h12" });
+    try {
+      expect(sessionsInZone("2026-12-16", ["19:30:00", "23:30:00"], "Europe/London", "Europe/Berlin")).toBe("8:30 PM / 12:30 AM Thu");
+    } finally {
+      setViewerFormat(null);
+    }
   });
 });

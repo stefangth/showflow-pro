@@ -1,3 +1,4 @@
+import { formatClockIn } from '@/lib/dates';
 import { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
@@ -13,7 +14,7 @@ import { formatDuration } from '@/lib/runOfShow/timing';
 import { cn } from '@/lib/utils';
 import { EndShowDialog } from './EndShowDialog';
 import { RUNNING_TONE, useLiveClock, venueClock } from './useLiveClock';
-import { clockIn, zoneCity, zonesDiffer } from '@/lib/timeZones';
+import { zoneCity, zonesDiffer } from '@/lib/timeZones';
 import { MARK, WithMetric } from './WithMetric';
 
 export type LiveBarProps = {
@@ -210,7 +211,7 @@ export function LiveBar({
               <span>
                 <WithMetric
                   text={t('live.yourTime', { time: MARK })}
-                  value={clockIn(viewerZone, new Date(now))}
+                  value={formatClockIn(viewerZone, new Date(now))}
                   className="font-semibold text-accent-50"
                 />
               </span>

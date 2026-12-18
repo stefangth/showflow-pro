@@ -31,6 +31,7 @@ import { acceptConsequenceNote } from '@/lib/bookings/actionCopy';
 import { termLabel } from '@/i18n/terms';
 import { Token } from '@/components/ui/token';
 import type { Lang } from '@/i18n/config';
+import { formatWeekdayClock } from '@/lib/dateLabels';
 
 type BookingLite = { id: string; show_date_id: string; status: string; offer_expires_at: string | null };
 type CastMembershipRow = { id: string; cast: { id: string; name: string } | null };
@@ -261,7 +262,7 @@ export function ArtistDashboard() {
                         const offer = suggestedByDateId.get(d.id);
                         const date = parseDateOnly(d.date);
                         const deadline = offer?.expiresAt
-                          ? `${termLabel('responseWindow', lang)} ${format(inViewerZone(new Date(offer.expiresAt)), 'EEE HH:mm', { locale: dfLocale() })}`
+                          ? `${termLabel('responseWindow', lang)} ${formatWeekdayClock(inViewerZone(new Date(offer.expiresAt)))}`
                           : null;
                         return (
                           <div

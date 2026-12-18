@@ -9,6 +9,7 @@ import type { HealthDay } from "@/lib/uptime";
 import { SYSTEM_HEALTH_BUDGET as budget, SYSTEM_HEALTH } from "@/config/app.config";
 import type { CronHealthRow } from "@/data/platform";
 import { Token } from "@/components/ui/token";
+import { formatTimestampLocal } from "@/lib/dates";
 
 export function ScheduledJobsPanel({ cronRows, metrics, healthDaily }: {
   cronRows: CronHealthRow[]; metrics: EdgeFnMetric[]; healthDaily: HealthDay[];
@@ -39,7 +40,7 @@ export function ScheduledJobsPanel({ cronRows, metrics, healthDaily }: {
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <LatencyStat p95Ms={metric?.p95Ms ?? null} />
                 <span>· {c.schedule ?? "—"}</span>
-                {c.last_run_at && <span>· last run {new Date(c.last_run_at).toLocaleString()}</span>}
+                {c.last_run_at && <span>· last run {formatTimestampLocal(c.last_run_at)}</span>}
                 {c.last_error && <span>· {c.last_error}</span>}
               </div>
               {reason && <p className="mt-2 text-xs text-muted-foreground">{reason}</p>}
@@ -51,12 +52,12 @@ export function ScheduledJobsPanel({ cronRows, metrics, healthDaily }: {
                       only trace of the alert that was emailed out would otherwise be hidden
                       behind a disclosure nobody has a reason to open. */}
                   <summary className="cursor-pointer font-medium text-foreground">
-                    Failure history ({c.recentFailures.length} in {SYSTEM_HEALTH.logRetentionDays} days) · last {new Date(c.recentFailures[0].observed_at).toLocaleString()}
+                    Failure history ({c.recentFailures.length} in {SYSTEM_HEALTH.logRetentionDays} days) · last {formatTimestampLocal(c.recentFailures[0].observed_at)}
                   </summary>
                   <div className="mt-2 space-y-1 rounded-control bg-well-tint p-2">
                     {c.recentFailures.map((failure) => (
                       <p key={`${failure.observed_at}-${failure.status_code ?? "none"}`}>
-                        {new Date(failure.observed_at).toLocaleString()} · {failure.status_code === null ? "no HTTP response" : `HTTP ${failure.status_code}`} · {failure.error ?? "No error detail recorded"}
+                        {formatTimestampLocal(failure.observed_at)} · {failure.status_code === null ? "no HTTP response" : `HTTP ${failure.status_code}`} · {failure.error ?? "No error detail recorded"}
                       </p>
                     ))}
                   </div>

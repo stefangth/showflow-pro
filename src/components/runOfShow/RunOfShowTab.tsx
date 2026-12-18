@@ -22,6 +22,7 @@ import { useViewerZone, useWorkspaceZone } from '@/hooks/useWorkspaceZone';
 import { useRunOfShowFollow } from '@/hooks/useRunOfShowFollow';
 import { isRunning } from '@/lib/runOfShow/live';
 import { zoneForDate } from '@/lib/timeZones';
+import { formatClockTime, formatWallClock } from '@/lib/dates';
 import { RunOfShowReadTable } from './RunOfShowReadTable';
 import { TotalVsPlan } from './TotalVsPlan';
 import { FollowStatePill } from './follow/FollowStatePill';
@@ -41,9 +42,9 @@ export type RunOfShowTabDate = {
   city?: { time_zone?: string | null } | null;
 };
 
-/** "20:00:00" to "20:00" for display. */
+/** "20:00:00" to "20:00" (or "8:00 PM") for display, in the viewer's clock. */
 function clock(value: string): string {
-  return value.slice(0, 5);
+  return formatClockTime(value);
 }
 
 /**
@@ -180,7 +181,7 @@ export function RunOfShowTab({
               <li key={m.rowId} className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-3 py-1">
                 <span className="min-w-12 font-semibold text-accent-text">
                   {m.startClock ? (
-                    <Metric size="body">{m.startClock}</Metric>
+                    <Metric size="body">{formatWallClock(m.startClock)}</Metric>
                   ) : (
                     <OffsetText minutes={wholeMinutes(m.offsetSeconds)} />
                   )}

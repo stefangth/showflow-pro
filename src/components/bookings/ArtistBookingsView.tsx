@@ -28,7 +28,7 @@ import { useBookingFlow, useReferenceField } from '@/hooks/useBookingFlow';
 import { bookingStatusBadgeClass } from '@/lib/bookings';
 import { BOOKING_FLOW_DEFAULTS, referenceLabel } from '@/lib/bookingFlow';
 import { bookingsViewCopy, bookingStatusLabels } from '@/lib/flowCopy';
-import { formatDateDMY, parseDateOnly, isPastDate, pastRowClassName } from '@/lib/dates';
+import { formatClockTime, formatDateDMY, formatWallClock, parseDateOnly, isPastDate, pastRowClassName } from '@/lib/dates';
 import { showIdentityLabel } from '@/types';
 import { cn } from '@/lib/utils';
 import { ROUTES, runOfShowPath } from '@/config/app.config';
@@ -275,17 +275,17 @@ export function ArtistBookingsView() {
                         );
                         case 'show_dates.session_1': return (
                           <TableCell key={colId} className="whitespace-nowrap">
-                            {d.session_1 ? d.session_1.slice(0, 5) : '—'}
+                            {d.session_1 ? formatClockTime(d.session_1) : '—'}
                           </TableCell>
                         );
                         case 'show_dates.session_2': return (
                           <TableCell key={colId} className="whitespace-nowrap">
-                            {d.session_2 ? d.session_2.slice(0, 5) : '—'}
+                            {d.session_2 ? formatClockTime(d.session_2) : '—'}
                           </TableCell>
                         );
                         case 'show_dates.session_3': return (
                           <TableCell key={colId} className="whitespace-nowrap">
-                            {d.session_3 ? d.session_3.slice(0, 5) : '—'}
+                            {d.session_3 ? formatClockTime(d.session_3) : '—'}
                           </TableCell>
                         );
                         case '_computed.my_status': return (
@@ -320,7 +320,7 @@ export function ArtistBookingsView() {
                                       {' · '}
                                       {t('artist.runOfShowOnAt')}{' '}
                                       <Metric size="inline" className="text-xs font-semibold">
-                                        {runOfShowOnAtByDateId.get(d.id)}
+                                        {formatWallClock(runOfShowOnAtByDateId.get(d.id) ?? '')}
                                       </Metric>
                                     </>
                                   )}
@@ -381,7 +381,7 @@ export function ArtistBookingsView() {
                       </p>
                       <p className="text-xs text-muted-foreground truncate">
                         {d.venue ?? ''}
-                        {d.session_1 ? ` • ${d.session_1.slice(0, 5)}` : ''}
+                        {d.session_1 ? ` • ${formatClockTime(d.session_1)}` : ''}
                       </p>
                       {cancelled && d.cancellation_reason && (
                         <p className="text-xs text-destructive truncate">{d.cancellation_reason}</p>

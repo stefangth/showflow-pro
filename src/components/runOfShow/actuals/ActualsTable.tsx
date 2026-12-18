@@ -1,3 +1,4 @@
+import { formatClockIn } from '@/lib/dates';
 import { useTranslation } from 'react-i18next';
 
 import { Badge } from '@/components/ui/badge';
@@ -6,7 +7,6 @@ import { Metric } from '@/components/ui/metric';
 import { cn } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { TONES } from '@/components/ui/tones';
-import { clockIn } from '@/lib/timeZones';
 import { formatDiff, type ActualRow } from '@/lib/runOfShow/actuals';
 import { formatDuration } from '@/lib/runOfShow/timing';
 import { venueClock } from '../live/useLiveClock';
@@ -85,7 +85,7 @@ export function ActualsTable({ rows, venueZone }: { rows: ActualRow[]; venueZone
                   <TableCell numeric className="text-muted-foreground">
                     {row.plannedStartMs === null
                       ? null
-                      : metric(clockIn(venueZone, new Date(row.plannedStartMs)), 'text-muted-foreground')}
+                      : metric(formatClockIn(venueZone, new Date(row.plannedStartMs)), 'text-muted-foreground')}
                   </TableCell>
                   <TableCell numeric>
                     {row.actualStartMs === null ? null : metric(venueClock(row.actualStartMs, venueZone))}

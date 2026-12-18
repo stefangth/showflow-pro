@@ -5,6 +5,7 @@
  * lens needs. Parsing is defensive (slice-based, not a Date/regex parse)
  * since these are raw DB strings, not validated input.
  */
+import { formatWallClock } from '@/lib/dates';
 
 const DEFAULT_FALLBACK = { startHour: 14, endHour: 23 };
 
@@ -23,10 +24,11 @@ export function minutesToLabel(minutes: number): string {
 }
 
 /** Format a raw `show_dates.session_*` value ("14:30:00" | "14:30" | null)
- *  as a display HH:MM. Empty string for null/undefined/empty. Idempotent. */
+ *  as a display time in the viewer's clock ("14:30" or "2:30 PM"). Empty string
+ *  for null/undefined/empty. */
 export function sessionLabel(value: string | null | undefined): string {
   if (!value) return '';
-  return minutesToLabel(sessionMinutes(value));
+  return formatWallClock(minutesToLabel(sessionMinutes(value)));
 }
 
 /**

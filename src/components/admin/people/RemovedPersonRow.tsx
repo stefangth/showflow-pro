@@ -1,4 +1,3 @@
-import { format } from "date-fns";
 import { useTranslation } from "react-i18next";
 import { Undo2, UserMinus } from "lucide-react";
 import { roleLabel } from "@/config/app.config";
@@ -8,6 +7,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { IconTooltip } from "@/components/common/IconTooltip";
 import type { RemovedMember } from "@/data/members";
+import { formatDateDMY } from "@/lib/dates";
 
 export interface RemovedPersonRowProps {
   member: RemovedMember;
@@ -26,7 +26,7 @@ export function RemovedPersonRow({ member, onUndo, onClear, onDelete, undoPendin
   const { t } = useTranslation("admin");
   const kind = useOrgKind();
   const who = member.display_name || member.email || member.user_id;
-  const removed = format(new Date(member.removed_at), "dd/MM/yyyy");
+  const removed = formatDateDMY(new Date(member.removed_at));
   const by = member.removed_by_name ? t("removedRow.by", { name: member.removed_by_name }) : "";
   return (
     <div role="listitem" className="flex flex-col gap-3 py-3 opacity-90 sm:flex-row sm:items-center sm:gap-4">

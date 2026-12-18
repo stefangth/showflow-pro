@@ -17,7 +17,6 @@ import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { toast } from 'sonner';
-import { format } from 'date-fns';
 import { Settings as SettingsIcon, Database, Bell, Wand2, Save, MapPin, BookOpen, Building2, FileSignature, ShieldCheck, Lock, Sparkles, Users, Activity, Rocket, Compass, ListOrdered } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { upsertOrgSetting, mergeOrgRows } from '@/data/settings';
@@ -41,6 +40,7 @@ import { HowThisOrgWorks } from '@/components/getRunning/HowThisOrgWorks';
 import { GetRunningSettingsMirror } from '@/components/getRunning/v3/GetRunningSettingsMirror';
 import { Badge } from '@/components/ui/badge';
 import { PageMini } from '@/components/minis/PageMini';
+import { formatLocalDateTime } from '@/lib/dateLabels';
 
 /** Row cap for the People group's Activity panel — mirrors the former
  *  standalone Admin page (AUDIT_LOG_LIMIT). */
@@ -478,7 +478,7 @@ export default function SettingsPage() {
                         {log.old_status && <Badge variant="outline" className="text-xs">{log.old_status}</Badge>}
                         {log.old_status && log.new_status && <span className="text-muted-foreground">→</span>}
                         {log.new_status && <Badge variant="secondary" className="text-xs">{log.new_status}</Badge>}
-                        <span className="text-xs text-muted-foreground">{format(new Date(log.created_at), 'dd/MM/yyyy HH:mm')}</span>
+                        <span className="text-xs text-muted-foreground">{formatLocalDateTime(new Date(log.created_at))}</span>
                       </div>
                     </div>
                   ))}

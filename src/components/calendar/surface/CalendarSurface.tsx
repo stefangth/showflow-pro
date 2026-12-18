@@ -1,7 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { format } from 'date-fns';
 import * as PopoverPrimitive from '@radix-ui/react-popover';
 import type {
   ActionGate,
@@ -17,7 +16,7 @@ import { periodLabel, periodWindow, shiftPeriod, type LensPeriod } from '@/lib/c
 import { unconfirmedSlots } from '@/lib/calendar/slots';
 import { resolveProducerPrimary } from '@/lib/calendar/producerPrimary';
 import { clearSelection, extendTo, selectedKeys, type RangeSelection } from '@/lib/calendar/selection';
-import { dfLocale, isPastDate, toDateKey } from '@/lib/dates';
+import { isPastDate, toDateKey } from '@/lib/dates';
 import { computeDatePeek } from '@/lib/bookingCockpit';
 import { ROUTES } from '@/config/app.config';
 import { cn } from '@/lib/utils';
@@ -44,6 +43,7 @@ import { SurfaceFab } from './SurfaceFab';
 import { SeasonStripMobile } from './SeasonStripMobile';
 import type { RunOfShowCardContext } from '@/lib/calendar/runOfShowAction';
 import type { NeedsYouGroupKey, NeedsYouItem, NeedsYouQueue, NeedsYouScopeKey } from '@/lib/calendar/needsYou';
+import { formatWeekdayDayMonth } from '@/lib/dateLabels';
 
 /** Bound to the surface's three copy namespaces: producer chrome/status/stats
  *  (`bookings`), artist chrome/status/stats (`availability`), and role-agnostic
@@ -712,7 +712,7 @@ export function CalendarSurface({
               {peekEntry && (
                 <div className="rounded-card border border-border bg-[var(--surface)] shadow-elev3">
                   <RowPeek
-                    dateLabel={format(peekEntry.date, 'EEE d MMM', { locale: dfLocale() })}
+                    dateLabel={formatWeekdayDayMonth(peekEntry.date)}
                     peek={peek}
                     canConfirm={canConfirmPeek}
                     confirming={false}

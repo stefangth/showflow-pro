@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { ScheduledJobsPanel } from "./ScheduledJobsPanel";
+import { formatTimestampLocal } from "@/lib/dates";
 import type { CronHealthRow } from "@/data/platform";
 import type { EdgeFnMetric } from "@/lib/systemHealth";
 
@@ -37,7 +38,7 @@ describe("ScheduledJobsPanel", () => {
     // The count and the latest failure time are visible while collapsed, so a job that
     // has recovered still shows a trace of the alert that was emailed out.
     const summary = screen.getByText(/Failure history \(1 in 30 days\)/);
-    expect(summary).toHaveTextContent(new Date("2026-07-23T10:00:00Z").toLocaleString());
+    expect(summary).toHaveTextContent(formatTimestampLocal("2026-07-23T10:00:00Z"));
     fireEvent.click(summary);
     expect(screen.getByText(/HTTP 504/)).toBeInTheDocument();
     expect(screen.getByText(/timed out/)).toBeInTheDocument();

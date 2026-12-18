@@ -5,6 +5,7 @@ import { Eyebrow } from '@/components/ui/eyebrow';
 import { Metric } from '@/components/ui/metric';
 import { TONES } from '@/components/ui/tones';
 import { cn } from '@/lib/utils';
+import { formatWallClock } from '@/lib/dates';
 import { planStrip, type LiveRow } from '@/lib/runOfShow/live';
 import { formatDuration, type planDelta } from '@/lib/runOfShow/timing';
 import { UntimedText } from '../TotalVsPlan';
@@ -88,7 +89,7 @@ export function PlanStrip({ anchor, plannedMinutes, rows, totalSeconds, delta, u
     <Card className="grid grid-cols-2 gap-x-4 gap-y-3 p-4 md:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.6fr)]">
       <Cell label={t('plan.start')}>
         {strip.plannedStart !== null ? (
-          <Metric size="plan">{strip.plannedStart}</Metric>
+          <Metric size="plan">{formatWallClock(strip.plannedStart)}</Metric>
         ) : editable ? (
           <AddAction onClick={() => onEditSchedule('session1')}>{t('plan.addStart')}</AddAction>
         ) : (
@@ -106,7 +107,7 @@ export function PlanStrip({ anchor, plannedMinutes, rows, totalSeconds, delta, u
       </Cell>
       <Cell label={t('plan.end')}>
         {strip.plannedEnd !== null ? (
-          <Metric size="plan">{strip.plannedEnd}</Metric>
+          <Metric size="plan">{formatWallClock(strip.plannedEnd)}</Metric>
         ) : editable ? (
           // Worked out from the start, so it never asks for input itself.
           <span className="text-control font-medium text-[var(--text-faint)]">{t('plan.needsStart')}</span>

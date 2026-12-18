@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { sessionMinutes, minutesToLabel, bandBounds, sessionLabel } from './time';
+import { setViewerFormat } from '@/lib/dates';
 
 describe('time', () => {
   it('parses HH:MM:SS and HH:MM to minutes', () => {
@@ -17,6 +18,14 @@ describe('time', () => {
     expect(sessionLabel(null)).toBe('');
     expect(sessionLabel(undefined)).toBe('');
     expect(sessionLabel('')).toBe('');
+  });
+  it('sessionLabel follows the viewer clock', () => {
+    setViewerFormat({ dateOrder: 'mdy', clock: 'h12' });
+    try {
+      expect(sessionLabel('14:30:00')).toBe('2:30 PM');
+    } finally {
+      setViewerFormat(null);
+    }
   });
   it('bandBounds derives padded whole-hour extent, falls back when empty', () => {
     expect(bandBounds(['19:30:00', '14:00:00', null])).toEqual({ startMinutes: 14 * 60, endMinutes: 20 * 60 });

@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { formatTimestampLocal } from "@/lib/dates";
 
 import {
   deriveJobStatus, deriveEdgeFnStatus, describeJobHealth, describeEdgeFnHealth, describeOutcome,
@@ -164,7 +165,7 @@ describe("describeOutcome", () => {
   });
   it("appends the run time when the outcome carries one", () => {
     const text = describeOutcome({ status: 200, ms: 900, at: "2026-08-04T09:24:06.000Z" });
-    expect(text).toContain(new Date("2026-08-04T09:24:06.000Z").toLocaleString());
+    expect(text).toContain(formatTimestampLocal("2026-08-04T09:24:06.000Z"));
   });
   it("omits the time segment when the outcome has no timestamp", () => {
     expect(describeOutcome({ status: 200, ms: 900 })).toBe("HTTP 200 · 0.9s");

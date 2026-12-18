@@ -1,9 +1,9 @@
+import { formatClockIn } from '@/lib/dates';
 import { useTranslation } from 'react-i18next';
 import { Pause } from 'lucide-react';
 import { StatusPill } from '@/components/ui/status-pill';
 import type { RunOfShowLiveState } from '@/lib/runOfShow/live';
 import { formatDuration } from '@/lib/runOfShow/timing';
-import { clockIn } from '@/lib/timeZones';
 import { MARK, WithMetric } from '../live/WithMetric';
 
 /**
@@ -39,7 +39,7 @@ export function FollowStatePill({
         <span>
           <WithMetric
             text={t('follow.ended', { time: MARK, duration: MARK })}
-            value={[clockIn(venueZone, new Date(ended)), formatDuration(length)]}
+            value={[formatClockIn(venueZone, new Date(ended)), formatDuration(length)]}
             className="text-eyebrow"
           />
         </span>

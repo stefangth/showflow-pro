@@ -7,6 +7,7 @@ import {
   addWeeks,
   format,
 } from 'date-fns';
+import { formatDayMonth, formatDayMonthYearShort } from '@/lib/dateLabels';
 
 export type LensPeriod = 'month' | 'week' | 'season';
 
@@ -69,7 +70,7 @@ export function periodLabel(anchor: Date, period: LensPeriod): string {
   switch (period) {
     case 'week': {
       const { start, end } = periodWindow(anchor, 'week');
-      return `${format(start, 'd MMM')} - ${format(end, 'd MMM yyyy')}`;
+      return `${formatDayMonth(start)} - ${formatDayMonthYearShort(end)}`;
     }
     case 'season': {
       const { start, end } = periodWindow(anchor, 'season');

@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import type { SyncLogSummary } from "@/data/airtableSync";
 
 import { sourceLabel, statusBadge, type StatusTone } from "./console";
+import { formatTimestampLocal } from "@/lib/dates";
 
 interface ActivityTabProps {
   runs: SyncLogSummary[];
@@ -79,7 +80,7 @@ export function ActivityTab({ runs, loading }: ActivityTabProps) {
                   className={cn(GRID, "items-center border-b border-border px-4 py-2.5 text-xs")}
                 >
                   <Metric className="text-xs text-muted-foreground">
-                    {new Date(run.synced_at).toLocaleString()}
+                    {formatTimestampLocal(run.synced_at)}
                   </Metric>
                   <span>
                     <StatusPill tone="neutral">{sourceLabel(run.sync_type, t)}</StatusPill>

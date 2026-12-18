@@ -12,6 +12,7 @@ import { useEdgeFnLogs } from "@/hooks/useSystemHealth";
 import { edgeLogUnavailableMessage } from "./edgeLogCopy";
 import { Token } from "@/components/ui/token";
 import { Metric } from "@/components/ui/metric";
+import { formatTimestampLocal, formatWallClock } from "@/lib/dates";
 
 /** Status-code histogram as sorted "code × count" chips, faults first. A bare
  *  error count cannot answer "what went wrong"; the exact code can. */
@@ -84,7 +85,7 @@ function EdgeFnRow({ m, rollup }: { m: EdgeFnMetric; rollup: HealthDay[] }) {
             <p className="text-xs text-muted-foreground">
               {/* A full local timestamp, not lib/dates' date-only helpers: "which day did
                   this fail" is useless for a fault you are triaging right now. */}
-              Last failure {new Date(m.lastFailure.at).toLocaleString()}, status {m.lastFailure.status}
+              Last failure {formatTimestampLocal(m.lastFailure.at)}, status {m.lastFailure.status}
             </p>
           )}
           <button type="button" className="mt-1 text-control font-medium text-accent-text hover:underline" onClick={() => setOpen((v) => !v)}>
@@ -97,7 +98,7 @@ function EdgeFnRow({ m, rollup }: { m: EdgeFnMetric; rollup: HealthDay[] }) {
               {logs.data?.length === 0 && <p className="text-xs text-muted-foreground">No error output in this window.</p>}
               {logs.data?.map((l, i) => (
                 <p key={i} className="text-eyebrow leading-relaxed text-muted-foreground">
-                  <Metric>{l.at.slice(11, 19)}</Metric> <Token>{l.message}</Token>
+                  <Metric>{formatWallClock(l.at.slice(11, 19), true)}</Metric> <Token>{l.message}</Token>
                 </p>
               ))}
             </div>

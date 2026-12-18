@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { CalendarIcon, ChevronDown } from 'lucide-react';
-import { addDays, endOfMonth, endOfWeek, format, startOfDay, startOfMonth, startOfWeek } from 'date-fns';
+import { addDays, endOfMonth, endOfWeek, startOfDay, startOfMonth, startOfWeek } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
+import { formatDayMonth } from '@/lib/dateLabels';
 
 export type TimeframeValue = { from: Date | null; to: Date | null; preset?: string };
 
@@ -44,7 +45,7 @@ export function TimeframeFilter({ value, onChange, className }: Props) {
   const label = value.preset
     ? list.find(p => p.key === value.preset)?.label
     : value.from && value.to
-      ? `${format(value.from, 'MMM d')} – ${format(value.to, 'MMM d')}`
+      ? `${formatDayMonth(value.from)} – ${formatDayMonth(value.to)}`
       : 'Any time';
 
   return (

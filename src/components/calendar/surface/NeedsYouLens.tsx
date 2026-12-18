@@ -16,6 +16,7 @@ import { FillMeter } from './FillMeter';
 import { RunOfShowButton } from './RunOfShowCardParts';
 import { QueueRail, type QueueShortlistArtist } from './QueueRail';
 import { anchorProps } from '@/lib/demo/anchors';
+import { formatLocalClock } from '@/lib/dateLabels';
 
 type TF = TFunction<'bookings'>;
 
@@ -362,7 +363,7 @@ export function NeedsYouLens({
                             data-testid={`needs-you-expiry-${item.dateId}`}
                             className="text-eyebrow font-medium tabular-nums text-[var(--red-600)]"
                           >
-                            {t('calendar.needsYou.expires', { time: format(item.earliestExpiry, 'HH:mm') })}
+                            {t('calendar.needsYou.expires', { time: formatLocalClock(item.earliestExpiry) })}
                           </span>
                         )}
                       </div>

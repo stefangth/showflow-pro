@@ -5,12 +5,12 @@
 import type { CastGroup, CastRow, CastTone } from "@/components/shows/date/CockpitCastList";
 import { bookingStatusDisplayLabel } from "@/lib/bookings";
 import { DEFAULT_TIME_ZONE } from "@/lib/timeZones";
+import { formatDayMonthIn } from "@/lib/dateLabels";
 
 // A confirmation date is formatted in the show date's zone (its city's zone, else
 // the workspace zone) rather than the viewer's local timezone, which could show the
 // wrong day for a confirmation that landed near midnight at the venue.
-const dayMonthIn = (d: Date, zone: string): string =>
-  new Intl.DateTimeFormat("en-GB", { timeZone: zone, day: "numeric", month: "short" }).format(d);
+const dayMonthIn = (d: Date, zone: string): string => formatDayMonthIn(zone, d);
 
 export interface CastBookingLike {
   id: string;

@@ -5,6 +5,7 @@
 import { BOOKING_ENGINE_DEFAULTS } from "@/config/app.config";
 import i18n from "@/i18n";
 import { zoneCity } from "@/lib/timeZones";
+import { formatWallClock } from "@/lib/dates";
 
 export type OfferDelivery = "digest" | "immediate";
 export type ReferenceSource = "show" | "program" | "custom";
@@ -234,8 +235,9 @@ export interface LifecycleChip {
   tone: "violet" | "amber" | "green" | "neutral";
 }
 
+/** A whole hour as the viewer reads a clock time: "19:00", or "7:00 PM". */
 export function hh(hour: number): string {
-  return `${String(hour).padStart(2, "0")}:00`;
+  return formatWallClock(`${String(hour).padStart(2, "0")}:00`);
 }
 
 /**
