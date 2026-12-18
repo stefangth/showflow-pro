@@ -34,7 +34,7 @@ const BANNED: { name: string; re: RegExp }[] = [
   },
   // `der Saison` / `der Rolle` are correct (genitive, dative), so `der` is not listed.
   { name: "wrong article before feminine Saison/Rolle", re: /\b(den|dem|das|einen|ein|keinen|deinen)\s+(Saison|Rolle)(?![\w-])/i },
-  { name: "dative plural without -n (Spiele)", re: /\b(mit|in)\s+Spiele(?![\w-])/i },
+  { name: "dative plural without -n (Spiele)", re: /\b(mit|in|bei|zu|von|aus|nach|den|deinen|keinen|allen|seinen|ihren)\s+Spiele(?![\w-])/i },
 ];
 
 /** Offenders for one rendered string, as "<where>: <rule> -> <excerpt>" lines. */
@@ -174,7 +174,7 @@ describe("german sport grammar", () => {
 
   describe("the banned patterns themselves", () => {
     const hits = (s: string) => offences("t", s).length > 0;
-    it.each(["der Spiel", "einen Event", "deine Event", "das Kader", "die Vertrag", "eine Auftragnehmer", "den Saison", "einen Rolle", "mit Spiele", "{{runOfShow}} fehlt", "$t(common:x_sport)"])("flags %s", (s) => {
+    it.each(["der Spiel", "einen Event", "deine Event", "das Kader", "die Vertrag", "eine Auftragnehmer", "den Saison", "einen Rolle", "mit Spiele", "bei Deinen Spiele", "zu Deinen Spiele", "{{runOfShow}} fehlt", "$t(common:x_sport)"])("flags %s", (s) => {
       expect(hits(s)).toBe(true);
     });
     it.each(["das Spiel", "dem Spiel", "in der Saison", "der Event-Liste", "keine Kader", "die Auftragnehmer haben zugesagt", "der Kader", "ein Vertrag", "mit Spielen", "{{count}} Spiele", "{{org}}"])("accepts %s", (s) => {
