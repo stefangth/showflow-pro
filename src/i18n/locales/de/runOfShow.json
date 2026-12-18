@@ -310,9 +310,11 @@
     "timerWarning": "$t(runOfShow:share.timerWarning_{{kind}})",
     "timerWarning_production": "Jeder mit dem Link kann den Namen der {{Show}}, das Datum, die Titel der getimten Zeilen und den Countdown sehen.",
     "timerWarning_staffing": "Jeder mit dem Link kann den Namen des {{Show}}s, das Datum, die Titel der getimten Zeilen und den Countdown sehen.",
+    "timerWarning_sport": "Jeder mit dem Link kann den Namen des Events, das Datum, die Titel der getimten Zeilen und den Countdown sehen.",
     "timerShows": "$t(runOfShow:share.timerShows_{{kind}})",
     "timerShows_production": "Er zeigt den Namen der {{Show}}, das Datum, die Titel der getimten Zeilen und den Countdown. Keine Zellen und keine {{artists}}.",
     "timerShows_staffing": "Er zeigt den Namen des {{Show}}s, das Datum, die Titel der getimten Zeilen und den Countdown. Keine Zellen und keine {{artists}}.",
+    "timerShows_sport": "Er zeigt den Namen des Events, das Datum, die Titel der getimten Zeilen und den Countdown. Keine Zellen und keine Auftragnehmer.",
     "timerShowsCountdownOnly": "In diesem Ablauf ist Titel ausgeblendet, deshalb zeigt der Link nur den Countdown.",
     "createTimer": "Timer-Link erstellen"
   },
@@ -355,6 +357,7 @@
       "body": "$t(runOfShow:live.rehearsal.body_{{kind}})",
       "body_production": "Diese {{show}} ist am {{date}}. Wenn Du heute live gehst, startet die Uhr jetzt, Zeiten werden erfasst und alle, die dem Ablauf folgen, sehen die aktuelle Zeile.",
       "body_staffing": "Dieses {{show}} ist am {{date}}. Wenn Du heute live gehst, startet die Uhr jetzt, Zeiten werden erfasst und alle, die dem Ablauf folgen, sehen die aktuelle Zeile.",
+      "body_sport": "Dieses Event ist am {{date}}. Wenn Du heute live gehst, startet die Uhr jetzt, Zeiten werden erfasst und alle, die dem Ablauf folgen, sehen die aktuelle Zeile.",
       "dontKeep": "Zeiten dieses Durchlaufs nicht behalten",
       "confirm": "Jetzt live gehen"
     },
@@ -557,6 +560,7 @@
     "length": "$t(runOfShow:actuals.length_{{kind}})",
     "length_production": "Länge der {{Show}}",
     "length_staffing": "Länge des {{Show}}s",
+    "length_sport": "Länge des Events",
     "lengthRehearsal": "Länge der Probe",
     "longest": "Längste Überziehung",
     "planned": "geplant {{time}}",

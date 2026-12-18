@@ -51,9 +51,11 @@
     "newSkill": "$t(common:skillPicker.newSkill_{{kind}})",
     "newSkill_production": "Neuer Skill",
     "newSkill_staffing": "Neue Qualifikation",
+    "newSkill_sport": "Neue Rolle",
     "nameLabel": "$t(common:skillPicker.nameLabel_{{kind}})",
     "nameLabel_production": "Name des Skills",
     "nameLabel_staffing": "Name der Qualifikation",
+    "nameLabel_sport": "Name der Rolle",
     "create": "{{Skill}} hinzufügen"
   },
   "account": {
