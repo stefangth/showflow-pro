@@ -66,7 +66,7 @@ const KEY_OWNING_SELECTOR = [
   .join(', ');
 
 function ownsKey(target: Element, key: string): boolean {
-  if ((target instanceof HTMLElement && target.isContentEditable) || target.closest('input, textarea, select')) return true;
+  if ((target instanceof HTMLElement && target.isContentEditable) || target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return true;
   if (target.closest(KEY_OWNING_SELECTOR)) return true;
   return key === ' ' && !!target.closest('button, a');
 }

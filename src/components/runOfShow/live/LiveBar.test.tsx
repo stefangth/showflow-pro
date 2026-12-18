@@ -329,6 +329,20 @@ describe("LiveBar", () => {
       },
     );
 
+    it("leaves keys typed into editable text to it", () => {
+      const { act } = setup();
+      const editor = document.createElement("div");
+      editor.setAttribute("contenteditable", "true");
+      const inner = document.createElement("span");
+      editor.appendChild(inner);
+      document.body.appendChild(editor);
+      fireEvent.keyDown(inner, { key: " " });
+      fireEvent.keyDown(inner, { key: "p" });
+      fireEvent.keyDown(inner, { key: "ArrowRight" });
+      expect(act).not.toHaveBeenCalled();
+      editor.remove();
+    });
+
     it("leaves keys alone while a dialog is open, even with focus on the body", () => {
       const { act } = setup();
       const dialog = document.createElement("div");
