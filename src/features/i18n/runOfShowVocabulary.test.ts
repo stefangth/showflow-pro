@@ -38,6 +38,11 @@ describe("run of show is a vocabulary word", () => {
     }
   });
 
+  it("the run of show page copy follows the kind", async () => {
+    expect(await render("sport", "en", "runOfShow", "templates.panelTitle")).toBe("Start this game day rundown");
+    expect(await render("production", "en", "runOfShow", "templates.panelTitle")).toBe("Start this run of show");
+  });
+
   it("a sentence mid-line takes the lower case word", async () => {
     expect(await render("sport", "en", "bookings", "calendar.runOfShow.create")).toBe("Create game day rundown");
     expect(await render("production", "en", "bookings", "calendar.runOfShow.create")).toBe("Create run of show");

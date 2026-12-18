@@ -33,6 +33,7 @@ import { BOOKING_AUDIT_KEYS } from '@/components/settings/bookingFlow/auditKeys'
 import { HireOrdersTab } from '@/components/settings/hireOrders/HireOrdersTab';
 import { RunOfShowSettingsTab } from '@/components/settings/runOfShow/RunOfShowSettingsTab';
 import { termLabel } from '@/i18n/terms';
+import { useOrgKind } from '@/hooks/useOrgKind';
 import { RolesRightsTab } from '@/components/settings/rolesRights/RolesRightsTab';
 import { EmailTemplatesTab } from '@/components/settings/emailTemplates/EmailTemplatesTab';
 import { PeopleTab } from '@/components/admin/people/PeopleTab';
@@ -76,6 +77,7 @@ type SettingRow = {
 
 export default function SettingsPage() {
   const { t, i18n } = useTranslation('settings');
+  const orgKind = useOrgKind();
   const { hasRole, currentOrg, isSuperAdmin } = useAuth();
   const orgId = currentOrg?.id ?? null;
   const qc = useQueryClient();
@@ -307,7 +309,7 @@ export default function SettingsPage() {
       { value: "booking", label: t('nav.items.booking'), icon: Wand2, show: isAdmin || isProducer, moduleState: bookingFlowEntitled },
       { value: "hire-orders", label: t('nav.items.hireOrders'), icon: FileSignature, show: isAdmin || isProducer, moduleState: hireOrdersEntitled },
       // The module's name comes from the glossary (src/i18n/terms.ts), like everywhere else.
-      { value: "run-of-show", label: termLabel('runOfShow', i18n.language?.startsWith('de') ? 'de' : 'en'), icon: ListOrdered, show: isAdmin || isProducer, moduleState: runOfShowEntitled },
+      { value: "run-of-show", label: termLabel('runOfShow', i18n.language?.startsWith('de') ? 'de' : 'en', orgKind), icon: ListOrdered, show: isAdmin || isProducer, moduleState: runOfShowEntitled },
     ] },
     { heading: t('nav.groups.preferences'), items: [
       { value: "organization", label: t('nav.items.organization'), icon: Building2, show: isAdmin || isProducer },

@@ -30,6 +30,13 @@ export type TermKey = keyof typeof TERMS;
 /** Terms whose label is a workspace-type noun; the rest are kind-independent. */
 const KIND_TERMS = { cast: 'Cast', understudy: 'Understudy', hireOrder: 'HireOrder', runOfShow: 'RunOfShow' } as const satisfies Partial<Record<TermKey, VocabKey>>;
 
+type KindTermKey = keyof typeof KIND_TERMS;
+
+/** `kind` is REQUIRED for the kind-bound terms (cast, understudy, hireOrder, runOfShow), so a call
+ *  that forgets the org's workspace type is a compile error rather than a production default. */
+export function termLabel(key: KindTermKey, lang: Lang, kind: OrgKind): string;
+export function termLabel(key: TermKey, lang: Lang, kind: OrgKind): string;
+export function termLabel(key: Exclude<TermKey, KindTermKey>, lang: Lang): string;
 export function termLabel(key: TermKey, lang: Lang, kind: OrgKind = DEFAULT_ORG_KIND): string {
   const vocabKey = (KIND_TERMS as Partial<Record<TermKey, VocabKey>>)[key];
   return vocabKey ? VOCABULARY[kind][lang][vocabKey] : TERMS[key][lang];

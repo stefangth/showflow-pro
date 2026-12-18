@@ -66,9 +66,10 @@ async function mainInstance(lang: Lang, vocab: Vocabulary): Promise<I18n> {
 }
 
 /**
- * Load a module from origin/main (TypeScript source straight out of git, transpiled with
- * the TypeScript compiler (esbuild refuses to run under jsdom), `@/` and relative imports resolved against origin/main too), so Help, the
- * glossary and the page minis can be rendered "as they were". Modules are cached.
+ * Load a module from origin/main so Help, the glossary and the page minis can be rendered "as
+ * they were". The TypeScript source comes straight out of git and is transpiled with the
+ * TypeScript compiler (esbuild refuses to run under jsdom); `@/` and relative imports resolve
+ * against origin/main too. Modules are cached.
  */
 const mainModules = new Map<string, Record<string, unknown>>();
 function loadMain(path: string): Record<string, unknown> {

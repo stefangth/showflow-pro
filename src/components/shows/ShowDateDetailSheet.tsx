@@ -76,6 +76,7 @@ import { useRunOfShowAccess } from '@/hooks/useRunOfShowAccess';
 import { useMyArtist } from '@/hooks/useMyArtist';
 import { RunOfShowTab } from '@/components/runOfShow/RunOfShowTab';
 import { termLabel } from '@/i18n/terms';
+import { useOrgKind } from '@/hooks/useOrgKind';
 import { useAllCities } from '@/hooks/useAllCities';
 import { runOfShowErrorKey } from '@/lib/runOfShow/errors';
 import { isSyncedDate, canHardDeleteDate } from '@/lib/catalog';
@@ -198,6 +199,7 @@ interface ShowDateDetailRow {
 
 export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, initialTab }: Props) {
   const { t, i18n } = useTranslation('showsDetail');
+  const orgKind = useOrgKind();
   const { t: tBooking } = useTranslation('bookingCopy');
   const orgZone = useWorkspaceZone();
   const viewerZone = useViewerZone();
@@ -1015,7 +1017,7 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
                     { id: 'cast', label: t('showDateSheet.tabs.cast') },
                     { id: 'offers', label: flow.artist_acceptance ? t('showDateSheet.tabs.offers') : t('showDateSheet.tabs.book'), hidden: !canManage },
                     { id: 'order', label: t('showDateSheet.tabs.order'), hidden: !hireOrdersOn },
-                    { id: 'run-of-show', label: termLabel('runOfShow', i18n.language?.startsWith('de') ? 'de' : 'en'), hidden: !runOfShowAccess.canView },
+                    { id: 'run-of-show', label: termLabel('runOfShow', i18n.language?.startsWith('de') ? 'de' : 'en', orgKind), hidden: !runOfShowAccess.canView },
                     { id: 'chat', label: t('showDateSheet.tabs.chat') },
                     { id: 'setup', label: t('showDateSheet.tabs.setup'), hidden: !canManage },
                   ]}

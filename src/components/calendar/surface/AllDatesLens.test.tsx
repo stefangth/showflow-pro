@@ -3,6 +3,9 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { AllDatesLens } from './AllDatesLens';
 import type { ArtistDateEntry } from '@/lib/calendar/types';
 
+// These tests render without an auth provider: the workspace type falls back to production.
+vi.mock("@/hooks/useOrgKind", () => ({ useOrgKind: () => "production" }));
+
 const TODAY = new Date(2026, 7, 10); // 2026-08-10
 
 function entry(overrides: Partial<ArtistDateEntry> = {}): ArtistDateEntry {

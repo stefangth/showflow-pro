@@ -4,6 +4,9 @@ import { fireEvent } from '@testing-library/react';
 import { DayDetail } from './DayDetail';
 import type { ArtistDateEntry, ProducerDateEntry } from '@/lib/calendar/types';
 
+// These tests render without an auth provider: the workspace type falls back to production.
+vi.mock("@/hooks/useOrgKind", () => ({ useOrgKind: () => "production" }));
+
 function producerEntry(overrides: Partial<ProducerDateEntry> = {}): ProducerDateEntry {
   const e: Omit<ProducerDateEntry, 'covering'> & { covering?: number } = {
     id: 'pd-1',

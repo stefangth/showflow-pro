@@ -17,6 +17,9 @@ import { downloadBlob } from "@/lib/runOfShow/exportCsv";
 import { renderRunOfShowPdf } from "@/lib/runOfShow/pdf/renderRunOfShowPdf";
 import { toast } from "sonner";
 
+// These tests render without an auth provider: the workspace type falls back to production.
+vi.mock("@/hooks/useOrgKind", () => ({ useOrgKind: () => "production" }));
+
 const rows: RunOfShowViewRow[] = [
   {
     id: "r1",

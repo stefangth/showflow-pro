@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { termLabel } from '@/i18n/terms';
+import { useOrgKind } from '@/hooks/useOrgKind';
 import { formatClockIn, formatTimestampLocal } from '@/lib/dates';
 import type { ActualRow, ActualRun, ActualSummary } from '@/lib/runOfShow/actuals';
 import { buildActualsCsv, type ActualsExportLabels } from '@/lib/runOfShow/exportActualsCsv';
@@ -38,8 +39,9 @@ export type ExportActualsMenuProps = {
  */
 export function ExportActualsMenu(props: ExportActualsMenuProps) {
   const { t, i18n } = useTranslation('runOfShow');
+  const orgKind = useOrgKind();
   const lang = i18n.language?.startsWith('de') ? 'de' : 'en';
-  const moduleName = termLabel('runOfShow', lang);
+  const moduleName = termLabel('runOfShow', lang, orgKind);
   const [busy, setBusy] = useState(false);
 
   // A run that started on another day than the show date (a rehearsal) gets that day in its file

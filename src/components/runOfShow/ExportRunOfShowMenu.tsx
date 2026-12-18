@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { termLabel } from '@/i18n/terms';
+import { useOrgKind } from '@/hooks/useOrgKind';
 import { formatDateWithWeekday, formatTimestampLocal, formatWallClock } from '@/lib/dates';
 import {
   buildRunOfShowCsv,
@@ -50,8 +51,9 @@ export type ExportRunOfShowProps = {
  */
 export function ExportRunOfShowMenu(props: ExportRunOfShowProps) {
   const { t, i18n } = useTranslation('runOfShow');
+  const orgKind = useOrgKind();
   const lang = i18n.language?.startsWith('de') ? 'de' : 'en';
-  const moduleName = termLabel('runOfShow', lang);
+  const moduleName = termLabel('runOfShow', lang, orgKind);
   const [busy, setBusy] = useState(false);
 
   const fileName = (ext: 'csv' | 'pdf') =>
