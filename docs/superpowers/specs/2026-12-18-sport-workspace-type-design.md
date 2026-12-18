@@ -123,6 +123,11 @@ Anthem singer, Half time act, MC, DJ, Mascot, Dance team; one roster "Main roste
 names the org edits freely). `seed_org_starter_catalog` picks the template by the org's kind,
 so production and staffing keep today's template unchanged. Only new orgs are seeded;
 switching an existing org to Sport does not add or remove catalog rows.
+The German name comes from the `sport_starter_roster_de` trigger, which fires when the
+org's `org_language` setting is written as "de". `provision_org` takes no language and
+always seeds "Main roster", so a new org is English until an admin first chooses German;
+that write renames the untouched seeded roster. An admin who already renamed or edited it
+keeps their own name.
 
 **Registry (`src/lib/orgKind.ts`, mirrored to `_shared/orgKind.ts`).**
 - `OrgKind` gains `"sport"`; `ORG_KINDS`, `isOrgKind`, `ORG_KIND_LABELS`
