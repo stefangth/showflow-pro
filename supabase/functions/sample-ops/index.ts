@@ -5,7 +5,7 @@ import { FEATURE_KEYS } from "../_shared/entitlements.ts";
 import { SAMPLE_PAIRS, type SampleKind, type SampleLang } from "../_shared/sample.ts";
 
 /**
- * Operations on the four shared read-only sample workspaces. One endpoint, action-dispatched
+ * Operations on the six shared read-only sample workspaces. One endpoint, action-dispatched
  * (today only `reseed`), driven nightly by the `sample-reseed` cron (X-Cron-Secret) or run by
  * a platform super-admin.
  *

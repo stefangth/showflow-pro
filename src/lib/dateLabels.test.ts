@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import i18n from '@/i18n';
 import { setViewerFormat } from './dates';
 import {
   formatDayMonth,
@@ -41,5 +42,17 @@ describe('dateLabels', () => {
     setViewerFormat({ dateOrder: 'ymd', clock: 'h23' });
     expect(formatDayMonth(d)).toBe('30 Dec');
     expect(formatLocalDateTime(d)).toBe('2026-12-30 19:05');
+  });
+
+  it('writes German day first dates with the dot after the day', async () => {
+    await i18n.changeLanguage('de');
+    try {
+      expect(formatDayMonth(d)).toBe('30. Dez.');
+      expect(formatDayMonthYearShort(d)).toBe('30. Dez. 2026');
+      expect(formatWeekdayDayMonth(d)).toBe('Mi., 30. Dez.');
+      expect(formatFullWeekdayDayMonth(d)).toBe('Mittwoch, 30. Dezember');
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 });

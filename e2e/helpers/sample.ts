@@ -1,6 +1,6 @@
 /**
  * Sample workspace helper: runs the `sample-ops` reseed (the same call the nightly pg_cron
- * job makes) so the four shared samples exist and carry today's content. The cron secret is
+ * job makes) so the six shared samples exist and carry today's content. The cron secret is
  * read through the service-role-only `get_cron_secret()` RPC, as the edge functions do.
  */
 import { adminClient } from "./supabase";

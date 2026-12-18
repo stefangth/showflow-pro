@@ -14,7 +14,7 @@ import { SampleEntryCard } from "./SampleEntryCard";
 
 type Role = "admin" | "producer" | "artist";
 
-function setup(opts: { role: Role; sample?: boolean; seed?: Record<string, unknown> }) {
+function setup(opts: { role: Role; sample?: boolean; kind?: "production" | "staffing" | "sport"; seed?: Record<string, unknown> }) {
   const fake = createFakeSupabase({ "rpc:open_sample": { data: "sample-org", error: null }, "rpc:sample_available": { data: true, error: null }, ...opts.seed } as never);
   for (const k of Object.keys(client)) delete client[k];
   Object.assign(client, fake);
@@ -26,7 +26,7 @@ function setup(opts: { role: Role; sample?: boolean; seed?: Record<string, unkno
       authOverrides: {
         currentOrg: {
           id: "org-1", name: "Org", slug: "org", status: "active", is_demo: false,
-          org_kind: "production", org_kind_set_at: null,
+          org_kind: opts.kind ?? "production", org_kind_set_at: null,
           sample_kind: opts.sample ? "production" : null,
         } as never,
         roles: [opts.role],
@@ -67,6 +67,14 @@ describe("SampleEntryCard", () => {
       expect.objectContaining({ table: "rpc:sample_available", args: [{ p_kind: "production", p_lang: "en" }] }),
     );
     expect(screen.queryByTestId("sample-entry-card")).toBeNull();
+  });
+
+  it("shows for a sport org once the sport sample exists, asking for the sport kind", async () => {
+    const fake = setup({ role: "admin", kind: "sport" });
+    expect(await screen.findByText("See a finished example")).toBeInTheDocument();
+    expect(fake.calls).toContainEqual(
+      expect.objectContaining({ table: "rpc:sample_available", args: [{ p_kind: "sport", p_lang: "en" }] }),
+    );
   });
 
   it("is hidden while the availability check is loading and when it fails", async () => {
