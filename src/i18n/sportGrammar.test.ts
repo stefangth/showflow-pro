@@ -133,6 +133,13 @@ describe("german sport grammar", () => {
     expect(resolveHireOrderCopy(undefined, "de", VOCABULARY.staffing.de).party_artist_label).toBe("Engagierter Artist, der Artist");
   });
 
+  it("renders the fixed sport strings", () => {
+    expect(i18n.t("body.productions.parts", { ns: "getRunningV3", lng: "de", main: 5, understudyCount: 2, understudies: "Ersatzleute" })).toBe("5 Stammkader + 2 Ersatzleute");
+    expect(i18n.t("library.templates.offerFirstHint", { ns: "settingsRunOfShow", lng: "en" })).toContain("Picking an Event here");
+    expect(i18n.t("showDateForm.pickDate", { ns: "showsDetail", lng: "de" })).toBe("Datum wählen");
+    expect(i18n.t("requiredSkillsSection.fromShow", { ns: "showsDetail", lng: "de" })).toBe("Aus der Saison");
+  });
+
   describe("count sentences", () => {
     const NS = "sportGrammarTest";
     beforeAll(() => {
