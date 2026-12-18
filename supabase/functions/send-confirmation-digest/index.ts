@@ -4,6 +4,8 @@ import { emailWasSent, realDeps, type Deps } from "../_shared/deps.ts";
 import { getActiveOrgs, resolveOrgSetting, BOOKING_ENGINE_DEFAULTS, type ActiveOrg } from "../_shared/settings.ts";
 import { hourIn } from "../_shared/timeZones.ts";
 import { orgZoneOf } from "../_shared/zones.ts";
+import { resolveOrgLocale } from "../_shared/orgLocale.ts";
+import { formatDateLabel, orgDateFormat, recipientFormats } from "../_shared/dateFormats.ts";
 import { filterEntitledOrgs } from "../_shared/entitlements.ts";
 import { resolveContactEmail, resolveAccountDisplayName } from "../_shared/identity.ts";
 import { coalesceChangeRows, describeDateChanges, type ChangeLogRow } from "../_shared/scheduleChanges.ts";
@@ -220,6 +222,16 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       else for (const c of (contacts ?? []) as Array<{ user_id: string; email: string | null; display_name: string | null }>) byUser.set(c.user_id, { email: c.email, display_name: c.display_name });
     }
 
+    // Dates and times are written in each recipient's format (their choice, else the
+    // workspace's), in the workspace language the email renders in.
+    const locale = await resolveOrgLocale(admin, org.id).catch(() => 'en' as const);
+    const workspaceFormat = await orgDateFormat(admin, org.id);
+    const formatByUser = await recipientFormats(admin, userIds, workspaceFormat);
+    const formatFor = (artist: ArtistJoin | null) =>
+      (artist?.user_id ? formatByUser.get(artist.user_id) : undefined) ?? workspaceFormat;
+    const dateFor = (date: string, artist: ArtistJoin | null) =>
+      date === '—' ? date : formatDateLabel(date, locale, formatFor(artist));
+
     type GroupedEntry = {
       recipientEmail: string; displayName: string;
       bookingIds: string[];
@@ -259,7 +271,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         customFieldKey,
       });
       entry.bookingIds.push(b.id);
-      entry.bookings.push({ show, date: sd?.date ?? '—', city: sd?.cities?.name ?? '—', label });
+      entry.bookings.push({ show, date: dateFor(sd?.date ?? '—', b.artists), city: sd?.cities?.name ?? '—', label });
     }
 
     // Schedule changes + in-app notifications
@@ -273,8 +285,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       for (const b of recipients) {
         const entry = ensureEntry(b.artist_id, b.artists);
         if (entry) {
-          if (c.cancelled) entry.cancellations.push({ show: ctx.show, date: ctx.date, city: ctx.city, reason: ctx.reason });
-          else entry.scheduleChanges.push({ show: ctx.show, date: ctx.date, city: ctx.city, changes: describeDateChanges(c) });
+          if (c.cancelled) entry.cancellations.push({ show: ctx.show, date: dateFor(ctx.date, b.artists), city: ctx.city, reason: ctx.reason });
+          else entry.scheduleChanges.push({ show: ctx.show, date: dateFor(ctx.date, b.artists), city: ctx.city, changes: describeDateChanges(c, formatFor(b.artists)) });
         }
         // In-app for registered artists only (the reliable channel — created before email).
         if (b.artists?.user_id) {
@@ -284,8 +296,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
             type: 'schedule_change',
             title: c.cancelled ? 'Booking cancelled' : 'Schedule change',
             message: c.cancelled
-              ? `Your booking for ${ctx.show} on ${ctx.date} was cancelled.`
-              : `${ctx.show} on ${ctx.date}: ${describeDateChanges(c)}`,
+              ? `Your booking for ${ctx.show} on ${dateFor(ctx.date, b.artists)} was cancelled.`
+              : `${ctx.show} on ${dateFor(ctx.date, b.artists)}: ${describeDateChanges(c, formatFor(b.artists))}`,
             related_entity_type: 'show_date',
             related_entity_id: c.showDateId,
           });

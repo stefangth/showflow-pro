@@ -1,4 +1,5 @@
 import { preflight, json } from "../_shared/http.ts";
+import { orgDateFormat } from "../_shared/dateFormats.ts";
 import { requireOrgRole } from "../_shared/auth.ts";
 import { requireCapability } from "../_shared/capabilities.ts";
 import { emailWasSent, realDeps, type Deps } from "../_shared/deps.ts";
@@ -105,7 +106,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         token: invite.token,
         inviterEmail: inviter.email,
         inviterName: inviter.name,
-        expiresOn: formatExpiresOn(renewedExpiry as string),
+        expiresOn: formatExpiresOn(renewedExpiry as string, await orgDateFormat(deps.admin, invite.org_id)),
         offersExpected,
         appOrigin,
         idempotencyKey: resendIdempotencyKey(invite.id, invite.resent_count ?? 0, deps.now()),

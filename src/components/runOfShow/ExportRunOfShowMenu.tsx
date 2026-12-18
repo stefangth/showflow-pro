@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { termLabel } from '@/i18n/terms';
-import { formatDateWithWeekday, formatTimestampLocal } from '@/lib/dates';
+import { formatDateWithWeekday, formatTimestampLocal, formatWallClock } from '@/lib/dates';
 import {
   buildRunOfShowCsv,
   csvDelimiterFor,
@@ -101,7 +101,7 @@ export function ExportRunOfShowMenu(props: ExportRunOfShowProps) {
       ].join(' · ');
       const timing =
         props.anchor && props.session
-          ? t('export.sessionAt', { n: props.session, time: props.anchor.slice(0, 5) })
+          ? t('export.sessionAt', { n: props.session, time: formatWallClock(props.anchor) })
           : t('tab.relativeCaption');
       const blob = await renderRunOfShowPdf({
         rows: props.view.rows,

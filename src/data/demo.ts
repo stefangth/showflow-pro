@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import type { DisplayFormat } from "@/lib/formats";
 import { provisionOrg } from "@/data/platform";
 import { edgeResponseContext } from "@/lib/edgeErrors";
 import type { CueId } from "@/lib/demo/scenes";
@@ -289,6 +290,8 @@ export interface SandboxLink {
 export interface SandboxSnapshot {
   org: { label: string; volume: "small" | "full" };
   generatedAt: string;
+  /** The workspace date and time format. Absent on older responses. */
+  dateFormat?: DisplayFormat;
   kpis: {
     upcomingDates: number;
     confirmedBookings: number;

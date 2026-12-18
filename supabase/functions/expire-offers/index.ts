@@ -4,6 +4,7 @@ import { realDeps, emailWasSent, type Deps } from "../_shared/deps.ts";
 import { countAccepted, countPendingNotExpired, earliestTodayKey, isFutureOrToday, requiredPrimarySlots, showDateZone } from "../_shared/tierFill.ts";
 import { getActiveOrgs, type ActiveOrg } from "../_shared/settings.ts";
 import { formatDeadline, orgZoneOf, recipientZones } from "../_shared/zones.ts";
+import { emailDateWriter, formatDateLabel, orgDateFormat, recipientFormats } from "../_shared/dateFormats.ts";
 import { isSampleOrg } from "../_shared/sample.ts";
 import { retryOnError, retryOnThrow } from "../_shared/retry.ts";
 import { resolveOrgLocale } from "../_shared/orgLocale.ts";
@@ -154,6 +155,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     // Per-org locale (entitlement-gated) for the expiry timestamp embedded in the
     // now-German-capable offer-expiry-reminder, so it matches the email language.
     const locale = await resolveOrgLocale(admin, org.id)
+    // Dates and times in each artist's format (their choice, else the workspace's).
+    const workspaceFormat = await orgDateFormat(admin, org.id)
+    const formatByUser = await recipientFormats(admin, userIds, workspaceFormat)
     for (const b of dueRows) {
       const artist = b.artists
       const acct = artist?.user_id ? byUser.get(artist.user_id) : undefined
@@ -168,7 +172,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       })
       const recipientZone = (artist?.user_id ? zoneByUser.get(artist.user_id) : undefined) ?? orgZone
       // non-null: the query filters offer_expires_at IS NOT NULL
-      const expiresAt = formatDeadline(new Date(b.offer_expires_at!), recipientZone, locale)
+      const recipientFormat = (artist?.user_id ? formatByUser.get(artist.user_id) : undefined) ?? workspaceFormat
+      const expiresAt = formatDeadline(new Date(b.offer_expires_at!), recipientZone, locale, recipientFormat)
       if (!grouped.has(b.artist_id)) {
         grouped.set(b.artist_id, {
           recipientEmail,
@@ -180,7 +185,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       }
       const entry = grouped.get(b.artist_id)!
       entry.bookingIds.push(b.id)
-      entry.offers.push({ referenceLabel: label, date: sd?.date ?? 'TBD', expiresAt })
+      entry.offers.push({ referenceLabel: label, date: sd?.date ? formatDateLabel(sd.date, locale, recipientFormat) : 'TBD', expiresAt })
     }
 
     for (const [artistId, entry] of grouped) {
@@ -423,6 +428,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
     // Send producer emails (best-effort, non-blocking on failures).
     // Email lives on auth.users — `profiles` has no email column.
+    const escalationDates = await emailDateWriter(admin, orgId, [...recipientIds])
     for (const uid of recipientIds) {
       const { data: userResp } = await admin.auth.admin.getUserById(uid)
       const recipientEmail = userResp?.user?.email
@@ -432,7 +438,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
           // Pass org_id so send-transactional-email can resolve the org's locale
           // (otherwise this producer-facing email can never render in German).
           org_id: orgId,
-          templateData: { program, date: sdRow.date, tier: row.tier, accepted, required: requiredSlots } })
+          templateData: { program, date: escalationDates.date(sdRow.date, uid) || sdRow.date, tier: row.tier, accepted, required: requiredSlots } })
       } catch (e) {
         console.error('expire-offers: email send failed', { uid, error: (e as Error).message })
       }

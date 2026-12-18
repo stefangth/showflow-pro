@@ -6,6 +6,7 @@ import { checkFeature } from "../_shared/entitlements.ts";
 import { resolveBookingFlow, type BookingFlow } from "../_shared/bookingFlow.ts";
 import { isSampleOrg } from "../_shared/sample.ts";
 import { APP_URL } from "../_shared/app-url.ts";
+import { emailDateWriter } from "../_shared/dateFormats.ts";
 import type { OrgAdminRow, ProducerAssignmentRow, ResolveShowAssignmentsArgs, ShowJoin } from "../_shared/rows.ts";
 
 /** CTA target for the tier-at-risk email — same "review the date" destination the
@@ -263,6 +264,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     // outage) must be swallowed exactly like a send failure, never propagate and
     // abort the rest of the scan. The notification write above already happened, so
     // nothing here can undo it either way.
+    const riskDates = await emailDateWriter(admin, sdRow.org_id, [...newRecipientIds])
     for (const uid of newRecipientIds) {
       if (notificationInsertFailed) continue // no notification was written for this pair — don't email either
       try {
@@ -282,7 +284,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
           org_id: sdRow.org_id,
           templateData: {
             program,
-            date: sdRow.date,
+            date: riskDates.date(sdRow.date, uid) || sdRow.date,
             tier: row.tier,
             pending,
             accepted,

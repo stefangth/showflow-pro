@@ -63,6 +63,7 @@ import { realDeps, type Deps } from "../_shared/deps.ts";
 import { resolveOrgSetting } from "../_shared/settings.ts";
 import { hashShareToken } from "../_shared/shareLinks.ts";
 import { showDateTimeZone } from "../_shared/zones.ts";
+import { orgDateFormat } from "../_shared/dateFormats.ts";
 import { followState, isRunning } from "../_shared/runOfShow/live.ts";
 import {
   buildPublicLive,
@@ -233,6 +234,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
   const orgKind = coerceOrgKind(orgRow.org_kind);
   const allowGerman = await checkFeature(admin, org, "language_packages");
+  // Falls back to day first, 24 hour on any read error: never blocks the page.
+  const dateFormat = await orgDateFormat(admin, org);
 
   let timeZone: string;
   try {
@@ -255,6 +258,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     timeZone,
     liveState: liveRow ? followed.state : "none",
     liveUpdatedAt: liveRow?.updated_at ?? null,
+    dateFormat,
   });
   if (ifNoneMatchHits(req.headers.get("If-None-Match"), etag)) {
     return new Response(null, { status: 304, headers: okHeaders(etag, running) });
@@ -272,7 +276,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   // `as unknown`: cells is jsonb; PublicRow narrows it.
   const rows = (rowsData ?? []) as unknown as PublicRow[];
   const plannedMinutes = typeof showDate.duration_minutes === "number" ? showDate.duration_minutes : null;
-  const base = { sheet, showDate, show, rows, orgKind, allowGerman, linkColumns };
+  const base = { sheet, showDate, show, rows, orgKind, allowGerman, dateFormat, linkColumns };
   // A timer always carries timing; a sheet link only when it shows Time or Length (Decision 11).
   const durationsShown = kind === "timer" || linkDurationsShown(sheet, linkColumns);
   const live = buildPublicLive({ live: liveRow, rows, plannedMinutes, durationsShown, nowMs });

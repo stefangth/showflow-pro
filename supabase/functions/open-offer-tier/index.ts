@@ -1,3 +1,4 @@
+import { emailDateWriter } from "../_shared/dateFormats.ts";
 import { preflight, json } from "../_shared/http.ts";
 import { isServiceRole, requireRole, requireOrgRole } from "../_shared/auth.ts";
 import { requireCapability } from "../_shared/capabilities.ts";
@@ -496,6 +497,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       const bookingByArtist = new Map(
         (inserted as Array<{ id: string; artist_id: string }>).map((r) => [r.artist_id, r.id]),
       )
+      const offerDates = await emailDateWriter(admin, showDate.org_id, userIds)
       const sentBookingIds: string[] = []
       for (const artist of artists) {
         const acct = artist.user_id ? byUser.get(artist.user_id) : undefined
@@ -513,7 +515,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
           templateData: {
             displayName: resolveAccountDisplayName({ displayName: acct?.display_name, artistName: artist.name }),
             referenceLabel: label,
-            date: showDate.date,
+            date: offerDates.date(showDate.date, artist.user_id) || showDate.date,
             city: cityName,
             windowHours,
           },

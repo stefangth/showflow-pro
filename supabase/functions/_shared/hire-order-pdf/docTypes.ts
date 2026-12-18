@@ -180,4 +180,16 @@ export interface RenderInput {
    *  the order's frozen locale (issue/countersign) or the org's live locale
    *  (preview). Absent => English, so legacy callers render exactly as before. */
   locale?: "en" | "de";
+  /** The workspace date and time format (Settings > Organization): date order
+   *  and 12 or 24 hour clock. A hire order is a shared document, so it always
+   *  uses the workspace format, never one person's. Absent => the previous
+   *  output exactly: dd/MM/yyyy and a 24 hour clock. */
+  dateFormat?: PdfDateFormat;
+}
+
+/** Structurally the same as `DisplayFormat` in src/lib/formats.ts (render.tsx
+ *  may not import it: see renderMirror.test.ts). */
+export interface PdfDateFormat {
+  dateOrder: "dmy" | "mdy" | "ymd";
+  clock: "h23" | "h12";
 }

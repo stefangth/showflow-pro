@@ -151,13 +151,15 @@ Deno.test("formatExpiresOn: renders a long-form, date-only string with no time a
   // no reason to know or care what timezone the booking engine runs on, unlike the digest
   // emails which genuinely are Berlin-scheduled and say so. This is the EXACT calendar
   // day, not the guaranteed-valid one the email body actually renders; see
-  assertEquals(formatExpiresOn("2026-08-24T07:00:00.000Z"), "August 24, 2026");
+  assertEquals(formatExpiresOn("2026-08-24T07:00:00.000Z"), "24 August 2026");
+  // A month-first workspace reads it the US way.
+  assertEquals(formatExpiresOn("2026-08-24T07:00:00.000Z", { dateOrder: "mdy", clock: "h12" }), "August 24, 2026");
 });
 
 Deno.test("formatExpiresOn: formats in UTC, so the calendar day is deterministic regardless of server locale", () => {
   // 2026-08-24T22:30:00Z is still 2026-08-24 in UTC (it would already be 2026-08-25 in
   // Europe/Berlin); pins the function to UTC rather than a locale/server-dependent zone.
-  assertEquals(formatExpiresOn("2026-08-24T22:30:00.000Z"), "August 24, 2026");
+  assertEquals(formatExpiresOn("2026-08-24T22:30:00.000Z"), "24 August 2026");
 });
 
 Deno.test("formatExpiresOn: undefined/null input returns undefined", () => {

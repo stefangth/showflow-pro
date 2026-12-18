@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { formatLongDate } from "./dateFormats.ts";
+import { DEFAULT_FORMAT, type DisplayFormat } from "./formats.ts";
 import type { Deps, InvokeResult } from "./deps.ts";
 import { safeAppOrigin } from "./appOrigin.ts";
 import { appUrl } from "./app-url.ts";
@@ -64,12 +66,17 @@ export interface DeliverInviteArgs {
  * (a stepped-back day in the past, then a fallback promising weeks near expiry). The
  * exact day plus a remedy is the strongest claim that stays true in every state.
  */
-export function formatExpiresOn(expiresAt: string | null | undefined): string | undefined {
+export function formatExpiresOn(
+  expiresAt: string | null | undefined,
+  format: DisplayFormat = DEFAULT_FORMAT,
+  locale = "en",
+): string | undefined {
   if (!expiresAt) return undefined;
   const date = new Date(expiresAt);
   if (Number.isNaN(date.getTime())) return undefined;
-  return new Intl.DateTimeFormat("en-US", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
-    .format(date);
+  // The invitee has no profile yet, so the workspace format decides: "30 December 2026"
+  // (day first) or "December 30, 2026" (month first).
+  return formatLongDate(date, locale, format);
 }
 
 /** Matches renew_invitation_for_resend's 30-day validity window. Used only to give the

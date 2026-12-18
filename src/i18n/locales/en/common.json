@@ -83,8 +83,8 @@
     "h12": "12-hour",
     "workspace": "Workspace",
     "example": "Example",
-    "personalHelp": "How dates and times are written for you, on screen and in your emails. Contracts and share links use the workspace format.",
-    "workspaceHelp": "How dates and times are written in this workspace, in emails, contracts and share links. Each person can choose their own under Account.",
+    "personalHelp": "How dates and times are written for you, on screen and in your emails. {{HireOrders}} and share links use the workspace format.",
+    "workspaceHelp": "How dates and times are written in this workspace, in emails, {{hireOrders}} and share links. Each person can choose their own under Account.",
     "saved": "Format saved"
   }
 }

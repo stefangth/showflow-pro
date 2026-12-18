@@ -5,6 +5,7 @@ import { getActiveOrgs, resolveOrgSetting, BOOKING_ENGINE_DEFAULTS, type ActiveO
 import { hourIn } from "../_shared/timeZones.ts";
 import { formatDeadline, orgZoneOf, recipientZones } from "../_shared/zones.ts";
 import { resolveOrgLocale } from "../_shared/orgLocale.ts";
+import { formatDateLabel, orgDateFormat, recipientFormats } from "../_shared/dateFormats.ts";
 import { filterEntitledOrgs } from "../_shared/entitlements.ts";
 import { resolveContactEmail, resolveAccountDisplayName } from "../_shared/identity.ts";
 import { resolveBookingFlow, referenceLabel } from "../_shared/bookingFlow.ts";
@@ -167,6 +168,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     // The answer-by deadline is a personal moment: each registered artist sees it in
     // their own zone; an artist with no account sees the workspace zone.
     const zoneByUser = await recipientZones(admin, userIds, orgZone);
+    // Dates and times are written in each recipient's format (their choice, else the workspace's).
+    const workspaceFormat = await orgDateFormat(admin, org.id);
+    const formatByUser = await recipientFormats(admin, userIds, workspaceFormat);
 
     type GroupedEntry = { recipientEmail: string; displayName: string; bookingIds: string[]; offers: Array<{ show: string; date: string; city: string; expires: string; label: string }> };
     const grouped = new Map<string, GroupedEntry>();
@@ -191,7 +195,14 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       const entry = grouped.get(b.artist_id)!;
       entry.bookingIds.push(b.id);
       const recipientZone = (artist?.user_id ? zoneByUser.get(artist.user_id) : undefined) ?? orgZone;
-      entry.offers.push({ show, date: sd?.date ?? '—', city: sd?.cities?.name ?? '—', expires: formatDeadline(offerExpiresAt, recipientZone, locale), label });
+      const recipientFormat = (artist?.user_id ? formatByUser.get(artist.user_id) : undefined) ?? workspaceFormat;
+      entry.offers.push({
+        show,
+        date: sd?.date ? formatDateLabel(sd.date, locale, recipientFormat) : '—',
+        city: sd?.cities?.name ?? '—',
+        expires: formatDeadline(offerExpiresAt, recipientZone, locale, recipientFormat),
+        label,
+      });
     }
 
     for (const [artistId, entry] of grouped) {

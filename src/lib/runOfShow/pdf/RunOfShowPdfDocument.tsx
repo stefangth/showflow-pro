@@ -1,7 +1,8 @@
 import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
 import { HIRE_ORDER_THEME_DEFAULTS } from '@/lib/hireOrders/pdf/pdfTheme';
 import { formatDuration } from '../timing';
-import { rowArtistNames, rowStartLabel } from '../exportCsv';
+import { rowArtistNames } from '../exportCsv';
+import { formatWallClock } from '../../dates';
 import type { DisplayColumn } from '../columns';
 import { notTimedHostKey, type RunOfShowViewRow } from '../viewModel';
 import { durationCell, layoutPdfColumns, pdfFontSize, PDF_PAGE, softBreakLongWords, type PdfColumn } from './pdfLayout';
@@ -99,7 +100,9 @@ const KEEP_TOGETHER_CHARS = 600;
 function cellText(row: RunOfShowViewRow, col: PdfColumn): string {
   switch (col.kind) {
     case 'time':
-      return rowStartLabel(row);
+      // Your own download, so clock times are in your format (the CSV keeps 24 hour
+      // values, which spreadsheets read back reliably).
+      return row.startClock !== null ? formatWallClock(row.startClock) : formatDuration(row.offsetSeconds);
     case 'duration':
       return row.durationSeconds === null ? '' : formatDuration(row.durationSeconds);
     case 'title':

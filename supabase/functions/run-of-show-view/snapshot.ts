@@ -22,6 +22,7 @@
 // (Decision 3, ruling F1). With Time and Length both hidden every timing field is
 // null (Decision 11, ruling F3).
 import type { OrgKind } from "../_shared/orgKind.ts";
+import { DEFAULT_FORMAT, type DisplayFormat } from "../_shared/formats.ts";
 import { followState, isRunning, type LiveRow, plannedEndMs } from "../_shared/runOfShow/live.ts";
 import { type BuiltinColumnKey, effectiveOrder, isBuiltinKey } from "./columnOrder.ts";
 import { type LiveDbRow, liveStateFromRow } from "./liveRow.ts";
@@ -106,6 +107,8 @@ export interface RunOfShowPublicSnapshot {
   orgKind: OrgKind;
   /** The language_packages entitlement. */
   allowGerman: boolean;
+  /** The workspace date and time format: a shared link reads the same for everyone. */
+  dateFormat: DisplayFormat;
 }
 
 /** The public snapshot of a timer link (B2 Decision 12). Mirrored by hand in src/data/runOfShow.ts. */
@@ -126,6 +129,8 @@ export interface RunOfShowTimerSnapshot {
   updatedAt: string;
   orgKind: OrgKind;
   allowGerman: boolean;
+  /** The workspace date and time format. */
+  dateFormat: DisplayFormat;
 }
 
 export interface SnapshotInput {
@@ -151,6 +156,8 @@ export interface SnapshotInput {
   }>;
   orgKind: OrgKind;
   allowGerman: boolean;
+  /** The workspace date and time format (Settings > Organization). Absent = day first, 24 hour. */
+  dateFormat?: DisplayFormat;
   /**
    * The share link's chosen column keys (run_of_show_share_links.columns). A column
    * goes out only if it is visible on the sheet and is "title" or in this list. Keys
@@ -363,6 +370,7 @@ export function buildTimerSnapshot(
     updatedAt: input.sheet.updated_at,
     orgKind: input.orgKind,
     allowGerman: input.allowGerman,
+    dateFormat: input.dateFormat ?? DEFAULT_FORMAT,
   };
 }
 
@@ -415,6 +423,7 @@ export function buildPublicSnapshot(input: SheetSnapshotInput): RunOfShowPublicS
     updatedAt: input.sheet.updated_at,
     orgKind: input.orgKind,
     allowGerman: input.allowGerman,
+    dateFormat: input.dateFormat ?? DEFAULT_FORMAT,
   };
 }
 
@@ -434,6 +443,8 @@ export interface EtagParts {
   liveState: PublicLive["state"] | "none";
   /** run_of_show_live.updated_at, null with no live row. */
   liveUpdatedAt: string | null;
+  /** The workspace date and time format, so a format change reaches open pages. */
+  dateFormat?: DisplayFormat;
 }
 
 const hex = (buf: ArrayBuffer) =>
@@ -456,6 +467,8 @@ export async function etagFor(p: EtagParts, version: string = SNAPSHOT_VERSION):
     version, p.sheetUpdatedAt, p.showDateUpdatedAt, p.showUpdatedAt, p.orgKind, String(p.allowGerman),
     [...new Set(p.linkColumns)].sort().join(","),
     p.kind, p.timeZone, p.liveState, p.liveUpdatedAt ?? "",
+    // Only when set, so ETags computed before formats existed stay the same.
+    ...(p.dateFormat ? [`${p.dateFormat.dateOrder}.${p.dateFormat.clock}`] : []),
   ].join("|");
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(material));
   return `W/"${hex(digest).slice(0, 32)}"`;

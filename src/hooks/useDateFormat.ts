@@ -47,3 +47,12 @@ export function useViewerFormatBridge(): DisplayFormat {
   setViewerFormat(format);
   return format;
 }
+
+/**
+ * Pages outside the app shell (share links, the timer window, the sandbox tour) set
+ * the formatters to the format they were given: the workspace's for a shared page.
+ * Absent means day first, 24 hour.
+ */
+export function usePageDateFormat(format: DisplayFormat | null | undefined): void {
+  setViewerFormat(format ?? DEFAULT_FORMAT);
+}

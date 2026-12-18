@@ -24,7 +24,8 @@ import { scheduleChangeNote } from "@/lib/notifications/scheduleChangeCopy";
 import { dateSourceNote } from "@/lib/bookings/actionCopy";
 import { showIdentityLabel } from "@/types";
 import { formatPlannedLength, parsePlannedLength } from "@/lib/runOfShow/plannedLength";
-import { toDateKey, parseDateOnly, formatDateDMY, isPastDate } from "@/lib/dates";
+import { toDateKey, parseDateOnly, formatDateDMY, formatWallClock, getViewerFormat, isPastDate } from "@/lib/dates";
+import { parseClockInput } from "@/lib/formats";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,7 +37,12 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM").optional().or(z.literal(""));
+// A session time is typed in either clock (19:30 or 7:30 pm) and saved as 24 hour HH:MM.
+const time = z
+  .string()
+  .optional()
+  .refine((v) => !v?.trim() || parseClockInput(v) !== null, "Use a time like 19:30 or 7:30 pm")
+  .transform((v) => (v?.trim() ? (parseClockInput(v) ?? "") : ""));
 const schema = z.object({
   showId: z.string().min(1, "Production is required"),
   date: z.string().min(1, "Date is required"),
@@ -48,6 +54,11 @@ const schema = z.object({
   plannedLength: z.string().refine((v) => parsePlannedLength(v) !== "invalid", "invalid"),
 });
 type FormValues = z.infer<typeof schema>;
+
+/** A stored session time as the person reads it: 19:30, or 7:30 PM on a 12 hour clock. */
+function sessionValue(stored: string | null | undefined): string {
+  return stored ? formatWallClock(stored.slice(0, 5)) : "";
+}
 const orNull = (s: string | undefined) => (s && s.trim() !== "" ? s : null);
 
 interface EditDate {
@@ -114,7 +125,7 @@ export function ShowDateFormDialog({
     defaultValues: {
       showId: showDate?.show_id ?? defaultShowId ?? "",
       date: showDate?.date ?? "",
-      session1: showDate?.session_1?.slice(0, 5) ?? "", session2: showDate?.session_2?.slice(0, 5) ?? "", session3: showDate?.session_3?.slice(0, 5) ?? "",
+      session1: sessionValue(showDate?.session_1), session2: sessionValue(showDate?.session_2), session3: sessionValue(showDate?.session_3),
       venue: showDate?.venue ?? "", cityId: showDate?.city_id ?? "", notes: showDate?.notes ?? "",
       plannedLength: formatPlannedLength(showDate?.duration_minutes),
     },
@@ -123,7 +134,7 @@ export function ShowDateFormDialog({
     if (open) {
       form.reset({
         showId: showDate?.show_id ?? defaultShowId ?? "", date: showDate?.date ?? "",
-        session1: showDate?.session_1?.slice(0, 5) ?? "", session2: showDate?.session_2?.slice(0, 5) ?? "", session3: showDate?.session_3?.slice(0, 5) ?? "",
+        session1: sessionValue(showDate?.session_1), session2: sessionValue(showDate?.session_2), session3: sessionValue(showDate?.session_3),
         venue: showDate?.venue ?? "", cityId: showDate?.city_id ?? "", notes: showDate?.notes ?? "",
         plannedLength: formatPlannedLength(showDate?.duration_minutes),
       });
@@ -332,7 +343,7 @@ export function ShowDateFormDialog({
             {(["session1", "session2", "session3"] as const).map((name, i) => (
               <div key={name} className="space-y-1.5">
                 <Label htmlFor={name}>{t("showDateForm.session", { n: i + 1 })}</Label>
-                <Input id={name} placeholder={t("showDateForm.sessionPlaceholder")} disabled={synced} {...form.register(name)} />
+                <Input id={name} placeholder={getViewerFormat().clock === "h12" ? formatWallClock("19:30") : t("showDateForm.sessionPlaceholder")} disabled={synced} {...form.register(name)} />
                 {err[name] && <p className="text-xs text-destructive">{err[name]?.message}</p>}
               </div>
             ))}

@@ -7,6 +7,8 @@
 // An org that never set a zone is Europe/Berlin, so nothing changes for it.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { DEFAULT_TIME_ZONE, safeZone } from "./timeZones.ts";
+import { DEFAULT_FORMAT, type DisplayFormat } from "./formats.ts";
+import { formatDateTimeIn } from "./dateFormats.ts";
 
 /** The workspace zone of an org row (as getActiveOrgs reads it); Berlin when unset or unknown. */
 export function orgZoneOf(org: { id?: string; time_zone?: string | null }): string {
@@ -45,10 +47,8 @@ export async function showDateTimeZone(admin: SupabaseClient, showDateId: string
   return safeZone(typeof data === "string" ? data : null, DEFAULT_TIME_ZONE);
 }
 
-/** A deadline ("answer by") as "15/01/2026, 19:00" (en) or "15.01.2026, 19:00" (de) in `zone`. */
-export function formatDeadline(at: Date, zone: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale === "de" ? "de-DE" : "en-GB", {
-    timeZone: safeZone(zone), day: "2-digit", month: "2-digit", year: "numeric",
-    hour: "2-digit", minute: "2-digit", hour12: false,
-  }).format(at);
+/** A deadline ("answer by") in `zone`, written in the recipient's format: "15/01/2026, 19:00"
+ *  (default), "01/15/2026, 7:00 PM" (US) or "15.01.2026, 19:00" (German). */
+export function formatDeadline(at: Date, zone: string, locale: string, format: DisplayFormat = DEFAULT_FORMAT): string {
+  return formatDateTimeIn(at, zone, locale, format);
 }

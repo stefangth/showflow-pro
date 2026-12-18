@@ -190,7 +190,7 @@ Deno.test("send-confirmation-digest: email templateData contains displayName and
   assertExists(msg.templateData?.bookings);
   assertEquals(msg.templateData!.bookings!.length, 1);
   assertEquals(msg.templateData!.bookings![0].show, "Phantom — Evening");
-  assertEquals(msg.templateData!.bookings![0].date, "2026-06-10");
+  assertEquals(msg.templateData!.bookings![0].date, "Wed, 10 Jun 2026");
   assertEquals(msg.templateData!.bookings![0].city, "Berlin");
 });
 

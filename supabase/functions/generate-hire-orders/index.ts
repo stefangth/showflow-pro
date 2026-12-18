@@ -15,6 +15,8 @@
 //
 // DI: exports handle(req, deps); Deno.serve wiring at the bottom. Tests inject
 // makeFakeDeps (deps.renderHireOrderPdf is stubbed). See index.di.test.ts.
+import { formatDateLabel, orgDateFormat } from "../_shared/dateFormats.ts";
+import { DEFAULT_FORMAT, type DisplayFormat } from "../_shared/formats.ts";
 import { json, preflight } from "../_shared/http.ts";
 import { requireCronOrRole, requireOrgRole } from "../_shared/auth.ts";
 import { isSampleOrg, isSampleRefusal, SAMPLE_READ_ONLY } from "../_shared/sample.ts";
@@ -59,6 +61,7 @@ import {
   type OrderData,
   type OrderFieldKey,
   orderReadyIssues,
+  type PdfDateFormat,
   type RenderSignature,
   resolveEngagementSessions,
   resolveFields,
@@ -134,6 +137,11 @@ interface IssueSnapshot {
    *  switches language or loses the language_packages entitlement. Legacy
    *  snapshots lack it -> the re-render falls back to English. */
   locale?: ServerLocale;
+  /** Workspace date and time format frozen at issue, so a countersigned re-render
+   *  prints the same dates as the issued PDF even if the org later changes it.
+   *  Snapshots issued before formats existed lack it -> the previous dd/MM/yyyy,
+   *  24 hour output, which is exactly what those PDFs show. */
+  date_format?: PdfDateFormat;
 }
 
 const NUMBERING_DEFAULT: Numbering = {
@@ -2029,6 +2037,8 @@ async function issueOne(
     agent_email: o.agent_email ?? letterhead.agent_email,
   };
   const currency = o.fee_currency ?? defaults.currency ?? "EUR";
+  // A hire order is a shared document, so it prints in the workspace format.
+  const dateFormat = await orgDateFormat(admin, org);
   const bytes = await deps.renderHireOrderPdf({
     data,
     orderNo: o.order_no,
@@ -2042,6 +2052,7 @@ async function issueOne(
     copy,
     theme,
     locale,
+    dateFormat,
   });
 
   const path = `${org}/${o.order_no}.pdf`;
@@ -2062,6 +2073,7 @@ async function issueOne(
     copy,
     theme,
     locale,
+    date_format: dateFormat,
   };
   const { error: issueErr } = await admin
     .from("hire_orders")
@@ -2206,6 +2218,7 @@ async function sendIssuedEmail(
   isFullySigned = false,
   attachmentFilename = `${order.order_no}.pdf`,
 ): Promise<boolean> {
+  const workspaceFormat = await orgDateFormat(deps.admin, org);
   const recipient = strField(data, "recipient_email");
   if (!recipient) {
     console.warn(
@@ -2237,8 +2250,8 @@ async function sendIssuedEmail(
     templateData: {
       artist_name: strField(data, "artist_name"),
       order_no: order.order_no,
-      date_label: dateLabel(strField(data, "date"), locale),
-      engagement_dates_label: engagementDatesLabel(data, locale),
+      date_label: dateLabel(strField(data, "date"), locale, workspaceFormat),
+      engagement_dates_label: engagementDatesLabel(data, locale, workspaceFormat),
       venue: strField(data, "venue"),
       city: strField(data, "city"),
       fee_label: feeLabel,
@@ -2501,6 +2514,7 @@ async function previewOrder(deps: Deps, body: PreviewBody): Promise<Response> {
     };
   }
   const isSample = !body.order_id;
+  const dateFormat = await orgDateFormat(admin, org);
 
   const effectiveLetterhead: HireOrderLetterhead = {
     ...letterhead,
@@ -2524,6 +2538,7 @@ async function previewOrder(deps: Deps, body: PreviewBody): Promise<Response> {
         copy,
         theme,
         locale,
+        dateFormat,
         letterhead: effectiveLetterhead,
         terms: clauses,
         currency: o.fee_currency ?? defaults.currency ?? "EUR",
@@ -2540,6 +2555,7 @@ async function previewOrder(deps: Deps, body: PreviewBody): Promise<Response> {
         copy,
         theme,
         locale,
+        dateFormat,
       },
   );
 
@@ -2795,6 +2811,8 @@ async function signOrder(
   // the issued PDF even if the org later switched language. Legacy/no-snapshot
   // orders predate German and reproduce as English.
   let renderLocale: ServerLocale;
+  // Frozen at issue; absent on older snapshots, which printed dd/MM/yyyy.
+  const renderDateFormat: PdfDateFormat | undefined = snapshot?.date_format;
   if (snapshot && snapshot.letterhead && Array.isArray(snapshot.terms)) {
     // The snapshot letterhead already includes the per-order agent override baked in
     // at issue time, so do NOT re-merge o.agent_name/agent_email here.
@@ -2881,6 +2899,7 @@ async function signOrder(
     copy: renderCopy,
     theme: renderTheme,
     locale: renderLocale,
+    dateFormat: renderDateFormat,
   });
 
   // Upload the signed copy (keeps the original issued pdf_path intact).
@@ -3053,7 +3072,7 @@ async function sendCountersignedEmails(
   const templateData = {
     artist_name: strField(data, "artist_name"),
     order_no: order.order_no,
-    date_label: dateLabel(strField(data, "date"), locale),
+    date_label: dateLabel(strField(data, "date"), locale, await orgDateFormat(deps.admin, org)),
     venue: strField(data, "venue"),
     download_url: `${APP_URL}/contracts/${order.id}`,
   };
@@ -3184,35 +3203,26 @@ function castCodeFromLabel(label: string | null): string | undefined {
 }
 
 /**
- * Human label for an email from a `YYYY-MM-DD` date-only string, e.g. "Mon, Jun 15, 2026".
- * Timezone-safe: the date is CONSTRUCTED at UTC midnight and FORMATTED in UTC (CLAUDE.md
- * calendar rule), so a viewer/server timezone can never shift the day. Non-date input is
- * returned unchanged.
+ * Human label for an email from a `YYYY-MM-DD` date-only string in the workspace format,
+ * e.g. "Mon, 15 Jun 2026" (day first) or "Mon, Jun 15, 2026" (month first). Contracts
+ * are shared documents, so they always use the workspace format, never a reader's own.
+ * Timezone-safe (built and formatted at UTC midnight). Non-date input is returned unchanged.
  */
-function dateLabel(dateOnly: string, locale: ServerLocale = "en"): string {
-  if (!/^\d{4}-\d{2}-\d{2}/.test(dateOnly)) return dateOnly;
-  const d = new Date(`${dateOnly.slice(0, 10)}T00:00:00Z`);
-  if (Number.isNaN(d.getTime())) return dateOnly;
-  return d.toLocaleDateString(locale === "de" ? "de-DE" : "en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+function dateLabel(dateOnly: string, locale: ServerLocale = "en", format: DisplayFormat = DEFAULT_FORMAT): string {
+  return formatDateLabel(dateOnly, locale, format);
 }
 
 /** Human-readable complete schedule for aggregate hire-order delivery emails. */
-function engagementDatesLabel(data: OrderData, locale: ServerLocale = "en"): string {
+function engagementDatesLabel(data: OrderData, locale: ServerLocale = "en", format: DisplayFormat = DEFAULT_FORMAT): string {
   const dates = data.engagement_dates?.value;
   if (!Array.isArray(dates) || dates.length === 0) {
-    return dateLabel(strField(data, "date"), locale);
+    return dateLabel(strField(data, "date"), locale, format);
   }
   return dates.map((engagement) => {
     const location = [engagement.venue, engagement.city]
       .filter((part): part is string => typeof part === "string" && part.trim() !== "")
       .join(", ");
-    return [dateLabel(engagement.date, locale), location].filter(Boolean).join(" · ");
+    return [dateLabel(engagement.date, locale, format), location].filter(Boolean).join(" · ");
   }).join("; ");
 }
 

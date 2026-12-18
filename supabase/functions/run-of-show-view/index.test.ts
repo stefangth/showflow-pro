@@ -286,6 +286,7 @@ Deno.test("live link answers 200 with the curated snapshot and cache headers", a
       updatedAt: "2026-06-01T10:00:00+00:00",
       orgKind: "staffing",
       allowGerman: true,
+      dateFormat: { dateOrder: "dmy", clock: "h23" },
     },
   });
 });
@@ -899,6 +900,7 @@ Deno.test("a timer link answers 200 with the timer snapshot, ignoring the link's
       updatedAt: "2026-06-01T10:00:00+00:00",
       orgKind: "staffing",
       allowGerman: false,
+      dateFormat: { dateOrder: "dmy", clock: "h23" },
     },
   });
   const other = await body({ live: LIVE_ON_SPEECH, link: { kind: "timer", columns: ["title", "cue", "light"] } });

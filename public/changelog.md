@@ -28,6 +28,8 @@ What's new in ShowFlow, newest first.
 - **Your workspace's time zone** — Pick the time zone your workspace runs on in Settings, Organization. Which day counts as today, the run of show clock, live calling, when share links end and the hour of the daily sends all follow it. Start times never move when you change it.
 - **A time zone per city** — Touring? Give a city its own time zone with the clock next to it in Settings. Every date there then runs on that city's clock, and a new city such as London gets its zone as you add it.
 - **Your own time zone** — Set your time zone under Account, or leave it on Automatic to follow your device. Answer-by deadlines, chat, notifications and the times in emails use it, and when a venue runs on another clock the date and the live bar also show the time where you are.
+- **Dates and times the way you read them** — Pick how your workspace writes dates and times in Settings, Organization: day first, month first or year first, and a 24-hour or 12-hour clock with AM and PM. Emails, contracts, share links and the speaker timer follow it.
+- **Your own date and time format** — Under Account, choose your own date order and clock, or keep the workspace format. Screens and your own emails and downloads use it, and German dates read 30.12.2026. Type a start time either way, such as 19:30 or 7:30 pm.
 
 ## 1.21.0 — December 4, 2026
 
