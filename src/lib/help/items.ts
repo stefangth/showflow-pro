@@ -917,4 +917,12 @@ export const HELP_ITEMS: readonly HelpItem[] = [
       de: 'Das gilt nur, wenn der {{runOfShow}} für deinen Arbeitsbereich eingeschaltet ist und deine Organisation gebuchten {{artists}} das Lesen erlaubt. Solange der {{runOfShow}} live läuft, zeigt er für deinen Termin, welche Zeile gerade dran ist, und ihren Countdown, im Tab {{runOfShow}} und in der Gesamtansicht. Zu jetzt springen bringt dich zur aktuellen Zeile zurück, wenn du weggescrollt hast, und die Fußzeile zeigt, ob der Ablauf vor oder hinter Plan liegt. Dein nächster Einsatz zeigt, wann du dran bist, gerechnet ab der aktuellen Zeile. Timer öffnen öffnet einen Countdown im Vollbild. Bevor es losgeht, zeigt die Gesamtansicht, wann du zuerst dran bist, und Nur meine Zeilen zeigt nur deine Zeilen. Deine Zeilen haben links einen farbigen Rand. Die Zeiten, die die Person am Calling aufgezeichnet hat, siehst du nie: Beendete Zeilen zeigen ihre geplante Länge. Die Seite aktualisiert sich alle paar Sekunden, solange der {{runOfShow}} live läuft.',
     },
   },
+  {
+    id: 'A3.29', role: 'admin', stage: 3, status: 'new', surface: 'Settings, Organization', updated: '2026-12-18',
+    q: { en: 'How do I choose the Sports workspace type?', de: 'Wie wähle ich den Workspace-Typ Sport?' },
+    a: {
+      en: 'Open Settings, then Organization, and choose Sports under Workspace type. The app then speaks sport: {{showDates}}, {{productions}}, {{casts}} and {{artists}} are named the way a club or league runs its season, and the emails and {{hireOrder}} PDFs follow. A new Sports workspace also starts with a sport starter catalog instead of the theatre one. Switching changes only the words, never your data, and you can switch back at any time. Standby stays available and works as it does in every type.',
+      de: 'Öffne Einstellungen, dann Organisation, und wähle unter Workspace-Typ den Eintrag Sport. Danach spricht die App Sport: {{ShowDates}}, {{Productions}}, {{Casts}} und {{Artists}} heißen so, wie ein Verein oder eine Liga seine Saison führt, und die E-Mails und {{HireOrder}}-PDFs folgen. Ein neuer Sport-Arbeitsbereich startet außerdem mit einem Sport-Startkatalog statt dem Theater-Katalog. Ein Wechsel ändert nur die Wörter, nie deine Daten, und du kannst jederzeit zurückwechseln. Standby bleibt verfügbar und funktioniert in jedem Typ gleich.',
+    },
+  },
 ] as const;

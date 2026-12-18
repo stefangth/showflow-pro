@@ -49,6 +49,33 @@ test.describe("Workspace type", () => {
     expect(data?.org_kind_set_at).not.toBeNull();
   });
 
+  test("admin switches the org to sports and the sidebar reads sport nouns", async ({ page }) => {
+    await seedConsent(page);
+    await loginAsAndAwaitDashboard(page, TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD);
+    await navViaSidebar(page, /^settings$/i);
+    await page.getByRole("tab", { name: /^organization\b/i }).click();
+
+    const picker = page.getByLabel(/workspace type/i);
+    await picker.click();
+    await page.getByRole("option", { name: /^sports\b/i }).click();
+    await expect(page.getByText(/workspace type updated/i)).toBeVisible();
+
+    await page.reload();
+    await page.getByRole("tab", { name: /^organization\b/i }).click();
+    await expect(page.getByLabel(/workspace type/i)).toContainText(/sports/i);
+
+    // Rendered sidebar strings for sport: Games (bookings, can grow a count badge),
+    // Seasons (catalog), Contractors (catalog). None of the production nouns remain.
+    await expect(page.getByRole("link", { name: /^games(\s+\d+)?$/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^seasons$/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^contractors$/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^artists$/i })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /^productions$/i })).toHaveCount(0);
+
+    const { data } = await adminClient().from("organizations").select("org_kind").eq("id", BOOTSTRAP_ORG_ID).single();
+    expect(data?.org_kind).toBe("sport");
+  });
+
   test("switching back restores the production vocabulary", async ({ page }) => {
     await seedConsent(page);
     await loginAsAndAwaitDashboard(page, TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD);
