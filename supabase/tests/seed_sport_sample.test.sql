@@ -12,7 +12,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(51);
+select plan(53);
 
 set session_replication_role = replica;
 insert into auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -74,6 +74,14 @@ select is(
 select is(
   (select string_agg(name, ',' order by name) from public.skills where org_id = (select id from v_en)),
   'Anthem singer,Dance team,DJ,Half time act,Mascot,MC', 'the six roles');
+select is(
+  (select string_agg(name, ',' order by name) from public.skills where org_id = (select id from v_de)),
+  'DJ,Halbzeitshow,Hymnengesang,Maskottchen,MC,Tanzteam', 'DE: the six roles in German');
+select is(
+  (select count(*)::int from public.show_slots sl join public.shows sh on sh.id = sl.show_id
+    where sh.org_id = (select id from v_de)
+      and sl.name not in ('Hymnengesang','Halbzeitshow','MC','DJ','Maskottchen','Tanzteam')),
+  0, 'DE: every slot is named after its German role');
 select is(
   (select count(distinct skill_id)::int from public.show_required_skills where org_id = (select id from v_en)),
   6, 'every role is needed by an event');

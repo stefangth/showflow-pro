@@ -125,7 +125,11 @@ declare
   v_artist_ids uuid[] := array[]::uuid[];
   v_show_ids uuid[] := array[]::uuid[];
   -- Role index: 1 Anthem singer, 2 Half time act, 3 MC, 4 DJ, 5 Mascot, 6 Dance team.
-  v_skill_names text[] := array['Anthem singer','Half time act','MC','DJ','Mascot','Dance team'];
+  -- The German sample names the roles in German (owner, 2026-12-18), so a German demo reads
+  -- German throughout. Slots take their name from this list by role index.
+  v_skill_names text[] := case when v_de
+    then array['Hymnengesang','Halbzeitshow','MC','DJ','Maskottchen','Tanzteam']
+    else array['Anthem singer','Half time act','MC','DJ','Mascot','Dance team'] end;
   v_names text[];
   v_events text[];
   v_city text;
@@ -325,7 +329,7 @@ begin
     for j in 0..3 loop
       s := v_slots -> (i - 1) -> j;
       insert into public.show_slots (show_id, name, slot_count, kind, sort_order)
-      values (v_id, s ->> 0, (s ->> 1)::smallint, s ->> 2, j)
+      values (v_id, v_skill_names[(s ->> 3)::int], (s ->> 1)::smallint, s ->> 2, j)
       returning id into v_slot_id;
       insert into public.show_slot_required_skills (slot_id, skill_id)
       values (v_slot_id, v_skill_ids[(s ->> 3)::int]);

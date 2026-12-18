@@ -56,10 +56,10 @@ differ only in the names and settings in this table.
 | Season (`sub_program`) | 2026/27 | 2026/27 |
 | Events (`program`), games | Regular season game (12), Theme night (6), Rivalry night (3), Family day (3) = 24 | Ligaspiel, Mottoabend, Derbyabend, Familientag |
 | Tip off times | 7:00 PM, 7:30 PM, 1:00 PM (Family day) | 19:00, 19:30, 15:00 |
-| Roles (skills) | Anthem singer, Half time act, MC, DJ, Mascot, Dance team (the starter roles) | same |
+| Roles (skills) | Anthem singer, Half time act, MC, DJ, Mascot, Dance team (the starter roles) | Hymnengesang, Halbzeitshow, MC, DJ, Maskottchen, Tanzteam (owner, 2026-12-18; slots use the same names) |
 | Rosters (casts) | Main roster (first choice), Guest roster (second choice) | Stammkader, Gastkader |
 | Contractors | 16 synthetic US names, `@example.com` | 16 synthetic German names, `@example.com` |
-| Sample person (contractor view) | Maya Brooks, Anthem singer | Lina Berg, Anthem singer |
+| Sample person (contractor view) | Maya Brooks, Anthem singer | Lina Berg, Hymnengesang |
 | Contracts | 3 issued, unlinked, no PDFs | same |
 
 The sample's day is the reseed's Berlin date, as for the other samples (the 03:41 UTC run
