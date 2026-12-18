@@ -171,7 +171,7 @@
     "session": "Session {{n}}",
     "sessionPlaceholder": "HH:MM",
     "plannedLength": "Geplante Länge",
-    "plannedLengthPlaceholder": "h:mm",
+    "plannedLengthPlaceholder": "2:00",
     "plannedLengthHint": "Stunden und Minuten, ab der ersten Session. Der Ablaufplan vergleicht seine Zeilen damit.",
     "plannedLengthInvalid": "Gib Stunden und Minuten an, zum Beispiel 2:00. Höchstens 24:00.",
     "venue": "Veranstaltungsort",

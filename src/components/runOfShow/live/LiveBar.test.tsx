@@ -311,7 +311,7 @@ describe("LiveBar", () => {
       other.remove();
     });
 
-    it.each(["menu", "listbox", "dialog", "alertdialog", "tablist", "radiogroup", "slider", "tree", "combobox", "toolbar"])(
+    it.each(["menu", "listbox", "dialog", "alertdialog", "tablist", "radiogroup", "slider", "tree", "combobox", "toolbar", "menubar", "spinbutton", "treegrid"])(
       "leaves keys inside a %s to it",
       (role) => {
         const { act } = setup();

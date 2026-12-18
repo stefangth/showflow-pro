@@ -58,6 +58,9 @@ const KEY_OWNING_SELECTOR = [
   'tree',
   'combobox',
   'toolbar',
+  'menubar',
+  'spinbutton',
+  'treegrid',
 ]
   .map((role) => `[role="${role}"]`)
   .join(', ');

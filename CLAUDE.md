@@ -35,6 +35,8 @@ Hard rules, in order of how often they are broken:
    machine tokens: ids, reference numbers, keys, scopes, function names, status codes,
    versions. Those are `<Token>`. If a person reads it aloud as a quantity, a date, or
    a time, it is a `<Metric>`, not a token.
+   One exception: the run of show plan strip sets its values in mono through
+   `<Metric size="plan">` (see `docs/ui-conventions.md` section 3).
 
 If you believe a rule is wrong, change `docs/ui-conventions.md` in the same PR and say so
 in the description. Do not route around it.
