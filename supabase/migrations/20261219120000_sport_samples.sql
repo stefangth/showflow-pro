@@ -10,8 +10,9 @@
 --    events, six roles, two rosters, 16 contractors, a game day rundown on every game. Same
 --    story counts as the other samples: 16 games fully booked, 8 with tier 1 offers out,
 --    2 offers lapsing at 17:00 local the day after tomorrow, the sample person with two
---    open offers and one confirmed game. "Today" and every deadline use the org's own
---    time zone, so the US sample reads right for a US visitor. The US sample also gets
+--    open offers and one confirmed game. The sample's day is the reseed's Berlin date (the
+--    03:41 UTC run is still the previous evening in New York); every clock time and
+--    deadline on that day uses the org's own zone, so 17:00 is 17:00 Eastern in the US. The US sample also gets
 --    the month first, 12 hour workspace format and USD fees.
 --    Sport behaves like production: no automatic Everyone team (that is staffing only), so
 --    the seed creates its rosters itself. The German roster is named "Stammkader" directly
@@ -177,8 +178,14 @@ begin
       using errcode = 'raise_exception';
   end if;
 
+  -- The sample's day is the reseed's own day, the Berlin date (as seeded_on and
+  -- sample_stale_samples() use). The nightly reseed runs at 03:41 UTC, which is still the
+  -- previous evening in New York: taking the New York date there would build the US sample
+  -- for a day that ends 20 minutes later, so every US visitor the next morning would see it
+  -- a day behind (first game 2 days away, the 17:00 lapse already inside the 24 hour
+  -- "expires soon" window). Clock times and deadlines still use the org's own zone.
   v_tz := public.org_time_zone(p_org);
-  v_today := (now() at time zone v_tz)::date;
+  v_today := (now() at time zone 'Europe/Berlin')::date;
   v_lapse_deadline := (v_today + 2 + time '17:00') at time zone v_tz;
   v_offer_expiry := (v_today + 1 + time '23:00') at time zone v_tz;
   v_asked_at := (v_today - 1 + time '19:00') at time zone v_tz;

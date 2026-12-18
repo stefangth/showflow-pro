@@ -62,8 +62,10 @@ differ only in the names and settings in this table.
 | Sample person (contractor view) | Maya Brooks, Anthem singer | Lina Berg, Anthem singer |
 | Contracts | 3 issued, unlinked, no PDFs | same |
 
-"Today", offer deadlines and the 17:00 lapse use the sample's own time zone (the existing
-seeds use Berlin; the US sample uses Eastern time, so its Today reads right for a US visitor).
+The sample's day is the reseed's Berlin date, as for the other samples (the 03:41 UTC run
+is still the previous evening in New York, so the New York date would put the US sample a
+day behind; review on #446). Clock times, offer deadlines and the 17:00 lapse use the
+sample's own zone, so they read as Eastern time in the US sample.
 A German sport org whose app runs in English gets the US sample (existing fallback rule).
 
 Slots per game (3 main + 1 standby, as in the other samples):

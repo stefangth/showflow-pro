@@ -12,7 +12,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(50);
+select plan(51);
 
 set session_replication_role = replica;
 insert into auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -119,8 +119,12 @@ select is(
 select is(
   (select count(*)::int from public.bookings
     where org_id = (select id from v_en) and status = 'suggested'
-      and offer_expires_at = ((now() at time zone 'America/New_York')::date + 2 + time '17:00') at time zone 'America/New_York'),
-  2, 'US: 2 offers lapse at 17:00 Eastern the day after tomorrow');
+      and offer_expires_at = ((now() at time zone 'Europe/Berlin')::date + 2 + time '17:00') at time zone 'America/New_York'),
+  2, 'US: 2 offers lapse at 17:00 Eastern, two days after the reseed day');
+select is(
+  (select min(date) from public.show_dates where org_id = (select id from v_en)),
+  (now() at time zone 'Europe/Berlin')::date + 3,
+  'US: the sample''s day is the reseed''s Berlin date (03:41 UTC is still last evening in New York)');
 select is(
   (select count(*)::int from public.bookings
     where org_id = (select id from v_de) and status = 'suggested'
