@@ -138,7 +138,11 @@ function renderPlainCopy(
  * production or staffing text from the diff. Empty by default. A listed key that no longer
  * differs fails the test, so the list cannot rot.
  */
-const OWNER_APPROVED_CHANGES: Record<string, string> = {};
+const OWNER_APPROVED_CHANGES: Record<string, string> = {
+  "help.A3.21.a.de": "owner approved article-free rewording, 2026-12-18",
+};
+/** Allowlisted keys seen as rendered in at least one run (the other language's runs skip them). */
+const seenApproved = new Set<string>();
 
 const run = process.env.VOCAB_DIFF ? describe : describe.skip;
 
@@ -215,14 +219,14 @@ run("Help, glossary, term labels and minis render identically to origin/main", (
           }
           const differs = old[key] !== now[key];
           if (key in OWNER_APPROVED_CHANGES) {
-            if (!differs) staleAllowances.push(key);
+            if (!differs && (key in old || key in now)) staleAllowances.push(key);
             continue;
           }
           if (differs) diffs.push(`${kind}/${lang} ${key}\n  main: ${old[key]}\n  now:  ${now[key]}`);
         }
         for (const [key, reason] of Object.entries(OWNER_APPROVED_CHANGES)) {
-          expect(key in old || key in now, `OWNER_APPROVED_CHANGES key ${key} matches no rendered key`).toBe(true);
           expect(reason.trim().length, `OWNER_APPROVED_CHANGES key ${key} needs a reason (owner + date)`).toBeGreaterThan(0);
+          if (key in old || key in now) seenApproved.add(key);
         }
         for (const id of added) console.log(`added: ${id}`);
         expect(staleAllowances, "OWNER_APPROVED_CHANGES lists keys that no longer differ; remove them").toEqual([]);
@@ -230,4 +234,10 @@ run("Help, glossary, term labels and minis render identically to origin/main", (
       });
     }
   }
+});
+
+run("OWNER_APPROVED_CHANGES", () => {
+  it("lists only keys that were rendered in some run", () => {
+    expect([...Object.keys(OWNER_APPROVED_CHANGES)].filter((k) => !seenApproved.has(k))).toEqual([]);
+  });
 });
