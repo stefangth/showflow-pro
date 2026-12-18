@@ -124,12 +124,21 @@ function renderPlainCopy(
       out[`${prefix}.${p}`] = src.interp(text, p.endsWith(".surface") ? src.enVocab : vocab);
     }
   };
-  add("help", src.help);
+  // Help is keyed by item id, not array index, so adding an item never shifts the others.
+  const helpById = Object.fromEntries((src.help as { id: string }[]).map((item) => [item.id, item]));
+  add("help", helpById);
   add("glossary", src.glossary);
   add("minis", src.minis);
   for (const key of Object.keys(src.terms)) out[`termLabel.${key}`] = src.interp(src.label(key as TermKey, lang, kind), vocab);
   return out;
 }
+
+/**
+ * Rendered key path -> reason (owner + date). Exempts a deliberate change to existing
+ * production or staffing text from the diff. Empty by default. A listed key that no longer
+ * differs fails the test, so the list cannot rot.
+ */
+const OWNER_APPROVED_CHANGES: Record<string, string> = {};
 
 const run = process.env.VOCAB_DIFF ? describe : describe.skip;
 
@@ -195,9 +204,24 @@ run("Help, glossary, term labels and minis render identically to origin/main", (
         );
         expect(Object.keys(old).length, "rendered nothing, the loader is broken").toBeGreaterThan(300);
         const diffs: string[] = [];
+        const mainHelpIds = new Set(Object.keys(old).map((k) => k.match(/^help\.([A-Z]+\d+\.\d+)\./)?.[1]).filter(Boolean));
+        const added = new Set<string>();
+        const staleAllowances: string[] = [];
         for (const key of new Set([...Object.keys(old), ...Object.keys(now)])) {
-          if (old[key] !== now[key]) diffs.push(`${kind}/${lang} ${key}\n  main: ${old[key]}\n  now:  ${now[key]}`);
+          const helpId = key.match(/^help\.([A-Z]+\d+\.\d+)\./)?.[1];
+          if (helpId && !mainHelpIds.has(helpId)) {
+            added.add(helpId);
+            continue;
+          }
+          const differs = old[key] !== now[key];
+          if (key in OWNER_APPROVED_CHANGES) {
+            if (!differs) staleAllowances.push(key);
+            continue;
+          }
+          if (differs) diffs.push(`${kind}/${lang} ${key}\n  main: ${old[key]}\n  now:  ${now[key]}`);
         }
+        for (const id of added) console.log(`added: ${id}`);
+        expect(staleAllowances, "OWNER_APPROVED_CHANGES lists keys that no longer differ; remove them").toEqual([]);
         expect(diffs.length, `${diffs.length} differences from origin/main:\n${diffs.join("\n")}`).toBe(0);
       });
     }
