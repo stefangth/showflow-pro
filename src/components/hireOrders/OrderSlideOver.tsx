@@ -23,16 +23,10 @@ import { ROUTES } from "@/config/app.config";
 import { InlineEditField } from "@/components/hireOrders/InlineEditField";
 import { MismatchNote, OrderMismatchNotice } from "@/components/hireOrders/OrderMismatchNotice";
 import { useInlineOrderEdit } from "@/hooks/useInlineOrderEdit";
-import type { InlineEditKey } from "@/lib/hireOrders/inlineEdit";
+import { snapValue, type InlineEditKey } from "@/lib/hireOrders/inlineEdit";
 import { orderMismatches, type MismatchKey } from "@/lib/hireOrders/mismatch";
 
-/** Read a resolved snapshot field as a trimmed string ("" when absent). */
-function snap(data: OrderData, key: keyof OrderData): string {
-  const v = data[key]?.value;
-  if (v === null || v === undefined) return "";
-  if (Array.isArray(v)) return (v as unknown[]).join(" · ");
-  return String(v);
-}
+const snap = snapValue;
 
 interface Props {
   order: HireOrderListRow | null;
@@ -135,19 +129,27 @@ export function OrderSlideOver({ order, open, onOpenChange, orgId, isSample = fa
     return <MismatchNote text={text} action={action} />;
   }
 
-  function field(key: InlineEditKey, label: string, display: ReactNode, type: "text" | "email" | "date" | "number" = "text", alignEnd = false) {
+  function field(
+    key: InlineEditKey, label: string, display: ReactNode,
+    type: "text" | "email" | "date" | "number" = "text", alignEnd = false,
+    shown?: string,
+  ) {
+    // The input starts from what the field shows (a linked fallback included); saving
+    // that unchanged writes nothing.
+    const initial = shown ?? snapValue(data, key);
     return (
       <InlineEditField
         label={label}
-        value={snap(data, key)}
+        value={initial}
         display={display}
         type={type}
+        step={key === "duration_min" ? "1" : key === "fee" ? "0.01" : undefined}
         editable={inline.editable}
         editing={inline.editingKey === key}
         saving={inline.saving}
         onStartEdit={() => inline.setEditingKey(key)}
         onCancel={() => inline.setEditingKey(null)}
-        onSave={(raw) => inline.save(key, raw)}
+        onSave={(raw) => inline.save(key, raw, "manual", initial)}
         alignEnd={alignEnd}
         note={key === "artist_name" || key === "venue" || key === "date" ? mismatchNote(key) : undefined}
       />
@@ -210,7 +212,14 @@ export function OrderSlideOver({ order, open, onOpenChange, orgId, isSample = fa
 
   return (
     <>
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet
+      open={open}
+      onOpenChange={(next) => {
+        // A field left open should not reappear the next time this order opens.
+        if (!next) inline.setEditingKey(null);
+        onOpenChange(next);
+      }}
+    >
       <SheetContent
         className="w-full overflow-y-auto sm:max-w-md"
         // Escape first closes an open in-place field, not the whole panel.
@@ -235,7 +244,7 @@ export function OrderSlideOver({ order, open, onOpenChange, orgId, isSample = fa
                 <div>
                   {/* eslint-disable-next-line no-restricted-syntax -- dl/dt field label, not a standard eyebrow (12px/tracking-wide, no font-semibold) */}
                   <dt className="text-xs uppercase tracking-wide text-muted-foreground">{t("slideOver.artist")}</dt>
-                  <dd className="mt-0.5 text-foreground">{field("artist_name", t("slideOver.artist"), artistName)}</dd>
+                  <dd className="mt-0.5 text-foreground">{field("artist_name", t("slideOver.artist"), artistName, "text", false, snap(data, "artist_name") || displayOrder?.artists?.name || "")}</dd>
                 </div>
                 {(email || inline.editable) && (
                   <div>
@@ -247,12 +256,12 @@ export function OrderSlideOver({ order, open, onOpenChange, orgId, isSample = fa
                 <div>
                   {/* eslint-disable-next-line no-restricted-syntax -- dl/dt field label, not a standard eyebrow */}
                   <dt className="text-xs uppercase tracking-wide text-muted-foreground">{t("slideOver.venue")}</dt>
-                  <dd className="mt-0.5 text-foreground">{field("venue", t("slideOver.venue"), venue || t("common.notSet"))}</dd>
+                  <dd className="mt-0.5 text-foreground">{field("venue", t("slideOver.venue"), venue || t("common.notSet"), "text", false, venue)}</dd>
                 </div>
                 <div>
                   {/* eslint-disable-next-line no-restricted-syntax -- dl/dt field label, not a standard eyebrow */}
                   <dt className="text-xs uppercase tracking-wide text-muted-foreground">{t("slideOver.date")}</dt>
-                  <dd className="mt-0.5 tabular-nums text-foreground">{field("date", t("slideOver.date"), dateStr ? formatDateDMY(dateStr) : t("common.notSet"), "date")}</dd>
+                  <dd className="mt-0.5 tabular-nums text-foreground">{field("date", t("slideOver.date"), dateStr ? formatDateDMY(dateStr) : t("common.notSet"), "date", false, dateStr)}</dd>
                 </div>
               </dl>
 

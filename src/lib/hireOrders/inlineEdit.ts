@@ -9,6 +9,14 @@ export const INLINE_EDIT_KEYS = [
 ] as const satisfies readonly EditableOrderFieldKey[];
 export type InlineEditKey = (typeof INLINE_EDIT_KEYS)[number];
 
+/** A snapshot value as the panel shows it: a string, list items joined, "" when absent. */
+export function snapValue(data: OrderData, key: keyof OrderData): string {
+  const v = data[key]?.value;
+  if (v === null || v === undefined) return "";
+  if (Array.isArray(v)) return (v as unknown[]).join(" · ");
+  return String(v);
+}
+
 /**
  * The patch for saving ONE value of a draft or ready order, matching what the full edit
  * page (`HireOrderEditPage`) sends when only that value changed:

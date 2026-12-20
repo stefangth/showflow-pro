@@ -35,16 +35,10 @@ import { HireOrderStatusBadge } from "@/components/hireOrders/HireOrderStatusBad
 import { InlineEditField } from "@/components/hireOrders/InlineEditField";
 import { MismatchNote, OrderMismatchNotice } from "@/components/hireOrders/OrderMismatchNotice";
 import { useInlineOrderEdit } from "@/hooks/useInlineOrderEdit";
-import type { InlineEditKey } from "@/lib/hireOrders/inlineEdit";
+import { snapValue, type InlineEditKey } from "@/lib/hireOrders/inlineEdit";
 import { orderMismatches } from "@/lib/hireOrders/mismatch";
 
-/** Read a resolved snapshot field as a trimmed string ("" when absent). */
-function snap(data: OrderData, key: keyof OrderData): string {
-  const v = data[key]?.value;
-  if (v === null || v === undefined) return "";
-  if (Array.isArray(v)) return (v as unknown[]).join(" · ");
-  return String(v);
-}
+const snap = snapValue;
 
 /**
  * Full-page hire-order document viewer at `/hire-orders/:id`. This is where the
@@ -251,19 +245,27 @@ function HireOrderDetail({
       })
     : [];
 
-  function field(key: InlineEditKey, label: string, display: ReactNode, type: "text" | "email" | "number" = "text", alignEnd = false) {
+  function field(
+    key: InlineEditKey, label: string, display: ReactNode,
+    type: "text" | "email" | "date" | "number" = "text", alignEnd = false,
+    shown?: string,
+  ) {
+    // The input starts from what the field shows (a linked fallback included); saving
+    // that unchanged writes nothing.
+    const initial = shown ?? snapValue(data, key);
     return (
       <InlineEditField
         label={label}
-        value={snap(data, key)}
+        value={initial}
         display={display}
         type={type}
+        step={key === "duration_min" ? "1" : key === "fee" ? "0.01" : undefined}
         editable={inline.editable}
         editing={inline.editingKey === key}
         saving={inline.saving}
         onStartEdit={() => inline.setEditingKey(key)}
         onCancel={() => inline.setEditingKey(null)}
-        onSave={(raw) => inline.save(key, raw)}
+        onSave={(raw) => inline.save(key, raw, "manual", initial)}
         alignEnd={alignEnd}
       />
     );
@@ -402,9 +404,22 @@ function HireOrderDetail({
             <CardContent className="space-y-1">
               {/* eslint-disable-next-line no-restricted-syntax -- 12px + tracking-wide card-header caption, not the 11px Eyebrow pattern */}
               <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("detailPage.recipient")}</h3>
-              <div className="text-sm font-medium text-foreground">{field("artist_name", t("slideOver.artist"), artistName)}</div>
+              <div className="text-sm font-medium text-foreground">{field("artist_name", t("slideOver.artist"), artistName, "text", false, snap(data, "artist_name") || order.artists?.name || "")}</div>
               {(email || inline.editable) && (
                 <div className="text-sm text-muted-foreground break-words">{field("recipient_email", t("slideOver.email"), email || t("common.notSet"), "email")}</div>
+              )}
+              {/* Editable here too; read-only visitors see them in the header line. */}
+              {inline.editable && (
+                <>
+                  <div className="pt-2 text-sm text-foreground">
+                    <span className="block text-xs text-muted-foreground">{t("slideOver.venue")}</span>
+                    {field("venue", t("slideOver.venue"), venue || t("common.notSet"))}
+                  </div>
+                  <div className="text-sm tabular-nums text-foreground">
+                    <span className="block text-xs text-muted-foreground">{t("slideOver.date")}</span>
+                    {field("date", t("slideOver.date"), dateStr ? formatDateDMY(dateStr) : t("common.notSet"), "date")}
+                  </div>
+                </>
               )}
             </CardContent>
           </Card>

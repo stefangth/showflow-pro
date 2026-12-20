@@ -13,6 +13,8 @@ interface Props {
   /** What shows when not editing (formatted value or "Not set"). */
   display: ReactNode;
   type?: "text" | "email" | "date" | "number";
+  /** Number fields only: "1" for whole numbers (minutes), "0.01" for money. */
+  step?: string;
   editable: boolean;
   editing: boolean;
   saving: boolean;
@@ -30,13 +32,13 @@ interface Props {
 /** One hire order value that turns into an input with Save and Cancel when clicked.
  *  Read-only (plain text) when `editable` is false. */
 export function InlineEditField({
-  label, value, display, type = "text", editable, editing, saving,
+  label, value, display, type = "text", step, editable, editing, saving,
   onStartEdit, onCancel, onSave, alignEnd = false, note, className,
 }: Props) {
   const { t } = useTranslation("hireOrdersPages");
   if (editing) {
     return (
-      <Editor label={label} initial={value} type={type} saving={saving}
+      <Editor label={label} initial={value} type={type} step={step} saving={saving}
         onCancel={onCancel} onSave={onSave} className={className} />
     );
   }
@@ -63,8 +65,8 @@ export function InlineEditField({
   );
 }
 
-function Editor({ label, initial, type, saving, onCancel, onSave, className }: {
-  label: string; initial: string; type: NonNullable<Props["type"]>; saving: boolean;
+function Editor({ label, initial, type, step, saving, onCancel, onSave, className }: {
+  label: string; initial: string; type: NonNullable<Props["type"]>; step?: string; saving: boolean;
   onCancel: () => void; onSave: (raw: string) => Promise<void>; className?: string;
 }) {
   const { t } = useTranslation("hireOrdersPages");
@@ -80,7 +82,7 @@ function Editor({ label, initial, type, saving, onCancel, onSave, className }: {
       <Input
         id={id}
         type={type}
-        step={type === "number" ? "any" : undefined}
+        step={type === "number" ? (step ?? "any") : undefined}
         value={draft}
         autoFocus
         onChange={(e) => setDraft(e.target.value)}
