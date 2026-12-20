@@ -41,6 +41,20 @@ Hard rules, in order of how often they are broken:
 If you believe a rule is wrong, change `docs/ui-conventions.md` in the same PR and say so
 in the description. Do not route around it.
 
+### Design first, then build: get approval before any user-facing change
+
+Before implementing anything a user will see (UI, copy, email), show the owner a visual
+mockup and wait for explicit approval. Internal refactors and test-only changes are exempt.
+
+1. **Start from the current code.** Read the components, copy and tokens that exist today
+   (or screenshot the running app) and render the "before" faithfully from that. Design
+   the change on top of it. Only design from scratch, or from an older prototype or
+   `Design System/`, when the owner explicitly asks for it.
+2. **Show it.** A compact before/after mockup: inline for small changes, a separate page
+   for bigger ones. Offer options and say which one you recommend.
+3. **Wait for a yes.** Do not write implementation code until the owner approves. The
+   approved mockup is then the spec.
+
 > Do **not** put secrets, API keys, sprint goals, or current task lists here. See `memory.md` for living project state.
 
 ---
