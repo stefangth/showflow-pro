@@ -1,3 +1,4 @@
+import { useCallback, useLayoutEffect, useRef } from "react";
 import { Reorder, useDragControls } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { GripVertical } from "lucide-react";
@@ -19,6 +20,7 @@ import type { RunOfShowViewRow } from "@/lib/runOfShow/viewModel";
 import { cn } from "@/lib/utils";
 import { GRID_WIDTH, HANDLE_PX, MENU_PX, PIN_CELL, PIN_EDGE } from "./gridLayout";
 import { bandCol } from "./gridKeyboard";
+import { ClampedNotes } from "./ClampedNotes";
 import { EditableCell } from "./EditableCell";
 import { MARK, WithMetric } from "./live/WithMetric";
 import { RowMenu } from "./RowMenu";
@@ -59,6 +61,12 @@ type Props = {
   progress?: number;
   /** Played length of a done row (sum of its plays), shown under the planned length. */
   actualSeconds?: number | null;
+  /** The current row's time left (negative once over), shown under its length. */
+  remainingSeconds?: number | null;
+  /** While live: the "Show while calling" column, whose cells stop at three lines. */
+  liveNotesKey?: string | null;
+  /** While live: the row element, so the page can follow the current row. */
+  rowRef?: (el: HTMLElement | null) => void;
   /** This row is picked for Save as segment. */
   picked: boolean;
   /** Any row is picked: checkboxes stay shown and dragging is paused. */
@@ -90,6 +98,9 @@ export function GridRow({
   liveStatus,
   progress = 0,
   actualSeconds = null,
+  remainingSeconds = null,
+  liveNotesKey = null,
+  rowRef,
   picked,
   selecting,
   onTitle,
@@ -106,6 +117,18 @@ export function GridRow({
 }: Props) {
   const { t } = useTranslation("runOfShow");
   const controls = useDragControls();
+  // Reorder.Item keeps the ref it was first rendered with, so a row that becomes current later
+  // would never report itself. Give it one stable ref and hand the element to rowRef from an
+  // effect whenever rowRef arrives or changes.
+  const el = useRef<HTMLElement | null>(null);
+  const setEl = useCallback((node: HTMLElement | null) => {
+    el.current = node;
+  }, []);
+  useLayoutEffect(() => {
+    if (!rowRef) return;
+    rowRef(el.current);
+    return () => rowRef(null);
+  }, [rowRef]);
   const n = index + 1;
   const isItem = row.kind === "item";
   // Left out of timing: the length stays for reference, dimmed and struck through.
@@ -119,6 +142,7 @@ export function GridRow({
   // Only a timed item takes part in the live show (A0): everything else stays as it is.
   const live = isItem && !untimed ? liveStatus : undefined;
   const isDone = live === "done";
+  const isCurrent = live === "current";
   const chip =
     live === "current"
       ? t("live.chipNow")
@@ -152,6 +176,8 @@ export function GridRow({
           row.kind === "section" && "font-semibold",
           row.kind === "note" && "text-muted-foreground",
         )}
+        // The current row's title reads first: one step up and bold, edited at the usual size.
+        displayClassName={cn(isCurrent && "text-body font-semibold")}
       />
       {libraryTag}
     </>
@@ -214,6 +240,20 @@ export function GridRow({
                 )}
               </div>
             )}
+            {isCurrent && remainingSeconds !== null && (
+              <div
+                className={cn(
+                  "px-2 pb-2 text-caption font-semibold",
+                  remainingSeconds < 0 ? TONES.risk.fg : "text-accent-700",
+                )}
+              >
+                <WithMetric
+                  size="inline"
+                  text={t(remainingSeconds < 0 ? "live.overShort" : "live.leftShort", { duration: MARK })}
+                  value={formatDuration(Math.abs(remainingSeconds))}
+                />
+              </div>
+            )}
             {untimed && (
               <div className="px-2 pb-2">
                 <StatusPill tone="neutral">{t("grid.notTimed")}</StatusPill>
@@ -246,6 +286,16 @@ export function GridRow({
           </div>
         );
       case "cell":
+        if (liveNotesKey === c.key) {
+          return (
+            <ClampedNotes
+              value={row.cells[c.key] ?? ""}
+              ariaLabel={t("grid.cellLabel", { column: c.label, n })}
+              onCommit={(next) => onCell(row.id, c.key, next)}
+              pos={{ row: index, col }}
+            />
+          );
+        }
         return (
           <EditableCell
             value={row.cells[c.key] ?? ""}
@@ -309,6 +359,7 @@ export function GridRow({
       dragListener={false}
       dragControls={controls}
       onDragEnd={onDragEnd}
+      ref={setEl}
       data-live={liveStatus && (live ?? "passive")}
       aria-selected={selecting ? picked : undefined}
       className={cn(

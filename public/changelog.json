@@ -44,7 +44,7 @@
         },
         {
           "title": "Call the show live",
-          "description": "The top of the running order shows the planned start, length and end. Choose Go live and a live bar takes its place: a countdown for the current row, Next and Back that skip sections, notes and items left out of timing, Pause, and End show after a quick confirm. It shows when the show will end and whether you are running ahead or behind, and the running order marks what is done, what is on now and what is up next. Space, the arrow keys and P work as shortcuts. Editing stays on while you call."
+          "description": "The top of the running order shows the planned start, length and end. Choose Go live and a slim live bar takes its place and stays at the top while you scroll: a countdown for the current row, Next and Back that skip sections, notes and items left out of timing, Pause, and End show after a quick confirm. It shows when the show will end and whether you are running ahead or behind. The row on now is the focus of the running order, with a larger title and the time left, and the sheet follows it as you call. Scroll it out of sight and it docks under the bar with Back to row. Space, the arrow keys and P work as shortcuts. Editing stays on while you call."
         },
         {
           "title": "Rehearse on any day",
@@ -60,7 +60,7 @@
         },
         {
           "title": "Show while calling",
-          "description": "Pick a column, such as Notes, in its column menu and its text appears under the current row while you call the show."
+          "description": "Pick a column, such as Notes, in its column menu and the current row shows its first three lines while you call the show, with Read all for the rest."
         },
         {
           "title": "Follow the show live",

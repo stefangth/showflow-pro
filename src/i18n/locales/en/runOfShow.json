@@ -412,7 +412,15 @@
       "viewSheet": "View sheet"
     },
     "venueTime": "{{city}} time",
-    "yourTime": "{{time}} your time"
+    "yourTime": "{{time}} your time",
+    "leftOfShort": "left of {{duration}}",
+    "leftShort": "{{duration}} left",
+    "overShort": "{{duration}} over",
+    "more": "More live actions",
+    "backToRow": "Back to row",
+    "dockLabel": "Current row",
+    "showAll": "Read all",
+    "showLess": "Read less"
   },
   "follow": {
     "live": "Live",

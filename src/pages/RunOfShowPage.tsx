@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, History } from 'lucide-react';
@@ -44,7 +44,7 @@ import {
 } from '@/lib/runOfShow/live';
 import { buildRunOfShowView } from '@/lib/runOfShow/viewModel';
 import { cn } from '@/lib/utils';
-import { formatDateWithWeekday } from '@/lib/dates';
+import { formatDateWithWeekday, formatWallClock } from '@/lib/dates';
 import { showIdentityLabel } from '@/types';
 import { RunOfShowMoreMenu } from '@/components/runOfShow/RunOfShowMoreMenu';
 import { ExportRunOfShowMenu } from '@/components/runOfShow/ExportRunOfShowMenu';
@@ -79,6 +79,7 @@ import { ArtistFirstMomentLine, ArtistNextMomentLine } from '@/components/runOfS
 import { FollowPageHeader, FollowRows, FollowStickyFooter } from '@/components/runOfShow/follow/FollowLive';
 import { toLiveRow } from '@/components/runOfShow/follow/followTiming';
 import { useFollowScroll } from '@/components/runOfShow/follow/useFollowScroll';
+import { useRowAway } from '@/components/runOfShow/live/useRowAway';
 import { openRunOfShowTimer } from '@/components/runOfShow/timer/openRunOfShowTimer';
 
 const SESSIONS: RunOfShowSession[] = [1, 2, 3];
@@ -106,12 +107,16 @@ function EditorGrid({
   liveRows,
   log,
   offsetMs,
+  notesKey,
+  currentRef,
   ...grid
 }: Omit<GridProps, 'live'> & {
   running: RunOfShowLiveState | null;
   liveRows: LiveRow[];
   log: LiveLogEntry[];
   offsetMs: number;
+  notesKey: string | null;
+  currentRef: (el: HTMLElement | null) => void;
 }) {
   // Idle sheets need no ticking; a slow interval keeps the hook unconditional.
   const now = useServerNow(offsetMs, running ? 1000 : 60_000);
@@ -125,10 +130,15 @@ function EditorGrid({
       const seconds = actualSeconds(id, log, now);
       if (seconds !== null) actual.set(id, seconds);
     }
+    const elapsed = elapsedSeconds(running, now);
     live = {
       statuses: rowLiveStatuses(liveRows, running, played),
-      progress: planned > 0 ? Math.min(1, elapsedSeconds(running, now) / planned) : 0,
+      progress: planned > 0 ? Math.min(1, elapsed / planned) : 0,
       actual,
+      // Untimed rows have no length to count down.
+      remaining: current?.durationSeconds != null ? planned - elapsed : null,
+      notesKey,
+      currentRef,
     };
   }
   return <RunOfShowGrid {...grid} live={live} />;
@@ -310,6 +320,26 @@ export default function RunOfShowPage() {
   const followView = following && sheet && !historyShown ? following : null;
   const followScroll = useFollowScroll(followView?.currentRowId ?? null, !!followView);
 
+  // Editors while live: the sheet follows the current row. The caller follows every step they
+  // call (Next, Back); other editors land on the row once and then follow only after Back to row,
+  // so a step someone else calls never pulls the sheet away from a cell they are editing.
+  const liveRowId = running && canEdit ? running.currentRowId : null;
+  const editorFollow = useFollowScroll(liveRowId, !!running && canEdit);
+  const { rowRef: editorRowRef, setFollow: setEditorFollow } = editorFollow;
+  useEffect(() => {
+    if (liveRowId) setEditorFollow(isCaller);
+  }, [liveRowId, isCaller, setEditorFollow]);
+  const [currentEl, setCurrentEl] = useState<HTMLElement | null>(null);
+  const currentRef = useCallback(
+    (el: HTMLElement | null) => {
+      if (liveRowId) editorRowRef(liveRowId)(el);
+      setCurrentEl(el);
+    },
+    [liveRowId, editorRowRef],
+  );
+  const liveBarRef = useRef<HTMLDivElement>(null);
+  const currentAway = useRowAway(liveRowId ? currentEl : null, liveBarRef);
+
   if (dateQuery.isLoading || pending || myBooking.isLoading) {
     return (
       <div className="space-y-3" data-testid="run-of-show-page-loading">
@@ -362,14 +392,35 @@ export default function RunOfShowPage() {
     );
   }
 
+  const currentViewRow = liveRowId ? view.rows.find((r) => r.id === liveRowId) : undefined;
+  // The live bar sticks to the top of the page while the sheet scrolls under it. When the
+  // current row scrolls out of sight, a copy of it docks under the bar with Back to row.
+  // A fragment, not a wrapper: a sticky element only sticks inside its parent, so the bar must
+  // be a direct child of the page.
   const liveBand = liveProps ? (
-    <div className="space-y-3">
-      <LiveBar
-        {...liveProps}
-        isCaller={isCaller}
-        onTakeOver={takeOver}
-        onOpenTimer={sheet ? () => openRunOfShowTimer(date.id, sheet.id) : undefined}
-      />
+    <>
+      <div
+        ref={liveBarRef}
+        // The before layer paints over the page padding above the stuck bar, so rows that
+        // scroll under it never peek out above it.
+        className="sticky top-0 z-30 before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-background"
+        data-testid="live-bar-sticky"
+      >
+        <LiveBar
+          {...liveProps}
+          isCaller={isCaller}
+          onTakeOver={takeOver}
+          onOpenTimer={sheet ? () => openRunOfShowTimer(date.id, sheet.id) : undefined}
+          docked={
+            currentAway && currentViewRow
+              ? {
+                  clock: currentViewRow.startClock !== null ? formatWallClock(currentViewRow.startClock) : null,
+                  onBack: editorFollow.jumpToNow,
+                }
+              : null
+          }
+        />
+      </div>
       {meUserId && (
         <CallerBanner
           live={liveProps.live}
@@ -380,7 +431,7 @@ export default function RunOfShowPage() {
           onTakeOver={takeOver}
         />
       )}
-    </div>
+    </>
   ) : undefined;
   const canGoLive = canEdit && !!sheet && !running && !liveQuery.isLoading && !liveQuery.isError;
   const followBand = followView ? (
@@ -470,6 +521,8 @@ export default function RunOfShowPage() {
         liveRows={liveRows}
         log={log}
         offsetMs={offsetMs}
+        notesKey={notesColumn?.key ?? null}
+        currentRef={currentRef}
       />
     ) : followView ? (
       <FollowRows
@@ -500,7 +553,7 @@ export default function RunOfShowPage() {
       <RunOfShowHeader
         // Under the title and above the toolbar, the same seam as every other page.
         mini={<PageMini page="runOfShow" />}
-        hidePlanStrip={actuals.active}
+        hidePlanStrip={actuals.active || !!liveBand}
         onEditSchedule={canEditSchedule ? openSchedule : undefined}
         showTitle={showTitle}
         dateIso={date.date}
@@ -513,7 +566,7 @@ export default function RunOfShowPage() {
         anchor={anchor}
         plannedMinutes={plannedMinutes}
         rows={view.rows}
-        live={liveBand ?? followBand}
+        live={followBand}
         untimedCount={view.untimedCount}
         copiedFromLabel={
           canEdit && copiedFrom.data
@@ -603,6 +656,7 @@ export default function RunOfShowPage() {
           ) : undefined
         }
       />
+      {liveBand}
       {/* Mounted only while open, so the page does not load the dialog's catalog reads. */}
       {canEditSchedule && scheduleFocus !== null && (
         <ShowDateFormDialog

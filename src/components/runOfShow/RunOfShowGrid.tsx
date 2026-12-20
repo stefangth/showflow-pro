@@ -80,6 +80,12 @@ type Props = {
     statuses: Map<string, RowLiveStatus>;
     progress: number;
     actual: Map<string, number>;
+    /** Seconds left on the current row (negative when it runs over). */
+    remaining?: number | null;
+    /** The "Show while calling" column: clamped to three lines on the current row. */
+    notesKey?: string | null;
+    /** Follow ref for the current row, so the page can keep it in view. */
+    currentRef?: (el: HTMLElement | null) => void;
   };
 };
 
@@ -459,6 +465,9 @@ export function RunOfShowGrid({
       liveStatus,
       progress: liveStatus === "current" ? live.progress : undefined,
       actualSeconds: live.actual.get(rowId) ?? null,
+      remainingSeconds: liveStatus === "current" ? (live.remaining ?? null) : null,
+      liveNotesKey: liveStatus === "current" ? (live.notesKey ?? null) : null,
+      rowRef: liveStatus === "current" ? live.currentRef : undefined,
     };
   };
 
