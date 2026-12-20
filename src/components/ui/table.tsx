@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
+import { PINNED } from "./pinned-cell";
 
 const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
   ({ className, ...props }, ref) => (
@@ -43,15 +44,19 @@ TableRow.displayName = "TableRow";
 
 interface TableHeadProps extends React.ThHTMLAttributes<HTMLTableCellElement> {
   numeric?: boolean;
+  /** Stick to the left edge while the table scrolls sideways (the first column of a list). */
+  pinned?: boolean;
 }
 
+
 const TableHead = React.forwardRef<HTMLTableCellElement, TableHeadProps>(
-  ({ className, numeric, ...props }, ref) => (
+  ({ className, numeric, pinned, ...props }, ref) => (
     <th
       ref={ref}
       className={cn(
         "h-[34px] px-4 text-left align-middle text-eyebrow font-semibold uppercase tracking-[1.4px] text-muted-foreground [&:has([role=checkbox])]:pr-0",
         numeric && "text-right",
+        pinned && PINNED,
         className,
       )}
       {...props}
@@ -62,15 +67,18 @@ TableHead.displayName = "TableHead";
 
 interface TableCellProps extends React.TdHTMLAttributes<HTMLTableCellElement> {
   numeric?: boolean;
+  /** Stick to the left edge while the table scrolls sideways (the first column of a list). */
+  pinned?: boolean;
 }
 
 const TableCell = React.forwardRef<HTMLTableCellElement, TableCellProps>(
-  ({ className, numeric, ...props }, ref) => (
+  ({ className, numeric, pinned, ...props }, ref) => (
     <td
       ref={ref}
       className={cn(
         "px-4 py-0 text-control align-middle [&:has([role=checkbox])]:pr-0",
         numeric && "text-right tabular-nums",
+        pinned && PINNED,
         className,
       )}
       {...props}

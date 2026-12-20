@@ -131,4 +131,34 @@ describe("Table primitives", () => {
       expect(cell.className).toContain("text-muted-foreground");
     });
   });
+
+  describe("pinned prop", () => {
+    it("pins a pinned cell to the left", () => {
+      render(
+        <table>
+          <tbody>
+            <tr>
+              <TableCell pinned>first</TableCell>
+              <TableCell>second</TableCell>
+            </tr>
+          </tbody>
+        </table>,
+      );
+      expect(screen.getByText("first").className).toContain("sticky");
+      expect(screen.getByText("second").className).not.toContain("sticky");
+    });
+
+    it("pins a pinned header cell to the left", () => {
+      render(
+        <table>
+          <thead>
+            <tr>
+              <TableHead pinned>Name</TableHead>
+            </tr>
+          </thead>
+        </table>,
+      );
+      expect(screen.getByText("Name").className).toContain("sticky");
+    });
+  });
 });
