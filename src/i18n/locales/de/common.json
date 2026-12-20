@@ -47,6 +47,10 @@
   "breadcrumb": {
     "home": "Start"
   },
+  "sidebar": {
+    "collapse": "Seitenleiste einklappen",
+    "expand": "Seitenleiste ausklappen"
+  },
   "skillPicker": {
     "newSkill": "$t(common:skillPicker.newSkill_{{kind}})",
     "newSkill_production": "Neuer Skill",
