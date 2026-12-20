@@ -139,6 +139,7 @@
     "eligibility": {
       "casts": "{{Casts}}",
       "fromCity": "aus {{city}}",
+      "inheritedHint": "Die {{casts}} aus {{city}} änderst Du in den Einstellungen unter {{Casts}} und Abdeckung.",
       "thisDateOnly": "$t(showsDetail:showDateSheet.eligibility.thisDateOnly_{{kind}})",
       "thisDateOnly_production": "nur dieser Termin",
       "thisDateOnly_staffing": "nur diese Schicht",

@@ -25,6 +25,14 @@ describe("EligibilityEditor", () => {
     expect(screen.getByText("from Berlin")).toBeInTheDocument();
   });
 
+  it("says where inherited casts are changed, only when there are any", () => {
+    const { unmount } = render(<EligibilityEditor {...base} />);
+    expect(screen.getByText(/go to Settings/)).toBeInTheDocument();
+    unmount();
+    render(<EligibilityEditor {...base} inheritedCastIds={new Set()} />);
+    expect(screen.queryByText(/go to Settings/)).not.toBeInTheDocument();
+  });
+
   it("toggles an extra cast", () => {
     const onToggleCast = vi.fn();
     render(<EligibilityEditor {...base} onToggleCast={onToggleCast} />);

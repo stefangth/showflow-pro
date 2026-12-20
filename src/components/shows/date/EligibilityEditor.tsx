@@ -83,6 +83,11 @@ export function EligibilityEditor({
             })}
           </ul>
         )}
+        {cityName && casts.some((c) => inheritedCastIds.has(c.id)) && (
+          <p className="px-2 pt-1 text-xs text-muted-foreground">
+            {t("showDateSheet.eligibility.inheritedHint", { city: cityName })}
+          </p>
+        )}
       </div>
 
       {skillsSection}

@@ -242,15 +242,16 @@ export function CockpitRail({
         <SectionLabel>{t("cockpitRail.eligibility")}</SectionLabel>
         {(() => {
           const body = castChips.length === 0 && skillChips.length === 0 ? (
-          <p className="text-xs text-muted-foreground">
+          // Spans, not p/div: this can sit inside the pop-out button below.
+          <span className="block text-xs text-muted-foreground">
             {eligibleCount === null
               ? t("cockpitRail.noRestrictions")
               : eligibleCount === 0
                 ? t("cockpitRail.noRestrictionsEmpty")
                 : t("cockpitRail.noRestrictionsCount", { count: eligibleCount })}
-          </p>
+          </span>
           ) : (
-          <div className="flex flex-wrap gap-[5px]">
+          <span className="flex flex-wrap gap-[5px]">
             {castChips.map((c) =>
               c.kind === "inherited" ? (
                 <span
@@ -276,7 +277,7 @@ export function CockpitRail({
                 {s}
               </span>
             ))}
-          </div>
+          </span>
           );
           if (!eligibilityPopover) return body;
           return (
@@ -285,10 +286,11 @@ export function CockpitRail({
                 <button
                   type="button"
                   data-eligibility-trigger=""
-                  aria-label={t("cockpitRail.changeEligibility")}
-                  className="group -mx-1.5 flex w-[calc(100%+12px)] items-start gap-2 rounded-control px-1.5 py-1 text-left hover:bg-hover-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="group flex w-full items-start gap-2 rounded-control px-1.5 py-1 text-left hover:bg-hover-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
+                  {/* No aria-label: screen readers read the chips, then the action. */}
                   <span className="min-w-0 flex-1">{body}</span>
+                  <span className="sr-only">{t("cockpitRail.changeEligibility")}</span>
                   <Pencil aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
                 </button>
               </PopoverTrigger>

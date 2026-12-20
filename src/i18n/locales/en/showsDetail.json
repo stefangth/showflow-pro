@@ -94,6 +94,7 @@
     "eligibility": {
       "casts": "{{Casts}}",
       "fromCity": "from {{city}}",
+      "inheritedHint": "To change the {{casts}} from {{city}}, go to Settings, {{Casts}} & coverage.",
       "thisDateOnly": "this {{showDate}} only",
       "count_one": "{{count}} {{artist}} can be asked",
       "count_other": "{{count}} {{artists}} can be asked",
