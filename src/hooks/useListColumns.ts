@@ -1,0 +1,74 @@
+import { useMemo, useState } from "react";
+import { useElementWidth } from "@/hooks/useElementWidth";
+import { fitColumns, type ColumnChoices, type FitResult, type ListColumn } from "@/lib/listColumns/fitColumns";
+
+export const listColumnsStorageKey = (listKey: string) => `showflow.columns.${listKey}`;
+
+function readStored(key: string): ColumnChoices {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const out: ColumnChoices = {};
+    for (const [id, on] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof on === "boolean") out[id] = on;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function writeStored(key: string, choices: ColumnChoices | null) {
+  try {
+    if (choices === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, JSON.stringify(choices));
+  } catch {
+    // Private mode: the choice holds for this visit only.
+  }
+}
+
+/**
+ * Which columns of one list show: measures the list's own width and remembers the
+ * person's ticks per list and per device (`showflow.columns.<listKey>`). Saved ids that no
+ * longer name a column (the template stopped showing it) are dropped. Until the list is
+ * measured, nothing is hidden.
+ */
+export function useListColumns(
+  listKey: string,
+  columns: ListColumn[],
+  fixedWidth: number,
+): {
+  ref: (el: HTMLDivElement | null) => void;
+  fit: FitResult;
+  choices: ColumnChoices;
+  setChoice: (id: string, on: boolean) => void;
+  reset: () => void;
+} {
+  const key = listColumnsStorageKey(listKey);
+  const [ref, width] = useElementWidth<HTMLDivElement>();
+  const [stored, setStored] = useState<ColumnChoices>(() => readStored(key));
+
+  const idsKey = columns.map((c) => c.id).join("|");
+  const choices = useMemo(() => {
+    const ids = new Set(idsKey.split("|"));
+    const out: ColumnChoices = {};
+    for (const [id, on] of Object.entries(stored)) if (ids.has(id)) out[id] = on;
+    return out;
+  }, [stored, idsKey]);
+
+  const fit = fitColumns(columns, width > 0 ? width : Infinity, choices, fixedWidth);
+
+  const setChoice = (id: string, on: boolean) => {
+    const next = { ...choices, [id]: on };
+    setStored(next);
+    writeStored(key, next);
+  };
+  const reset = () => {
+    setStored({});
+    writeStored(key, null);
+  };
+
+  return { ref, fit, choices, setChoice, reset };
+}
