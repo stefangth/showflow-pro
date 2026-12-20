@@ -24,8 +24,17 @@ describe("useSidebarShortcut", () => {
     fireEvent.keyDown(document.body, { key: "]" });
     press(document.body, { ctrlKey: true });
     press(document.body, { metaKey: true });
-    press(document.body, { altKey: true });
     expect(toggle).not.toHaveBeenCalled();
+  });
+
+  it("toggles on [ typed with AltGr or Option, as on German keyboards", () => {
+    const toggle = vi.fn();
+    renderHook(() => useSidebarShortcut(toggle));
+    // AltGr+8 on Windows and Linux arrives as ctrl and alt together.
+    press(document.body, { ctrlKey: true, altKey: true });
+    // Option+5 on a German Mac.
+    press(document.body, { altKey: true });
+    expect(toggle).toHaveBeenCalledTimes(2);
   });
 
   it.each([

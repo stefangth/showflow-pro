@@ -12,7 +12,7 @@ type Props = {
 
 /**
  * The "Show while calling" cell while the sheet is live: it stops at three lines so the sheet
- * stays scannable, and Show all opens this one cell. Editing works as in any other cell.
+ * stays scannable, and Read all opens this one cell. Editing works as in any other cell.
  */
 export function ClampedNotes({ value, ariaLabel, onCommit, pos }: Props) {
   const { t } = useTranslation("runOfShow");
