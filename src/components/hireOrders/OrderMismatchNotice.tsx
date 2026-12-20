@@ -11,7 +11,7 @@ export function OrderMismatchNotice({ children, className }: { children: React.R
       className={cn("flex items-start gap-2 rounded-field px-3 py-2.5 text-sm", TONES.waiting.bg, className)}
     >
       <AlertTriangle aria-hidden className={cn("mt-0.5 h-4 w-4 shrink-0", TONES.waiting.fg)} />
-      <span className="text-foreground">{children}</span>
+      <div className="min-w-0 text-foreground">{children}</div>
     </div>
   );
 }
