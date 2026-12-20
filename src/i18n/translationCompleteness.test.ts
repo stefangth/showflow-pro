@@ -45,6 +45,7 @@ const IDENTICAL_OK: Record<string, string> = {
   'settings.nav.items.hireOrders': 'whole value is one vocabulary variable, resolved per language by the vocabulary table',
   'settings.organization.slugLabel': 'technical term "Slug", never translated',
   'settings.permissions.row.admin': 'role name "Admin" is not translated (ROLE_LABELS)',
+  'showsDetail.showDateSheet.eligibility.casts': 'vocabulary variable only ("{{Casts}}"), the org kind fills in the noun in each language',
   'settings.permissions.row.roleRight': 'interpolation only ("{{role}}: {{label}}"), no words',
 
   // settingsCastsCoverage
