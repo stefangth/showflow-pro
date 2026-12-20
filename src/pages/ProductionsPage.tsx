@@ -90,8 +90,17 @@ export default function ProductionsPage() {
   const openCreate = () => { setEditing(null); setFormOpen(true); };
   const openEdit = (s: ShowWithStats) => { setEditing(s); setFormOpen(true); };
   const onDragStart = () => { draggingRef.current = true; };
+  // A drag that starts on a production's name ends with a click on it; ignore that one so
+  // reordering never opens the edit dialog.
+  const justDraggedRef = useRef(false);
+  const openEditFromName = (s: ShowWithStats) => {
+    if (justDraggedRef.current) return;
+    openEdit(s);
+  };
   const persistOrder = () => {
     draggingRef.current = false;
+    justDraggedRef.current = true;
+    window.setTimeout(() => { justDraggedRef.current = false; }, 300);
     reorder.mutate(order.map((s) => s.id));
   };
 
@@ -148,7 +157,15 @@ export default function ProductionsPage() {
             key={c.columnId}
             className={`${colWidth(c.columnId, c.columnId === firstColId)} text-sm ${c.columnId === firstColId ? "font-medium truncate" : "text-muted-foreground"}`}
           >
-            {cellContent(s, c.columnId)}
+            {c.columnId === firstColId && canManageProductions ? (
+              <button
+                type="button"
+                onClick={() => openEditFromName(s)}
+                className="max-w-full truncate rounded-chip text-left underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {cellContent(s, c.columnId)}
+              </button>
+            ) : cellContent(s, c.columnId)}
           </div>
         ))}
         <div className="ml-auto flex items-center gap-1 shrink-0">
