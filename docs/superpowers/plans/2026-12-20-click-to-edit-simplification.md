@@ -251,3 +251,19 @@ export function orderMismatches(
 - [ ] **Step 1: Run** `npm run verify:fast`. Expected: lint, typecheck, build, unit tests with coverage and the Deno suite all pass.
 - [ ] **Step 2: Check in the browser** (`npm run dev` against the local stack, admin login): open a date, click the rail chips, change a cast and a skill, confirm no Setup tab; on a narrow window use "Set up next cast" and see the pop-out; click a production name; edit a draft hire order's fee in the side panel and see the list and PDF reflect it after save.
 - [ ] **Step 3: Commit** any fixes from the check.
+
+### Task 10: Cast sheet header, click to edit (approved 2026-12-21)
+
+**Files:** Modify `src/components/casts/CastDetailsSheet.tsx`, its test, `showsDetail.json` (en/de).
+
+- [ ] **Step 1: Write the failing tests:** with `manage_casts`, clicking the button named `Change name` shows the edit form with the name field focused; clicking `Change description` shows it with the description field focused; there is no `Edit cast` button; without `manage_casts` neither button exists and the name is plain text.
+- [ ] **Step 2: Implement.** `startEdit(focus: "name" | "description")`. The title and description become buttons (hover tint, pencil on hover) only when `canManage`; the `SheetTitle` keeps the name. Remove the Edit cast button and the `castDetails.editCast` key. New keys `castDetails.changeName`, `castDetails.changeDescription`. Escape in the form cancels.
+- [ ] **Step 3: Run** the cast tests. Commit `edit a cast by clicking its name or description`.
+
+### Task 11: Cities list, click the name to rename (approved 2026-12-21)
+
+**Files:** Modify `src/components/settings/castsCoverage/CoveragePanel.tsx` and its test.
+
+- [ ] **Step 1: Write the failing test:** with manage rights, the city name is a button named `Rename Berlin`; clicking it shows the rename field; there is no separate pencil button. Without rights, the name is plain text.
+- [ ] **Step 2: Implement.** The name line becomes the rename trigger (reuses `coverage.renameCity` as its label, pencil on hover). The usage line under it stays plain text. Remove the pencil button.
+- [ ] **Step 3: Run** the coverage tests. Commit `rename a city by clicking its name`.

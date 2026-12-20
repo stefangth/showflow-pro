@@ -151,7 +151,8 @@ describe("CastDetailsSheet (design 2a)", () => {
   it("manage_casts on: edit, remove, and add controls are enabled", async () => {
     render();
     expect(await screen.findByText("Artist One")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Edit cast" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Change name/ })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Edit cast" })).not.toBeInTheDocument();
     expect(screen.getByLabelText("Remove Artist One")).toBeEnabled();
     // Search reveals the addable candidate.
     fireEvent.change(screen.getByPlaceholderText(/Search the roster/), { target: { value: "Artist Two" } });
@@ -162,12 +163,29 @@ describe("CastDetailsSheet (design 2a)", () => {
   it("keeps a visible close control in edit mode", async () => {
     render();
     expect(await screen.findByText("Artist One")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Edit cast" }));
-    // The edit form is shown...
-    expect(screen.getByPlaceholderText("Cast name")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Change name/ }));
+    // The edit form is shown, with the name field focused...
+    expect(screen.getByPlaceholderText("Cast name")).toHaveFocus();
     // ...and the sheet still exposes a way out (regression: close was previously
     // only rendered in the non-edit branch).
     expect(screen.getByLabelText("Close")).toBeInTheDocument();
+  });
+
+  it("clicking the description opens the edit form with the description focused", async () => {
+    render();
+    expect(await screen.findByText("Artist One")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Change description/ }));
+    expect(screen.getByPlaceholderText("Description (optional)")).toHaveFocus();
+    expect(screen.getByPlaceholderText("Cast name")).toHaveValue("Cast A");
+  });
+
+  it("Escape in the edit form cancels the edit and keeps the sheet open", async () => {
+    render();
+    expect(await screen.findByText("Artist One")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Change name/ }));
+    fireEvent.keyDown(screen.getByPlaceholderText("Cast name"), { key: "Escape" });
+    expect(screen.queryByPlaceholderText("Cast name")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Change name/ })).toBeInTheDocument();
   });
 
   it("does not add anyone when Enter is pressed with an empty search box", async () => {
@@ -185,7 +203,8 @@ describe("CastDetailsSheet (design 2a)", () => {
     vi.mocked(useCan).mockReturnValue(false);
     render();
     expect(await screen.findByText("Artist One")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Edit cast" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Change name/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Change description/ })).not.toBeInTheDocument();
     expect(screen.getByLabelText("Remove Artist One")).toBeDisabled();
   });
 

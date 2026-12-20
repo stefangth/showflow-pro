@@ -311,7 +311,8 @@
     "save": "Save",
     "cancel": "Cancel",
     "manageDefault": "Manage {{cast}} members and which cities can be asked",
-    "editCast": "Edit {{cast}}",
+    "changeName": "Change name",
+    "changeDescription": "Change description",
     "close": "Close",
     "eyebrow": "{{Cast}}",
     "kpi": {

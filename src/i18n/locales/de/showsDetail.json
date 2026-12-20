@@ -494,7 +494,8 @@
     "manageDefault_production": "Besetzungsmitglieder verwalten und festlegen, welche Städte anfragen können",
     "manageDefault_staffing": "Teammitglieder verwalten und festlegen, welche Städte anfragen können",
     "manageDefault_sport": "Kadermitglieder verwalten und festlegen, welche Städte anfragen können",
-    "editCast": "{{Cast}} bearbeiten",
+    "changeName": "Namen ändern",
+    "changeDescription": "Beschreibung ändern",
     "close": "Schließen",
     "eyebrow": "{{Cast}}",
     "kpi": {
