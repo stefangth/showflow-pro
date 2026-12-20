@@ -234,12 +234,20 @@ describe("ShowDateDetailSheet capability gates", () => {
     expect(screen.queryByRole("button", { name: /add planned length/i })).not.toBeInTheDocument();
   });
 
-  it("the Setup tab no longer carries the date action buttons", async () => {
+  it("has no Setup tab; the rail's who-can-be-asked line opens the pop-out with City first", async () => {
     renderSheet();
-    await clickTab(/^setup$/i);
     await screen.findByText("Main Hall");
-    expect(screen.queryByRole("button", { name: /^delete$/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^cancel date$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /^setup$/i })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: /change who can be asked/i }));
+    expect(await screen.findByRole("combobox", { name: /^city$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^done$/i })).toBeInTheDocument();
+  });
+
+  it("the More actions item opens the same pop-out", async () => {
+    renderSheet();
+    const menu = await openMoreActions();
+    fireEvent.click(within(menu).getByRole("menuitem", { name: /change who can be asked/i }));
+    expect(await screen.findByRole("combobox", { name: /^city$/i })).toBeInTheDocument();
   });
 
   it("hard_delete_show_dates on: a producer (not admin) can delete a manual, booking-free date from the menu", async () => {
@@ -615,16 +623,5 @@ describe("ShowDateDetailSheet capability gates", () => {
       expect(body.tier).toBe(3);
       expect(body.show_date_id).toBe("sd-1");
     });
-  });
-
-  it("hides the rail 'Edit date setup' CTA on the Setup tab, shows it elsewhere", async () => {
-    renderSheet();
-    // Default tab (Cast): the persistent rail's jump-to-Setup CTA is available.
-    expect(await screen.findByRole("button", { name: /edit date setup/i })).toBeInTheDocument();
-    // On the Setup tab it would only point where the user already is, so it's hidden.
-    await clickTab(/^setup$/i);
-    await waitFor(() =>
-      expect(screen.queryByRole("button", { name: /edit date setup/i })).not.toBeInTheDocument(),
-    );
   });
 });
