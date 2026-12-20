@@ -98,6 +98,14 @@
     "zone": {
       "venueTime": "{{city}} time",
       "yourTime": "{{times}}, your time in {{city}}"
+    },
+    "eligibility": {
+      "casts": "{{Casts}}",
+      "fromCity": "from {{city}}",
+      "thisDateOnly": "this {{showDate}} only",
+      "count_one": "{{count}} {{artist}} can be asked",
+      "count_other": "{{count}} {{artists}} can be asked",
+      "done": "Done"
     }
   },
   "bookingRow": {

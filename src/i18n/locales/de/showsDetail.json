@@ -152,6 +152,23 @@
     "zone": {
       "venueTime": "Zeit in {{city}}",
       "yourTime": "{{times}}, deine Zeit in {{city}}"
+    },
+    "eligibility": {
+      "casts": "{{Casts}}",
+      "fromCity": "aus {{city}}",
+      "thisDateOnly": "$t(showsDetail:showDateSheet.eligibility.thisDateOnly_{{kind}})",
+      "thisDateOnly_production": "nur dieser Termin",
+      "thisDateOnly_staffing": "nur diese Schicht",
+      "thisDateOnly_sport": "nur dieses Spiel",
+      "count_one": "$t(showsDetail:showDateSheet.eligibility.count_{{kind}}_one)",
+      "count_other": "$t(showsDetail:showDateSheet.eligibility.count_{{kind}}_other)",
+      "count_production_one": "{{count}} Artist kann angefragt werden",
+      "count_production_other": "{{count}} Artists können angefragt werden",
+      "count_staffing_one": "{{count}} Teammitglied kann angefragt werden",
+      "count_staffing_other": "{{count}} Personen können angefragt werden",
+      "count_sport_one": "{{count}} Auftragnehmer kann angefragt werden",
+      "count_sport_other": "{{count}} Auftragnehmer können angefragt werden",
+      "done": "Fertig"
     }
   },
   "bookingRow": {
