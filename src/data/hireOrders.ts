@@ -126,7 +126,7 @@ export async function fetchHireOrder(
 ): Promise<HireOrderRow> {
   const { data, error } = await client
     .from("hire_orders")
-    .select("*, artists(name), show_dates(date, venue)")
+    .select("*, artists(name), show_dates!hire_orders_show_date_id_fkey(date, venue)")
     .eq("id", id)
     .single();
   if (error) throw error;

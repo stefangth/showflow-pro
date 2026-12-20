@@ -88,7 +88,7 @@ describe("fetchHireOrder", () => {
     expect(res).toEqual({ id: "ho-1", artists: { name: "Lena" } });
     expect(fake.calls).toContainEqual({ table: "hire_orders", method: "eq", args: ["id", "ho-1"] });
     expect(fake.calls).toContainEqual({ table: "hire_orders", method: "single", args: [] });
-    expect(fake.calls).toContainEqual({ table: "hire_orders", method: "select", args: ["*, artists(name), show_dates(date, venue)"] });
+    expect(fake.calls).toContainEqual({ table: "hire_orders", method: "select", args: ["*, artists(name), show_dates!hire_orders_show_date_id_fkey(date, venue)"] });
   });
 
   it("throws on a supabase error", async () => {
