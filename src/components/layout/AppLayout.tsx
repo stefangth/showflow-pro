@@ -11,7 +11,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { IconTooltip } from '@/components/common/IconTooltip';
-import { Settings, LogOut, Bell, ChevronLeft, ChevronRight, Menu, EyeOff, User, Lock, Check, Languages } from 'lucide-react';
+import { Settings, LogOut, Bell, ChevronRight, Menu, PanelLeftClose, PanelLeftOpen, EyeOff, User, Lock, Check, Languages } from 'lucide-react';
 import { NAV_ITEMS, visibleNavItems, groupNavBySections, isHiddenForViewAs, type NavLabelKey } from '@/components/layout/navItems';
 import { useTranslation } from 'react-i18next';
 import { useLanguage } from '@/features/i18n/LanguageContext';
@@ -47,6 +47,7 @@ import { isDemoOrg } from '@/features/demo/demoAccess';
 import { DEMO_OPEN_NOTIFICATIONS_EVENT } from '@/lib/demo/events';
 import { useGetRunningNavVisible } from '@/hooks/useGetRunningNavVisible';
 import { useSidebarCollapsed } from '@/hooks/useSidebarCollapsed';
+import { SIDEBAR_SHORTCUT_KEY, useSidebarShortcut } from '@/hooks/useSidebarShortcut';
 import { toast } from 'sonner';
 import type { AppRole } from '@/types';
 import { anchorProps } from '@/lib/demo/anchors';
@@ -91,6 +92,9 @@ function AppShell({ children }: AppLayoutProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const [railCollapsed, setCollapsed] = useSidebarCollapsed();
+  const toggleRail = () => setCollapsed(!railCollapsed);
+  useSidebarShortcut(toggleRail);
+  const railToggleLabel = railCollapsed ? t('sidebar.expand') : t('sidebar.collapse');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -410,15 +414,6 @@ function AppShell({ children }: AppLayoutProps) {
         )}
       >
         {renderSidebar(railCollapsed)}
-        <IconTooltip label={railCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} side="right" className="flex w-full">
-          <button
-            onClick={() => setCollapsed(!railCollapsed)}
-            aria-label={railCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="flex items-center justify-center py-3 border-t-[0.5px] border-sidebar-border hover:bg-hover-tint transition-colors"
-          >
-            {railCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-          </button>
-        </IconTooltip>
       </aside>
 
       {/* Mobile overlay */}
@@ -446,6 +441,29 @@ function AppShell({ children }: AppLayoutProps) {
           >
             <Menu className="h-5 w-5" />
           </button>
+          {/* Desktop sidebar toggle: the left end of the top bar, where phones keep the
+              menu button (Stefan, design D1). `[` does the same from anywhere. */}
+          <IconTooltip
+            className="hidden md:inline-flex -ml-1"
+            label={
+              <span className="flex items-center gap-2">
+                {railToggleLabel}
+                <kbd className="rounded-chip border border-border px-1 font-sans text-eyebrow text-muted-foreground">
+                  {SIDEBAR_SHORTCUT_KEY}
+                </kbd>
+              </span>
+            }
+          >
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={toggleRail}
+              aria-label={railToggleLabel}
+              aria-keyshortcuts={SIDEBAR_SHORTCUT_KEY}
+            >
+              {railCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+            </Button>
+          </IconTooltip>
           <div className="md:hidden flex items-center gap-2">
             <StageMark variant="mark" size={24} />
             <BrandWordmark />

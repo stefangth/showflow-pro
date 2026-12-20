@@ -47,6 +47,10 @@
   "breadcrumb": {
     "home": "Home"
   },
+  "sidebar": {
+    "collapse": "Collapse sidebar",
+    "expand": "Expand sidebar"
+  },
   "skillPicker": {
     "newSkill": "New {{skill}}",
     "nameLabel": "{{Skill}} name",
