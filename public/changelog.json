@@ -98,6 +98,12 @@
           "title": "Your own date and time format",
           "description": "Under Account, choose your own date order and clock, or keep the workspace format. Screens and your own emails and downloads use it, and German dates read 30.12.2026. Type a start time either way, such as 19:30 or 7:30 pm."
         }
+      ],
+      "improved": [
+        {
+          "title": "Collapse the sidebar from the top bar",
+          "description": "The button that folds the sidebar down to its icons now sits at the left end of the top bar, right where you look first. Press [ anywhere to fold or unfold it."
+        }
       ]
     }
   },

@@ -381,3 +381,41 @@ describe("AppLayout phone drawer", () => {
     expect(screen.queryAllByRole("button", { name: "Account menu" })).toHaveLength(before + 1);
   });
 });
+
+describe("AppLayout sidebar toggle", () => {
+  const aside = () => document.querySelector("aside")!;
+
+  it("collapses and expands the sidebar from the top bar button", () => {
+    mockAuth();
+    renderWithProviders(<AppLayout>page content</AppLayout>);
+    expect(aside()).toHaveClass("w-[220px]");
+    fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    expect(aside()).toHaveClass("w-[68px]");
+    expect(window.localStorage.getItem("showflow.sidebar.collapsed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Expand sidebar" }));
+    expect(aside()).toHaveClass("w-[220px]");
+  });
+
+  it("puts the toggle in the header, not at the bottom of the sidebar", () => {
+    mockAuth();
+    renderWithProviders(<AppLayout>page content</AppLayout>);
+    const header = document.querySelector("header")!;
+    expect(within(header).getByRole("button", { name: "Collapse sidebar" })).toBeInTheDocument();
+    expect(within(aside()).queryByRole("button", { name: /sidebar/i })).not.toBeInTheDocument();
+  });
+
+  it("toggles on [ and ignores [ typed into a field", () => {
+    mockAuth();
+    renderWithProviders(
+      <AppLayout>
+        <input aria-label="search" />
+      </AppLayout>,
+    );
+    fireEvent.keyDown(document.body, { key: "[" });
+    expect(aside()).toHaveClass("w-[68px]");
+    fireEvent.keyDown(screen.getByLabelText("search"), { key: "[" });
+    expect(aside()).toHaveClass("w-[68px]");
+    fireEvent.keyDown(document.body, { key: "[" });
+    expect(aside()).toHaveClass("w-[220px]");
+  });
+});

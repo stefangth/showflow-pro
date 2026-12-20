@@ -31,6 +31,9 @@ What's new in ShowFlow, newest first.
 - **Dates and times the way you read them** — Pick how your workspace writes dates and times in Settings, Organization: day first, month first or year first, and a 24-hour or 12-hour clock with AM and PM. Emails, contracts, share links and the speaker timer follow it.
 - **Your own date and time format** — Under Account, choose your own date order and clock, or keep the workspace format. Screens and your own emails and downloads use it, and German dates read 30.12.2026. Type a start time either way, such as 19:30 or 7:30 pm.
 
+### Improved
+- **Collapse the sidebar from the top bar** — The button that folds the sidebar down to its icons now sits at the left end of the top bar, right where you look first. Press [ anywhere to fold or unfold it.
+
 ## 1.21.0 — December 4, 2026
 
 *One clear answer to what is at risk*
