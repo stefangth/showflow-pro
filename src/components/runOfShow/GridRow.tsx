@@ -225,8 +225,9 @@ export function GridRow({
         return chip ? (
           <div className="flex items-start">
             <div className="min-w-0 flex-1">{titleCell(c.label, col)}</div>
-            <div className="shrink-0 py-2 pr-2">
-              <StatusPill tone="accent">{chip}</StatusPill>
+            {/* py-1.5 puts the pill on the title's first line (EditableCell's box). */}
+            <div className="flex shrink-0 py-1.5 pr-2">
+              <StatusPill tone="accent" dot={live === "current"}>{chip}</StatusPill>
             </div>
           </div>
         ) : (
@@ -315,9 +316,10 @@ export function GridRow({
         "group relative bg-background",
         row.kind === "section" && "bg-well-tint",
         isDone && "text-muted-foreground",
-        picked && "bg-accent-tint",
-        // The wash pinned cells paint over their opaque surface. A live row's fill runs under
-        // the pinned cells, so they take the fill's wash whole.
+        // The current row is washed whole, so pinned and scrolling cells read as one band;
+        // its progress is the bar along the bottom edge.
+        (picked || fillPercent !== null) && "bg-accent-tint",
+        // The wash pinned cells paint over their opaque surface, so they carry the row's wash.
         row.kind === "section" && "pin-wash-well",
         (picked || fillPercent !== null) && "pin-wash-accent",
       )}
@@ -326,7 +328,8 @@ export function GridRow({
         <span
           aria-hidden="true"
           data-live-fill=""
-          className="pointer-events-none absolute inset-y-0 left-0 bg-accent-tint"
+          // Above the pinned cells (z-10), which would hide it otherwise.
+          className="pointer-events-none absolute bottom-0 left-0 z-20 h-0.5 bg-primary"
           style={{ width: `${fillPercent}%` }}
         />
       )}
@@ -334,13 +337,14 @@ export function GridRow({
         role="gridcell"
         className={cn(
           GRID_WIDTH.handle,
-          "flex shrink-0 items-center justify-end gap-0.5 py-1 pl-1",
+          "flex shrink-0 items-start justify-end gap-0.5 py-1 pl-1",
           fillPercent !== null && "relative",
           pinned.size > 0 && PIN_CELL,
         )}
         style={pinned.size > 0 ? { left: 0 } : undefined}
       >
-        {/* Shown on hover or focus, always once a row is picked, always on touch. */}
+        {/* Top-aligned like every cell's text: a pinned gutter stretches to the row's height.
+            Shown on hover or focus, always once a row is picked, always on touch. */}
         <Checkbox
           checked={picked}
           aria-label={
