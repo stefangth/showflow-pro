@@ -223,7 +223,7 @@
     "notAvailable": "Nicht verfügbar",
     "lastSent": "Zuletzt gesendet",
     "notSentYet": "Noch nicht gesendet",
-    "edit": "Bearbeiten",
+    "edit": "Alles bearbeiten",
     "view": "Ansehen",
     "resend": "Erneut senden",
     "noPermissionVoid": "Du hast keine Berechtigung, {{HireOrders}} ungültig zu machen",
@@ -467,7 +467,7 @@
     "loadErrorTitle": "Dieser {{HireOrder}} konnte nicht geladen werden",
     "loadErrorBody": "Du hast möglicherweise keinen Zugriff auf diesen {{HireOrder}} oder er existiert nicht mehr.",
     "title": "{{HireOrder}}",
-    "edit": "Bearbeiten",
+    "edit": "Alles bearbeiten",
     "notIssuedTitle": "Noch nicht ausgestellt",
     "notIssuedBody": "$t(hireOrdersPages:detailPage.notIssuedBody_{{kind}})",
     "notIssuedBody_production": "Dieser Engagementvertrag hat kein Dokument, bis er an den Artist ausgestellt wird.",
@@ -527,5 +527,18 @@
     "refreshError": "Konnte nicht aus ShowFlow aktualisieren",
     "checking": "Diesen {{HireOrder}} prüfen",
     "checkError": "Dieser {{HireOrder}} konnte nicht geprüft werden. Lade die Seite neu und versuche es erneut."
+  },
+  "inlineEdit": {
+    "editField": "{{label}} ändern",
+    "save": "Speichern",
+    "cancel": "Abbrechen"
+  },
+  "mismatch": {
+    "summaryOpen_one": "{{count}} Angabe in diesem {{HireOrder}} weicht von den aktuellen Daten ab. Prüf sie, bevor du ausstellst.",
+    "summaryOpen_other": "{{count}} Angaben in diesem {{HireOrder}} weichen von den aktuellen Daten ab. Prüf sie, bevor du ausstellst.",
+    "summarySent": "Dieser {{HireOrder}} wurde mit Angaben verschickt, die von den aktuellen Daten abweichen. Wenn die aktuellen gelten sollen, mach ihn ungültig und erstell einen neuen.",
+    "dateSays": "Laut {{ShowDate}}: {{value}}.",
+    "profileSays": "Laut Profil: {{value}}.",
+    "use": "{{value}} übernehmen"
   }
 }

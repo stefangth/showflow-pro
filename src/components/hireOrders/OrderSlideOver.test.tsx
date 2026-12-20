@@ -266,3 +266,72 @@ describe("OrderSlideOver viewing an issued contract", () => {
     expect(await clickDownload(true)).toEqual(["preview"]);
   });
 });
+
+describe("OrderSlideOver in-place edit and mismatch warning", () => {
+  const updates = () =>
+    ((client.calls ?? []) as { table: string; method: string; args: unknown[] }[])
+      .filter((c) => c.table === "hire_orders" && c.method === "update")
+      .map((c) => c.args[0] as { data: Record<string, { value: unknown; source: string }>; fee_amount?: number | null });
+
+  beforeEach(() => {
+    seedClient({ app_settings: { data: [], error: null }, hire_orders: { data: null, error: null } });
+  });
+
+  const withVenue = (status: HireOrderListRow["status"], venue: string) =>
+    order({ id: "ho-1", status, data: { venue: { value: venue, source: "manual" } } as HireOrderListRow["data"],
+      show_dates: { date: "2026-02-01", venue: "Theater am Park" } as HireOrderListRow["show_dates"] });
+
+  it("shows the order's own venue, not the date's", () => {
+    renderWithProviders(<OrderSlideOver order={withVenue("draft", "Halle 3")} open onOpenChange={() => {}} orgId="org-1" />);
+    expect(screen.getByText("Halle 3")).toBeInTheDocument();
+  });
+
+  it("clicking a value opens an input and Save writes it as manual", async () => {
+    renderWithProviders(<OrderSlideOver order={order()} open onOpenChange={() => {}} orgId="org-1" />);
+    fireEvent.click(screen.getByRole("button", { name: /change venue/i }));
+    const input = screen.getByLabelText("Venue");
+    fireEvent.change(input, { target: { value: "Halle 3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(updates()).toHaveLength(1));
+    expect(updates()[0].data.venue).toEqual({ value: "Halle 3", source: "manual" });
+    await waitFor(() => expect(screen.queryByLabelText("Venue")).not.toBeInTheDocument());
+  });
+
+  it("the button that used to say Edit now says Edit all", () => {
+    renderWithProviders(<OrderSlideOver order={order()} open onOpenChange={() => {}} orgId="org-1" />);
+    expect(screen.getByRole("button", { name: /edit all/i })).toBeInTheDocument();
+  });
+
+  it("an issued order has no in-place edit", () => {
+    renderWithProviders(<OrderSlideOver order={order({ id: "ho-1", status: "issued" })} open onOpenChange={() => {}} orgId="org-1" />);
+    expect(screen.queryByRole("button", { name: /change venue/i })).not.toBeInTheDocument();
+  });
+
+  it("a sample workspace has no in-place edit", () => {
+    renderWithProviders(<OrderSlideOver order={order()} open onOpenChange={() => {}} orgId="org-1" isSample />);
+    expect(screen.queryByRole("button", { name: /change venue/i })).not.toBeInTheDocument();
+  });
+
+  it("draft with a venue mismatch: summary, date line, and Use copies it back as showflow", async () => {
+    renderWithProviders(<OrderSlideOver order={withVenue("draft", "Halle 3")} open onOpenChange={() => {}} orgId="org-1" />);
+    expect(screen.getByText(/1 value on this contract differs from the linked date or artist\. Check it before you issue\./i)).toBeInTheDocument();
+    expect(screen.getByText("The date says Theater am Park.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Use Theater am Park" }));
+    await waitFor(() => expect(updates()).toHaveLength(1));
+    expect(updates()[0].data.venue).toEqual({ value: "Theater am Park", source: "showflow" });
+  });
+
+  it("issued with a venue mismatch: the sent sentence and no Use link", () => {
+    renderWithProviders(<OrderSlideOver order={withVenue("issued", "Halle 3")} open onOpenChange={() => {}} orgId="org-1" />);
+    expect(screen.getByText(/was sent with details that differ/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Use Theater am Park" })).not.toBeInTheDocument();
+  });
+
+  it("no linked date or artist: no warning", () => {
+    renderWithProviders(<OrderSlideOver order={order({ id: "ho-1", artists: null, show_dates: null,
+      data: { venue: { value: "Halle 3", source: "manual" } } as HireOrderListRow["data"] } as Partial<HireOrderListRow> & { id: string })}
+      open onOpenChange={() => {}} orgId="org-1" />);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByText("Halle 3")).toBeInTheDocument();
+  });
+});
