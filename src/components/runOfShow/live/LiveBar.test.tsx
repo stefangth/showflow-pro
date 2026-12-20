@@ -67,6 +67,11 @@ function setup(extra: Partial<React.ComponentProps<typeof LiveBar>> = {}) {
   return { act, onTakeOver, bar: screen.getByRole("region", { name: "Live" }) };
 }
 
+/** Opens the caller's More menu (Radix opens on Enter in jsdom). */
+function openMore() {
+  fireEvent.keyDown(screen.getByRole("button", { name: "More live actions" }), { key: "Enter" });
+}
+
 /** The innermost element whose whole text is `text` (text split across Metric spans included). */
 function byText(text: string): HTMLElement {
   return screen.getByText((_, el) => {
@@ -83,10 +88,12 @@ afterEach(() => {
 });
 
 describe("LiveBar", () => {
-  it("shows the top line: state, title, session, caller and the three clocks", () => {
+  it("shows the state and the three clocks on one line, and who calls in the More menu", () => {
     const { bar } = setup();
     expect(within(bar).getByText("Live")).toBeInTheDocument();
-    expect(within(bar).getByText("Moonlight Revue · Session 1 · called by Anna K.")).toBeInTheDocument();
+    expect(within(bar).queryByText(/called by/)).not.toBeInTheDocument();
+    openMore();
+    expect(screen.getByText("Moonlight Revue · Session 1 · called by Anna K.")).toBeInTheDocument();
     expect(byText("Projected end 21:46:20")).toBeInTheDocument();
     expect(byText("Planned end 21:45:00")).toBeInTheDocument();
     expect(byText("Now 20:03:16")).toBeInTheDocument();
@@ -98,12 +105,12 @@ describe("LiveBar", () => {
     expect(within(bar).queryByText("Live")).not.toBeInTheDocument();
   });
 
-  it("counts down the current item with its title and notes", () => {
+  it("counts down the current item with its title, and leaves the notes to the row", () => {
     setup();
     expect(byText("2:14")).toBeInTheDocument();
-    expect(byText("Now, left of 4:30")).toBeInTheDocument();
+    expect(byText("left of 4:30")).toBeInTheDocument();
     expect(screen.getByText("Aerial duet")).toBeInTheDocument();
-    expect(screen.getByText("Rig check done, haze low")).toBeInTheDocument();
+    expect(screen.queryByText(/Rig check done/)).not.toBeInTheDocument();
     rtlAct(() => {
       vi.advanceTimersByTime(1000);
     });
@@ -114,16 +121,6 @@ describe("LiveBar", () => {
     setup();
     expect(screen.getByText("Aerial duet").closest("[aria-live]")).toHaveAttribute("aria-live", "polite");
     expect(byText("2:14").closest("[aria-live]")).toBeNull();
-  });
-
-  it("shows no notes line without a notes column or with an empty cell", () => {
-    setup({ notesKey: null });
-    expect(screen.queryByText("Rig check done, haze low")).not.toBeInTheDocument();
-  });
-
-  it("shows no notes line when the current row's cell is empty", () => {
-    setup({ cellsByRow: new Map([["duet", { dept_notes: "" }]]) });
-    expect(screen.queryByText("Rig check done, haze low")).not.toBeInTheDocument();
   });
 
   it("shows running behind in the waiting tone", () => {
@@ -146,13 +143,8 @@ describe("LiveBar", () => {
     expect(byText("+0:13")).toBeInTheDocument();
   });
 
-  it("shows the next callable row", () => {
+  it("leaves Up next to the sheet: the next row sits right under the current one", () => {
     setup();
-    expect(byText("Up next: Act one main block, 45:00")).toBeInTheDocument();
-  });
-
-  it("shows no Up next on the last callable row", () => {
-    setup({ live: { ...baseLive, currentRowId: "finale" } });
     expect(screen.queryByText(/Up next/)).not.toBeInTheDocument();
   });
 
@@ -162,11 +154,11 @@ describe("LiveBar", () => {
     expect(byText("Now 20:03:16")).toBeInTheDocument();
   });
 
-  it("gives the caller Back, Pause, End and Next", () => {
+  it("gives the caller Back, Pause, Next, and End show in the More menu", () => {
     const { act } = setup();
     expect(screen.getByRole("button", { name: "Back" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Pause" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "End show" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "End show" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(act).toHaveBeenCalledWith({ kind: "step", dir: "next" });
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
@@ -237,9 +229,28 @@ describe("LiveBar", () => {
     expect(act).toHaveBeenCalledTimes(2);
   });
 
-  it("prefixes the notes with the column label when one is given", () => {
-    setup({ notesLabel: "Notes" });
-    expect(screen.getByText("Notes: Rig check done, haze low")).toBeInTheDocument();
+  describe("docked current row", () => {
+    it("docks nothing while the current row is in view", () => {
+      setup();
+      expect(screen.queryByTestId("live-docked-row")).not.toBeInTheDocument();
+    });
+
+    it("docks the current row with its clock, time left, title and labelled note", () => {
+      const onBack = vi.fn();
+      setup({ notesLabel: "Notes", docked: { clock: "20:01", onBack } });
+      const dock = screen.getByTestId("live-docked-row");
+      expect(within(dock).getByText("20:01")).toBeInTheDocument();
+      expect(within(dock).getByText("Aerial duet")).toBeInTheDocument();
+      expect(within(dock).getByText("Notes: Rig check done, haze low")).toBeInTheDocument();
+      fireEvent.click(within(dock).getByRole("button", { name: "Back to row" }));
+      expect(onBack).toHaveBeenCalledTimes(1);
+    });
+
+    it("docks no note when the notes cell is empty", () => {
+      setup({ cellsByRow: new Map(), docked: { clock: null, onBack: vi.fn() } });
+      const dock = screen.getByTestId("live-docked-row");
+      expect(within(dock).queryByText(/Rig check/)).not.toBeInTheDocument();
+    });
   });
 
   describe("keys", () => {
@@ -429,6 +440,8 @@ describe("LiveBar", () => {
     for (const name of ["Next", "Back", "Pause", "End show"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
+    expect(screen.queryByRole("button", { name: "More live actions" })).not.toBeInTheDocument();
+    expect(screen.getByText("called by Anna K.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Take over calling" }));
     expect(onTakeOver).toHaveBeenCalled();
   });
@@ -439,14 +452,15 @@ describe("LiveBar", () => {
     expect(screen.queryByText("Open timer")).not.toBeInTheDocument();
   });
 
-  it("offers Open timer between Pause and End show, styled like the band's other buttons", () => {
+  it("offers Open timer between Pause and More, styled like the band's other buttons", () => {
     const onOpenTimer = vi.fn();
     const { act, bar } = setup({ onOpenTimer });
     const names = within(bar)
       .getAllByRole("button")
-      .map((b) => b.textContent?.trim());
+      .map((b) => b.getAttribute("aria-label") ?? b.textContent?.trim());
     expect(names.indexOf("Open timer")).toBe(names.indexOf("Pause") + 1);
-    expect(names.indexOf("End show")).toBe(names.indexOf("Open timer") + 1);
+    expect(names.indexOf("More live actions")).toBe(names.indexOf("Open timer") + 1);
+    expect(names.indexOf("Next")).toBe(names.indexOf("More live actions") + 1);
     const button = within(bar).getByRole("button", { name: "Open timer" });
     expect(button.className).toContain("border-accent-700");
     expect(button.className).toContain("bg-transparent");
@@ -463,8 +477,10 @@ describe("LiveBar", () => {
     expect(screen.getByRole("button", { name: "Take over calling" })).toBeInTheDocument();
   });
 
-  it("shows the key hints and the editing line", () => {
+  it("shows the key hints and the editing line in the More menu", () => {
     setup();
+    expect(screen.queryByText("Editing stays on. Changes reach the crew right away.")).not.toBeInTheDocument();
+    openMore();
     expect(byText("Space or → next")).toBeInTheDocument();
     expect(byText("← back")).toBeInTheDocument();
     expect(byText("P pause")).toBeInTheDocument();
@@ -473,7 +489,8 @@ describe("LiveBar", () => {
 
   it("asks before ending, and only the dialog's End show ends", async () => {
     const { act } = setup();
-    fireEvent.click(screen.getByRole("button", { name: "End show" }));
+    openMore();
+    fireEvent.click(screen.getByRole("menuitem", { name: "End show" }));
     expect(act).not.toHaveBeenCalled();
     const dialog = screen.getByRole("alertdialog");
     expect(within(dialog).getByText("End the show?")).toBeInTheDocument();
@@ -486,7 +503,8 @@ describe("LiveBar", () => {
 
   it("calls nothing when the end dialog is cancelled", () => {
     const { act } = setup();
-    fireEvent.click(screen.getByRole("button", { name: "End show" }));
+    openMore();
+    fireEvent.click(screen.getByRole("menuitem", { name: "End show" }));
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
     expect(act).not.toHaveBeenCalled();
   });

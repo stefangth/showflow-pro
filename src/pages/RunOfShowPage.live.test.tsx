@@ -267,9 +267,25 @@ describe("RunOfShowPage live show calling", () => {
     expect(lastGridProps().live).toBeUndefined();
   });
 
-  it("the live bar shows the visible notes column with its label", () => {
+  it("the current row shows the visible notes column clamped to three lines, not the live bar", () => {
     setup({ live: liveState() });
-    expect(screen.getByText("Cue: Haze on")).toBeInTheDocument();
+    expect(screen.queryByText("Cue: Haze on")).not.toBeInTheDocument();
+    const live = lastGridProps().live!;
+    expect(live.notesKey).toBe("cue");
+    expect(typeof live.currentRef).toBe("function");
+  });
+
+  it("the live bar sticks to the top of the page in place of the plan strip", () => {
+    setup({ live: liveState() });
+    const sticky = screen.getByTestId("live-bar-sticky");
+    expect(sticky).toHaveClass("sticky", "top-0");
+    expect(within(sticky).getByRole("region", { name: "Live" })).toBeInTheDocument();
+  });
+
+  it("hands the grid the time left on the current row", () => {
+    setup({ live: liveState() });
+    // r1 (5:00) started a minute ago.
+    expect(lastGridProps().live!.remaining).toBe(240);
   });
 
   it("a hidden notes column shows no notes line", () => {

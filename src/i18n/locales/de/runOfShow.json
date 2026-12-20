@@ -421,7 +421,15 @@
       "viewSheet": "Ablauf ansehen"
     },
     "venueTime": "Zeit in {{city}}",
-    "yourTime": "{{time}} bei dir"
+    "yourTime": "{{time}} bei dir",
+    "leftOfShort": "übrig von {{duration}}",
+    "leftShort": "{{duration}} übrig",
+    "overShort": "{{duration}} drüber",
+    "more": "Weitere Live-Aktionen",
+    "backToRow": "Zur Zeile",
+    "dockLabel": "Aktuelle Zeile",
+    "showAll": "Alles zeigen",
+    "showLess": "Weniger zeigen"
   },
   "follow": {
     "live": "Live",

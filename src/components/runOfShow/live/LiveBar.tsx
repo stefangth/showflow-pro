@@ -1,7 +1,14 @@
 import { formatClockIn } from '@/lib/dates';
 import { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
+import { ChevronLeft, ChevronRight, MoreHorizontal, Pause, Play } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Metric } from '@/components/ui/metric';
@@ -38,6 +45,11 @@ export type LiveBarProps = {
   viewerZone: string;
   /** Opens the speaker timer in its own window; the button shows only when given. */
   onOpenTimer?: () => void;
+  /**
+   * Set while the current row is out of view in the sheet: a one line strip under the bar
+   * carries it (its clock time, time left, title, note) with a way back to the row.
+   */
+  docked?: { clock: string | null; onBack: () => void } | null;
 };
 
 /**
@@ -72,12 +84,15 @@ function ownsKey(target: Element, key: string): boolean {
   return key === ' ' && !!target.closest('button, a');
 }
 
-/** The dark band shown above the sheet while it is live or paused. */
+/**
+ * The one line band that sticks above the sheet while it is live or paused: state, countdown,
+ * title, pace and the caller's controls. The current row's note lives in the sheet itself.
+ */
 export function LiveBar({
-  showTitle,
   live,
   rows,
   cellsByRow,
+  showTitle,
   notesKey,
   notesLabel,
   plannedMinutes,
@@ -89,20 +104,24 @@ export function LiveBar({
   venueZone,
   viewerZone,
   onOpenTimer,
+  docked = null,
 }: LiveBarProps) {
   const clock = (ms: number) => venueClock(ms, venueZone);
   const { t } = useTranslation('runOfShow');
   const [confirmEnd, setConfirmEnd] = useState(false);
-  const { now, paused, current, remaining, next, canNext, canBack, plannedEnd, projectedEnd, pace } = useLiveClock({
+  const { now, paused, current, remaining, elapsed, canNext, canBack, plannedEnd, projectedEnd, pace } = useLiveClock({
     live,
     rows,
     plannedMinutes,
     offsetMs,
   });
+  const planned = current?.durationSeconds ?? 0;
+  const progress = planned > 0 ? Math.min(1, Math.max(0, elapsed / planned)) : 0;
   const notes = current && notesKey ? cellsByRow.get(current.id)?.[notesKey]?.trim() : '';
 
-  const topLine = [
-    showTitle,
+  // Who is calling, and which session: in the More menu, off the one line bar.
+  const callingLine = [
+    showTitle || null,
     live.session ? t('editor.session', { n: live.session }) : null,
     live.callerName ? t('live.calledBy', { name: live.callerName }) : null,
   ]
@@ -157,187 +176,220 @@ export function LiveBar({
   };
 
   const pendingStyle = 'aria-disabled:pointer-events-none aria-disabled:opacity-50';
-  const bandButton = 'h-12 border-accent-700 bg-transparent text-accent-50 hover:bg-accent-800 hover:text-accent-50';
+  const bandButton = 'h-10 border-accent-700 bg-transparent text-accent-50 hover:bg-accent-800 hover:text-accent-50';
   const over = remaining !== null && remaining < 0;
   const openTimer = onOpenTimer ? (
     <Button variant="outline" className={bandButton} onClick={onOpenTimer}>
       {t('follow.openTimer')}
     </Button>
   ) : null;
-  const kbd = { kbd: <kbd className="rounded-chip border border-accent-700 px-1 font-sans text-accent-50" /> };
+  const kbd = { kbd: <kbd className="rounded-chip border border-border px-1 font-sans" /> };
+  const showYourTime = zonesDiffer(venueZone, viewerZone, new Date(now));
 
   return (
     <>
       <section
         aria-label={t('live.barLabel')}
         tabIndex={-1}
-        className="flex flex-col gap-3 bg-accent-900 px-6 py-4 text-accent-50 outline-none focus-visible:ring-2 focus-visible:ring-ring md:px-10"
+        className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card bg-accent-900 px-4 py-2.5 text-accent-50 outline-none focus-visible:ring-2 focus-visible:ring-ring md:px-6"
       >
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-control">
-          {paused ? (
-            <StatusPill tone="waiting" dot>
-              {t('live.statePaused')}
-            </StatusPill>
-          ) : (
-            <Badge variant="default" dot>
-              {t('live.stateLive')}
-            </Badge>
+        {paused ? (
+          <StatusPill tone="waiting" dot>
+            {t('live.statePaused')}
+          </StatusPill>
+        ) : (
+          <Badge variant="default" dot>
+            {t('live.stateLive')}
+          </Badge>
+        )}
+        {current && remaining !== null && (
+          <Metric
+            className={cn(
+              'text-display-sm font-semibold leading-none text-accent-50',
+              over && cn('rounded-control px-2 py-1', TONES.risk.bg, TONES.risk.fg),
+            )}
+          >
+            {over ? `+${formatDuration(-remaining)}` : formatDuration(remaining)}
+          </Metric>
+        )}
+        <div className="min-w-0 max-w-full">
+          {current && (
+            <p className="m-0 text-caption text-accent-200">
+              <WithMetric text={t('live.leftOfShort', { duration: MARK })} value={formatDuration(current.durationSeconds ?? 0)} />
+            </p>
           )}
-          <span className="min-w-0 text-accent-200">{topLine}</span>
-          <span className="ml-auto flex flex-wrap gap-x-5 text-accent-200">
-            {projectedEnd !== null && (
-              <span>
-                <WithMetric
-                  text={t('live.projectedEnd', { time: MARK })}
-                  value={clock(projectedEnd)}
-                  className="font-semibold text-accent-50"
-                />
-              </span>
+          <p aria-live="polite" className="m-0 truncate text-control font-semibold">
+            {current ? current.title : t('live.noCurrent')}
+          </p>
+        </div>
+        {pace && (
+          <StatusPill tone={RUNNING_TONE[pace.state]} dot>
+            {pace.state === 'on' ? (
+              t('live.running.on')
+            ) : (
+              <WithMetric
+                text={t(`live.running.${pace.state}`, { duration: MARK })}
+                value={formatDuration(pace.seconds)}
+                className="text-eyebrow"
+              />
             )}
-            {plannedEnd !== null && (
-              <span>
-                <WithMetric
-                  text={t('live.plannedEnd', { time: MARK })}
-                  value={clock(plannedEnd)}
-                  className="font-semibold text-accent-50"
-                />
-              </span>
-            )}
+          </StatusPill>
+        )}
+        <span className="flex flex-wrap gap-x-4 text-caption text-accent-200">
+          {projectedEnd !== null && (
             <span>
-              <WithMetric text={t('live.now', { time: MARK })} value={clock(now)} className="font-semibold text-accent-50" />
-              {zonesDiffer(venueZone, viewerZone, new Date(now)) && <> {t('live.venueTime', { city: zoneCity(venueZone) })}</>}
+              <WithMetric
+                text={t('live.projectedEnd', { time: MARK })}
+                value={clock(projectedEnd)}
+                className="font-semibold text-accent-50"
+              />
             </span>
-            {zonesDiffer(venueZone, viewerZone, new Date(now)) && (
-              <span>
-                <WithMetric
-                  text={t('live.yourTime', { time: MARK })}
-                  value={formatClockIn(viewerZone, new Date(now))}
-                  className="font-semibold text-accent-50"
-                />
-              </span>
-            )}
+          )}
+          {/* Secondary clocks only where the line has room for them. */}
+          {plannedEnd !== null && (
+            <span className="hidden 2xl:inline">
+              <WithMetric
+                text={t('live.plannedEnd', { time: MARK })}
+                value={clock(plannedEnd)}
+                className="font-semibold text-accent-50"
+              />
+            </span>
+          )}
+          <span className={cn(!showYourTime && 'hidden 2xl:inline')}>
+            <WithMetric text={t('live.now', { time: MARK })} value={clock(now)} className="font-semibold text-accent-50" />
+            {showYourTime && <> {t('live.venueTime', { city: zoneCity(venueZone) })}</>}
           </span>
-        </div>
+          {showYourTime && (
+            <span>
+              <WithMetric
+                text={t('live.yourTime', { time: MARK })}
+                value={formatClockIn(viewerZone, new Date(now))}
+                className="font-semibold text-accent-50"
+              />
+            </span>
+          )}
+        </span>
 
-        <div className="grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_auto]">
-          <div className="flex min-w-0 items-center gap-6">
-            {current && remaining !== null && (
-              <Metric
-                className={cn(
-                  'text-display font-semibold leading-none text-accent-50',
-                  over && cn('rounded-control px-2', TONES.risk.bg, TONES.risk.fg),
+        {isCaller ? (
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              className={cn(bandButton, pendingStyle, 'w-10 px-0')}
+              aria-label={t('live.back')}
+              disabled={!canBack}
+              aria-disabled={pending || undefined}
+              onClick={() => step('back')}
+            >
+              <ChevronLeft aria-hidden="true" />
+            </Button>
+            <Button
+              variant="outline"
+              className={cn(bandButton, pendingStyle)}
+              aria-disabled={pending || undefined}
+              onClick={togglePause}
+            >
+              {paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
+              {paused ? t('live.resume') : t('live.pause')}
+            </Button>
+            {openTimer}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  className={cn(bandButton, 'w-10 px-0')}
+                  aria-label={t('live.more')}
+                >
+                  <MoreHorizontal aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-64">
+                {callingLine && (
+                  <>
+                    <p className="m-0 px-2 py-1.5 text-caption text-muted-foreground">{callingLine}</p>
+                    <DropdownMenuSeparator />
+                  </>
                 )}
-              >
-                {over ? `+${formatDuration(-remaining)}` : formatDuration(remaining)}
-              </Metric>
-            )}
-            <div className="min-w-0">
-              {current && (
-                <p className="m-0 text-caption text-accent-200">
-                  <WithMetric text={t('live.leftOf', { duration: MARK })} value={formatDuration(current.durationSeconds ?? 0)} />
-                </p>
-              )}
-              <p aria-live="polite" className="m-0 truncate text-title font-semibold">
-                {current ? current.title : t('live.noCurrent')}
-              </p>
-              {notes && (
-                <p className="m-0 mt-0.5 text-control text-accent-100">
-                  {notesLabel ? t('live.notesLine', { label: notesLabel, notes }) : notes}
-                </p>
-              )}
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                {pace && (
-                  <StatusPill tone={RUNNING_TONE[pace.state]} dot>
-                    {pace.state === 'on' ? (
-                      t('live.running.on')
-                    ) : (
-                      <WithMetric
-                        text={t(`live.running.${pace.state}`, { duration: MARK })}
-                        value={formatDuration(pace.seconds)}
-                        className="text-eyebrow"
-                      />
-                    )}
-                  </StatusPill>
-                )}
-                {next && (
-                  <span className="text-control text-accent-200">
-                    <WithMetric
-                      text={t('live.upNext', { title: next.title, duration: MARK })}
-                      value={formatDuration(next.durationSeconds ?? 0)}
-                    />
-                  </span>
-                )}
-              </div>
-            </div>
+                <DropdownMenuItem
+                  disabled={pending}
+                  onSelect={() => setConfirmEnd(true)}
+                >
+                  {t('live.end')}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <div className="space-y-1 px-2 py-1.5 text-caption text-muted-foreground">
+                  <p className="m-0">
+                    <Trans t={t} i18nKey="live.keys.next" components={kbd} />
+                  </p>
+                  <p className="m-0">
+                    <Trans t={t} i18nKey="live.keys.back" components={kbd} />
+                  </p>
+                  <p className="m-0">
+                    <Trans t={t} i18nKey="live.keys.pause" components={kbd} />
+                  </p>
+                  <p className="m-0 pt-1">{t('live.editingOn')}</p>
+                </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button
+              className={cn('h-11 px-6 text-body font-semibold', pendingStyle)}
+              disabled={!canNext}
+              aria-disabled={pending || undefined}
+              onClick={() => step('next')}
+            >
+              {t('live.next')}
+              <ChevronRight aria-hidden="true" />
+            </Button>
           </div>
-
-          {isCaller ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="outline"
-                className={cn(bandButton, pendingStyle, 'w-12 px-0')}
-                aria-label={t('live.back')}
-                disabled={!canBack}
-                aria-disabled={pending || undefined}
-                onClick={() => step('back')}
-              >
-                <ChevronLeft aria-hidden="true" />
-              </Button>
-              <Button
-                variant="outline"
-                className={cn(bandButton, pendingStyle)}
-                aria-disabled={pending || undefined}
-                onClick={togglePause}
-              >
-                {paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
-                {paused ? t('live.resume') : t('live.pause')}
-              </Button>
-              {openTimer}
-              <Button
-                variant="outline"
-                className={cn(bandButton, pendingStyle)}
-                aria-disabled={pending || undefined}
-                onClick={() => !pending && setConfirmEnd(true)}
-              >
-                {t('live.end')}
-              </Button>
-              <Button
-                className={cn('h-14 px-7 text-title-sm font-semibold', pendingStyle)}
-                disabled={!canNext}
-                aria-disabled={pending || undefined}
-                onClick={() => step('next')}
-              >
-                {t('live.next')}
-                <ChevronRight aria-hidden="true" />
-              </Button>
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-center gap-2">
-              {openTimer}
-              <Button variant="outline" className={bandButton} onClick={onTakeOver}>
-                {t('live.takeOver')}
-              </Button>
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-accent-200">
-          {isCaller && (
-            <>
-              <span>
-                <Trans t={t} i18nKey="live.keys.next" components={kbd} />
-              </span>
-              <span>
-                <Trans t={t} i18nKey="live.keys.back" components={kbd} />
-              </span>
-              <span>
-                <Trans t={t} i18nKey="live.keys.pause" components={kbd} />
-              </span>
-            </>
-          )}
-          <span className="ml-auto">{t('live.editingOn')}</span>
-        </div>
+        ) : (
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {live.callerName && (
+              <span className="text-caption text-accent-200">{t('live.calledBy', { name: live.callerName })}</span>
+            )}
+            {openTimer}
+            <Button variant="outline" className={bandButton} onClick={onTakeOver}>
+              {t('live.takeOver')}
+            </Button>
+          </div>
+        )}
       </section>
+
+      {docked && current && (
+        <div
+          data-testid="live-docked-row"
+          aria-label={t('live.dockLabel')}
+          role="group"
+          className="relative isolate -mt-1 flex items-center gap-3 overflow-hidden rounded-b-card border border-t-0 border-border bg-card px-4 py-2 text-control shadow-elev2"
+        >
+          {/* An opaque card under a wash: the sheet scrolls beneath this strip. */}
+          <span aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-accent-tint" />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-0 left-0 h-0.5 bg-primary"
+            style={{ width: `${Math.round(progress * 100)}%` }}
+          />
+          <StatusPill tone="accent" dot>
+            {t('live.chipNow')}
+          </StatusPill>
+          {docked.clock && <Metric size="body">{docked.clock}</Metric>}
+          {remaining !== null && (
+            <span className={cn('shrink-0 font-semibold', over ? TONES.risk.fg : 'text-accent-700')}>
+              <WithMetric
+                text={t(over ? 'live.overShort' : 'live.leftShort', { duration: MARK })}
+                value={formatDuration(Math.abs(remaining))}
+              />
+            </span>
+          )}
+          <span className="shrink-0 text-body font-semibold">{current.title}</span>
+          {notes && (
+            <span className="min-w-0 flex-1 truncate text-muted-foreground">
+              {notesLabel ? t('live.notesLine', { label: notesLabel, notes }) : notes}
+            </span>
+          )}
+          <Button variant="secondary" size="sm" className="ml-auto shrink-0" onClick={docked.onBack}>
+            {t('live.backToRow')}
+          </Button>
+        </div>
+      )}
 
       {/* Outside the section: keys pressed in the dialog must not reach the bar's shortcuts. */}
       <EndShowDialog open={confirmEnd} onOpenChange={setConfirmEnd} pending={pending} onConfirm={() => void end()} />

@@ -11,11 +11,7 @@ import { RunOfShowGrid } from "./RunOfShowGrid";
 import { partialMock } from "@/test/castHelpers";
 import type { Organization } from "@/data/orgs";
 
-type GridLive = {
-  statuses: Map<string, RowLiveStatus>;
-  progress: number;
-  actual: Map<string, number>;
-};
+type GridLive = NonNullable<React.ComponentProps<typeof RunOfShowGrid>["live"]>;
 
 vi.mock("@/hooks/useEntitlements", () => ({ useFeature: () => true }));
 vi.mock("sonner", () => ({
@@ -925,6 +921,25 @@ describe("RunOfShowGrid live row states", () => {
     expect(screen.queryByText("Up next")).not.toBeInTheDocument();
     expect(document.querySelector("[data-live-fill]")).toBeNull();
     expect(gridRow(6)).not.toHaveTextContent("1:00");
+  });
+
+  it("the current row sets its title larger and says how long is left, or how far over", () => {
+    const { unmount } = renderGrid({ rows: LIVE_ROWS, live: { ...LIVE, remaining: 135 } });
+    const duet = gridRow(4);
+    expect(within(duet).getByRole("button", { name: "Title, row 4" }).className).toContain("text-body");
+    expect(exact(duet, "2:15 left")).toBeInTheDocument();
+    expect(within(gridRow(7)).getByRole("button", { name: "Title, row 7" }).className).not.toContain("text-body");
+    unmount();
+    renderGrid({ rows: LIVE_ROWS, live: { ...LIVE, remaining: -12 } });
+    expect(exact(gridRow(4), "0:12 over").className).toContain(TONES.risk.fg);
+  });
+
+  it("only the current row gets the follow ref", () => {
+    const currentRef = vi.fn();
+    renderGrid({ rows: LIVE_ROWS, live: { ...LIVE, currentRef } });
+    const attached = currentRef.mock.calls.map((c) => c[0]).filter(Boolean);
+    expect(attached).toHaveLength(1);
+    expect(attached[0]).toHaveAttribute("data-live", "current");
   });
 
   it("editing a cell in the current row still works", async () => {
