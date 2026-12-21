@@ -68,6 +68,8 @@ vi.mock("@/features/editor/EditorContext", () => ({
   useEditorConfig: () => ({ isEditorMode: false, getColumnLabel: (id: string) => id }),
 }));
 vi.mock("@/features/editor/useColumnHeaders", () => ({
+  // Menu labels fall back to the header labels below.
+  useColumnLabels: () => new Map(),
   useColumnHeaders: () => [
     { columnId: "show_dates.date", headerLabel: "Date" },
     { columnId: "_computed.blocked", headerLabel: "Availability" },

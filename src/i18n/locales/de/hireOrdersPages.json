@@ -533,6 +533,13 @@
     "save": "Speichern",
     "cancel": "Abbrechen"
   },
+  "saveConflict": {
+    "title": "Jemand anderes hat diesen {{hireOrder}} geändert",
+    "description": "Deine Änderung wurde nicht gespeichert. Lade neu, um die Änderungen zu holen, und speichere dann noch mal. Deine Eingabe bleibt hier stehen.",
+    "reload": "Neu laden",
+    "reloadFailed": "Neu laden hat nicht geklappt. Prüfe deine Verbindung und versuche es noch mal.",
+    "saveFailed": "Die Änderungen am {{hireOrder}} konnten nicht gespeichert werden"
+  },
   "mismatch": {
     "summaryOpen_one": "{{count}} Angabe in diesem {{HireOrder}} weicht von den aktuellen Daten ab. Prüf sie, bevor du ausstellst.",
     "summaryOpen_other": "{{count}} Angaben in diesem {{HireOrder}} weichen von den aktuellen Daten ab. Prüf sie, bevor du ausstellst.",

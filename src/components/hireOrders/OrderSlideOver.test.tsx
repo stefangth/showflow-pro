@@ -274,7 +274,8 @@ describe("OrderSlideOver in-place edit and mismatch warning", () => {
       .map((c) => c.args[0] as { data: Record<string, { value: unknown; source: string }>; fee_amount?: number | null });
 
   beforeEach(() => {
-    seedClient({ app_settings: { data: [], error: null }, hire_orders: { data: null, error: null } });
+    // A save's version check returns the written row; an empty result would be a conflict.
+    seedClient({ app_settings: { data: [], error: null }, hire_orders: { data: [{ updated_at: "v2" }], error: null } });
   });
 
   const withVenue = (status: HireOrderListRow["status"], venue: string) =>

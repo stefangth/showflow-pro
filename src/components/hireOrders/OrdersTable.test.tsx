@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import { createFakeSupabase, type TableSeed } from "@/test/supabaseFake";
@@ -14,6 +14,9 @@ vi.mock("@/data/hireOrders", () => ({ invokeHireOrderAction: vi.fn() }));
 // otherwise) and the org's app_settings (useOrgTerms fires regardless of whether the
 // dialog is open). Stub the capability and swap in the call-recording fake client.
 vi.mock("@/hooks/useCapabilities", () => ({ useCan: () => true }));
+// The list's measured width; 0 = not measured, so nothing is pinned or hidden.
+const widthMock = vi.hoisted(() => ({ value: 0 }));
+vi.mock("@/hooks/useElementWidth", () => ({ useElementWidth: () => [() => {}, widthMock.value] }));
 
 import { invokeHireOrderAction } from "@/data/hireOrders";
 
@@ -36,7 +39,10 @@ function order(overrides: Partial<HireOrderListRow> & { id: string; order_no: st
   } as HireOrderListRow;
 }
 
-beforeEach(() => seedClient({ app_settings: { data: [], error: null } }));
+beforeEach(() => {
+  widthMock.value = 0;
+  seedClient({ app_settings: { data: [], error: null } });
+});
 
 describe("OrdersTable keyboard access", () => {
   it("opens the row via onRowClick on Enter and Space, without needing a mouse", () => {
@@ -267,5 +273,50 @@ describe("OrdersTable batch issue selection", () => {
     await waitFor(() => {
       expect(screen.queryByText(/selected/i)).not.toBeInTheDocument();
     });
+  });
+});
+
+describe("OrdersTable columns", () => {
+  it("unticking Fee removes the Fee header and the fee cells", () => {
+    widthMock.value = 1400;
+    const orders = [order({ id: "ho-1", order_no: "HO-1", fee_amount: 1234 })];
+    renderWithProviders(<OrdersTable orders={orders} orgId="org-1" onRowClick={vi.fn()} />);
+    expect(screen.getByRole("columnheader", { name: "Fee" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Columns/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Fee" }));
+    expect(screen.queryByRole("columnheader", { name: "Fee" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/1[.,]?234/)).not.toBeInTheDocument();
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  /** A cell sticks only inside a list that says it overflows. */
+  const stuck = (cell: Element | null | undefined) =>
+    !!cell && cell.className.includes("group-data-[overflow=true]/list:sticky") && !!cell.closest('[data-overflow="true"]');
+
+  it("pins the checkbox and the number cell once the table really scrolls", () => {
+    widthMock.value = 400;
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(900);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(400);
+    const orders = [order({ id: "ho-1", order_no: "HO-1" })];
+    renderWithProviders(<OrdersTable orders={orders} orgId="org-1" onRowClick={vi.fn()} />);
+    expect(stuck(screen.getByText("HO-1").closest("td"))).toBe(true);
+    expect(stuck(screen.getByRole("checkbox", { name: /select contract ho-1/i }).closest("td"))).toBe(true);
+  });
+
+  it("leaves pinning to the table's own measure: a narrow estimate alone pins nothing", () => {
+    // The estimate says 400px is too narrow, but the table itself fits its box.
+    widthMock.value = 400;
+    const orders = [order({ id: "ho-1", order_no: "HO-1" })];
+    renderWithProviders(<OrdersTable orders={orders} orgId="org-1" onRowClick={vi.fn()} />);
+    expect(stuck(screen.getByText("HO-1").closest("td"))).toBe(false);
+  });
+
+  it("never shows the header chip, since no column hides by itself", () => {
+    widthMock.value = 300;
+    const orders = [order({ id: "ho-1", order_no: "HO-1" })];
+    renderWithProviders(<OrdersTable orders={orders} orgId="org-1" onRowClick={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: /hidden to fit/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Fee" })).toBeInTheDocument();
   });
 });

@@ -10,6 +10,8 @@ import {
   updateHireOrderStatus,
   markHireOrderSeen,
   updateHireOrderDraft,
+  HireOrderConflictError,
+  isHireOrderConflict,
   updateHireOrderReview,
   fetchShowflowLayerForOrder,
   fetchArtistsLite,
@@ -370,38 +372,55 @@ describe("markHireOrderSeen", () => {
 
 describe("updateHireOrderDraft", () => {
   const DATA = { artist_name: { value: "Ada Lovelace", source: "manual" } };
+  const READ_AT = "2026-12-21T10:00:00.123456+00:00";
+  const WRITTEN_AT = "2026-12-21T10:05:00.654321+00:00";
+  const OK = { data: [{ updated_at: WRITTEN_AT }], error: null };
 
-  it("writes the full data snapshot and the id filter", async () => {
-    const fake = createFakeSupabase({ hire_orders: { data: null, error: null } });
-    await updateHireOrderDraft(fake as never, "ho-1", { data: DATA as never });
+  it("writes the full data snapshot, filtered on the id and the version it read", async () => {
+    const fake = createFakeSupabase({ hire_orders: OK });
+    const res = await updateHireOrderDraft(fake as never, "ho-1", { data: DATA as never }, READ_AT);
     expect(fake.calls).toContainEqual({ table: "hire_orders", method: "update", args: [{ data: DATA }] });
     expect(fake.calls).toContainEqual({ table: "hire_orders", method: "eq", args: ["id", "ho-1"] });
+    expect(fake.calls).toContainEqual({ table: "hire_orders", method: "eq", args: ["updated_at", READ_AT] });
+    expect(fake.calls).toContainEqual({ table: "hire_orders", method: "select", args: ["updated_at"] });
+    // The new version, so the next save can build on it.
+    expect(res).toEqual({ updatedAt: WRITTEN_AT });
+  });
+
+  it("throws a HireOrderConflictError when no row matched the version (someone else saved)", async () => {
+    const fake = createFakeSupabase({ hire_orders: { data: [], error: null } });
+    const err = await updateHireOrderDraft(fake as never, "ho-1", { data: DATA as never }, READ_AT).catch((e) => e);
+    expect(err).toBeInstanceOf(HireOrderConflictError);
+    expect(isHireOrderConflict(err)).toBe(true);
+    expect(isHireOrderConflict(new Error("boom"))).toBe(false);
   });
 
   it("writes fee_amount as a number when given a string, and fee_currency/terms_variant when given", async () => {
-    const fake = createFakeSupabase({ hire_orders: { data: null, error: null } });
+    const fake = createFakeSupabase({ hire_orders: OK });
     await updateHireOrderDraft(fake as never, "ho-1", {
       data: DATA as never, fee_amount: "4500.5", fee_currency: "USD", terms_variant: "full",
-    });
+    }, READ_AT);
     const update = fake.calls.find((c) => c.table === "hire_orders" && c.method === "update");
     expect(update?.args[0]).toEqual({ data: DATA, fee_amount: 4500.5, fee_currency: "USD", terms_variant: "full" });
   });
 
   it("writes fee_amount null for null or empty string, without touching omitted columns", async () => {
-    const fake = createFakeSupabase({ hire_orders: { data: null, error: null } });
-    await updateHireOrderDraft(fake as never, "ho-1", { data: DATA as never, fee_amount: null });
+    const fake = createFakeSupabase({ hire_orders: OK });
+    await updateHireOrderDraft(fake as never, "ho-1", { data: DATA as never, fee_amount: null }, READ_AT);
     let update = fake.calls.find((c) => c.table === "hire_orders" && c.method === "update");
     expect(update?.args[0]).toEqual({ data: DATA, fee_amount: null });
 
     fake.calls.length = 0;
-    await updateHireOrderDraft(fake as never, "ho-1", { data: DATA as never, fee_amount: "" });
+    await updateHireOrderDraft(fake as never, "ho-1", { data: DATA as never, fee_amount: "" }, READ_AT);
     update = fake.calls.find((c) => c.table === "hire_orders" && c.method === "update");
     expect(update?.args[0]).toEqual({ data: DATA, fee_amount: null });
   });
 
-  it("throws on a supabase error", async () => {
+  it("throws the supabase error itself, not a conflict", async () => {
     const fake = createFakeSupabase({ hire_orders: { data: null, error: { message: "boom" } } });
-    await expect(updateHireOrderDraft(fake as never, "ho-1", { data: DATA as never })).rejects.toBeTruthy();
+    const err = await updateHireOrderDraft(fake as never, "ho-1", { data: DATA as never }, READ_AT).catch((e) => e);
+    expect(err).toEqual({ message: "boom" });
+    expect(isHireOrderConflict(err)).toBe(false);
   });
 });
 

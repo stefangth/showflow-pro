@@ -90,5 +90,20 @@
     "personalHelp": "How dates and times are written for you, on screen and in your emails. {{HireOrders}} and share links use the workspace format.",
     "workspaceHelp": "How dates and times are written in this workspace, in emails, {{hireOrders}} and share links. Each person can choose their own under Account.",
     "saved": "Format saved"
+  },
+  "columns": {
+    "button": "Columns",
+    "hiddenCount": "{{count}} hidden",
+    "menuTitle": "Show columns",
+    "alwaysShown": "Always shown",
+    "hiddenToFit": "Hidden to fit",
+    "underFirst": "Under the name",
+    "saved": "Saved for you on this device",
+    "reset": "Reset",
+    "chip_one": "+{{count}} column",
+    "chip_other": "+{{count}} columns",
+    "chipLabel_one": "{{count}} column hidden to fit: {{names}}. Choose columns",
+    "chipLabel_other": "{{count}} columns hidden to fit: {{names}}. Choose columns",
+    "scrollHint": "Scroll sideways for more."
   }
 }

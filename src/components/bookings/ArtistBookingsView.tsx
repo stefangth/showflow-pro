@@ -38,8 +38,11 @@ import { termLabel } from '@/i18n/terms';
 import { useOrgKind } from '@/hooks/useOrgKind';
 import { Metric } from '@/components/ui/metric';
 import { useColumnTemplate } from '@/features/editor/EditorContext';
-import { useColumnHeaders } from '@/features/editor/useColumnHeaders';
+import { useColumnHeaders, useColumnLabels } from '@/features/editor/useColumnHeaders';
 import { ColumnLayoutEditor } from '@/features/editor/ColumnLayoutEditor';
+import { useListColumns } from '@/hooks/useListColumns';
+import type { ListColumn } from '@/lib/listColumns/fitColumns';
+import { ColumnsMenu, HiddenColumnsChip } from '@/components/ui/columns-menu';
 
 type BookingLite = { show_date_id: string; status: string; is_understudy: boolean };
 
@@ -76,6 +79,15 @@ function customFor(d: DateRow): Record<string, unknown> | null {
 /**
  * Artist-scoped Bookings view: same list/calendar UI, filtered to eligible dates.
  */
+/** Pixels each list column needs (gap included) and the order it steps aside in. */
+const ARTIST_LIST_FIT: Record<string, Pick<ListColumn, 'minWidth' | 'autoHide' | 'foldInto'>> = {
+  'show_dates.date': { minWidth: 110 },
+  'shows.program': { minWidth: 180 },
+  'show_dates.venue': { minWidth: 160, autoHide: 1, foldInto: 'shows.program' },
+  'show_dates.session_1': { minWidth: 80, autoHide: 2 },
+  '_computed.my_status': { minWidth: 120 },
+};
+
 export function ArtistBookingsView() {
   const { t, i18n } = useTranslation('bookings');
   const orgKind = useOrgKind();
@@ -90,8 +102,27 @@ export function ArtistBookingsView() {
   const flow = flowQ.data ?? BOOKING_FLOW_DEFAULTS;
   const pageCopy = bookingsViewCopy(flow, tFlow);
   const statusLabels = bookingStatusLabels(flow, tFlow);
-  const { orderedColumns, visibleCount } = useColumnTemplate('bookings-artist');
+  const { orderedColumns } = useColumnTemplate('bookings-artist');
   const columnHeaders = useColumnHeaders(orderedColumns);
+  const columnLabels = useColumnLabels(orderedColumns);
+  // The list's columns fit its own width: the venue steps aside first (as a grey line under
+  // the production name), then the start time. The person's ticks win at every width.
+  const listColumns = useMemo<ListColumn[]>(
+    () =>
+      columnHeaders.map(({ columnId, headerLabel }) => ({
+        id: columnId,
+        label: columnLabels.get(columnId) ?? headerLabel,
+        ...ARTIST_LIST_FIT[columnId] ?? { minWidth: 120 },
+      })),
+    [columnHeaders, columnLabels],
+  );
+  const { ref: measureList, fit, choices, setChoice, reset, canReset } = useListColumns('bookings-artist', listColumns, 32);
+  const columnsMenu = { columns: listColumns, fit, choices, onChange: setChoice, onReset: reset, canReset };
+  const shownColumns = new Set(fit.shown);
+  const firstColId = listColumns[0]?.id;
+  // Always marked pinned; it only sticks once the Table itself measures that it scrolls.
+  const pin = (colId: string) => colId === firstColId;
+  const venueFolded = fit.folded.includes('show_dates.venue');
   // Default to All time (not the Upcoming preset the producer surfaces use): an
   // artist should see every date they hold a commitment on, including a past
   // soft-booking/hold, without first switching the filter. Past rows still render
@@ -219,7 +250,8 @@ export function ArtistBookingsView() {
         <div className="flex flex-wrap items-center gap-3">
           <TimeframeFilter value={timeframe} onChange={setTimeframe} />
           <SortControl value={sort} onChange={setSort} chronoLabel={t('artist.sortChronoLabel')} />
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2">
+            {view === 'list' && <ColumnsMenu {...columnsMenu} />}
             <ViewToggle value={view} onChange={setView} />
           </div>
         </div>
@@ -239,14 +271,19 @@ export function ArtistBookingsView() {
         ) : view === 'list' ? (
           <Card>
             <CardContent className="p-0 overflow-x-auto">
+              <div ref={measureList}>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    {columnHeaders.map(({ columnId, headerLabel }) => (
-                      <TableHead key={columnId} className="text-xs">
+                    {columnHeaders.filter(({ columnId }) => shownColumns.has(columnId)).map(({ columnId, headerLabel }) => (
+                      <TableHead key={columnId} className="text-xs" pinned={pin(columnId)}>
                         {headerLabel}
                       </TableHead>
                     ))}
+                    {/* Always there, so the chip's menu stays open when its last column comes back. */}
+                    <TableHead className="w-0 px-2 text-right">
+                      <HiddenColumnsChip {...columnsMenu} />
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -256,42 +293,45 @@ export function ArtistBookingsView() {
                     const cellFor = (colId: string) => {
                       switch (colId) {
                         case 'show_dates.date': return (
-                          <TableCell key={colId} className="font-medium whitespace-nowrap">
+                          <TableCell key={colId} pinned={pin(colId)} className="font-medium whitespace-nowrap">
                             {formatDateDMY(d.date)}
                           </TableCell>
                         );
                         case 'shows.program': return (
-                          <TableCell key={colId}>
+                          <TableCell key={colId} pinned={pin(colId)}>
                             {d.show
                               ? referenceLabel({ reference, show: d.show, custom: customFor(d), customFieldKey })
                               : <span className="text-muted-foreground">—</span>}
+                            {venueFolded && d.venue && (
+                              <div className="text-xs text-muted-foreground">{d.venue}</div>
+                            )}
                           </TableCell>
                         );
                         case 'shows.sub_program': return (
-                          <TableCell key={colId}>{d.show?.sub_program ?? <span className="text-muted-foreground">—</span>}</TableCell>
+                          <TableCell key={colId} pinned={pin(colId)}>{d.show?.sub_program ?? <span className="text-muted-foreground">—</span>}</TableCell>
                         );
                         case 'show_dates.venue': return (
-                          <TableCell key={colId}>
+                          <TableCell key={colId} pinned={pin(colId)}>
                             {d.venue || <span className="text-muted-foreground">—</span>}
                           </TableCell>
                         );
                         case 'show_dates.session_1': return (
-                          <TableCell key={colId} className="whitespace-nowrap">
+                          <TableCell key={colId} pinned={pin(colId)} className="whitespace-nowrap">
                             {d.session_1 ? formatClockTime(d.session_1) : '—'}
                           </TableCell>
                         );
                         case 'show_dates.session_2': return (
-                          <TableCell key={colId} className="whitespace-nowrap">
+                          <TableCell key={colId} pinned={pin(colId)} className="whitespace-nowrap">
                             {d.session_2 ? formatClockTime(d.session_2) : '—'}
                           </TableCell>
                         );
                         case 'show_dates.session_3': return (
-                          <TableCell key={colId} className="whitespace-nowrap">
+                          <TableCell key={colId} pinned={pin(colId)} className="whitespace-nowrap">
                             {d.session_3 ? formatClockTime(d.session_3) : '—'}
                           </TableCell>
                         );
                         case '_computed.my_status': return (
-                          <TableCell key={colId}>
+                          <TableCell key={colId} pinned={pin(colId)}>
                             <Badge variant="secondary" className={bookingStatusBadgeClass(status)}>
                               {statusLabels[status] ?? status}
                             </Badge>
@@ -332,7 +372,7 @@ export function ArtistBookingsView() {
                           </TableCell>
                         );
                         default: return (
-                          <TableCell key={colId} className="text-xs text-muted-foreground">—</TableCell>
+                          <TableCell key={colId} pinned={pin(colId)} className="text-xs text-muted-foreground">—</TableCell>
                         );
                       }
                     };
@@ -342,19 +382,21 @@ export function ArtistBookingsView() {
                         className={cn('cursor-pointer', pastRowClassName(parseDateOnly(d.date)))}
                         onClick={() => setActiveShowDateId(d.id)}
                       >
-                        {orderedColumns.filter(c => c.visible).map(c => cellFor(c.columnId))}
+                        {orderedColumns.filter(c => c.visible && shownColumns.has(c.columnId)).map(c => cellFor(c.columnId))}
+                        <TableCell className="px-2" />
                       </TableRow>
                     );
                   })}
                   {filtered.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={visibleCount || 5} className="text-center text-muted-foreground py-12">
+                      <TableCell colSpan={fit.shown.length + 1} className="text-center text-muted-foreground py-12">
                         {t('artist.emptyState')}
                       </TableCell>
                     </TableRow>
                   )}
                 </TableBody>
               </Table>
+              </div>
             </CardContent>
           </Card>
         ) : (

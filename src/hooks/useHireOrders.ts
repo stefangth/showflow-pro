@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { toast } from "sonner";
+import i18n from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { useMyArtist } from "@/hooks/useMyArtist";
 import { resolveOrgSetting } from "@/data/settings";
@@ -21,6 +22,7 @@ import {
   updateHireOrderStatus,
   markHireOrderSeen,
   updateHireOrderDraft,
+  isHireOrderConflict,
   bulkImportHireOrders,
   createArtistLite,
   signHireOrder,
@@ -306,15 +308,46 @@ export function useUpdateHireOrderReview() {
  * debounced live-preview refresh AND the explicit "Save draft" action share
  * this mutation, and a background preview-persist popping a toast on every
  * keystroke would be noisy. The "Save draft" button toasts explicitly itself
- * once its own `mutateAsync` resolves — same pattern as `useUpdateHireOrderReview`. */
+ * once its own `mutateAsync` resolves — same pattern as `useUpdateHireOrderReview`.
+ *
+ * `expectedUpdatedAt` is the order version the caller's snapshot was built on; the
+ * write is refused when the row has moved on (see `updateHireOrderDraft`). Resolves
+ * with the new version for a caller that saves again before its refetch lands. */
 export function useUpdateHireOrderDraft() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (vars: { id: string; patch: UpdateHireOrderDraftPatch }) =>
-      updateHireOrderDraft(supabase, vars.id, vars.patch),
+    mutationFn: (vars: { id: string; patch: UpdateHireOrderDraftPatch; expectedUpdatedAt: string }) =>
+      updateHireOrderDraft(supabase, vars.id, vars.patch, vars.expectedUpdatedAt),
     onSuccess: () => invalidateHireOrders(qc),
-    onError: (error: Error) => {
-      toast.error(error.message || "Could not save contract changes");
+    onError: (error: Error, vars) => {
+      if (isHireOrderConflict(error)) {
+        // Someone else saved first and nothing was written. Reload refetches the
+        // order in place (no page reload), so whatever the user typed stays put.
+        // Keyed per order: repeated failed saves update one toast, not a stack.
+        // The toast stays up until the refetch has landed, then goes; a failed
+        // refetch turns it into a reload error instead.
+        const id = `hire-order-conflict-${vars.id}`;
+        toast.error(i18n.t("hireOrdersPages:saveConflict.title"), {
+          id,
+          description: i18n.t("hireOrdersPages:saveConflict.description"),
+          action: {
+            label: i18n.t("hireOrdersPages:saveConflict.reload"),
+            onClick: async (event) => {
+              // Sonner closes a toast after its action unless the click was
+              // default-prevented (checked against sonner 1.7.4), so this keeps it up.
+              event.preventDefault();
+              try {
+                await qc.invalidateQueries({ queryKey: ["hire-orders"] }, { throwOnError: true });
+                toast.dismiss(id);
+              } catch {
+                toast.error(i18n.t("hireOrdersPages:saveConflict.reloadFailed"), { id });
+              }
+            },
+          },
+        });
+        return;
+      }
+      toast.error(error.message || i18n.t("hireOrdersPages:saveConflict.saveFailed"));
     },
   });
 }
