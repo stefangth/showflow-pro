@@ -33,16 +33,12 @@ vi.mock("@/hooks/useShows", async (orig) => {
   return { ...real, useShows: () => ({ data: SHOWS, isLoading: false, isError: false }) };
 });
 
+const DEFAULT_TEMPLATE = ["shows.program", "shows.sub_program", "shows.category", "_computed.slots", "_computed.date_count", "shows.status"];
+// The column order the template gives; a test may lead with another column.
+const template = { ids: DEFAULT_TEMPLATE };
 vi.mock("@/features/editor/EditorContext", () => ({
   useColumnTemplate: () => ({
-    orderedColumns: [
-      { columnId: "shows.program", visible: true, order: 0 },
-      { columnId: "shows.sub_program", visible: true, order: 1 },
-      { columnId: "shows.category", visible: true, order: 2 },
-      { columnId: "_computed.slots", visible: true, order: 3 },
-      { columnId: "_computed.date_count", visible: true, order: 4 },
-      { columnId: "shows.status", visible: true, order: 5 },
-    ],
+    orderedColumns: template.ids.map((columnId, order) => ({ columnId, visible: true, order })),
     isVisible: () => true,
     visibleCount: 6,
     activeRole: "admin",
@@ -90,6 +86,10 @@ vi.mock("framer-motion", async (orig) => {
 import ProductionsPage from "./ProductionsPage";
 
 describe("ProductionsPage", () => {
+  beforeEach(() => {
+    template.ids = DEFAULT_TEMPLATE;
+  });
+
   beforeEach(() => { vi.clearAllMocks(); mockUseCan({}); listWidth = 0; editorConfig.isEditorMode = false; editorConfig.getColumnLabel = (id: string) => id; }); // all capabilities default true
 
   it("uses the full program · sub_program identity label for compound shows", () => {
@@ -247,16 +247,57 @@ describe("ProductionsPage", () => {
       expect(within(rows[1] as HTMLElement).getByText("Manual")).toBeInTheDocument();
     });
 
-    it("a drag on the pinned list still ends in a saved order", async () => {
+    it("a drag on the pinned list still ends in a saved order, with the grip and name stuck", async () => {
       listWidth = 300;
       // Waiting lets FinishSetupLink settle into a <Link>, which needs a router.
       const { container } = renderWithProviders(<MemoryRouter><ProductionsPage /></MemoryRouter>);
       const items = container.querySelectorAll("li");
       // The Reorder stand-in above: pointer down starts the drag, drop moves the row to the end.
+      // The list overflows at 300px, so the first column (grip and name) sticks.
+      expect(container.querySelector("[data-overflow]")).toHaveAttribute("data-overflow", "true");
+      const firstCell = items[0].querySelector("[data-column='shows.program']");
+      expect(firstCell?.className).toContain("group-data-[overflow=true]/list:sticky");
+      expect(firstCell?.querySelector(".cursor-grab")).not.toBeNull();
       fireEvent.pointerDown(items[0]);
       fireEvent.pointerUp(items[0]);
       await waitFor(() => expect(reorderShows).toHaveBeenCalled());
       expect(reorderShows.mock.calls[0][1]).toEqual(["s2", "s3", "s4", "s1"]);
+    });
+
+    it("a drag that ends on the name does not open the edit dialog", async () => {
+      listWidth = 300;
+      const { container } = renderWithProviders(<MemoryRouter><ProductionsPage /></MemoryRouter>);
+      const first = container.querySelectorAll("li")[0];
+      fireEvent.pointerDown(first);
+      fireEvent.pointerUp(first);
+      await waitFor(() => expect(reorderShows).toHaveBeenCalled());
+      // The click that ends the drag lands on the name, now at the end of the list.
+      fireEvent.click(screen.getByRole("button", { name: "Manual" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("gives the first column its declared fixed width while the list scrolls", () => {
+      listWidth = 300;
+      const { container } = renderWithProviders(<ProductionsPage />);
+      container.querySelectorAll("[data-column='shows.program']").forEach((cell) => {
+        expect(cell.className).toContain("w-44");
+        expect(cell.className).toContain("shrink-0");
+        expect(cell.className).not.toContain("flex-1");
+      });
+    });
+
+    it("lets the first column flex while the list fits", () => {
+      listWidth = 1400;
+      const { container } = renderWithProviders(<ProductionsPage />);
+      expect(container.querySelector("[data-column='shows.program']")?.className).toContain("flex-1");
+    });
+
+    it("folds the sub-program only under the name: led by another column, it steps aside instead", () => {
+      template.ids = ["shows.category", "shows.program", "shows.sub_program", "_computed.slots", "_computed.date_count", "shows.status"];
+      listWidth = 760;
+      renderWithProviders(<ProductionsPage />);
+      expect(screen.queryByText("Murder")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /hidden to fit: .*shows\.sub_program/ })).toBeInTheDocument();
     });
 
     it("lifts each row into its own layer so a dragged row passes over pinned names", () => {

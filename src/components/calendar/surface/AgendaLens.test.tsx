@@ -443,6 +443,18 @@ describe('AgendaLens columns', () => {
     }
   });
 
+  it('gives the {{show}} column its declared fixed width while the list scrolls', () => {
+    widthMock.value = 500;
+    render(<AgendaLens entries={[entry()]} onOpenEntry={vi.fn()} onAction={vi.fn()} />);
+    const rowShow = screen.getByText('Cirque Noir').parentElement?.className ?? '';
+    expect(rowShow).toContain('md:w-52');
+    expect(rowShow).toContain('md:shrink-0');
+    expect(rowShow).not.toContain('md:flex-1');
+    const headerShow = screen.getByTestId('agenda-header').querySelector('[data-column="show"]')?.className ?? '';
+    expect(headerShow).toContain('w-52');
+    expect(headerShow).not.toContain('flex-1');
+  });
+
   it('pins the date with the row hover while the list scrolls', () => {
     widthMock.value = 500;
     render(<AgendaLens entries={[entry()]} onOpenEntry={vi.fn()} onAction={vi.fn()} />);

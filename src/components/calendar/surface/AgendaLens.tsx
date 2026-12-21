@@ -186,7 +186,9 @@ export function AgendaLens({ entries, onOpenEntry, onAction, actionGates, runOfS
         {t('calendar.agenda.columns.date')}
       </div>
       {visible('time') && <div className="w-20 shrink-0">{t('calendar.agenda.columns.time')}</div>}
-      <div className="min-w-52 flex-1">{t('calendar.agenda.columns.show')}</div>
+      <div data-column="show" className={overflow ? 'w-52 shrink-0' : 'min-w-52 flex-1'}>
+        {t('calendar.agenda.columns.show')}
+      </div>
       {visible('fill') && <div className="w-40 shrink-0">{t('calendar.agenda.columns.fill')}</div>}
       {visible('status') && <div className="w-24 shrink-0">{t('calendar.agenda.columns.status')}</div>}
       <div className={cn('flex shrink-0 justify-end', ACTION_CLASS[actionKind])}>
@@ -294,7 +296,9 @@ export function AgendaLens({ entries, onOpenEntry, onAction, actionGates, runOfS
                           )}
                         </div>
                       )}
-                      <div className="w-full min-w-0 md:min-w-52 md:flex-1">
+                      {/* While the list scrolls, the row is only as wide as its content, so the
+                          {{show}} column takes its declared width instead of its longest name. */}
+                      <div className={cn('w-full min-w-0', overflow ? 'md:w-52 md:shrink-0' : 'md:min-w-52 md:flex-1')}>
                         <p className="truncate text-control font-semibold text-foreground">{row.entry.program}</p>
                         <p className="truncate text-xs text-muted-foreground">
                           {[row.entry.venue, row.entry.city].filter(Boolean).join(' · ')}

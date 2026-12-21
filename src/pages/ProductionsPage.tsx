@@ -61,9 +61,11 @@ function columnFit(colId: string, isFirst: boolean): Pick<ListColumn, "minWidth"
 }
 
 /** Tailwind width for a productions column; `columnFit` declares the same widths in pixels.
- *  The first visible column flexes (identity). */
-function colWidth(colId: string, isFirst: boolean): string {
-  if (isFirst) return "flex-1 min-w-44";
+ *  The first visible column flexes (identity) while the list fits. While it scrolls, the row is
+ *  only as wide as its content, so the first column takes its declared width instead of growing
+ *  to its longest name. */
+function colWidth(colId: string, isFirst: boolean, overflow = false): string {
+  if (isFirst) return overflow ? "w-44 shrink-0" : "flex-1 min-w-44";
   switch (colId) {
     case "shows.program": return "w-44 shrink-0";
     case "shows.sub_program": return "w-36 shrink-0";
@@ -103,7 +105,8 @@ export default function ProductionsPage() {
         id: columnId,
         label: columnLabels.get(columnId) ?? headerLabel,
         ...columnFit(columnId, index === 0),
-        ...(columnId === "shows.sub_program" && index > 0 && firstColId ? { foldInto: firstColId } : {}),
+        // The sub-program folds under the name only; under any other first column it steps aside.
+        ...(columnId === "shows.sub_program" && firstColId === "shows.program" ? { foldInto: firstColId } : {}),
       })),
     [columnHeaders, columnLabels, firstColId],
   );
@@ -213,7 +216,7 @@ export default function ProductionsPage() {
             <div
               key={c.columnId}
               data-column={c.columnId}
-              className={cn("flex items-center gap-3", colWidth(c.columnId, true), fit.overflow && PINNED)}
+              className={cn("flex items-center gap-3", colWidth(c.columnId, true, fit.overflow), fit.overflow && PINNED)}
             >
               {draggable && <GripVertical className="h-4 w-4 text-muted-foreground cursor-grab shrink-0" />}
               <div className="min-w-0 flex-1">
@@ -323,7 +326,7 @@ export default function ProductionsPage() {
                 <div
                   key={columnId}
                   data-column={columnId}
-                  className={cn("flex items-center gap-3", colWidth(columnId, true), fit.overflow && cn(PINNED, PINNED_ON_WELL))}
+                  className={cn("flex items-center gap-3", colWidth(columnId, true, fit.overflow), fit.overflow && cn(PINNED, PINNED_ON_WELL))}
                 >
                   {reorderable && <span className="h-4 w-4 shrink-0" aria-hidden />}
                   <span className="min-w-0 truncate">{headerLabel}</span>
