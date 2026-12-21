@@ -116,7 +116,7 @@ export function UsersTab() {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Name</TableHead>
+            <TableHead pinned>Name</TableHead>
             <TableHead>Email</TableHead>
             <TableHead>Orgs</TableHead>
             <TableHead>Roles</TableHead>
@@ -148,7 +148,7 @@ export function UsersTab() {
                 onClick={() => setSelected(u)}
                 className={cn("cursor-pointer", u.suspended && "opacity-60 text-muted-foreground")}
               >
-                <TableCell className="font-medium">{u.display_name || u.email || u.id}</TableCell>
+                <TableCell pinned className="font-medium">{u.display_name || u.email || u.id}</TableCell>
                 <TableCell className="text-muted-foreground">{u.email}</TableCell>
                 <TableCell>
                   <div className="flex flex-wrap gap-1">

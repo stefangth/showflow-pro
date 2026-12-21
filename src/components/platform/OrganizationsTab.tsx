@@ -86,7 +86,7 @@ export function OrganizationsTab() {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Name</TableHead><TableHead>Slug</TableHead><TableHead>Status</TableHead><TableHead>Type</TableHead><TableHead>Modules</TableHead>
+            <TableHead pinned>Name</TableHead><TableHead>Slug</TableHead><TableHead>Status</TableHead><TableHead>Type</TableHead><TableHead>Modules</TableHead>
             <TableHead numeric>Members</TableHead><TableHead numeric>Active artists</TableHead><TableHead numeric>Bookings 30d</TableHead>
             <TableHead>Last activity</TableHead><TableHead className="text-right">Actions</TableHead>
           </TableRow>
@@ -94,7 +94,7 @@ export function OrganizationsTab() {
         <TableBody>
           {(orgs ?? []).map((o) => (
             <TableRow key={o.org_id}>
-              <TableCell className="font-medium">{o.name}</TableCell>
+              <TableCell pinned className="font-medium">{o.name}</TableCell>
               <TableCell className="text-muted-foreground">{o.slug}</TableCell>
               <TableCell>
                 <div className="flex items-center gap-1">
