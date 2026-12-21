@@ -171,6 +171,19 @@ export function livePlannedEndMs(
 }
 
 /**
+ * `nowMs` snapped back to the last whole second of the current row's clock. Elapsed time is
+ * counted in whole seconds from the row's start, so a projection built on the raw now would
+ * carry the sub-second offset and flip a second whenever the tick lands either side of it.
+ */
+function rowAlignedNow(s: RunOfShowLiveState, nowMs: number): number {
+  if (!s.currentStartedAt) return nowMs;
+  const start = Date.parse(s.currentStartedAt);
+  if (Number.isNaN(start)) return nowMs;
+  const offset = (((nowMs - start) % 1000) + 1000) % 1000;
+  return nowMs - offset;
+}
+
+/**
  * When the show ends if every remaining row runs to plan. Null when nothing is live or no row
  * is current (what is left is then unknown here).
  */
@@ -184,7 +197,7 @@ export function projectedEndMs(
   if (remaining === null) return null;
   const index = rows.findIndex((r) => r.id === s.currentRowId);
   const after = rows.slice(index + 1).reduce((sum, r) => sum + plannedSeconds(r), 0);
-  return nowMs + (Math.max(remaining, 0) + after) * 1000;
+  return rowAlignedNow(s, nowMs) + (Math.max(remaining, 0) + after) * 1000;
 }
 
 export function running(projectedMs: number | null, plannedMs: number | null): Running | null {
@@ -313,7 +326,7 @@ export function projectedStartMs(
   if (targetIndex === -1 || targetIndex < currentIndex) return null;
   if (targetIndex === currentIndex) return s.currentStartedAt ? Date.parse(s.currentStartedAt) : null;
   const between = rows.slice(currentIndex + 1, targetIndex).reduce((sum, r) => sum + plannedSeconds(r), 0);
-  return nowMs + (Math.max(remaining, 0) + between) * 1000;
+  return rowAlignedNow(s, nowMs) + (Math.max(remaining, 0) + between) * 1000;
 }
 
 /**
