@@ -342,6 +342,51 @@ describe("HireOrderEditPage", () => {
     expect(patch.data.role.value).toBe("Swing");
   });
 
+  it("a cleared field and a picked terms template survive the re-seed after a reload", async () => {
+    const V2 = "2026-01-10T09:05:00.000002+00:00";
+    const settings = [LETTERHEAD_SEED, termsSeed([{ id: "tpl-a", name: "Standard" }, { id: "tpl-b", name: "VIP" }], "tpl-a")];
+    const mine = order({ terms_variant: "tpl-a" });
+    seedFor(mine, { app_settings: settings });
+    const queryClient = createTestQueryClient();
+    renderPage("ho-1", { queryClient });
+    await screen.findByText("HO-2026-0201-1");
+
+    fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "" } });
+    fireEvent.click(await screen.findByRole("radio", { name: "VIP" }));
+
+    // Someone else saved a new venue (their terms and notes unchanged): this save is refused.
+    const theirs = order({
+      terms_variant: "tpl-a", updated_at: V2,
+      data: { ...DATA, venue: { value: "Studio B", source: "manual" } },
+    });
+    seedFor(theirs, {
+      app_settings: settings,
+      hire_orders: [
+        { when: { updated_at: V1 }, data: [], error: null },
+        { when: { updated_at: V2 }, data: [{ updated_at: V2 }], error: null },
+        { data: theirs, error: null },
+      ],
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^save draft$/i }));
+    await waitFor(() => expect(updateCalls().length).toBeGreaterThan(0));
+
+    await act(async () => { await queryClient.invalidateQueries({ queryKey: ["hire-orders"] }); });
+    await waitFor(() => expect(screen.getByLabelText("Venue")).toHaveValue("Studio B"));
+    expect(screen.getByLabelText("Notes")).toHaveValue("");
+    expect(screen.getByRole("radio", { name: "VIP" })).toBeChecked();
+
+    invokeCalls().length = 0;
+    fireEvent.click(screen.getByRole("button", { name: /^save draft$/i }));
+    await waitFor(() => expect(updateCalls().length).toBeGreaterThan(0));
+    const patch = updateCalls().at(-1)!.args[0] as {
+      data: Record<string, { value: unknown; source: string }>; terms_variant?: string;
+    };
+    expect(patch.data.notes).toEqual({ value: "", source: "manual" });
+    expect(patch.terms_variant).toBe("tpl-b");
+    expect(patch.data.venue.value).toBe("Studio B");
+    expect(invokeCalls()).toContainEqual({ table: "hire_orders", method: "eq", args: ["updated_at", V2] });
+  });
+
   it("a conflict before the page's own save has refetched does not re-seed from the stale order", async () => {
     // The first save writes V2, but every fetch still returns the order at V1 (the
     // refetch of that save has not caught up). The second save expects V2 and is refused.
