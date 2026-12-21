@@ -197,7 +197,7 @@ select is(
 select is(
   (select string_agg(c->>'label', ',') from public.run_of_show_sheets s, jsonb_array_elements(s.columns) c
     where s.id = (select id from public.run_of_show_sheets where org_id = (select id from v_de) limit 1)),
-  'PA,Licht,Videowand', 'German cue columns');
+  'Skript,PA,Licht,Videowand', 'German cue columns, Skript first');
 select is(
   (select count(*)::int
      from public.run_of_show_row_artists ra

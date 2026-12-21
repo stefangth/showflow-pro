@@ -2,13 +2,14 @@
 --   * seed_demo_org gives a sport demo org the sport season, never the theatre one
 --   * English is the Columbus club, German the Hamburg club; the org keeps its date format
 --   * every game has the 11 row game day rundown
+--   * the rundown has a Script column after Title, shown while calling, with seven lines
 --   * demo_state carries the four cue targets, and every cue works on them
 --   * the rep plays the sample person: linked artist, artist role
 --   * a theatre demo org still gets the theatre season
 --   * wipe + seed runs again cleanly, twice
 --   * the season refuses an org that is neither a sport sample nor a sport demo
 begin;
-select plan(37);
+select plan(41);
 
 -- ── Fixtures ────────────────────────────────────────────────────────────────
 insert into auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -69,6 +70,25 @@ select is(
   (select count(*)::int from public.run_of_show_sheets s where s.org_id = (select id from v_en)
      and (select count(*) from public.run_of_show_rows r where r.sheet_id = s.id) <> 11),
   0, 'every rundown has the 11 game day rows');
+select is(
+  (select count(*)::int from public.run_of_show_sheets s where s.org_id = (select id from v_en)
+     and s.columns->0->>'key' = 'script' and s.columns->0->>'label' = 'Script'
+     and s.column_order = '["time","duration","title","script","artists"]'::jsonb
+     and s.live_notes_column = 'script'),
+  24, 'every rundown has Script after Title, shown while calling');
+select is(
+  (select count(*)::int from public.run_of_show_rows r join public.run_of_show_sheets s on s.id = r.sheet_id
+    where s.org_id = (select id from v_en) and coalesce(r.cells->>'script', '') <> ''),
+  24 * 7, 'seven script lines per rundown');
+select is(
+  (select r.cells->>'script' from public.run_of_show_rows r join public.run_of_show_sheets s on s.id = r.sheet_id
+    where s.org_id = (select id from v_en) and r.title = 'Doors open, warm up music' limit 1),
+  'Hello and welcome to Riverside Arena. Tip off is in about 25 minutes. Grab your seats and get ready.',
+  'the welcome line names the venue');
+select is(
+  (select s.columns->0->>'label' from public.run_of_show_sheets s
+    where s.org_id = '5d0e0000-0000-4000-8000-000000002002' limit 1),
+  'Skript', 'DE: the column is Skript');
 
 -- ── The rep plays the sample person ─────────────────────────────────────────
 select is(
