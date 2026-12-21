@@ -625,5 +625,10 @@
       "rowsSkipped_one": "{{mark}} row was skipped",
       "rowsSkipped_other": "{{mark}} rows were skipped"
     }
+  },
+  "spine": {
+    "label": "Sections by length",
+    "jump": "Go to {{title}}",
+    "untitled": "Before the first section"
   }
 }

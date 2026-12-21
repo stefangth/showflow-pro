@@ -26,3 +26,11 @@ export const PIN_CELL = "md:sticky md:z-10 md:self-stretch md:pin-surface";
 /** The last pinned cell: a divider once the grid is scrolled (read from PinnedScroll's group). */
 export const PIN_EDGE =
   "md:border-r md:border-r-transparent md:group-data-[scrolled=true]/pin:border-r-border";
+
+/** The section swatches, light to dark, repeating: a spine part and its section header marker share one. */
+export const SPINE_TONES = ["bg-accent-300", "bg-accent-500", "bg-accent-700"] as const;
+
+/** The swatch of the block at `index` among a sheet's blocks (sectionSpans order). */
+export function spineTone(index: number): string {
+  return SPINE_TONES[index % SPINE_TONES.length];
+}

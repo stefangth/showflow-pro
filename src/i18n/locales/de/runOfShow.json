@@ -634,5 +634,10 @@
       "rowsSkipped_one": "{{mark}} Zeile wurde übersprungen",
       "rowsSkipped_other": "{{mark}} Zeilen wurden übersprungen"
     }
+  },
+  "spine": {
+    "label": "Abschnitte nach Länge",
+    "jump": "Zu {{title}} springen",
+    "untitled": "Vor dem ersten Abschnitt"
   }
 }
