@@ -19,7 +19,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { useListColumns } from '@/hooks/useListColumns';
 import type { ListColumn } from '@/lib/listColumns/fitColumns';
 import { ColumnsMenu, HiddenColumnsChip } from '@/components/ui/columns-menu';
-import { PINNED, PINNED_ON_WELL } from '@/components/ui/pinned-cell';
+import { PINNED, PINNED_HOVER_TINT, PINNED_ON_WELL } from '@/components/ui/pinned-cell';
 
 const AGENDA_GROUPING_STORAGE_KEY = 'showflow.calendar.agendaGrouping';
 
@@ -251,9 +251,9 @@ export function AgendaLens({ entries, onOpenEntry, onAction, actionGates, runOfS
                       // restores the desktop single-line row exactly at >=768px
                       // (matching `useIsMobile`'s breakpoint) — every `md:`-only
                       // utility below reproduces a value this row already had.
-                      className="flex cursor-pointer flex-col items-start gap-2 border-b-[0.5px] border-border px-3.5 py-3 last:border-b-0 hover:bg-hover-tint md:flex-row md:items-center md:gap-3.5 md:py-2.5"
+                      className="group/row flex cursor-pointer flex-col items-start gap-2 border-b-[0.5px] border-border px-3.5 py-3 last:border-b-0 hover:bg-hover-tint md:flex-row md:items-center md:gap-3.5 md:py-2.5"
                     >
-                      <div className={cn('shrink-0 md:w-[62px]', overflow && PINNED)}>
+                      <div className={cn('shrink-0 md:w-[62px]', overflow && cn(PINNED, PINNED_HOVER_TINT))}>
                         <Eyebrow className="tracking-wide">{format(row.entry.date, 'EEE', { locale: dfLocale() })}</Eyebrow>
                         <p className="text-sm font-semibold tabular-nums text-foreground">
                           {format(row.entry.date, 'd')}

@@ -3,12 +3,36 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 import { PINNED } from "./pinned-cell";
 
+/**
+ * Whether the scroller's content is wider than the scroller. Feeds `data-overflow` on the
+ * Table's wrapper, so a `pinned` first column draws its hairline only while the table scrolls.
+ */
+function useOverflowX(): [(el: HTMLDivElement | null) => void, boolean] {
+  const [el, setEl] = React.useState<HTMLDivElement | null>(null);
+  const [overflow, setOverflow] = React.useState(false);
+  const ref = React.useCallback((node: HTMLDivElement | null) => {
+    setEl(node);
+    if (node) setOverflow(node.scrollWidth > node.clientWidth);
+  }, []);
+  React.useEffect(() => {
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setOverflow(el.scrollWidth > el.clientWidth));
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => ro.disconnect();
+  }, [el]);
+  return [ref, overflow];
+}
+
 const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
-  ({ className, ...props }, ref) => (
-    <div className="relative w-full overflow-auto">
-      <table ref={ref} className={cn("w-full caption-bottom text-control", className)} {...props} />
-    </div>
-  ),
+  ({ className, ...props }, ref) => {
+    const [scroller, overflow] = useOverflowX();
+    return (
+      <div ref={scroller} data-overflow={overflow ? "true" : "false"} className="group/list relative w-full overflow-auto">
+        <table ref={ref} className={cn("w-full caption-bottom text-control", className)} {...props} />
+      </div>
+    );
+  },
 );
 Table.displayName = "Table";
 
@@ -35,7 +59,7 @@ const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTML
   ({ className, ...props }, ref) => (
     <tr
       ref={ref}
-      className={cn("h-[34px] border-b transition-colors data-[state=selected]:bg-muted hover:bg-muted/50", className)}
+      className={cn("group/row h-[34px] border-b transition-colors data-[state=selected]:bg-muted hover:bg-muted/50", className)}
       {...props}
     />
   ),

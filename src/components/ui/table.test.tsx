@@ -1,6 +1,6 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { TableCell, TableHead } from "./table";
+import { Table, TableBody, TableCell, TableHead, TableRow } from "./table";
 
 describe("Table primitives", () => {
   describe("TableCell with numeric prop", () => {
@@ -160,5 +160,51 @@ describe("Table primitives", () => {
       );
       expect(screen.getByText("Name").className).toContain("sticky");
     });
+
+    it("follows the row's hover and selected wash instead of painting over it", () => {
+      render(
+        <table>
+          <tbody>
+            <TableRow data-testid="row">
+              <TableCell pinned>first</TableCell>
+            </TableRow>
+          </tbody>
+        </table>,
+      );
+      expect(screen.getByTestId("row").className).toContain("group/row");
+      const cell = screen.getByText("first").className;
+      expect(cell).toContain("group-hover/row:before:bg-muted/50");
+      expect(cell).toContain("group-data-[state=selected]/row:before:bg-muted");
+    });
+  });
+});
+
+describe("Table overflow signal", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  function renderTable() {
+    return render(
+      <Table>
+        <TableBody>
+          <TableRow>
+            <TableCell pinned>first</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+  }
+
+  it("marks its scroller when the table is wider than the box", () => {
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(900);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(400);
+    const { container } = renderTable();
+    const scroller = container.firstElementChild as HTMLElement;
+    expect(scroller.className).toContain("group/list");
+    expect(scroller).toHaveAttribute("data-overflow", "true");
+  });
+
+  it("says no overflow when it fits", () => {
+    const { container } = renderTable();
+    expect(container.firstElementChild).toHaveAttribute("data-overflow", "false");
   });
 });
