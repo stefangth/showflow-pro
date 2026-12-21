@@ -1,11 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
 const reorderShows = vi.fn((..._a: unknown[]) => Promise.resolve());
 const archiveShow = vi.fn((..._a: unknown[]) => Promise.resolve());
 const deleteShow = vi.fn((..._a: unknown[]) => Promise.resolve());
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+// The list's measured width. 0 = not measured, so nothing hides (the default for the older tests).
+let listWidth = 0;
+vi.mock("@/hooks/useElementWidth", () => ({ useElementWidth: () => [() => {}, listWidth] }));
 // v3 is the app default. This page mocks the supabase client as {}, so the real
 // useGetRunningV3 that FinishSetupLink runs finds no actionable step and renders nothing.
 vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => ({ currentOrg: { id: "org-1" }, user: { id: "u1" }, hasRole: () => true }) }));
@@ -48,7 +51,7 @@ vi.mock("@/features/editor/ColumnLayoutEditor", () => ({ ColumnLayoutEditor: () 
 import ProductionsPage from "./ProductionsPage";
 
 describe("ProductionsPage", () => {
-  beforeEach(() => { vi.clearAllMocks(); mockUseCan({}); }); // all capabilities default true
+  beforeEach(() => { vi.clearAllMocks(); mockUseCan({}); listWidth = 0; }); // all capabilities default true
 
   it("uses the full program · sub_program identity label for compound shows", () => {
     renderWithProviders(<ProductionsPage />);
@@ -128,5 +131,59 @@ describe("ProductionsPage", () => {
   it("v3 off: no finish-setup affordance beside New production", () => {
     renderWithProviders(<ProductionsPage />);
     expect(screen.queryByRole("link", { name: /finish setup/i })).not.toBeInTheDocument();
+  });
+
+  describe("columns that fit the list width", () => {
+    it("narrow list hides category and folds sub-program", () => {
+      listWidth = 760;
+      renderWithProviders(<ProductionsPage />);
+      expect(screen.queryByText("shows.category")).not.toBeInTheDocument();
+      expect(screen.queryByText("shows.sub_program")).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "2 columns hidden to fit: shows.category, shows.sub_program. Choose columns" }),
+      ).toHaveTextContent("+2 columns");
+      // The sub-program is not lost: it reads as a second line under the name.
+      const folded = screen.getByText("Murder");
+      expect(folded.closest("[data-column='shows.program']")).toHaveTextContent("TJE");
+    });
+
+    it("ticked category comes back and the list scrolls", () => {
+      listWidth = 760;
+      const { container } = renderWithProviders(<ProductionsPage />);
+      fireEvent.click(screen.getByRole("button", { name: /^Columns/ }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "shows.category" }));
+      expect(container.querySelector("[data-column='shows.category']")).toHaveTextContent("shows.category");
+      expect(container.querySelector("[data-overflow]")).toHaveAttribute("data-overflow", "true");
+      expect(screen.getByText("Scroll sideways for more.")).toBeInTheDocument();
+      // The first column is pinned while the list scrolls.
+      expect(container.querySelector("[data-column='shows.program']")?.className).toContain("sticky");
+    });
+
+    it("wide list hides nothing", () => {
+      listWidth = 1400;
+      const { container } = renderWithProviders(<ProductionsPage />);
+      for (const id of ["shows.program", "shows.sub_program", "shows.category", "_computed.slots", "_computed.date_count", "shows.status"]) {
+        expect(screen.getByText(id)).toBeInTheDocument();
+      }
+      expect(screen.queryByRole("button", { name: /hidden to fit/ })).not.toBeInTheDocument();
+      expect(container.querySelector("[data-overflow]")).toHaveAttribute("data-overflow", "false");
+    });
+
+    it("edit still opens the edit dialog with the folded line present", async () => {
+      listWidth = 760;
+      renderWithProviders(<ProductionsPage />);
+      expect(screen.getByText("Murder")).toBeInTheDocument();
+      fireEvent.click(screen.getByLabelText("Edit TJE · Murder"));
+      expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    });
+
+    it("drag handle still renders on every row in the Active filter", () => {
+      listWidth = 300;
+      const { container } = renderWithProviders(<ProductionsPage />);
+      expect(container.querySelectorAll(".cursor-grab")).toHaveLength(SHOWS.length);
+      const rows = container.querySelectorAll("[data-column='shows.program']");
+      // header + one per row, each still naming its show
+      expect(within(rows[1] as HTMLElement).getByText("Manual")).toBeInTheDocument();
+    });
   });
 });
