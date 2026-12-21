@@ -35,6 +35,8 @@ export interface FitResult {
   overflow: boolean;
 }
 
+// Hides one column per pass and sums the widths again: quadratic, which is nothing for the
+// ten or so columns a list has. Revisit if a list ever carries dozens.
 export function fitColumns(
   columns: ListColumn[],
   available: number,

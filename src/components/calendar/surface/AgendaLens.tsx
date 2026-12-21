@@ -54,6 +54,9 @@ const SHOW_COLUMN = 208 + 14;
  * - withRunOfShow: the widest pair is German sport, "Buchen, wer zugesagt hat" (158 + 22 = 180)
  *   beside "Spieltag-Ablauf bearbeiten" (165 + 44 = 209) with an 8px gap, so 397px. The German
  *   production pair is 208 + 179 + 8 = 395. 416 (26rem; the spacing scale stops at 384).
+ *
+ * A new language is measured like any other once the list renders; only this first-frame
+ * fallback would need its labels checked.
  */
 const ACTION_WIDTH = { plain: 224, withRunOfShow: 416 } as const;
 
