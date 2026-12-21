@@ -16,6 +16,7 @@ import { useAuth } from "@/features/auth/AuthContext";
 import { useDemo } from "@/features/demo/DemoContext";
 import { useResetDemo, useRunCue } from "@/hooks/useDemo";
 import { useRuntimeLang } from "@/features/i18n/useRuntimeLang";
+import { useOrgKind } from "@/hooks/useOrgKind";
 import { ROUTES } from "@/config/app.config";
 import { CUE_PREREQ, CUE_SPOTS, cueLabel, sceneSay, sceneTitle, type CueId } from "@/lib/demo/scenes";
 import { DEMO_SPOT_CUE_MS } from "@/lib/demo/events";
@@ -47,6 +48,7 @@ export function DemoScriptRail({ variant = "docked" }: { variant?: "docked" | "w
   const { currentOrg, roles, isSuperAdmin } = useAuth();
   const canOperate = isSuperAdmin || roles.includes("admin");
   const lang = useRuntimeLang();
+  const orgKind = useOrgKind();
   const { t } = useTranslation("demo");
   const resetMut = useResetDemo();
   // Cues are fired from the rail directly (rather than through DemoContext's fire-and-forget
@@ -138,7 +140,7 @@ export function DemoScriptRail({ variant = "docked" }: { variant?: "docked" | "w
       }
     }
     if (reseedGen.current !== gen) return;
-    label ??= t("highlight.changedBy", { cue: cueLabel(cueId, lang) });
+    label ??= t("highlight.changedBy", { cue: cueLabel(cueId, lang, orgKind) });
     relay({ type: "highlight", spot: CUE_SPOTS[cueId], ids, label, kind: "cue" });
     showOnScreen(label);
   };
@@ -169,7 +171,7 @@ export function DemoScriptRail({ variant = "docked" }: { variant?: "docked" | "w
         // a cue that settles after a reseed wiped its data paints nothing and stays silent.
         onSuccess: (result) => {
           if (reseedGen.current !== gen) return;
-          const cue = cueLabel(cueId, lang);
+          const cue = cueLabel(cueId, lang, orgKind);
           if (result.affected > 0) {
             setDoneCues((prev) => new Set(prev).add(cueId));
             refreshApp();
@@ -230,7 +232,7 @@ export function DemoScriptRail({ variant = "docked" }: { variant?: "docked" | "w
           // A cue that changed nothing is not "done": say why, and leave no checkmark.
           const prereq = CUE_PREREQ[cueId];
           if (result.reason === "needs_prior_cue" && prereq) {
-            toast.info(t("cue.needsPrior", { cue, prior: cueLabel(prereq, lang) }));
+            toast.info(t("cue.needsPrior", { cue, prior: cueLabel(prereq, lang, orgKind) }));
           } else {
             toast.info(t("cue.alreadyDone", { cue }));
           }
@@ -391,7 +393,7 @@ export function DemoScriptRail({ variant = "docked" }: { variant?: "docked" | "w
                             ) : isDone ? (
                               <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                             ) : null}
-                            {cueLabel(cueId, lang)}
+                            {cueLabel(cueId, lang, orgKind)}
                             {isFailed && !isPending ? <span className="sr-only"> (failed, click to retry)</span> : null}
                           </Button>
                         );

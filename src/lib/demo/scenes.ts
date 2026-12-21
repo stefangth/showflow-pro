@@ -1,6 +1,7 @@
 import { ROUTES } from '@/config/app.config';
 import type { Lang } from '@/i18n/config';
 import type { DemoAnchor } from './anchors';
+import type { OrgKind } from '@/lib/orgKind';
 
 /**
  * The cues the demo engine supports (`run_demo_cue` RPC + demo-ops `cue` action).
@@ -160,6 +161,59 @@ export const CUE_LABELS: Record<CueId, Bilingual> = {
   issue_hire_order: { en: 'Issue contract', de: 'Engagementvertrag ausstellen' },
 };
 
+/**
+ * The sport season's words for the four scenes that name seed people or theatre terms.
+ * The names are the people the sport demo seed pins (20261221022127_demo_seed_sport.sql):
+ * contractor 6 is asked last night on game 4, Aaliyah Price in English, Ben Schuster in German.
+ */
+const SPORT_COPY: Record<string, Pick<Scene, 'title' | 'say'>> = {
+  'holds-expire': {
+    title: { en: 'Two offers run out at 17:00', de: 'Zwei Anfragen laufen um 17:00 Uhr ab' },
+    say: {
+      en: 'Aaliyah was asked last night. Watch Aaliyah say yes. Two other contractors never answered, and their offers run out at 17:00. Nobody chases them, the games come straight back to you. And the notifications land in your bell. And the ladder knows who is next: one click opens these games up to the guest roster.',
+      de: 'Ben wurde gestern Abend gefragt. Schau zu, wie Ben zusagt. Zwei andere Auftragnehmer haben nie geantwortet, und ihre Anfragen laufen um 17:00 Uhr ab. Niemand jagt ihnen hinterher, die Spiele kommen direkt zu dir zurück. Und die Benachrichtigungen landen in deiner Glocke. Und die Leiter weiß, wer als Nächstes dran ist: Ein Klick holt den Gastkader mit dazu.',
+    },
+  },
+  'artists-side': {
+    title: { en: "The contractor's side", de: 'Die Seite der Auftragnehmer' },
+    say: {
+      en: "Now the contractor's side. This is what they see: the games they said yes to, new asks, and the days they marked not free.",
+      de: 'Jetzt die Seite der Auftragnehmer. Das sehen sie: die Spiele, zu denen sie zugesagt haben, neue Anfragen und die Tage, an denen sie nicht frei sind.',
+    },
+  },
+  'your-rules': {
+    title: { en: 'Your rules, not ours', de: 'Deine Regeln, nicht unsere' },
+    say: {
+      en: 'This is the booking flow. How long a contractor has to answer and when the daily digest goes out are settings you change here. Nothing is hardcoded.',
+      de: 'Das ist der Buchungsablauf. Wie lange ein Auftragnehmer Zeit zum Antworten hat und wann die Tagesübersicht rausgeht, stellst du hier ein. Nichts ist fest einprogrammiert.',
+    },
+  },
+  'hire-order': {
+    title: { en: 'Contract, auto drafted', de: 'Vertrag, automatisch entworfen' },
+    say: {
+      en: 'The last open role on a game gets taken. Watch the contracts draft themselves. Then send one and see exactly what the contractor receives.',
+      de: 'Die letzte offene Rolle an einem Spiel wird besetzt. Schau zu, wie sich die Verträge von selbst entwerfen. Dann schick einen ab und sieh genau, was der Auftragnehmer bekommt.',
+    },
+  },
+};
+
+/** The season handover for a sport workspace: the same beats, in sport words. */
+export const SPORT_SEASON: Scene[] = SEASON_HANDOVER.map((s) => ({ ...s, ...SPORT_COPY[s.id] }));
+
+/**
+ * The demo script for the org's workspace type. Only sport has its own seed
+ * (staffing demos still get the theatre season), so only sport has its own words.
+ */
+export function scriptFor(kind: OrgKind): Scene[] {
+  return kind === 'sport' ? SPORT_SEASON : SEASON_HANDOVER;
+}
+
+/** Cue labels that differ in a sport workspace. */
+export const SPORT_CUE_LABELS: Partial<Record<CueId, Bilingual>> = {
+  artist_accepts_offer: { en: 'Contractor accepts', de: 'Auftragnehmer sagt zu' },
+  issue_hire_order: { en: 'Issue contract', de: 'Vertrag ausstellen' },
+};
+
 /** Resolve a scene's title in the viewer's language, falling back to English. */
 export function sceneTitle(scene: Scene, lang: Lang): string {
   return scene.title[lang] ?? scene.title.en;
@@ -171,6 +225,7 @@ export function sceneSay(scene: Scene, lang: Lang): string {
 }
 
 /** Resolve a cue button's label in the viewer's language, falling back to English. */
-export function cueLabel(cueId: CueId, lang: Lang): string {
-  return CUE_LABELS[cueId][lang] ?? CUE_LABELS[cueId].en;
+export function cueLabel(cueId: CueId, lang: Lang, kind: OrgKind = 'production'): string {
+  const labels = (kind === 'sport' && SPORT_CUE_LABELS[cueId]) || CUE_LABELS[cueId];
+  return labels[lang] ?? labels.en;
 }
