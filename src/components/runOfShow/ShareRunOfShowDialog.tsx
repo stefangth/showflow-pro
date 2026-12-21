@@ -205,9 +205,8 @@ function ShareRunOfShowDialog({
     createLink(link.kind === 'timer' ? { ...base, kind: 'timer' } : { ...base, kind: 'sheet', columns: link.columns });
   };
 
-  const onCopy = async (token: string) => {
+  const onCopy = async (id: string, token: string) => {
     const ok = await copyText(linkUrl(token));
-    const id = Object.keys(tokens).find((k) => tokens[k] === token) ?? null;
     setCopiedId(ok ? id : null);
     if (ok) toast.success(t('share.copied'));
     else toast.error(t('share.copyFailed'));
@@ -229,10 +228,21 @@ function ShareRunOfShowDialog({
           fresh={link.id === freshId}
           busy={create.isPending}
           revoking={revoke.isPending}
-          onCopy={(token) => void onCopy(token)}
+          onCopy={(token) => void onCopy(link.id, token)}
           onMakeNew={() => onMakeNew(link)}
           onColumns={() => setColumnsFor(link)}
-          onRevoke={() => revoke.mutate({ linkId: link.id }, { onSuccess: () => toast.success(t('share.revoked')) })}
+          onRevoke={() =>
+            revoke.mutate(
+              { linkId: link.id },
+              {
+                onSuccess: () => {
+                  toast.success(t('share.revoked'));
+                  // A revoked new link is dead: leave Link ready rather than offer its url.
+                  if (link.id === freshId) setFreshId(null);
+                },
+              },
+            )
+          }
         />
       ))}
     </ul>
@@ -256,7 +266,7 @@ function ShareRunOfShowDialog({
                 <div className="flex h-10 min-w-0 flex-1 items-center rounded-field border border-border bg-well-tint px-3">
                   <Token className="truncate text-control">{linkUrl(freshToken)}</Token>
                 </div>
-                <Button type="button" className="h-10" onClick={() => void onCopy(freshToken)}>
+                <Button type="button" className="h-10" onClick={() => freshId && void onCopy(freshId, freshToken)}>
                   {copiedId === freshId ? (
                     <>
                       <Check className="h-4 w-4" aria-hidden="true" />

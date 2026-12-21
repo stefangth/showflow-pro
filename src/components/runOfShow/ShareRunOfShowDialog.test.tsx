@@ -385,6 +385,18 @@ describe("ShareRunOfShowDialog", () => {
     expect(screen.getByRole("dialog", { name: "Link that expires Mon, 21/12/2026" })).toBeInTheDocument();
   });
 
+  it("revoking the new link on Link ready goes back to the form", async () => {
+    setup([link({ id: "new", name: "Stage manager" })]);
+    revokeMutate.mockImplementation((_a, opts) => opts.onSuccess());
+    createMutate.mockImplementation((_a, opts) => opts.onSuccess(created("tok", { name: "Stage manager" })));
+    fireEvent.click(screen.getByRole("button", { name: "Create link" }));
+    await waitFor(() => expect(screen.getByTestId("share-copy-now")).toBeInTheDocument());
+    pick("Actions for Stage manager", "Revoke");
+    expect(revokeMutate).toHaveBeenCalledWith({ linkId: "new" }, expect.anything());
+    expect(screen.queryByTestId("share-copy-now")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create link" })).toBeInTheDocument();
+  });
+
   it("revokes by link id", () => {
     setup([link()]);
     openLinks();
