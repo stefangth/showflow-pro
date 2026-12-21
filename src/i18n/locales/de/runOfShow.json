@@ -449,7 +449,13 @@
     "firstMoment_other": "Du bist um {{time}} dran, bei {{title}}, und noch {{count}} weitere Male.",
     "onlyMyRows": "Nur meine Zeilen",
     "allRows": "Alle Zeilen",
-    "reconnecting": "Verbindung wird wiederhergestellt"
+    "reconnecting": "Verbindung wird wiederhergestellt",
+    "you": "Du",
+    "cardCell": "{{label}}: {{value}}",
+    "bandLabel": "Jetzt und als Nächstes",
+    "leftNow": "übrig · Jetzt",
+    "overNow": "überzogen · Jetzt",
+    "yourNext": "Als Nächstes du:"
   },
   "timer": {
     "label": "Sprecher-Timer",

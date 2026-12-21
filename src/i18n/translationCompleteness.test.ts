@@ -36,6 +36,7 @@ const IDENTICAL_OK: Record<string, string> = {
   'bookings.artist.hireOrderLink': 'whole value is one vocabulary variable, resolved per language by the vocabulary table',
   'bookings.producer.title': 'whole value is one vocabulary variable, resolved per language by the vocabulary table',
   'runOfShow.share.kindTimer': '"Timer" is identical in German',
+  'runOfShow.follow.cardCell': 'interpolation only ("{{label}}: {{value}}"), identical in German',
   'bookings.filters.status': '"Status" is identical in German',
   'bookings.calendar.agenda.columns.show': 'whole value is one vocabulary variable, resolved per language by the vocabulary table',
   'bookings.calendar.agenda.columns.status': '"Status" is identical in German',
