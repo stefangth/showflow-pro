@@ -117,6 +117,19 @@ describe("useInlineOrderEdit", () => {
     expect(mutateAsync.mock.calls[1][0].patch.data.venue).toEqual({ value: "Theater am Park", source: "manual" });
   });
 
+  it("a version it cannot read clears the remembered own write instead of keeping it forever", async () => {
+    mutateAsync.mockReset();
+    mutateAsync.mockResolvedValueOnce({ updatedAt: "not a timestamp" }).mockResolvedValue({ updatedAt: "x" });
+    const { result, rerender } = renderHook(
+      ({ order }) => useInlineOrderEdit(order, true),
+      { wrapper, initialProps: { order: ORDER } },
+    );
+    await act(async () => { await result.current.save("venue", "Theater am Park"); });
+    rerender({ order: { ...ORDER, updated_at: "2026-01-10T09:00:00.000009+00:00" } });
+    await act(async () => { await result.current.save("date", "2027-05-24"); });
+    expect(mutateAsync.mock.calls[1][0].expectedUpdatedAt).toBe("2026-01-10T09:00:00.000009+00:00");
+  });
+
   it("saving an unchanged value writes nothing and closes the field", async () => {
     const { result } = renderHook(() => useInlineOrderEdit(ORDER, true), { wrapper });
     act(() => result.current.setEditingKey("venue"));

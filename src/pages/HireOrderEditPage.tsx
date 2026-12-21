@@ -291,7 +291,12 @@ export default function HireOrderEditPage() {
   // cleared fields and picked terms stay on top for the next save. Same
   // adjust-during-render pattern as the hydration above (converges: `conflictAt`
   // is cleared in the same pass).
-  if (order && conflictAt !== null && isNewerVersion(order.updated_at, conflictAt)) {
+  // "Not older" rather than "newer": a version that does not parse re-seeds too,
+  // so an unexpected timestamp format can never leave the page stuck in a conflict.
+  if (
+    order && conflictAt !== null && order.updated_at !== conflictAt
+    && !isNewerVersion(conflictAt, order.updated_at)
+  ) {
     setConflictAt(null);
     setResolvedData((order.data ?? {}) as OrderData);
     setSeedVersion(order.updated_at);
@@ -398,12 +403,12 @@ export default function HireOrderEditPage() {
   // uncoordinated preview fetches (mount + an edit that lands inside the
   // mount fetch's round trip) could otherwise resolve out of order and let
   // the stale mount preview overwrite a newer edit's preview in `previewSrc`.
-  const latestRef = useRef({ order, orgId, isReadOnly, buildPatch, updateDraft, action, dirty, seedVersion });
+  const latestRef = useRef({ order, orgId, isReadOnly, buildPatch, updateDraft, action, dirty, seedVersion, conflictAt });
   // Keep the single-flight runner's view of state current without a render-time ref
   // write (react-hooks/refs): a trailing rerun always reads the LATEST state, not
   // whatever the timer's closure captured when it fired.
   useEffect(() => {
-    latestRef.current = { order, orgId, isReadOnly, buildPatch, updateDraft, action, dirty, seedVersion };
+    latestRef.current = { order, orgId, isReadOnly, buildPatch, updateDraft, action, dirty, seedVersion, conflictAt };
   });
 
   // The single-flight runner is created once, inside a mount effect (not during
@@ -416,11 +421,13 @@ export default function HireOrderEditPage() {
       const {
         order: curOrder, orgId: curOrgId, isReadOnly: curReadOnly, buildPatch: curBuildPatch,
         updateDraft: curUpdateDraft, action: curAction, dirty: curDirty,
-        seedVersion: curSeed,
+        seedVersion: curSeed, conflictAt: curConflictAt,
       } = latestRef.current;
       if (!curOrder || curReadOnly || !curOrgId) return;
       try {
-        if (curDirty) {
+        // While a refused save waits for the Reload, keep previewing but stop the
+        // background save: it would only be refused again and re-raise the toast.
+        if (curDirty && curConflictAt === null) {
           await persistDraft(curUpdateDraft, writtenRef, setConflictAt, {
             orderId: curOrder.id, patch: curBuildPatch(), seed: curSeed ?? curOrder.updated_at,
           });

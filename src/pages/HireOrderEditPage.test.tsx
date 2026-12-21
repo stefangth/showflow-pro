@@ -561,6 +561,50 @@ describe("HireOrderEditPage", () => {
   );
 
   it(
+    "after a refused background save, later edits only re-preview until a reload, then save again",
+    async () => {
+      const V2 = "2026-01-10T09:05:00.000002+00:00";
+      const theirs = order({ updated_at: V2 });
+      // Someone else is already at V2; the page read V1, so its saves are refused.
+      seedFor(order(), {
+        hire_orders: [
+          { when: { updated_at: V1 }, data: [], error: null },
+          { when: { updated_at: V2 }, data: [{ updated_at: V2 }], error: null },
+          { data: order(), error: null },
+        ],
+      });
+      const queryClient = createTestQueryClient();
+      renderPage("ho-1", { queryClient });
+      await screen.findByTitle(/contract live preview/i);
+      await waitFor(() => expect(previewInvokeCalls().length).toBe(1));
+
+      fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "First" } });
+      await waitFor(() => expect(updateCalls().length).toBe(1), { timeout: 2000 });
+
+      // The conflict is open: the next debounced cycle previews but does not save.
+      const previews = previewInvokeCalls().length;
+      fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "Second" } });
+      await waitFor(() => expect(previewInvokeCalls().length).toBeGreaterThan(previews), { timeout: 2000 });
+      expect(updateCalls().length).toBe(1);
+
+      // Reload brings V2; the page re-seeds and the next edit saves against V2.
+      seedFor(theirs, {
+        hire_orders: [
+          { when: { updated_at: V2 }, data: [{ updated_at: V2 }], error: null },
+          { data: theirs, error: null },
+        ],
+      });
+      await act(async () => { await queryClient.invalidateQueries({ queryKey: ["hire-orders"] }); });
+      fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "Third" } });
+      await waitFor(() => expect(updateCalls().length).toBe(1), { timeout: 2000 });
+      expect(invokeCalls()).toContainEqual({ table: "hire_orders", method: "eq", args: ["updated_at", V2] });
+      const patch = updateCalls()[0].args[0] as { data: Record<string, { value: unknown }> };
+      expect(patch.data.notes.value).toBe("Third");
+    },
+    10000,
+  );
+
+  it(
     "re-requests the preview action debounced 800ms after an edit (save-then-preview)",
     async () => {
       seedFor(order());
