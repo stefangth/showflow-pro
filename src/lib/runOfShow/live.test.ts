@@ -189,6 +189,14 @@ describe('projectedEndMs', () => {
     const now = at('20:07:00');
     expect(projectedEndMs(liveState(), rows, now)).toBe(now + 180_000);
   });
+  it('holds still within a second when the row started off the whole second', () => {
+    const s = liveState({ currentStartedAt: '2026-12-16T20:01:00.600Z' });
+    const ends = [100, 400, 599, 600, 900].map((ms) =>
+      projectedEndMs(s, rows, Date.parse(`2026-12-16T20:03:16.${String(ms).padStart(3, '0')}Z`)),
+    );
+    expect(new Set(ends).size).toBe(1);
+    expect(ends[0]).toBe(Date.parse('2026-12-16T20:01:00.600Z') + (270 + 180) * 1000);
+  });
   it('advances with now while paused', () => {
     const s = liveState({ state: 'paused', pausedAt: iso('20:02:00') });
     const first = projectedEndMs(s, rows, at('20:03:00'));
@@ -432,6 +440,12 @@ describe('follow math', () => {
     it('adds the planned length of the rows in between', () => {
       expect(projectedStartMs(live, rows, 'interval', now)).toBe(at('20:50:30'));
       expect(projectedStartMs(live, rows, 'finale', now)).toBe(now + (134 + 2700 + 1200) * 1000);
+    });
+    it('holds still within a second when the row started off the whole second', () => {
+      const off: RunOfShowLiveState = { ...base, currentStartedAt: '2026-12-16T20:01:00.600Z' };
+      const a = projectedStartMs(off, rows, 'main', Date.parse('2026-12-16T20:03:16.100Z'));
+      const b = projectedStartMs(off, rows, 'main', Date.parse('2026-12-16T20:03:16.900Z'));
+      expect(a).toBe(b);
     });
     it('gives the current row its own start and null for rows before it', () => {
       expect(projectedStartMs(live, rows, 'duet', now)).toBe(at('20:01:00'));
