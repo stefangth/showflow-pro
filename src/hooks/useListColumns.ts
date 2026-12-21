@@ -34,7 +34,8 @@ function writeStored(key: string, choices: ColumnChoices | null) {
 /**
  * Which columns of one list show: measures the list's own width and remembers the
  * person's ticks per list and per device (`showflow.columns.<listKey>`). Saved ids that no
- * longer name a column (the template stopped showing it) are dropped. Until the list is
+ * longer name a column (the template stopped showing it) are ignored but kept, in case the
+ * column comes back. Until the list is
  * measured, nothing is hidden.
  */
 export function useListColumns(
@@ -68,10 +69,10 @@ export function useListColumns(
 
   const fit = fitColumns(columns, width > 0 ? width : Infinity, choices, fixedWidth);
 
-  // Spreads the filtered `choices`, so a tick also drops ids of columns that are gone;
-  // `canReset` then reflects only what is still saved.
+  // Builds on everything saved, ids of columns the template hides right now included, so a
+  // column a super-admin brings back keeps the person's earlier choice. Reset clears them all.
   const setChoice = (id: string, on: boolean) => {
-    const next = { ...choices, [id]: on };
+    const next = { ...stored, [id]: on };
     setStored(next);
     writeStored(key, next);
   };

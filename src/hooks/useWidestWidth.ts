@@ -9,6 +9,7 @@ export function useWidestWidth(): { measure: (el: HTMLElement | null) => void; w
   const elements = useRef(new Set<HTMLElement>());
   const observer = useRef<ResizeObserver | null>(null);
   const [width, setWidth] = useState<number | null>(null);
+  const mounted = useRef(false);
 
   const recompute = useCallback(() => {
     let widest = 0;
@@ -28,26 +29,34 @@ export function useWidestWidth(): { measure: (el: HTMLElement | null) => void; w
     (el: HTMLElement | null) => {
       if (!el) {
         // The element leaves the DOM right after its ref detaches.
-        queueMicrotask(recompute);
+        queueMicrotask(() => {
+          if (mounted.current) recompute();
+        });
         return;
       }
       elements.current.add(el);
-      if (!observer.current && typeof ResizeObserver !== "undefined") {
-        observer.current = new ResizeObserver(recompute);
-      }
       observer.current?.observe(el);
       recompute();
     },
     [recompute],
   );
 
-  useEffect(
-    () => () => {
-      observer.current?.disconnect();
+  // The observer lives in the effect, so a second mount (React StrictMode in dev) builds a
+  // fresh one and watches every element already tracked.
+  useEffect(() => {
+    mounted.current = true;
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      if (mounted.current) recompute();
+    });
+    observer.current = ro;
+    for (const el of elements.current) ro.observe(el);
+    return () => {
+      mounted.current = false;
+      ro.disconnect();
       observer.current = null;
-    },
-    [],
-  );
+    };
+  }, [recompute]);
 
   return { measure, width };
 }

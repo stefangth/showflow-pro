@@ -63,7 +63,7 @@ describe("useListColumns", () => {
     expect(result.current.choices).toEqual({});
   });
 
-  it("stale ids are dropped", () => {
+  it("stale ids are ignored", () => {
     window.localStorage.setItem(KEY, '{"gone":true}');
     const { result } = renderHook(() => useListColumns("test", COLUMNS, 150));
     expect(result.current.choices).toEqual({});
@@ -76,6 +76,14 @@ describe("useListColumns", () => {
     act(() => result.current.reset());
     expect(window.localStorage.getItem(KEY)).toBeNull();
     expect(result.current.canReset).toBe(false);
+  });
+
+  it("a tick keeps the saved choice of a column the template hides for now", () => {
+    window.localStorage.setItem(KEY, '{"gone":true}');
+    const { result } = renderHook(() => useListColumns("test", COLUMNS, 150));
+    act(() => result.current.setChoice("cat", false));
+    expect(JSON.parse(window.localStorage.getItem(KEY) ?? "{}")).toEqual({ gone: true, cat: false });
+    expect(result.current.choices).toEqual({ cat: false });
   });
 
   it("nothing stored means nothing to reset", () => {

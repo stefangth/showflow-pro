@@ -12,8 +12,7 @@ export function useElementWidth<T extends HTMLElement>(): [(el: T | null) => voi
   const [width, setWidth] = useState(0);
   // Measure once when the element attaches. Refs attach in the commit phase, before the browser
   // paints, so the first frame already has the right columns instead of showing all of them
-  // and re-laying out when the observer fires. The measured lists carry no padding, so the
-  // border box equals the content box the observer reports later.
+  // and re-laying out when the observer fires. The observer below reports the border box too.
   const ref = useCallback((node: T | null) => {
     setEl(node);
     if (node) {
@@ -25,7 +24,10 @@ export function useElementWidth<T extends HTMLElement>(): [(el: T | null) => voi
   useEffect(() => {
     if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver((entries) => {
-      const next = entries[0]?.contentRect.width ?? 0;
+      // The border box, as at attach, so a list with padding or a border fits the same
+      // in its first frame and later ones.
+      const entry = entries[0];
+      const next = entry?.borderBoxSize?.[0]?.inlineSize ?? entry?.contentRect.width ?? 0;
       setWidth((prev) => (prev === next ? prev : next));
     });
     ro.observe(el);
