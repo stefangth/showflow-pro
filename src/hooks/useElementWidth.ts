@@ -10,7 +10,17 @@ import { useCallback, useEffect, useState } from "react";
 export function useElementWidth<T extends HTMLElement>(): [(el: T | null) => void, number] {
   const [el, setEl] = useState<T | null>(null);
   const [width, setWidth] = useState(0);
-  const ref = useCallback((node: T | null) => setEl(node), []);
+  // Measure once when the element attaches. Refs attach in the commit phase, before the browser
+  // paints, so the first frame already has the right columns instead of showing all of them
+  // and re-laying out when the observer fires. The measured lists carry no padding, so the
+  // border box equals the content box the observer reports later.
+  const ref = useCallback((node: T | null) => {
+    setEl(node);
+    if (node) {
+      const next = node.getBoundingClientRect().width;
+      setWidth((prev) => (prev === next ? prev : next));
+    }
+  }, []);
 
   useEffect(() => {
     if (!el || typeof ResizeObserver === "undefined") return;
