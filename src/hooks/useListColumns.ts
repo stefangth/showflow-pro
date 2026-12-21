@@ -54,7 +54,9 @@ export function useListColumns(
   const key = listColumnsStorageKey(listKey);
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const [state, setState] = useState(() => ({ key, stored: readStored(key) }));
-  // A new list key reads that list's own saved choices.
+  // A new list key reads that list's own saved choices. Setting state during render is React's
+  // pattern for state that follows a prop: React re-renders at once, and this render already
+  // uses no choices instead of the old list's.
   if (state.key !== key) setState({ key, stored: readStored(key) });
   const stored = state.key === key ? state.stored : NONE;
   const setStored = (next: ColumnChoices) => setState({ key, stored: next });
