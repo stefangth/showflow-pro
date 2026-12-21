@@ -38,7 +38,7 @@ import { termLabel } from '@/i18n/terms';
 import { useOrgKind } from '@/hooks/useOrgKind';
 import { Metric } from '@/components/ui/metric';
 import { useColumnTemplate } from '@/features/editor/EditorContext';
-import { useColumnHeaders } from '@/features/editor/useColumnHeaders';
+import { useColumnHeaders, useColumnLabels } from '@/features/editor/useColumnHeaders';
 import { ColumnLayoutEditor } from '@/features/editor/ColumnLayoutEditor';
 import { useListColumns } from '@/hooks/useListColumns';
 import type { ListColumn } from '@/lib/listColumns/fitColumns';
@@ -104,16 +104,17 @@ export function ArtistBookingsView() {
   const statusLabels = bookingStatusLabels(flow, tFlow);
   const { orderedColumns } = useColumnTemplate('bookings-artist');
   const columnHeaders = useColumnHeaders(orderedColumns);
+  const columnLabels = useColumnLabels(orderedColumns);
   // The list's columns fit its own width: the venue steps aside first (as a grey line under
   // the production name), then the start time. The person's ticks win at every width.
   const listColumns = useMemo<ListColumn[]>(
     () =>
       columnHeaders.map(({ columnId, headerLabel }) => ({
         id: columnId,
-        label: headerLabel,
+        label: columnLabels.get(columnId) ?? headerLabel,
         ...ARTIST_LIST_FIT[columnId] ?? { minWidth: 120 },
       })),
-    [columnHeaders],
+    [columnHeaders, columnLabels],
   );
   const { ref: measureList, fit, choices, setChoice, reset, canReset } = useListColumns('bookings-artist', listColumns, 32);
   const columnsMenu = { columns: listColumns, fit, choices, onChange: setChoice, onReset: reset, canReset };

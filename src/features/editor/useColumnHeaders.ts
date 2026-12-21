@@ -23,3 +23,21 @@ export function useColumnHeaders(orderedColumns: ColumnTemplate[]): ColumnHeader
     }));
   }, [orderedColumns, getColumnLabel, isEditorMode]);
 }
+
+/**
+ * The person-facing label of each visible column, by id. Unlike `useColumnHeaders` it never
+ * switches to raw ids in editor mode, so the Columns menu stays readable for a super-admin.
+ */
+export function useColumnLabels(orderedColumns: ColumnTemplate[]): Map<string, string> {
+  const { getColumnLabel } = useEditorConfig();
+  return useMemo(
+    () =>
+      new Map(
+        disambiguateLabels(orderedColumns.filter(c => c.visible), getColumnLabel).map(({ columnId, label }) => [
+          columnId,
+          label,
+        ]),
+      ),
+    [orderedColumns, getColumnLabel],
+  );
+}

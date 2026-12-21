@@ -22,7 +22,7 @@ import {
 import { toast } from "sonner";
 import { GripVertical, Pencil, Archive, ArchiveRestore, Trash2 } from "lucide-react";
 import { useColumnTemplate } from "@/features/editor/EditorContext";
-import { useColumnHeaders } from "@/features/editor/useColumnHeaders";
+import { useColumnHeaders, useColumnLabels } from "@/features/editor/useColumnHeaders";
 import { ColumnLayoutEditor } from "@/features/editor/ColumnLayoutEditor";
 import { PageMini } from "@/components/minis/PageMini";
 import { FinishSetupLink } from "@/components/getRunning/v3/FinishSetupLink";
@@ -87,6 +87,7 @@ export default function ProductionsPage() {
 
   const { orderedColumns } = useColumnTemplate("shows-productions");
   const columnHeaders = useColumnHeaders(orderedColumns);
+  const columnLabels = useColumnLabels(orderedColumns);
   const visibleColumns = useMemo(() => orderedColumns.filter((c) => c.visible), [orderedColumns]);
   const firstColId = visibleColumns[0]?.columnId;
 
@@ -95,11 +96,11 @@ export default function ProductionsPage() {
     () =>
       columnHeaders.map(({ columnId, headerLabel }, index) => ({
         id: columnId,
-        label: headerLabel,
+        label: columnLabels.get(columnId) ?? headerLabel,
         ...columnFit(columnId),
         ...(columnId === "shows.sub_program" && index > 0 && firstColId ? { foldInto: firstColId } : {}),
       })),
-    [columnHeaders, firstColId],
+    [columnHeaders, columnLabels, firstColId],
   );
   const { ref: measureList, fit, choices, setChoice, reset, canReset } = useListColumns("productions", listColumns, FIXED_WIDTH);
   const columnsMenu = { columns: listColumns, fit, choices, onChange: setChoice, onReset: reset, canReset };

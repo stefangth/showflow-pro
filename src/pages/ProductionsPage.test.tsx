@@ -8,6 +8,8 @@ const deleteShow = vi.fn((..._a: unknown[]) => Promise.resolve());
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 // The list's measured width. 0 = not measured, so nothing hides (the default for the older tests).
 let listWidth = 0;
+// The super-admin editor shows raw ids in the header; the menu must keep the real labels.
+const editorConfig = { isEditorMode: false, getColumnLabel: (id: string) => id };
 vi.mock("@/hooks/useElementWidth", () => ({ useElementWidth: () => [() => {}, listWidth] }));
 // v3 is the app default. This page mocks the supabase client as {}, so the real
 // useGetRunningV3 that FinishSetupLink runs finds no actionable step and renders nothing.
@@ -44,14 +46,14 @@ vi.mock("@/features/editor/EditorContext", () => ({
     visibleCount: 6,
     activeRole: "admin",
   }),
-  useEditorConfig: () => ({ isEditorMode: false, getColumnLabel: (id: string) => id }),
+  useEditorConfig: () => editorConfig,
 }));
 vi.mock("@/features/editor/ColumnLayoutEditor", () => ({ ColumnLayoutEditor: () => null }));
 
 import ProductionsPage from "./ProductionsPage";
 
 describe("ProductionsPage", () => {
-  beforeEach(() => { vi.clearAllMocks(); mockUseCan({}); listWidth = 0; }); // all capabilities default true
+  beforeEach(() => { vi.clearAllMocks(); mockUseCan({}); listWidth = 0; editorConfig.isEditorMode = false; editorConfig.getColumnLabel = (id: string) => id; }); // all capabilities default true
 
   it("uses the full program · sub_program identity label for compound shows", () => {
     renderWithProviders(<ProductionsPage />);
@@ -184,6 +186,14 @@ describe("ProductionsPage", () => {
       const rows = container.querySelectorAll("[data-column='shows.program']");
       // header + one per row, each still naming its show
       expect(within(rows[1] as HTMLElement).getByText("Manual")).toBeInTheDocument();
+    });
+
+    it("names columns by their label in the menu, even in editor mode", () => {
+      editorConfig.isEditorMode = true;
+      editorConfig.getColumnLabel = (id: string) => (id === "shows.category" ? "Category" : id);
+      renderWithProviders(<ProductionsPage />);
+      fireEvent.click(screen.getByRole("button", { name: /^Columns/ }));
+      expect(screen.getByRole("checkbox", { name: "Category" })).toBeInTheDocument();
     });
   });
 });
