@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronRight } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,6 +15,9 @@ import { orderDate } from "@/lib/hireOrders/orderDate";
 import { cn } from "@/lib/utils";
 import type { OrderData } from "@/lib/hireOrders/types";
 import { useHireOrderAction, type IssueResult } from "@/hooks/useHireOrders";
+import { useListColumns } from "@/hooks/useListColumns";
+import type { ListColumn } from "@/lib/listColumns/fitColumns";
+import { ColumnsMenu } from "@/components/ui/columns-menu";
 import type { HireOrderListRow, HireOrderStatus } from "@/data/hireOrders";
 
 /** Only draft/ready orders can be batch-issued. */
@@ -35,6 +38,11 @@ function isOverdue(o: HireOrderListRow, rowDate: Date | null): boolean {
   return !!rowDate && isPastDate(rowDate) && OUTSTANDING_STATUSES.has(o.status);
 }
 
+/** The selection checkbox and the chevron: not columns, never in the menu. */
+const FIXED_WIDTH = 90;
+
+type ColumnId = "order" | "artist" | "date" | "fee" | "status";
+
 interface Props {
   orders: HireOrderListRow[];
   orgId: string;
@@ -54,6 +62,25 @@ export function OrdersTable({ orders, orgId, onRowClick }: Props) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [batchOpen, setBatchOpen] = useState(false);
   const action = useHireOrderAction();
+
+  // No column steps aside on its own here: people hide columns by hand, and a narrow table
+  // scrolls sideways with the checkbox and the number pinned.
+  const listColumns = useMemo<ListColumn[]>(
+    () => [
+      { id: "order", label: t("ordersTable.colOrder"), minWidth: 150 },
+      { id: "artist", label: t("ordersTable.colArtist"), minWidth: 200 },
+      { id: "date", label: t("ordersTable.colDate"), minWidth: 110 },
+      { id: "fee", label: t("ordersTable.colFee"), minWidth: 100 },
+      { id: "status", label: t("ordersTable.colStatus"), minWidth: 110 },
+    ],
+    [t],
+  );
+  const { ref: measureList, fit, choices, setChoice, reset } = useListColumns("contracts", listColumns, FIXED_WIDTH);
+  const shown = new Set(fit.shown as ColumnId[]);
+  const pinned = fit.overflow;
+  // Only the last pinned cell draws the hairline: drop it from the checkbox while the number
+  // sits beside it.
+  const checkboxCell = cn(pinned && shown.has("order") && "group-data-[overflow=true]/list:border-r-0");
 
   // Prune the selection to whatever is currently present in `orders`: the
   // caller (HireOrdersPage) re-derives this list on every status-chip click
@@ -156,19 +183,23 @@ export function OrdersTable({ orders, orgId, onRowClick }: Props) {
         onConfirm={issueIds}
         isIssuing={action.isPending}
       />
+      <div className="flex justify-end">
+        <ColumnsMenu columns={listColumns} fit={fit} choices={choices} onChange={setChoice} onReset={reset} />
+      </div>
       <Card>
         <CardContent className="p-0 overflow-x-auto">
+          <div ref={measureList} data-overflow={pinned ? "true" : "false"} className="group/list">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-10">
+                <TableHead className={cn("w-10", checkboxCell)} pinned={pinned}>
                   <Checkbox checked={allSelected} onCheckedChange={toggleAll} aria-label={t("ordersTable.selectAllAria")} />
                 </TableHead>
-                <TableHead>{t("ordersTable.colOrder")}</TableHead>
-                <TableHead>{t("ordersTable.colArtist")}</TableHead>
-                <TableHead>{t("ordersTable.colDate")}</TableHead>
-                <TableHead numeric>{t("ordersTable.colFee")}</TableHead>
-                <TableHead>{t("ordersTable.colStatus")}</TableHead>
+                {shown.has("order") && <TableHead pinned={pinned} className={cn(pinned && "left-10")}>{t("ordersTable.colOrder")}</TableHead>}
+                {shown.has("artist") && <TableHead>{t("ordersTable.colArtist")}</TableHead>}
+                {shown.has("date") && <TableHead>{t("ordersTable.colDate")}</TableHead>}
+                {shown.has("fee") && <TableHead numeric>{t("ordersTable.colFee")}</TableHead>}
+                {shown.has("status") && <TableHead>{t("ordersTable.colStatus")}</TableHead>}
                 <TableHead className="w-8" />
               </TableRow>
             </TableHeader>
@@ -189,30 +220,40 @@ export function OrdersTable({ orders, orgId, onRowClick }: Props) {
                     }
                   }}
                 >
-                  <TableCell onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                  <TableCell pinned={pinned} className={checkboxCell} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
                     <Checkbox
                       checked={selected.has(o.id)}
                       onCheckedChange={() => toggleRow(o.id)}
                       aria-label={t("ordersTable.selectRowAria", { orderNo: o.order_no })}
                     />
                   </TableCell>
-                  <TableCell className="text-sm"><Token>{o.order_no}</Token></TableCell>
-                  <TableCell>
-                    <div className="text-sm font-medium text-foreground">{o.artists?.name ?? t("common.unknownArtist")}</div>
-                    <div className="text-xs text-muted-foreground">{o.show_dates?.venue || t("common.notSet")}</div>
-                  </TableCell>
-                  <TableCell className="text-sm tabular-nums whitespace-nowrap">
-                    {o.show_dates?.date ? formatDateDMY(o.show_dates.date) : t("common.notSet")}
-                  </TableCell>
-                  <TableCell numeric className="text-sm">
-                    {o.fee_amount != null ? formatMoney(o.fee_amount, o.fee_currency, i18n.language) : t("common.notSet")}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1.5">
-                      <HireOrderStatusBadge status={o.status} />
-                      {isOverdue(o, rowDate) && <Badge variant="risk">{t("ordersTable.overdue")}</Badge>}
-                    </div>
-                  </TableCell>
+                  {shown.has("order") && (
+                    <TableCell pinned={pinned} className={cn("text-sm", pinned && "left-10")}><Token>{o.order_no}</Token></TableCell>
+                  )}
+                  {shown.has("artist") && (
+                    <TableCell>
+                      <div className="text-sm font-medium text-foreground">{o.artists?.name ?? t("common.unknownArtist")}</div>
+                      <div className="text-xs text-muted-foreground">{o.show_dates?.venue || t("common.notSet")}</div>
+                    </TableCell>
+                  )}
+                  {shown.has("date") && (
+                    <TableCell className="text-sm tabular-nums whitespace-nowrap">
+                      {o.show_dates?.date ? formatDateDMY(o.show_dates.date) : t("common.notSet")}
+                    </TableCell>
+                  )}
+                  {shown.has("fee") && (
+                    <TableCell numeric className="text-sm">
+                      {o.fee_amount != null ? formatMoney(o.fee_amount, o.fee_currency, i18n.language) : t("common.notSet")}
+                    </TableCell>
+                  )}
+                  {shown.has("status") && (
+                    <TableCell>
+                      <div className="flex items-center gap-1.5">
+                        <HireOrderStatusBadge status={o.status} />
+                        {isOverdue(o, rowDate) && <Badge variant="risk">{t("ordersTable.overdue")}</Badge>}
+                      </div>
+                    </TableCell>
+                  )}
                   <TableCell>
                     <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                   </TableCell>
@@ -221,13 +262,14 @@ export function OrdersTable({ orders, orgId, onRowClick }: Props) {
               })}
               {orders.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={7} className="py-12 text-center text-muted-foreground">
+                  <TableCell colSpan={fit.shown.length + 2} className="py-12 text-center text-muted-foreground">
                     {t("ordersTable.empty")}
                   </TableCell>
                 </TableRow>
               )}
             </TableBody>
           </Table>
+          </div>
         </CardContent>
       </Card>
     </div>

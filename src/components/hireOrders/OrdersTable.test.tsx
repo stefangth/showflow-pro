@@ -14,6 +14,9 @@ vi.mock("@/data/hireOrders", () => ({ invokeHireOrderAction: vi.fn() }));
 // otherwise) and the org's app_settings (useOrgTerms fires regardless of whether the
 // dialog is open). Stub the capability and swap in the call-recording fake client.
 vi.mock("@/hooks/useCapabilities", () => ({ useCan: () => true }));
+// The list's measured width; 0 = not measured, so nothing is pinned or hidden.
+const widthMock = vi.hoisted(() => ({ value: 0 }));
+vi.mock("@/hooks/useElementWidth", () => ({ useElementWidth: () => [() => {}, widthMock.value] }));
 
 import { invokeHireOrderAction } from "@/data/hireOrders";
 
@@ -36,7 +39,10 @@ function order(overrides: Partial<HireOrderListRow> & { id: string; order_no: st
   } as HireOrderListRow;
 }
 
-beforeEach(() => seedClient({ app_settings: { data: [], error: null } }));
+beforeEach(() => {
+  widthMock.value = 0;
+  seedClient({ app_settings: { data: [], error: null } });
+});
 
 describe("OrdersTable keyboard access", () => {
   it("opens the row via onRowClick on Enter and Space, without needing a mouse", () => {
@@ -267,5 +273,34 @@ describe("OrdersTable batch issue selection", () => {
     await waitFor(() => {
       expect(screen.queryByText(/selected/i)).not.toBeInTheDocument();
     });
+  });
+});
+
+describe("OrdersTable columns", () => {
+  it("unticking Fee removes the Fee header and the fee cells", () => {
+    widthMock.value = 1400;
+    const orders = [order({ id: "ho-1", order_no: "HO-1", fee_amount: 1234 })];
+    renderWithProviders(<OrdersTable orders={orders} orgId="org-1" onRowClick={vi.fn()} />);
+    expect(screen.getByRole("columnheader", { name: "Fee" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Columns/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Fee" }));
+    expect(screen.queryByRole("columnheader", { name: "Fee" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/1[.,]?234/)).not.toBeInTheDocument();
+  });
+
+  it("pins the number cell when the table is too narrow", () => {
+    widthMock.value = 400;
+    const orders = [order({ id: "ho-1", order_no: "HO-1" })];
+    renderWithProviders(<OrdersTable orders={orders} orgId="org-1" onRowClick={vi.fn()} />);
+    expect(screen.getByText("HO-1").closest("td")?.className).toContain("sticky");
+    expect(screen.getByRole("checkbox", { name: /select contract ho-1/i }).closest("td")?.className).toContain("sticky");
+  });
+
+  it("never shows the header chip, since no column hides by itself", () => {
+    widthMock.value = 300;
+    const orders = [order({ id: "ho-1", order_no: "HO-1" })];
+    renderWithProviders(<OrdersTable orders={orders} orgId="org-1" onRowClick={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: /hidden to fit/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Fee" })).toBeInTheDocument();
   });
 });
