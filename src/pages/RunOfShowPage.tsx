@@ -460,6 +460,8 @@ export default function RunOfShowPage() {
         offsetMs={followQuery.offsetMs}
         venueZone={venueZone}
         context={[showTitle, date.venue].filter(Boolean).join(' · ')}
+        plannedEndMs={livePlannedEndMs(followView, plannedMinutes, liveRows)}
+        onOpenTimer={sheet ? () => openRunOfShowTimer(date.id, sheet.id) : undefined}
       />
     ) : undefined;
   const followBand = followView && !phoneCards ? (

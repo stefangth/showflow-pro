@@ -4,7 +4,7 @@ import { renderWithProviders } from "@/test/renderWithProviders";
 import type { RunOfShowViewRow } from "@/lib/runOfShow/viewModel";
 import { PhoneFollowBand } from "./PhoneFollowBand";
 import { upNext, yourNext } from "./upcoming";
-import { LIVE, NOW, ROWS } from "./fixtures";
+import { LIVE, NOW, PLANNED_END, ROWS } from "./fixtures";
 
 const me = { artistId: "me", name: "Dev Artist", stillBooked: true };
 const VIEW: RunOfShowViewRow[] = ROWS.map((r) => ({
@@ -16,7 +16,7 @@ afterEach(() => vi.useRealTimers());
 
 function setup(extra: Partial<React.ComponentProps<typeof PhoneFollowBand>> = {}) {
   return renderWithProviders(
-    <PhoneFollowBand live={LIVE} rows={VIEW} liveRows={ROWS} myArtistId="me" offsetMs={0} venueZone="Europe/Berlin" context="Gala · Tempodrom" {...extra} />,
+    <PhoneFollowBand live={LIVE} rows={VIEW} liveRows={ROWS} myArtistId="me" offsetMs={0} venueZone="Europe/Berlin" context="Gala · Tempodrom" plannedEndMs={PLANNED_END} {...extra} />,
   );
 }
 
@@ -46,6 +46,23 @@ describe("PhoneFollowBand", () => {
     setup({ myArtistId: null });
     expect(screen.queryByText("You")).toBeNull();
     expect(screen.getByTestId("phone-follow-band")).not.toHaveTextContent("Your next");
+  });
+});
+
+describe("PhoneFollowBand pace line", () => {
+  it("shows ahead or behind, the projected end and Open timer", () => {
+    const onOpenTimer = vi.fn();
+    setup({ onOpenTimer });
+    const line = screen.getByTestId("phone-follow-pace");
+    expect(line).toHaveTextContent(/plan|On time/);
+    expect(line).toHaveTextContent("Ends about");
+    screen.getByRole("button", { name: "Open timer" }).click();
+    expect(onOpenTimer).toHaveBeenCalledOnce();
+  });
+
+  it("leaves Open timer out without a handler", () => {
+    setup();
+    expect(screen.queryByRole("button", { name: "Open timer" })).toBeNull();
   });
 });
 

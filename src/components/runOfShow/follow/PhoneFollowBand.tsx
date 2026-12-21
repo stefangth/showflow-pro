@@ -1,11 +1,15 @@
 import { formatClockIn } from '@/lib/dates';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { StatusPill } from '@/components/ui/status-pill';
 import { Metric } from '@/components/ui/metric';
 import { useServerNow } from '@/hooks/useRunOfShowLive';
 import type { LiveRow, RunOfShowLiveState } from '@/lib/runOfShow/live';
 import { formatDuration } from '@/lib/runOfShow/timing';
 import type { RunOfShowViewRow } from '@/lib/runOfShow/viewModel';
+import { RUNNING_TONE } from '../live/useLiveClock';
+import { MARK, WithMetric } from '../live/WithMetric';
 import { FollowStatePill } from './FollowStatePill';
 import { YouTag } from './FollowCards';
 import { followTiming } from './followTiming';
@@ -15,7 +19,9 @@ import { upNext, yourNext } from './upcoming';
  * The top of the phone follow view for a booked artist (UX audit item 5, built as mocked): a dark
  * band that stays at the top while the cards scroll under it. The state and where it plays, the
  * current row's countdown and title (tagged You on the viewer's row), its progress, and what is
- * up next, with the viewer's own next row on the right. Ticks once a second on its own.
+ * up next, with the viewer's own next row on the right. A last line holds whether it runs ahead
+ * or behind plan, when it ends about and Open timer (added on Stefan's call, 2026-12-21). Ticks
+ * once a second on its own.
  */
 export function PhoneFollowBand({
   live,
@@ -25,6 +31,8 @@ export function PhoneFollowBand({
   offsetMs,
   venueZone,
   context,
+  plannedEndMs,
+  onOpenTimer,
 }: {
   live: RunOfShowLiveState;
   rows: RunOfShowViewRow[];
@@ -34,10 +42,14 @@ export function PhoneFollowBand({
   venueZone: string;
   /** Where it plays: the title and venue, joined with a middle dot. */
   context: string;
+  /** The planned end, for the ahead or behind pill. */
+  plannedEndMs: number | null;
+  /** Opens the speaker timer; the button is left out without it. */
+  onOpenTimer?: () => void;
 }) {
   const { t } = useTranslation('runOfShow');
   const nowMs = useServerNow(offsetMs, 1000);
-  const { current, remaining, progress } = followTiming(live, liveRows, nowMs, null);
+  const { current, remaining, progress, pace, projectedEnd } = followTiming(live, liveRows, nowMs, plannedEndMs);
   const mine = !!myArtistId && !!current && rows.some((r) => r.id === current.id && r.artists.some((a) => a.artistId === myArtistId));
   const next = upNext(live, liveRows, nowMs);
   const yours = myArtistId ? yourNext(rows, live, liveRows, myArtistId, nowMs) : null;
@@ -108,6 +120,33 @@ export function PhoneFollowBand({
               </Metric>{' '}
               <span className="text-accent-100">{yours.title}</span>
             </span>
+          )}
+        </div>
+      )}
+      {(pace || projectedEnd !== null || onOpenTimer) && (
+        <div data-testid="phone-follow-pace" className="flex flex-wrap items-center gap-2 border-t border-accent-700 pt-2.5 text-caption text-accent-200">
+          {pace && (
+            <StatusPill tone={RUNNING_TONE[pace.state]}>
+              {pace.state === 'on' ? (
+                t('live.running.on')
+              ) : (
+                <WithMetric
+                  text={t(`live.running.${pace.state}`, { duration: MARK })}
+                  value={formatDuration(pace.seconds)}
+                  className="text-eyebrow"
+                />
+              )}
+            </StatusPill>
+          )}
+          {projectedEnd !== null && (
+            <span>
+              <WithMetric text={t('follow.endsAbout', { time: MARK })} value={formatClockIn(venueZone, new Date(projectedEnd))} />
+            </span>
+          )}
+          {onOpenTimer && (
+            <Button type="button" variant="secondary" size="sm" className="ml-auto" onClick={onOpenTimer}>
+              {t('follow.openTimer')}
+            </Button>
           )}
         </div>
       )}
