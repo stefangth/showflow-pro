@@ -582,7 +582,7 @@ begin
   -- The rep plays the sample person on the contractor side (two open offers, one
   -- confirmed game), and needs the real artist role for /availability, as the theatre seed.
   if p_actor is not null then
-    update public.artists set user_id = p_actor where id = v_person;
+    update public.artists set user_id = p_actor where id = v_person and org_id = p_org;
     insert into public.org_memberships (org_id, user_id, role)
     values (p_org, p_actor, 'artist')
     on conflict do nothing;

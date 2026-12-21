@@ -8,7 +8,7 @@
 --   * wipe + seed runs again cleanly, twice
 --   * the season refuses an org that is neither a sport sample nor a sport demo
 begin;
-select plan(33);
+select plan(37);
 
 -- ── Fixtures ────────────────────────────────────────────────────────────────
 insert into auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -141,6 +141,22 @@ select lives_ok(
   $$ select public.seed_demo_org('5d0e0000-0000-4000-8000-000000002001', 'full', '5d0e0000-0000-4000-8000-000000000101', 'en') $$,
   'a second wipe + reseed succeeds');
 select is((select count(*)::int from public.show_dates where org_id = (select id from v_en)), 24, 'still 24 games after reseeds');
+
+-- ── DEMO 2's path: theatre data, switched to sport, then Reset demo ─────────
+-- The theatre demo org above holds the theatre season. Reset demo is wipe then seed.
+update public.organizations set org_kind = 'sport' where id = '5d0e0000-0000-4000-8000-000000002003';
+select public.wipe_demo_org('5d0e0000-0000-4000-8000-000000002003');
+select public.seed_demo_org('5d0e0000-0000-4000-8000-000000002003', 'full', null, 'en');
+select is(
+  (select string_agg(program, ',' order by sort_order) from public.shows where org_id = '5d0e0000-0000-4000-8000-000000002003'),
+  'Regular season game,Theme night,Rivalry night,Family day', 'after the switch, only the four sport events');
+select is(
+  (select string_agg(name, ',' order by name) from public.cities where org_id = '5d0e0000-0000-4000-8000-000000002003'),
+  'Columbus', 'no theatre city is left');
+select is((select count(*)::int from public.artists where org_id = '5d0e0000-0000-4000-8000-000000002003'), 16, 'only the 16 contractors');
+select is(
+  (select count(*)::int from public.hire_orders where org_id = '5d0e0000-0000-4000-8000-000000002003' and order_no like 'HO-DEMO-%'),
+  3, 'only the three sport contracts');
 
 -- ── Refusals ────────────────────────────────────────────────────────────────
 select throws_ok(
