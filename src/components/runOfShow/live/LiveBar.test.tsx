@@ -125,12 +125,12 @@ describe("LiveBar", () => {
 
   it("shows running behind in the waiting tone", () => {
     setup();
-    expect(byText("1:20 behind").closest(`.${CSS.escape(TONES.waiting.fg)}`)).not.toBeNull();
+    expect(byText("1:20 behind plan").closest(`.${CSS.escape(TONES.waiting.fg)}`)).not.toBeNull();
   });
 
   it("shows running ahead in the confirmed tone", () => {
     setup({ plannedMinutes: 125 });
-    expect(byText("3:40 ahead").closest(`.${CSS.escape(TONES.confirmed.fg)}`)).not.toBeNull();
+    expect(byText("3:40 ahead of plan").closest(`.${CSS.escape(TONES.confirmed.fg)}`)).not.toBeNull();
   });
 
   it("counts up past the item's time in the risk tone", () => {
@@ -173,10 +173,38 @@ describe("LiveBar", () => {
     expect(act).toHaveBeenCalledWith({ kind: "resume" });
   });
 
-  it("disables Next on the last callable row and Back on the first", () => {
-    setup({ live: { ...baseLive, currentRowId: "finale" } });
-    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+  it("turns Next into End show on the last callable row, behind the same confirm", async () => {
+    const { act } = setup({ live: { ...baseLive, currentRowId: "finale" } });
+    expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
     expect(screen.getByRole("button", { name: "Back" })).toBeEnabled();
+    expect(byText("left of 55:50 · last row")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "End show" }));
+    expect(act).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("alertdialog");
+    await rtlAct(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "End show" }));
+    });
+    expect(act).toHaveBeenCalledWith({ kind: "end" });
+  });
+
+  it("keeps Next, and no last row hint, before the last row", () => {
+    setup();
+    expect(screen.getByRole("button", { name: "Next" })).toBeEnabled();
+    expect(screen.queryByText(/last row/)).toBeNull();
+  });
+
+  it("paces a run with no slot of its own by the row lengths, and says so", () => {
+    // A rehearsal: the server stamps the planned start with the start itself.
+    const start = iso(1100);
+    setup({ live: { ...baseLive, showStartedAt: start, plannedStartAt: start } });
+    expect(screen.getByText(/Rehearsal, paced by planned lengths/)).toBeInTheDocument();
+    // Rows plan 6920 s from the start 1100 s ago; 134 s + 6050 s are still to run: 6:04 behind.
+    expect(byText("6:04 behind plan")).toBeInTheDocument();
+  });
+
+  it("names no rehearsal pace on a scheduled run", () => {
+    setup();
+    expect(screen.queryByText(/Rehearsal, paced/)).toBeNull();
   });
 
   it("disables Back on the first callable row", () => {

@@ -109,17 +109,17 @@ describe("RunOfShowReadTable columns", () => {
 });
 
 describe("RunOfShowReadTable pinning", () => {
-  it("pins Time and Title while the rest scrolls, and keeps band text in view", () => {
+  it("pins Time, Length and Title while the rest scrolls, and keeps band text in view", () => {
     renderWithProviders(<RunOfShowReadTable view={{ rows: ROWS }} columns={display()} useColumnWidths />);
     const table = screen.getByRole("table");
     const pinned = within(table)
       .getAllByRole("columnheader")
       .filter((h) => h.dataset.pinned === "true")
       .map((h) => h.textContent);
-    expect(pinned).toEqual(["Time", "Title"]);
+    expect(pinned).toEqual(["Time", "Length", "Title"]);
     const opening = within(table).getByText("Opening").closest("tr") as HTMLElement;
     const cells = within(opening).getAllByRole("cell");
-    expect(cells.filter((c) => c.dataset.pinned === "true")).toHaveLength(2);
+    expect(cells.filter((c) => c.dataset.pinned === "true")).toHaveLength(3);
     expect(cells[0]).toHaveClass("md:sticky");
     expect(within(table).getByText("Act one")).toHaveClass("md:sticky");
   });
@@ -340,5 +340,16 @@ describe("RunOfShowReadTable follow", () => {
     expect((duet.querySelector("[data-follow-fill]") as HTMLElement).style.width).toBe("50%");
     expect(within(duet).getByText("2:14")).toBeInTheDocument();
     expect(within(duet).queryByText("4:30")).not.toBeInTheDocument();
+  });
+
+  it("labels the current row's countdown Left on the phone list, other rows keep Length", () => {
+    renderWithProviders(
+      <RunOfShowReadList view={{ rows: FOLLOW_ROWS }} columns={display({ columns: [] })} follow={follow} />,
+    );
+    const duet = screen.getByText("Aerial duet").closest("li")!;
+    expect(within(duet).getByText("Left")).toBeInTheDocument();
+    expect(within(duet).queryByText("Length")).not.toBeInTheDocument();
+    const doors = screen.getByText("Doors").closest("li")!;
+    expect(within(doors).getByText("Length")).toBeInTheDocument();
   });
 });

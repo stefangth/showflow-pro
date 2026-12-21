@@ -61,11 +61,14 @@ export function RowArtistsCell({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <RunOfShowArtistChips artists={artists} />
+    // One line, so a row with a whole cast stays as tall as any other: two names, then +N.
+    <div className="flex min-w-0 items-center gap-1">
+      <div className="min-w-0">
+        <RunOfShowArtistChips artists={artists} compact />
+      </div>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label={t("artists.choose")}>
+          <Button variant="ghost" size="icon" className="shrink-0" aria-label={t("artists.choose")}>
             <UserPlus className="h-4 w-4" />
           </Button>
         </PopoverTrigger>

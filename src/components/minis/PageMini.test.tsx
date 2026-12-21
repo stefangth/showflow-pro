@@ -54,6 +54,14 @@ describe('PageMiniView', () => {
     expect(onResume).toHaveBeenCalledOnce();
   });
 
+  it('labels the folded bar Guide where the page has its own Resume', () => {
+    const onResume = vi.fn();
+    renderWithProviders(<PageMiniView {...base} role="admin" lang="en" dismissed cta="guide" onResume={onResume} />);
+    expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Guide' }));
+    expect(onResume).toHaveBeenCalledOnce();
+  });
+
   it('renders German copy and Ausblenden when lang is de', () => {
     renderWithProviders(<PageMiniView {...base} role="admin" lang="de" dismissed={false} />);
     expect(screen.getByText('Was Einstellungen festlegen')).toBeInTheDocument();

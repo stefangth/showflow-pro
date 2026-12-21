@@ -7,7 +7,7 @@ import { Metric } from '@/components/ui/metric';
 import { cn } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { TONES } from '@/components/ui/tones';
-import { formatDiff, type ActualRow } from '@/lib/runOfShow/actuals';
+import { formatDiff, isOnTime, type ActualRow } from '@/lib/runOfShow/actuals';
 import { formatDuration } from '@/lib/runOfShow/timing';
 import { venueClock } from '../live/useLiveClock';
 import { MARK, WithMetric } from '../live/WithMetric';
@@ -17,29 +17,28 @@ type ItemRow = Extract<ActualRow, { kind: 'item' }>;
 
 function DiffCell({ row }: { row: ItemRow }) {
   const { t } = useTranslation('runOfShow');
-  const slot = 'min-w-24 shrink-0 whitespace-nowrap text-right font-semibold';
-  if (row.diffSeconds === null) {
-    return (
-      <span className="flex items-center gap-2">
-        <span aria-hidden="true" className="flex-1" />
-        <span className={cn(slot, TONES.neutral.fg)}>{t('actuals.notPlayed')}</span>
-      </span>
-    );
-  }
+  const slot = 'min-w-24 shrink-0 whitespace-nowrap text-right';
+  const quiet = (label: string) => (
+    <span className="flex items-center gap-2">
+      <span aria-hidden="true" className="flex-1" />
+      <span className={cn(slot, 'font-medium', TONES.neutral.fg)}>{label}</span>
+    </span>
+  );
+  if (row.diffSeconds === null) return quiet(t('actuals.notPlayed'));
+  // A row the caller stepped through is not a big early: it says Skipped and gets no bar.
+  if (row.skipped) return quiet(t('actuals.skipped'));
+  if (isOnTime(row.diffSeconds)) return quiet(t('actuals.onTime'));
   const { sign, text } = formatDiff(row.diffSeconds);
+  const over = sign === 'late';
   return (
     <span className="flex items-center gap-2">
       <DiffBar earlyShare={row.earlyShare} lateShare={row.lateShare} tone={row.tone} />
-      <span className={cn(slot, sign === 'on' ? TONES.neutral.fg : TONES[row.tone].fg)}>
-        {sign === 'on' ? (
-          t('actuals.onTime')
-        ) : (
-          <WithMetric
-            text={t(sign === 'late' ? 'actuals.late' : 'actuals.early', { duration: MARK })}
-            value={text}
-            className={TONES[row.tone].fg}
-          />
-        )}
+      <span className={cn(slot, over ? 'font-semibold' : 'font-medium', TONES[row.tone].fg)}>
+        <WithMetric
+          text={t(over ? 'actuals.late' : 'actuals.early', { duration: MARK })}
+          value={text}
+          className={TONES[row.tone].fg}
+        />
       </span>
     </span>
   );

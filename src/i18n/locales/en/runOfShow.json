@@ -61,7 +61,12 @@
     "noPlanToCompare": "no plan to compare",
     "addStart": "Add start",
     "addLength": "Add length",
-    "needsStart": "Needs a start time"
+    "needsStart": "Needs a start time",
+    "folded": {
+      "start": "{{time}} start",
+      "length": "{{duration}} planned",
+      "end": "{{time}} end"
+    }
   },
   "total": {
     "over": "{{duration}} over plan",
@@ -123,7 +128,11 @@
     "choose": "Choose {{artists}}",
     "search": "Search {{artists}}",
     "noMatch": "No match",
-    "linkedState": "Linked"
+    "linkedState": "Linked",
+    "more": "+{{count}}",
+    "allTitle": "{{count}} {{artists}}",
+    "allLabel": "{{count}} {{artists}}: {{names}}",
+    "notBookedName": "{{name}}, not booked on this date"
   },
   "editor": {
     "back": "Back to dates",
@@ -274,9 +283,7 @@
     "activeLinks": "Active links",
     "expiresOn": "Expires {{dateLabel}}",
     "copy": "Copy",
-    "copyLabel": "Copy the link that expires {{dateLabel}}",
     "revoke": "Revoke",
-    "revokeLabel": "Revoke the link that expires {{dateLabel}}",
     "revoked": "Link revoked.",
     "none": "No active links.",
     "loadError": "The links could not be loaded.",
@@ -291,32 +298,28 @@
     "artistsNever": "{{Artist}} names never appear on links",
     "cancel": "Cancel",
     "done": "Done",
-    "copyNow": "Copy it now. The full link is shown only this once.",
-    "copyLabelNamed": "Copy the link {{name}}",
-    "revokeLabelNamed": "Revoke the link {{name}}",
     "makeNew": "Make a new link",
-    "makeNewLabel": "Make a new link like the one that expires {{dateLabel}}",
-    "makeNewLabelNamed": "Make a new link like {{name}}",
-    "notCopyable": "This link can no longer be copied.",
-    "linkSummary_one": "Expires <m>{{dateLabel}}</m> · <m>{{shown}}</m> of <m>{{count}}</m> column",
-    "linkSummary_other": "Expires <m>{{dateLabel}}</m> · <m>{{shown}}</m> of <m>{{count}}</m> columns",
     "columns": "Columns",
-    "columnsLabel": "Columns of the link that expires {{dateLabel}}",
-    "columnsLabelNamed": "Columns of the link {{name}}",
     "columnsTitleUnnamed": "Link that expires {{dateLabel}}",
     "columnsLag": "Changes reach open pages within {{seconds}} seconds.",
     "save": "Save",
     "columnsSaved": "Columns saved.",
     "kindLabel": "What the link shows",
     "kindSheet": "Sheet",
-    "kindSheetHint": "Rows and visible columns",
+    "kindSheetHint": "Rows and the columns you pick",
     "kindTimer": "Timer",
-    "kindTimerHint": "Countdown, titles and pace. No cells.",
-    "timerNote": "For a presenter or stage monitor.",
+    "kindTimerHint": "Countdown, titles and pace",
     "timerWarning": "Anyone with the link can see the {{show}} name, the date, the titles of the timed rows and the countdown.",
-    "timerShows": "It includes the {{show}} name, the date, the titles of the timed rows and the countdown. No cells and no {{artists}}.",
     "timerShowsCountdownOnly": "This sheet hides Title, so the link shows the countdown only.",
-    "createTimer": "Create timer link"
+    "createTimer": "Create timer link",
+    "whoSees": "Who sees what.",
+    "readyTitle": "Link ready",
+    "readyNote": "Shown only this once. Lost it? Make a new link, the old one keeps working until you revoke it.",
+    "copiedShort": "Copied",
+    "makeAnother": "Make another link",
+    "until": "until {{dateLabel}}",
+    "actionsLabel": "Actions for the link that expires {{dateLabel}}",
+    "actionsLabelNamed": "Actions for {{name}}"
   },
   "public": {
     "notFound": "This link does not exist.",
@@ -333,7 +336,8 @@
     "empty": "Nothing is planned for this date yet.",
     "emptyReason": "Check again later, this page refreshes by itself.",
     "total": "Total <m>{{duration}}</m>",
-    "sessionSwitch": "Choose the session"
+    "sessionSwitch": "Choose the session",
+    "liveLeft": "Left"
   },
   "export": {
     "button": "Export",
@@ -370,8 +374,8 @@
     "noCurrent": "No row is current",
     "upNext": "Up next: {{title}}, {{duration}}",
     "running": {
-      "behind": "{{duration}} behind",
-      "ahead": "{{duration}} ahead",
+      "behind": "{{duration}} behind plan",
+      "ahead": "{{duration}} ahead of plan",
       "on": "On time"
     },
     "back": "Back",
@@ -413,6 +417,8 @@
     },
     "venueTime": "{{city}} time",
     "yourTime": "{{time}} your time",
+    "lastRow": "last row",
+    "rehearsalPace": "Rehearsal, paced by planned lengths",
     "leftOfShort": "left of {{duration}}",
     "leftShort": "{{duration}} left",
     "overShort": "{{duration}} over",
@@ -581,7 +587,7 @@
       "took": "Took",
       "diff": "Difference"
     },
-    "late": "+{{duration}}",
+    "late": "{{duration}} over",
     "early": "{{duration}} early",
     "onTime": "On time",
     "footnote": "Times were recorded when the caller pressed Next.",
@@ -602,6 +608,22 @@
       "difference": "Difference",
       "early": "early"
     },
-    "summaryLine": "Started {{started}} · Ended {{ended}} · {{length}} · planned {{planned}}"
+    "summaryLine": "Started {{started}} · Ended {{ended}} · {{length}} · planned {{planned}}",
+    "lateBy": "{{duration}} late",
+    "lengthOver": "{{duration}} over the planned {{planned}}",
+    "skipped": "Skipped",
+    "verdict": {
+      "label": "How the run went",
+      "over": "Ran {{duration}} over plan.",
+      "under": "Ran {{duration}} under plan.",
+      "onPlan": "Ran to plan.",
+      "most": "{{title}} took the most.",
+      "rowsOver_one": "{{mark}} row ran over",
+      "rowsOver_other": "{{mark}} rows ran over",
+      "andSkipped_one": "{{mark}} was skipped",
+      "andSkipped_other": "{{mark}} were skipped",
+      "rowsSkipped_one": "{{mark}} row was skipped",
+      "rowsSkipped_other": "{{mark}} rows were skipped"
+    }
   }
 }

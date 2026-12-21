@@ -36,7 +36,7 @@ import {
   elapsedSeconds,
   isCallable,
   isRunning,
-  plannedEndMs,
+  livePlannedEndMs,
   rowLiveStatuses,
   type LiveLogEntry,
   type LiveRow,
@@ -82,6 +82,7 @@ import { PhoneFollowBand } from '@/components/runOfShow/follow/PhoneFollowBand';
 import { toLiveRow } from '@/components/runOfShow/follow/followTiming';
 import { useFollowScroll } from '@/components/runOfShow/follow/useFollowScroll';
 import { useRowAway } from '@/components/runOfShow/live/useRowAway';
+import { useStickyTop } from '@/components/runOfShow/useStickyTop';
 import { openRunOfShowTimer } from '@/components/runOfShow/timer/openRunOfShowTimer';
 
 const SESSIONS: RunOfShowSession[] = [1, 2, 3];
@@ -343,7 +344,17 @@ export default function RunOfShowPage() {
     [liveRowId, editorRowRef],
   );
   const liveBarRef = useRef<HTMLDivElement>(null);
+  // The band stuck at the top of the page (the live bar, else the toolbar): the grid's column
+  // labels stick right under it.
+  const pageRef = useRef<HTMLDivElement>(null);
+  const [liveBarEl, setLiveBarEl] = useState<HTMLDivElement | null>(null);
+  const [toolbarEl, setToolbarEl] = useState<HTMLDivElement | null>(null);
+  const liveBarBox = useCallback((el: HTMLDivElement | null) => {
+    liveBarRef.current = el;
+    setLiveBarEl(el);
+  }, []);
   const currentAway = useRowAway(liveRowId ? currentEl : null, liveBarRef);
+  useStickyTop(pageRef, liveBarEl ?? toolbarEl);
 
   if (dateQuery.isLoading || pending || myBooking.isLoading) {
     return (
@@ -405,7 +416,7 @@ export default function RunOfShowPage() {
   const liveBand = liveProps ? (
     <>
       <div
-        ref={liveBarRef}
+        ref={liveBarBox}
         // The before layer paints over the page padding above the stuck bar, so rows that
         // scroll under it never peek out above it.
         className="sticky top-0 z-30 before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-background"
@@ -456,11 +467,7 @@ export default function RunOfShowPage() {
     <FollowPageHeader
       live={followView}
       rows={liveRows}
-      plannedEndMs={plannedEndMs(
-        followView.plannedStartAt ? Date.parse(followView.plannedStartAt) : null,
-        plannedMinutes,
-        liveRows,
-      )}
+      plannedEndMs={livePlannedEndMs(followView, plannedMinutes, liveRows)}
       offsetMs={followQuery.offsetMs}
       venueZone={venueZone}
       viewerZone={viewerZone}
@@ -497,6 +504,7 @@ export default function RunOfShowPage() {
   );
 
   let body: React.ReactNode;
+  let bodyScrolls = false;
   if (actuals.active) {
     body = actuals.content;
   } else if (sheetQuery.isLoading) {
@@ -526,6 +534,7 @@ export default function RunOfShowPage() {
   } else if (preview) {
     body = <RunOfShowReadTable view={preview.view} columns={preview.columns} />;
   } else {
+    bodyScrolls = canEdit;
     const grid = canEdit ? (
       <EditorGrid
         sheet={sheet}
@@ -582,10 +591,14 @@ export default function RunOfShowPage() {
 
   return (
     // No padding of its own: AppLayout's <main> pads every page, and a second p-6 doubled the gap.
-    <div className="min-w-0 space-y-4">
+    <div ref={pageRef} className="min-w-0 space-y-4">
       <RunOfShowHeader
+        stickyToolbar={!liveBand && !phoneBand}
+        toolbarRef={setToolbarEl}
         // Under the title and above the toolbar, the same seam as every other page.
-        mini={<PageMini page="runOfShow" />}
+        // Folded once the sheet has rows: the work comes first. Its button says Guide, as the
+        // live bar already has a Resume.
+        mini={<PageMini page="runOfShow" foldedByDefault={hasRows || sheetQuery.isLoading} cta="guide" />}
         hidePlanStrip={actuals.active || !!liveBand || !!phoneBand}
         onEditSchedule={canEditSchedule ? openSchedule : undefined}
         showTitle={showTitle}
@@ -623,11 +636,13 @@ export default function RunOfShowPage() {
           ) : canEdit && sheet ? (
             <>
               {!previewing && !running && hasRows && (replaceSources.data?.length ?? 0) > 0 && (
-                <CopySourcePicker
-                  sources={replaceSources.data ?? []}
-                  onPick={setReplaceSource}
-                  label={t('copy.replaceFrom')}
-                />
+                <span data-fold-hide="" className="contents">
+                  <CopySourcePicker
+                    sources={replaceSources.data ?? []}
+                    onPick={setReplaceSource}
+                    label={t('copy.replaceFrom')}
+                  />
+                </span>
               )}
               <ShareRunOfShowButton
                 sheet={sheet}
@@ -737,7 +752,8 @@ export default function RunOfShowPage() {
           {showFirstMoment && (
             <ArtistFirstMomentLine moments={moments} onlyMine={onlyMine} onToggle={() => setOnlyMine(!onlyMine)} />
           )}
-          <PinnedScroll>{body}</PinnedScroll>
+          {/* The editor grid scrolls sideways in its own box, under labels that stick. */}
+          {bodyScrolls ? body : <PinnedScroll>{body}</PinnedScroll>}
           {followView && (
             <FollowStickyFooter
               follow={followScroll.follow}

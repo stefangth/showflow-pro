@@ -28,11 +28,15 @@ function subscribe(onChange: () => void): () => void {
 export function useRailDismissed(
   namespace: string,
   orgId: string | null,
+  {
+    defaultDismissed = false,
+  }: {
+    /** Folded until the viewer picks: a "false" flag then records an explicit open. */
+    defaultDismissed?: boolean;
+  } = {},
 ): [boolean, () => void, () => void] {
-  const dismissed = useSyncExternalStore(
-    subscribe,
-    () => localStorage.getItem(storageKey(namespace, orgId)) === "true",
-  );
+  const flag = useSyncExternalStore(subscribe, () => localStorage.getItem(storageKey(namespace, orgId)));
+  const dismissed = flag === null ? defaultDismissed : flag === "true";
   const dismiss = useCallback(() => {
     localStorage.setItem(storageKey(namespace, orgId), "true");
     for (const notify of listeners) notify();
@@ -41,10 +45,11 @@ export function useRailDismissed(
   // clearing localStorage by hand. Removing the key (rather than writing
   // "false") keeps a fresh browser and a "showed it again" browser
   // indistinguishable, which is the state `dismissed` already treats as
-  // equivalent (`=== "true"`, not a boolean parse).
+  // equivalent. A rail folded by default has to remember the open instead.
   const undismiss = useCallback(() => {
-    localStorage.removeItem(storageKey(namespace, orgId));
+    if (defaultDismissed) localStorage.setItem(storageKey(namespace, orgId), "false");
+    else localStorage.removeItem(storageKey(namespace, orgId));
     for (const notify of listeners) notify();
-  }, [namespace, orgId]);
+  }, [namespace, orgId, defaultDismissed]);
   return [dismissed, dismiss, undismiss];
 }

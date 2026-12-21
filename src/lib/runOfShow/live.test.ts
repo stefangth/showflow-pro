@@ -10,6 +10,8 @@ import {
   projectedStartMs,
   isAbandoned,
   isCallable,
+  isUnscheduledRun,
+  livePlannedEndMs,
   itemRemainingSeconds,
   neighbourRowId,
   normaliseAbandoned,
@@ -154,6 +156,26 @@ describe('plannedEndMs', () => {
   });
   it('is null without a start', () => {
     expect(plannedEndMs(null, 135, rows)).toBeNull();
+  });
+});
+
+describe('livePlannedEndMs', () => {
+  const rows = [item('a', 3600), note('n'), item('b', 1800)];
+  it('reads the planned length on a scheduled run', () => {
+    const s = liveState({ plannedStartAt: iso('19:30:00'), showStartedAt: iso('19:31:05.123456') });
+    expect(isUnscheduledRun(s)).toBe(false);
+    expect(livePlannedEndMs(s, 135, rows)).toBe(at('21:45:00'));
+  });
+  it('paces a run with no slot of its own (a rehearsal) by the row lengths', () => {
+    // The server stamps planned_start_at = now() when the day has no slot: both match.
+    const s = liveState({ plannedStartAt: iso('15:02:10.5'), showStartedAt: iso('15:02:10.5') });
+    expect(isUnscheduledRun(s)).toBe(true);
+    expect(livePlannedEndMs(s, 135, rows)).toBe(at('15:02:10.5') + 5400 * 1000);
+  });
+  it('is null before a run starts', () => {
+    const s = liveState({ state: 'idle', plannedStartAt: null, showStartedAt: null });
+    expect(isUnscheduledRun(s)).toBe(false);
+    expect(livePlannedEndMs(s, 135, rows)).toBeNull();
   });
 });
 

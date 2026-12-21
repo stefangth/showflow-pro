@@ -52,7 +52,7 @@ describe("SpeakerTimer", () => {
     expect(Number(bar.getAttribute("aria-valuenow"))).toBeCloseTo(50, 0);
     expect(root).toHaveTextContent("Next: Act one main block");
     const pace = within(root).getByText("1:20").closest("[class*='bg-']")!;
-    expect(pace).toHaveTextContent("1:20 behind");
+    expect(pace).toHaveTextContent("1:20 behind plan");
     expect(pace.className).toContain(TONES.waiting.fg);
     // No tag and no ring while running.
     expect(root.className).toContain("bg-accent-900");

@@ -7,8 +7,20 @@ import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "
  * `group/pin` group). The scroller is the box itself, or the table's own scroll wrapper when the
  * child is a table.
  */
-export function PinnedScroll({ children }: { children: ReactNode }) {
+export function PinnedScroll({
+  children,
+  header,
+}: {
+  children: ReactNode;
+  /**
+   * Column labels that stick under the page's stuck band (the toolbar or the live bar, whose
+   * height the page sets as --ros-sticky-top). They sit outside the sideways scroll box, since
+   * nothing inside one can stick to the page, and follow its scroll.
+   */
+  header?: ReactNode;
+}) {
   const ref = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState({ scrolled: false, more: false });
 
   const update = useCallback(() => {
@@ -16,6 +28,7 @@ export function PinnedScroll({ children }: { children: ReactNode }) {
     if (!box) return;
     const el = (box.querySelector("table")?.parentElement as HTMLElement | null) ?? box;
     const max = el.scrollWidth - el.clientWidth;
+    if (headRef.current) headRef.current.scrollLeft = el.scrollLeft;
     // Band titles in the editor size themselves to the visible width.
     box.style.setProperty("--pin-view", `${el.clientWidth}px`);
     const next = { scrolled: el.scrollLeft > 1, more: max > 1 && el.scrollLeft < max - 1 };
@@ -40,6 +53,13 @@ export function PinnedScroll({ children }: { children: ReactNode }) {
 
   return (
     <div className="group/pin relative" data-scrolled={state.scrolled ? "true" : "false"}>
+      {header && (
+        <div data-testid="pinned-scroll-header" className="sticky top-[var(--ros-sticky-top,0px)] z-20 bg-background">
+          <div ref={headRef} className="overflow-x-hidden">
+            {header}
+          </div>
+        </div>
+      )}
       <div ref={ref} className="overflow-x-auto">
         {children}
       </div>

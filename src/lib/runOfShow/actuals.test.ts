@@ -79,10 +79,10 @@ const build = (run: ActualRun, sheetRows = SHEET) =>
 describe('diffTone and formatDiff', () => {
   it('maps differences to tones', () => {
     expect(diffTone(0)).toBe('neutral');
-    expect(diffTone(10)).toBe('waiting');
-    expect(diffTone(60)).toBe('waiting');
-    expect(diffTone(61)).toBe('risk');
-    expect(diffTone(-1)).toBe('confirmed');
+    expect(diffTone(10)).toBe('neutral');
+    expect(diffTone(11)).toBe('waiting');
+    expect(diffTone(600)).toBe('waiting');
+    expect(diffTone(-300)).toBe('neutral');
     expect(diffTone(null)).toBe('neutral');
   });
   it('formats differences', () => {
@@ -99,9 +99,10 @@ describe('buildActuals on the artboard run', () => {
   it('computes differences, tones and shares', () => {
     expect(item('walk')).toMatchObject({ diffSeconds: 40, tone: 'waiting', played: true, removed: false });
     expect((item('walk') as { lateShare: number }).lateShare).toBeCloseTo(0.267, 2);
-    expect(item('act1')).toMatchObject({ diffSeconds: 100, tone: 'risk' });
+    expect(item('act1')).toMatchObject({ diffSeconds: 100, tone: 'waiting' });
     expect((item('act1') as { lateShare: number }).lateShare).toBeCloseTo(0.667, 2);
-    expect(item('open')).toMatchObject({ diffSeconds: -15, tone: 'confirmed', earlyShare: expect.closeTo(0.1, 5) });
+    expect(item('open')).toMatchObject({ diffSeconds: -15, tone: 'neutral', skipped: false, earlyShare: expect.closeTo(0.1, 5) });
+    expect(item('welcome')).toMatchObject({ diffSeconds: 10, tone: 'neutral', earlyShare: 0, lateShare: 0 });
   });
 
   it('keeps sections in position order', () => {
@@ -121,13 +122,13 @@ describe('buildActuals on the artboard run', () => {
   it('summarises', () => {
     expect(summary.startedMs).toBe(Date.parse(at('19:31:05')));
     expect(summary.plannedStartMs).toBe(PLANNED_START);
-    expect(summary.startedTone).toBe('waiting');
     expect(summary.endedMs).toBe(Date.parse(at('21:47:12')));
     expect(summary.plannedEndMs).toBe(Date.parse(at('21:45:00')));
-    expect(summary.endedTone).toBe('waiting');
     expect(summary.lengthSeconds).toBe(8167);
     expect(summary.plannedLengthSeconds).toBe(8100);
     expect(summary.longest).toEqual({ title: 'Act one main block', seconds: 100 });
+    expect(summary.overCount).toBe(3);
+    expect(summary.skippedCount).toBe(0);
   });
 
   it('has no longest when nothing ran long', () => {
@@ -138,6 +139,28 @@ describe('buildActuals on the artboard run', () => {
 });
 
 describe('buildActuals edge cases', () => {
+
+  it('marks a row stepped through in under 10 seconds as skipped, with no bar and no say in the scale', () => {
+    const entries = sampleEntries().map((e) =>
+      e.rowId === 'finale' ? { ...e, endedAt: new Date(Date.parse(e.startedAt) + 6000).toISOString() } : e,
+    );
+    const { rows, summary } = build(sampleRun(entries));
+    const finale = rows.find((r) => r.kind === 'item' && r.key === 'finale');
+    expect(finale).toMatchObject({ skipped: true, tone: 'neutral', actualSeconds: 6, earlyShare: 0, lateShare: 0 });
+    // act1 (+100) still sets the scale, not the finale's 254 seconds early.
+    const act1 = rows.find((r) => r.kind === 'item' && r.key === 'act1') as { lateShare: number };
+    expect(act1.lateShare).toBeCloseTo(0.667, 2);
+    expect(summary.skippedCount).toBe(1);
+  });
+
+  it('does not call a short planned row skipped', () => {
+    const sheet = SHEET.map((r) => (r.id === 'finale' ? { ...r, durationSeconds: 5 } : r));
+    const entries = sampleEntries().map((e) =>
+      e.rowId === 'finale' ? { ...e, plannedSeconds: 5, endedAt: new Date(Date.parse(e.startedAt) + 6000).toISOString() } : e,
+    );
+    const { rows } = build(sampleRun(entries), sheet);
+    expect(rows.find((r) => r.kind === 'item' && r.key === 'finale')).toMatchObject({ skipped: false });
+  });
   it('sums both plays when Back was pressed and keeps the first start', () => {
     const entries = sampleEntries().filter((e) => e.rowId !== 'duet');
     const base = entries[0];

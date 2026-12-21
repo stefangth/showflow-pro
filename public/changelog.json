@@ -28,7 +28,7 @@
         },
         {
           "title": "Share with crew who have no login",
-          "description": "Create a read-only link that ends on a day you pick, and switch it off any time. Give each link a name, such as Lighting desk, and pick the columns it shows, so the lighting desk sees the light cues without the sound notes. You can change a live link's columns later. Copy the link right after you make it. The page refreshes by itself and works on a phone. It never shows artist names, but everything in the columns a link shows is visible to anyone with it."
+          "description": "Create a read-only link that ends on a day you pick, and switch it off any time. Give each link a name, such as Lighting desk, and pick the columns it shows, so the lighting desk sees the light cues without the sound notes. You can change a live link's columns later. The link is copied as you create it and shown once more, and each active link sits on one line with Columns, Make a new link and Revoke in its menu. The page refreshes by itself and works on a phone. It never shows artist names, but everything in the columns a link shows is visible to anyone with it."
         },
         {
           "title": "Templates and segments",
@@ -64,7 +64,7 @@
         },
         {
           "title": "Follow the show live",
-          "description": "Everyone reading the running order sees the row that is on now, its countdown and whether the show runs ahead or behind: on the date, in the full view and on share links, which refresh every few seconds while the show is live. Booked artists see when their next moment is coming. On a phone, booked artists get the running order as cards, with the countdown, what is up next and their own next row in a band at the top, and their rows tagged You."
+          "description": "Everyone reading the running order sees the row that is on now, its countdown and whether the show runs ahead or behind: on the date, in the full view and on share links, which refresh every few seconds while the show is live. On a phone the row on now says how much time is left. Booked artists see when their next moment is coming. On a phone, booked artists get the running order as cards, with the countdown, what is up next and their own next row in a band at the top, and their rows tagged You."
         },
         {
           "title": "Speaker timer",
@@ -72,7 +72,7 @@
         },
         {
           "title": "Actual vs plan",
-          "description": "After the show, switch the running order to Actual vs plan to see when each row really started and how long it took next to the plan, how far each ran over or under, and the longest overrun. Kept rehearsals are there too. Export it as a PDF or CSV with the actual times."
+          "description": "After the show, switch the running order to Actual vs plan to see when each row really started and how long it took next to the plan, how far each ran over or under, and the longest overrun. A line at the top says how it went, such as Ran 5:10 over plan. Overruns are amber and early rows grey, so the rows that cost time stand out, and a row the caller stepped straight through says Skipped. Kept rehearsals are there too. Export it as a PDF or CSV with the actual times."
         },
         {
           "title": "Run of show settings",
@@ -103,6 +103,14 @@
         {
           "title": "Collapse the sidebar from the top bar",
           "description": "The button that folds the sidebar down to its icons now sits at the left end of the top bar, right where you look first. Press [ anywhere to fold or unfold it."
+        },
+        {
+          "title": "A running order that stays in reach",
+          "description": "Rows keep to one line: the first two artists by name, then +N with everyone on hover. Time, Length and Title stay put when you scroll sideways. Scroll down and the title, plan and actions fold into one bar at the top, with the column labels right under it, or under the live bar while you call the show. The page guide starts folded once a running order has rows."
+        },
+        {
+          "title": "Calling to the end",
+          "description": "On the last row, Next becomes End show, with the same confirm. In a rehearsal, ahead or behind is measured against the planned row lengths, and the live bar says so."
         }
       ]
     }
