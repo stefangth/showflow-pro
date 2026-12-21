@@ -17,6 +17,12 @@ export function snapValue(data: OrderData, key: keyof OrderData): string {
   return String(v);
 }
 
+/** Typed show times back into the list the PDF reads ("19:00 · 21:00", "19:00, 21:00"
+ *  or one per line). The PDF only renders `sessions` when it is a list. */
+export function parseSessions(raw: string): string[] {
+  return raw.split(/\s*[·,;\n]\s*/).map((v) => v.trim()).filter(Boolean);
+}
+
 /** The `fee_amount` column for a snapshot fee: null when empty or not a plain number
  *  (an imported "1.200,50"), so a save never sends NaN. */
 export function feeAmountOf(raw: unknown): number | null {
@@ -44,7 +50,7 @@ export function applyInlineFieldEdit(
   source: Extract<FieldSource, "manual" | "showflow"> = "manual",
 ): UpdateHireOrderDraftPatch {
   const value = raw.trim();
-  const next: OrderData = { ...data, [key]: { value, source } };
+  const next: OrderData = { ...data, [key]: { value: key === "sessions" ? parseSessions(value) : value, source } };
   if (key === "fee" && feeCents(value) !== feeCents(data.fee?.value)) {
     delete next.fee_basis;
     delete next.fee_per_date;

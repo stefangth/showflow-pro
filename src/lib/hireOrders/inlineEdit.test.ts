@@ -37,6 +37,11 @@ describe("applyInlineFieldEdit", () => {
     const legacy = { ...base, fee: { value: "1.200,50", source: "sheet" as const } };
     expect(applyInlineFieldEdit(legacy, "venue", "Halle 3", "EUR").fee_amount).toBeNull();
   });
+  it("typed show times are saved as a list", () => {
+    expect(applyInlineFieldEdit(base, "sessions", "19:00 · 21:00", "EUR").data.sessions?.value).toEqual(["19:00", "21:00"]);
+    expect(applyInlineFieldEdit(base, "sessions", "19:00, 21:00", "EUR").data.sessions?.value).toEqual(["19:00", "21:00"]);
+    expect(applyInlineFieldEdit(base, "sessions", "", "EUR").data.sessions?.value).toEqual([]);
+  });
   it("a changed fee drops fee_basis and fee_per_date", () => {
     const p = applyInlineFieldEdit(base, "fee", "1200", "EUR");
     expect(p.fee_amount).toBe(1200);
