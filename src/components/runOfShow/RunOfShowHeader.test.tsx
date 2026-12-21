@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { act, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
@@ -28,21 +28,19 @@ const render = (extra: Partial<React.ComponentProps<typeof RunOfShowHeader>> = {
   );
 
 describe("RunOfShowHeader", () => {
-  it("names the rows left out of timing next to the total", () => {
+  it("names the rows left out of timing in the plan card", () => {
     render({ totalSeconds: 1230, untimedCount: 2 });
     expect(screen.getByText(/rows not timed/).textContent).toBe("2 rows not timed");
   });
 
-  it("shows the copied from line when given a label", () => {
-    render({ copiedFromLabel: "Copied from Sat, 17 Jan 2026" });
-    expect(screen.getByText("Copied from Sat, 17 Jan 2026")).toBeInTheDocument();
-  });
-
-  it("puts the note and the copied from label on one line", () => {
-    render({ copiedFromLabel: "Copied from Sat", note: "Artists can read this." });
-    const a = screen.getByText("Copied from Sat");
-    const b = screen.getByText("Artists can read this.");
-    expect(a.parentElement).toBe(b.parentElement);
+  it("shows the copied from line and who can read the sheet in the plan card", () => {
+    render({
+      copiedFromLabel: "Copied from Sat, 17 Jan 2026",
+      access: { text: "Booked people can read this sheet", readable: true },
+    });
+    const card = screen.getByTestId("plan-card");
+    expect(card).toHaveTextContent("Copied from Sat, 17 Jan 2026");
+    expect(card).toHaveTextContent("Booked people can read this sheet");
   });
 
   it("shows no copied from line without a label", () => {
@@ -50,35 +48,48 @@ describe("RunOfShowHeader", () => {
     expect(screen.queryByText(/Copied from/)).toBeNull();
   });
 
-  it("puts the toolbar row under the title, with view controls left and actions right", () => {
+  it("is one compact row from the top: back icon, title, date and venue, then the actions", () => {
     render({
       sessions: [1, 2],
       viewControls: <button type="button">Plan</button>,
       actions: <button type="button">Share</button>,
     });
     const toolbar = screen.getByTestId("run-of-show-toolbar");
-    const title = screen.getByRole("heading", { name: "Gala Night" });
-    // The toolbar follows the title block, so the title gets the full width.
-    expect(title.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(toolbar).not.toContainElement(title);
-    const left = screen.getByTestId("run-of-show-toolbar-view");
+    const title = screen.getByRole("heading", { level: 1, name: "Gala Night" });
+    expect(title.className).toContain("text-title");
+    expect(toolbar).toContainElement(title);
+    expect(toolbar).toContainElement(screen.getByRole("link", { name: "Back to dates" }));
+    expect(screen.getByTestId("run-of-show-title")).toHaveTextContent("Main Hall");
     const right = screen.getByTestId("run-of-show-toolbar-actions");
-    expect(left).toContainElement(screen.getAllByRole("tab")[0]);
-    expect(left).toContainElement(screen.getByRole("button", { name: "Plan" }));
+    expect(screen.getByTestId("run-of-show-toolbar-view")).toContainElement(screen.getByRole("button", { name: "Plan" }));
     expect(right).toContainElement(screen.getByRole("button", { name: "Share" }));
     expect(right.className).toContain("ml-auto");
   });
 
-  it("keeps the toolbar on one line that scrolls sideways", () => {
-    render({ actions: <button type="button">Share</button> });
-    const toolbar = screen.getByTestId("run-of-show-toolbar");
-    expect(toolbar.className).toContain("overflow-x-auto");
-    expect(toolbar.className).not.toContain("flex-wrap");
+  it("has no eyebrow above the title", () => {
+    render();
+    expect(screen.queryByText("Run of show")).toBeNull();
+    expect(screen.getByTestId("run-of-show-toolbar").querySelector("[class*='uppercase']")).toBeNull();
   });
 
-  it("renders no toolbar when there is nothing to put in it", () => {
-    render();
-    expect(screen.queryByTestId("run-of-show-toolbar")).toBeNull();
+  it("keeps the actions on one line that scrolls sideways", () => {
+    render({ actions: <button type="button">Share</button> });
+    expect(screen.getByTestId("run-of-show-toolbar-actions").className).toContain("overflow-x-auto");
+  });
+
+  it("opens the guide from an icon button", () => {
+    const onToggle = vi.fn();
+    render({ guide: { open: false, onToggle } });
+    const button = screen.getByRole("button", { name: "Guide" });
+    expect(button).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(button);
+    expect(onToggle).toHaveBeenCalled();
+  });
+
+  it("shows the live bar in place of the plan card", () => {
+    render({ live: <div>Live bar</div> });
+    expect(screen.getByText("Live bar")).toBeInTheDocument();
+    expect(screen.queryByTestId("plan-card")).toBeNull();
   });
 
   it("names the session switch for screen readers", () => {
@@ -126,14 +137,14 @@ describe("RunOfShowHeader", () => {
       expect(screen.getByRole("button", { name: "Plan" })).toBeInTheDocument();
     });
 
-    it("once stuck, folds in the title, date, venue and plan, and keeps the actions", () => {
+    it("once stuck, keeps the title, date and venue, folds in the plan, and keeps the actions", () => {
       render(sticky);
       scrollTo(-40);
       const band = screen.getByTestId("run-of-show-toolbar-band");
       expect(band).toHaveAttribute("data-stuck", "true");
-      const folded = screen.getByTestId("run-of-show-toolbar-folded");
-      expect(folded).toHaveTextContent("Gala Night");
-      expect(folded).toHaveTextContent("Main Hall");
+      expect(band).toContainElement(screen.getByRole("heading", { name: "Gala Night" }));
+      expect(band).toHaveTextContent("Main Hall");
+      expect(band).toContainElement(screen.getByTestId("run-of-show-toolbar-folded"));
       expect(screen.getByTestId("plan-strip-folded")).toHaveTextContent("19:30 start");
       expect(screen.getByTestId("plan-strip-folded")).toHaveTextContent("1:30:00 planned");
       expect(screen.getByTestId("plan-strip-folded")).toHaveTextContent("21:00 end");

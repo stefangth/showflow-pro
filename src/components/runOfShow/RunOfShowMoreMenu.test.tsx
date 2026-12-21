@@ -109,4 +109,31 @@ describe("RunOfShowMoreMenu", () => {
     openConfirm(14, true);
     expect(screen.getByRole("button", { name: "Clear 14 rows" })).toBeDisabled();
   });
+
+  it("holds Replace from another date, which opens the date list and hands back the pick", () => {
+    const onReplaceFrom = vi.fn();
+    const source = { sheetId: "sh-2", date: "2027-01-02", venue: "Main Hall", status: "scheduled", rowCount: 9 };
+    renderWithProviders(
+      <RunOfShowMoreMenu
+        sheetId="sh-1"
+        dateIso="2027-01-09"
+        rowCount={14}
+        {...EXTRA}
+        replaceSources={[source] as never}
+        onReplaceFrom={onReplaceFrom}
+      />,
+    );
+    fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
+    const items = screen.getAllByRole("menuitem");
+    expect(items[0].textContent).toMatch(/^Replace from another/);
+    fireEvent.click(items[0]);
+    fireEvent.click(screen.getByText("Main Hall"));
+    expect(onReplaceFrom).toHaveBeenCalledWith(source);
+  });
+
+  it("offers no Replace while live or without dates", () => {
+    renderWithProviders(<RunOfShowMoreMenu sheetId="sh-1" dateIso="2027-01-09" rowCount={14} live {...EXTRA} replaceSources={[]} onReplaceFrom={vi.fn()} />);
+    fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
+    expect(screen.queryByRole("menuitem", { name: /Replace from/ })).toBeNull();
+  });
 });
