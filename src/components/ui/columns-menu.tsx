@@ -34,7 +34,10 @@ function ColumnsList({ columns, fit, choices, onChange, onReset }: ColumnsMenuPr
         {columns.map((column, index) => {
           const first = index === 0;
           const id = `${baseId}-${column.id}`;
-          const checked = first || shown.has(column.id) || folded.has(column.id);
+          // A folded column still shows, as a line under another column: half ticked. Ticking
+          // it gives it its own column again; ticking that off hides it.
+          const isFolded = !first && folded.has(column.id);
+          const checked = isFolded ? "indeterminate" : first || shown.has(column.id);
           return (
             <li
               key={column.id}
@@ -46,13 +49,13 @@ function ColumnsList({ columns, fit, choices, onChange, onReset }: ColumnsMenuPr
                   id={id}
                   checked={checked}
                   disabled={first}
-                  onCheckedChange={(value) => onChange(column.id, value === true)}
+                  onCheckedChange={(value) => onChange(column.id, isFolded || value === true)}
                 />
                 <span>{column.label}</span>
               </label>
               {first ? (
                 <span className="text-xs text-muted-foreground">{t("columns.alwaysShown")}</span>
-              ) : folded.has(column.id) ? (
+              ) : isFolded ? (
                 <StatusPill tone="waiting">{t("columns.underFirst")}</StatusPill>
               ) : hiddenToFit.has(column.id) ? (
                 <StatusPill tone="neutral">{t("columns.hiddenToFit")}</StatusPill>

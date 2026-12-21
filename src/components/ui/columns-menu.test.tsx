@@ -43,7 +43,8 @@ describe("ColumnsMenu", () => {
     expect(within(dialog).getByRole("checkbox", { name: "Name" })).toBeChecked();
     expect(within(dialog).getByTestId("column-row-cat")).toHaveTextContent("Hidden to fit");
     expect(within(dialog).getByTestId("column-row-sub")).toHaveTextContent("Under the name");
-    expect(within(dialog).getByRole("checkbox", { name: "Sub-program" })).toBeChecked();
+    // Folded columns still show, as a line under the name: half ticked.
+    expect(within(dialog).getByRole("checkbox", { name: "Sub-program" })).toBePartiallyChecked();
     expect(within(dialog).getByRole("checkbox", { name: "Category" })).not.toBeChecked();
     expect(within(dialog).getByText("Saved for you on this device")).toBeInTheDocument();
   });
@@ -54,6 +55,14 @@ describe("ColumnsMenu", () => {
     fireEvent.click(screen.getByRole("button", { name: /Columns/ }));
     fireEvent.click(await screen.findByRole("checkbox", { name: "Category" }));
     expect(p.onChange).toHaveBeenCalledWith("cat", true);
+  });
+
+  it("ticking a folded column gives it its own column", () => {
+    const p = props(NARROW);
+    render(<ColumnsMenu {...p} />);
+    fireEvent.click(screen.getByRole("button", { name: /Columns/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Sub-program" }));
+    expect(p.onChange).toHaveBeenCalledWith("sub", true);
   });
 
   it("unticking a shown column calls onChange with false", async () => {
