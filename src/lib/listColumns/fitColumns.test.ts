@@ -13,6 +13,14 @@ const COLUMNS: ListColumn[] = [
 const FIXED = 150;
 
 describe("fitColumns", () => {
+  it("never hides a column without an autoHide order; the list scrolls instead", () => {
+    // 150 fixed + 180 first + 90 + 90 + 110 = 620 once both autoHide columns are gone.
+    const fit = fitColumns(COLUMNS, 400, {}, FIXED);
+    expect(fit.hiddenToFit).toEqual(["cat", "sub"]);
+    expect(fit.shown).toEqual(["first", "slots", "dates", "status"]);
+    expect(fit.overflow).toBe(true);
+  });
+
   it("fits everything at 1200", () => {
     const fit = fitColumns(COLUMNS, 1200, {}, FIXED);
     expect(fit.shown).toEqual(["first", "sub", "cat", "slots", "dates", "status"]);

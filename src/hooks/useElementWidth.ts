@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 
 /**
- * The content width of one element, kept current by a ResizeObserver. Measures the
- * element itself, never the window, so an open sidebar counts. 0 until measured.
+ * The border-box width of one element (padding and border included), kept current by a
+ * ResizeObserver. Measures the element itself, never the window, so an open sidebar counts.
+ * 0 until measured.
  *
  * Returns a callback ref, so the measurement starts even when the element mounts after
  * the first render (a list that renders a skeleton first).
