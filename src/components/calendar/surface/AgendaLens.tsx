@@ -40,11 +40,21 @@ function readStoredGrouping(): AgendaGrouping {
  */
 const ROW_CHROME = 28 + 2;
 const SHOW_COLUMN = 208 + 14;
-/** One action width for the header and every row: room for the row action, or for the row
- *  action beside the run of show button when that is on. */
-const ACTION_WIDTH = { plain: 132, withRunOfShow: 288 } as const;
-const ACTION_CLASS = { plain: 'w-[132px]', withRunOfShow: 'w-72' } as const;
-const ACTION_CLASS_MD = { plain: 'md:w-[132px]', withRunOfShow: 'md:w-72' } as const;
+/**
+ * One action width for the header and every row: room for the row action, or for the row action
+ * beside the run of show button when that is on. Sized from the widest real labels, measured in
+ * Geist 500 at 13px across every workspace type in English and German. A small button adds 22px
+ * (10px padding and a 1px border each side); the run of show button adds 22px more for its 14px
+ * icon and 8px gap.
+ *
+ * - plain: the widest row action is "Engagementvertrag entwerfen" at 186px, so 208px. 224 (w-56).
+ * - withRunOfShow: the widest pair is German sport, "Buchen, wer zugesagt hat" (158 + 22 = 180)
+ *   beside "Spieltag-Ablauf bearbeiten" (165 + 44 = 209) with an 8px gap, so 397px. The German
+ *   production pair is 208 + 179 + 8 = 395. 416 (26rem; the spacing scale stops at 384).
+ */
+const ACTION_WIDTH = { plain: 224, withRunOfShow: 416 } as const;
+const ACTION_CLASS = { plain: 'w-56', withRunOfShow: 'w-[26rem]' } as const;
+const ACTION_CLASS_MD = { plain: 'md:w-56', withRunOfShow: 'md:w-[26rem]' } as const;
 
 export type AgendaAction = 'generate' | 'confirm' | 'open';
 
@@ -140,9 +150,9 @@ export function AgendaLens({ entries, onOpenEntry, onAction, actionGates, runOfS
   const actionKind = runOfShow ? 'withRunOfShow' : 'plain';
   const listColumns = useMemo<ListColumn[]>(
     () => [
-      { id: 'date', label: t('calendar.agenda.columns.date'), minWidth: 62 + 14 },
-      { id: 'time', label: t('calendar.agenda.columns.time'), minWidth: 84 + 14, autoHide: 2 },
-      { id: 'fill', label: t('calendar.agenda.columns.fill'), minWidth: 150 + 14, autoHide: 1 },
+      { id: 'date', label: t('calendar.agenda.columns.date'), minWidth: 64 + 14 },
+      { id: 'time', label: t('calendar.agenda.columns.time'), minWidth: 80 + 14, autoHide: 2 },
+      { id: 'fill', label: t('calendar.agenda.columns.fill'), minWidth: 160 + 14, autoHide: 1 },
       { id: 'status', label: t('calendar.agenda.columns.status'), minWidth: 96 + 14 },
     ],
     [t]
@@ -172,12 +182,12 @@ export function AgendaLens({ entries, onOpenEntry, onAction, actionGates, runOfS
       data-testid="agenda-header"
       className="hidden items-center gap-3.5 border-b-[0.5px] border-border bg-well-tint px-3.5 py-2 text-xs font-medium text-muted-foreground md:flex"
     >
-      <div className={cn('w-[62px] shrink-0', overflow && cn(PINNED, PINNED_ON_WELL))}>
+      <div className={cn('w-16 shrink-0', overflow && cn(PINNED, PINNED_ON_WELL))}>
         {t('calendar.agenda.columns.date')}
       </div>
-      {visible('time') && <div className="w-[84px] shrink-0">{t('calendar.agenda.columns.time')}</div>}
+      {visible('time') && <div className="w-20 shrink-0">{t('calendar.agenda.columns.time')}</div>}
       <div className="min-w-52 flex-1">{t('calendar.agenda.columns.show')}</div>
-      {visible('fill') && <div className="w-[150px] shrink-0">{t('calendar.agenda.columns.fill')}</div>}
+      {visible('fill') && <div className="w-40 shrink-0">{t('calendar.agenda.columns.fill')}</div>}
       {visible('status') && <div className="w-24 shrink-0">{t('calendar.agenda.columns.status')}</div>}
       <div className={cn('flex shrink-0 justify-end', ACTION_CLASS[actionKind])}>
         <HiddenColumnsChip {...columnsMenu} />
@@ -268,14 +278,14 @@ export function AgendaLens({ entries, onOpenEntry, onAction, actionGates, runOfS
                       // utility below reproduces a value this row already had.
                       className="group/row flex cursor-pointer flex-col items-start gap-2 border-b-[0.5px] border-border px-3.5 py-3 last:border-b-0 hover:bg-hover-tint md:flex-row md:items-center md:gap-3.5 md:py-2.5"
                     >
-                      <div className={cn('shrink-0 md:w-[62px]', overflow && cn(PINNED, PINNED_HOVER_TINT))}>
+                      <div className={cn('shrink-0 md:w-16', overflow && cn(PINNED, PINNED_HOVER_TINT))}>
                         <Eyebrow className="tracking-wide">{format(row.entry.date, 'EEE', { locale: dfLocale() })}</Eyebrow>
                         <p className="text-sm font-semibold tabular-nums text-foreground">
                           {format(row.entry.date, 'd')}
                         </p>
                       </div>
                       {visible('time') && (
-                        <div className="flex shrink-0 items-center gap-1.5 md:w-[84px]">
+                        <div className="flex shrink-0 items-center gap-1.5 md:w-20">
                           <span className="text-xs tabular-nums text-muted-foreground">{row.time}</span>
                           {row.extraSessions > 0 && (
                             <span className="inline-flex items-center rounded-chip bg-accent-tint px-1 text-eyebrow font-medium text-accent-text">
@@ -291,7 +301,7 @@ export function AgendaLens({ entries, onOpenEntry, onAction, actionGates, runOfS
                         </p>
                       </div>
                       {visible('fill') && (
-                        <div className="flex w-full items-center gap-2 md:w-[150px] md:shrink-0">
+                        <div className="flex w-full items-center gap-2 md:w-40 md:shrink-0">
                           {meter.length > 0 && <FillMeter segments={meter} tone={toneSpec.tone} />}
                           <span className={cn('text-eyebrow font-medium tabular-nums', TONE_TEXT[toneSpec.tone])}>
                             {t('calendar.agenda.mainFillCount', { filled: row.entry.confirmedMain, total: row.entry.mainSlots })}

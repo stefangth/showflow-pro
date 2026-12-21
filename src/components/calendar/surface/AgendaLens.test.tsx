@@ -353,7 +353,7 @@ describe('AgendaLens columns', () => {
   });
 
   it('drops the fill meter first on a narrow list and says so in the header chip', () => {
-    // Every column plus padding, the {{show}} column and the action needs 832px.
+    // Every column plus padding, the {{show}} column and the action needs 932px.
     widthMock.value = 760;
     render(<AgendaLens entries={[entry()]} onOpenEntry={vi.fn()} onAction={vi.fn()} />);
     expect(screen.queryByTestId('fill-meter')).not.toBeInTheDocument();
@@ -392,10 +392,27 @@ describe('AgendaLens columns', () => {
     expect(screen.queryAllByTestId(/^agenda-status-/)).toHaveLength(0);
   });
 
-  it('drops nothing at 832, the exact width it needs', () => {
-    widthMock.value = 832;
-    render(<AgendaLens entries={[entry()]} onOpenEntry={vi.fn()} onAction={vi.fn()} />);
+  it('drops nothing at 932, the exact width it needs, and drops the fill one pixel below', () => {
+    // 30 row chrome + 222 {{show}} + 78 date + 94 time + 174 fill + 110 status + 224 action.
+    widthMock.value = 932;
+    const { unmount } = render(<AgendaLens entries={[entry()]} onOpenEntry={vi.fn()} onAction={vi.fn()} />);
     expect(screen.queryByRole('button', { name: /hidden to fit/ })).not.toBeInTheDocument();
+    unmount();
+    widthMock.value = 931;
+    render(<AgendaLens entries={[entry()]} onOpenEntry={vi.fn()} onAction={vi.fn()} />);
+    expect(screen.getByRole('button', { name: /hidden to fit: Fill/ })).toBeInTheDocument();
+  });
+
+  it('counts the wider two button action cell when run of show is on: 1124 fits, 1123 drops the fill', () => {
+    // The same row with a 416px action cell instead of 224.
+    widthMock.value = 1124;
+    const ros = rosCtx({ 'pd-1': 3 });
+    const { unmount } = render(<AgendaLens entries={[entry()]} onOpenEntry={vi.fn()} onAction={vi.fn()} runOfShow={ros} />);
+    expect(screen.queryByRole('button', { name: /hidden to fit/ })).not.toBeInTheDocument();
+    unmount();
+    widthMock.value = 1123;
+    render(<AgendaLens entries={[entry()]} onOpenEntry={vi.fn()} onAction={vi.fn()} runOfShow={ros} />);
+    expect(screen.getByRole('button', { name: /hidden to fit: Fill/ })).toBeInTheDocument();
   });
 
   it('keeps the {{show}} column at its own minimum width', () => {
@@ -418,10 +435,10 @@ describe('AgendaLens columns', () => {
     );
     // With run of show on, the action cell is wide enough for both buttons on every row.
     const headerAction = screen.getByTestId('agenda-header').lastElementChild;
-    expect(headerAction?.className).toContain('w-72');
+    expect(headerAction?.className).toContain('w-[26rem]');
     for (const id of ['pd-1', 'pd-2']) {
       const action = screen.getByTestId(`agenda-row-${id}`).lastElementChild;
-      expect(action?.className).toContain('md:w-72');
+      expect(action?.className).toContain('md:w-[26rem]');
       expect(action?.className).not.toContain('md:w-auto');
     }
   });
