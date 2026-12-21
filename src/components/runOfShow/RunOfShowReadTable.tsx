@@ -277,7 +277,7 @@ export function RunOfShowReadTable({
   return (
     <Table>
       <TableHeader className={cn(hideHeader && 'sr-only')}>
-        <TableRow className="pin-wash-well">
+        <TableRow className="bg-well-tint pin-wash-well hover:bg-well-tint">
           {columns.map((c) => {
             const p = pin(c.key);
             return (
@@ -354,7 +354,7 @@ export function RunOfShowReadTable({
                 ref={rowRef?.(row.id)}
                 data-note=""
                 data-faded={faded ? 'true' : undefined}
-                className={cn(faded && 'opacity-55')}
+                className={cn(faded && '[&>td]:opacity-55')}
               >
                 {columns.slice(0, indent).map((c) => (
                   <TableCell key={c.key} aria-hidden="true" className={pin(c.key)?.className} style={pin(c.key)?.style} />
@@ -384,7 +384,7 @@ export function RunOfShowReadTable({
               data-faded={faded ? 'true' : undefined}
               className={cn(
                 focused && 'bg-accent-tint pin-wash-accent hover:bg-accent-tint',
-                faded && 'opacity-55',
+                faded && '[&>td]:opacity-55',
                 mark === 'done' && 'bg-well-tint pin-wash-well',
                 mark === 'current' && (highlight ? 'bg-accent-tint' : 'relative isolate'),
                 mark === 'current' && 'pin-wash-accent',
