@@ -203,6 +203,16 @@ describe('projectedEndMs', () => {
     const later = projectedEndMs(s, rows, at('20:04:00'));
     expect((later ?? 0) - (first ?? 0)).toBe(60_000);
   });
+  it('moves one second per second while paused off the whole second', () => {
+    const s = liveState({
+      state: 'paused',
+      currentStartedAt: '2026-12-16T20:01:00.600Z',
+      pausedAt: '2026-12-16T20:02:00.300Z',
+    });
+    const t = (iso: string) => projectedEndMs(s, rows, Date.parse(iso)) ?? 0;
+    expect(t('2026-12-16T20:03:00.100Z')).toBe(t('2026-12-16T20:03:00.500Z'));
+    expect(t('2026-12-16T20:03:01.700Z') - t('2026-12-16T20:03:00.700Z')).toBe(1000);
+  });
   it('is null when nothing is live or no row is current', () => {
     expect(projectedEndMs(liveState({ state: 'idle' }), rows, at('20:03:16'))).toBeNull();
     expect(projectedEndMs(liveState({ currentRowId: null }), rows, at('20:03:16'))).toBeNull();
