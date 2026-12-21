@@ -3,7 +3,9 @@ import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }));
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn(), dismiss: vi.fn() },
+}));
 vi.mock("@/hooks/useMyArtist", () => ({ useMyArtist: vi.fn() }));
 vi.mock("@/data/hireOrders", async (importOriginal) => ({
   // The real conflict error, so the hook's conflict branch is exercised as shipped.
@@ -568,7 +570,7 @@ describe("useUpdateHireOrderDraft", () => {
 
     expect(toast.error).toHaveBeenCalledTimes(1);
     const [title, opts] = vi.mocked(toast.error).mock.calls[0] as [string, {
-      id: string; description: string; action: { label: string; onClick: () => void };
+      id: string; description: string; action: { label: string; onClick: (e: unknown) => Promise<void> };
     }];
     expect(title).toBe("Someone else changed this contract");
     expect(opts.description).toBe(
@@ -578,9 +580,32 @@ describe("useUpdateHireOrderDraft", () => {
     expect(opts.id).toBe("hire-order-conflict-ho-1");
     expect(opts.action.label).toBe("Reload");
 
-    invalidateSpy.mockClear();
-    opts.action.onClick();
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["hire-orders"] });
+    // Reload keeps the toast up while it refetches, then dismisses it.
+    invalidateSpy.mockClear().mockResolvedValue(undefined);
+    const event = { preventDefault: vi.fn() };
+    await act(async () => { await opts.action.onClick(event as never); });
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["hire-orders"] }, { throwOnError: true });
+    expect(toast.dismiss).toHaveBeenCalledWith("hire-order-conflict-ho-1");
+  });
+
+  it("when the Reload refetch fails, the conflict toast turns into a reload error", async () => {
+    vi.mocked(updateHireOrderDraft).mockRejectedValue(new HireOrderConflictError());
+    const { Wrapper, qc } = wrapper();
+    const { result } = renderHook(() => useUpdateHireOrderDraft(), { wrapper: Wrapper });
+    await act(async () => {
+      await expect(result.current.mutateAsync({ id: "ho-1", patch: { data: {} }, expectedUpdatedAt: "v1" })).rejects.toThrow();
+    });
+    const opts = vi.mocked(toast.error).mock.calls[0][1] as unknown as { action: { onClick: (e: unknown) => Promise<void> } };
+    vi.mocked(toast.error).mockClear();
+    vi.spyOn(qc, "invalidateQueries").mockRejectedValue(new Error("offline"));
+
+    await act(async () => { await opts.action.onClick({ preventDefault: vi.fn() }); });
+    expect(toast.dismiss).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith(
+      "Could not reload. Check your connection and try again.",
+      { id: "hire-order-conflict-ho-1" },
+    );
   });
 });
 

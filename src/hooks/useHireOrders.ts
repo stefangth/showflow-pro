@@ -324,12 +324,23 @@ export function useUpdateHireOrderDraft() {
         // Someone else saved first and nothing was written. Reload refetches the
         // order in place (no page reload), so whatever the user typed stays put.
         // Keyed per order: repeated failed saves update one toast, not a stack.
+        // The toast stays up until the refetch has landed, then goes; a failed
+        // refetch turns it into a reload error instead.
+        const id = `hire-order-conflict-${vars.id}`;
         toast.error(i18n.t("hireOrdersPages:saveConflict.title"), {
-          id: `hire-order-conflict-${vars.id}`,
+          id,
           description: i18n.t("hireOrdersPages:saveConflict.description"),
           action: {
             label: i18n.t("hireOrdersPages:saveConflict.reload"),
-            onClick: () => { void invalidateHireOrders(qc); },
+            onClick: async (event) => {
+              event.preventDefault();
+              try {
+                await qc.invalidateQueries({ queryKey: ["hire-orders"] }, { throwOnError: true });
+                toast.dismiss(id);
+              } catch {
+                toast.error(i18n.t("hireOrdersPages:saveConflict.reloadFailed"), { id });
+              }
+            },
           },
         });
         return;

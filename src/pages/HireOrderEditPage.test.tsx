@@ -342,6 +342,38 @@ describe("HireOrderEditPage", () => {
     expect(patch.data.role.value).toBe("Swing");
   });
 
+  it("a conflict before the page's own save has refetched does not re-seed from the stale order", async () => {
+    // The first save writes V2, but every fetch still returns the order at V1 (the
+    // refetch of that save has not caught up). The second save expects V2 and is refused.
+    const V2 = "2026-01-10T09:05:00.000002+00:00";
+    seedFor(order(), {
+      hire_orders: [
+        { when: { updated_at: V1 }, data: [{ updated_at: V2 }], error: null },
+        { when: { updated_at: V2 }, data: [], error: null },
+        { data: order(), error: null },
+      ],
+    });
+    renderPage();
+    await screen.findByText("HO-2026-0201-1");
+
+    fireEvent.change(screen.getByLabelText("Role"), { target: { value: "Swing" } });
+    fireEvent.click(screen.getByRole("button", { name: /^save draft$/i }));
+    await waitFor(() => expect(updateCalls().length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getByRole("button", { name: /^save draft$/i })).not.toBeDisabled());
+
+    fireEvent.change(screen.getByLabelText("Venue"), { target: { value: "Studio B" } });
+    const before = updateCalls().length;
+    fireEvent.click(screen.getByRole("button", { name: /^save draft$/i }));
+    await waitFor(() => expect(updateCalls().length).toBeGreaterThan(before));
+    expect(invokeCalls()).toContainEqual({ table: "hire_orders", method: "eq", args: ["updated_at", V2] });
+    await waitFor(() => expect(screen.getByRole("button", { name: /^save draft$/i })).not.toBeDisabled());
+
+    // The stale V1 order (older than the refused V2) must not replace the snapshot:
+    // the saved role and the typed venue both stay.
+    expect(screen.getByLabelText("Role")).toHaveValue("Swing");
+    expect(screen.getByLabelText("Venue")).toHaveValue("Studio B");
+  });
+
   it("preserves aggregate engagement dates when an editable field is re-resolved and the full snapshot is saved", async () => {
     const engagementDates = {
       value: [

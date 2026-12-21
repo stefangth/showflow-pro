@@ -15,6 +15,7 @@ import { formatMoney } from "@/lib/hireOrders/money";
 import { feeCents } from "@/lib/hireOrders/feeBasis";
 import { feeAmountOf, parseSessions } from "@/lib/hireOrders/inlineEdit";
 import { defaultTemplateId } from "@/lib/hireOrders/terms";
+import { isNewerVersion } from "@/lib/hireOrders/version";
 import { ORDER_FIELD_KEYS, type EditableOrderFieldKey, type OrderData } from "@/lib/hireOrders/types";
 import { ROUTES, HIRE_ORDER_DEFAULT_TERMS } from "@/config/app.config";
 import { Button } from "@/components/ui/button";
@@ -210,8 +211,9 @@ export default function HireOrderEditPage() {
   // debounced preview persist, before any refetch lands) expects that one instead.
   // A ref, not state: the single-flight preview cycle runs between renders.
   // `conflictAt` is the version a refused save expected; once the order arrives at
-  // a different version (the Reload in the conflict toast), the snapshot re-seeds
-  // from it below while the session edits stay on top.
+  // a NEWER version (the Reload in the conflict toast), the snapshot re-seeds from it
+  // below while the session edits stay on top. Newer, not just different: a cached
+  // order older than the page's own last write must never replace the snapshot.
   const [seedVersion, setSeedVersion] = useState<string | null>(null);
   const [conflictAt, setConflictAt] = useState<string | null>(null);
   const writtenRef = useRef<{ seed: string; updatedAt: string } | null>(null);
@@ -261,7 +263,7 @@ export default function HireOrderEditPage() {
   // cleared fields and picked terms stay on top for the next save. Same
   // adjust-during-render pattern as the hydration above (converges: `conflictAt`
   // is cleared in the same pass).
-  if (order && conflictAt !== null && order.updated_at !== conflictAt) {
+  if (order && conflictAt !== null && isNewerVersion(order.updated_at, conflictAt)) {
     setConflictAt(null);
     setResolvedData((order.data ?? {}) as OrderData);
     setSeedVersion(order.updated_at);
