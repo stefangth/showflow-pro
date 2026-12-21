@@ -20,7 +20,7 @@ import { notTimedHostKey, type RunOfShowViewRow } from '@/lib/runOfShow/viewMode
 import { cn } from '@/lib/utils';
 import { pinnedLefts } from '@/lib/runOfShow/pinnedColumns';
 import { longestItemSeconds, sectionSpans, type SectionSpan } from '@/lib/runOfShow/sections';
-import { PIN_CELL, PIN_EDGE, PROBLEM_EDGE, spineTone } from './gridLayout';
+import { PIN_CELL, PIN_EDGE, spineTone } from './gridLayout';
 import { MARK, WithMetric } from './live/WithMetric';
 import type { FollowRowProps } from './follow/followTiming';
 
@@ -403,8 +403,10 @@ export function RunOfShowReadTable({
                   style={pin(c.key)?.style}
                   className={cn(
                     pin(c.key)?.className,
-                    i === 0 && mineIds?.has(row.id) && 'border-l-2 border-l-primary',
-                    i === 0 && problemTone && PROBLEM_EDGE[problemTone],
+                    // A flagged row's edge wins over the reader's own-row edge (editors and booked
+                    // readers never overlap today, but the rule is set here).
+                    i === 0 && !problemTone && mineIds?.has(row.id) && 'border-l-2 border-l-primary',
+                    i === 0 && problemTone && 'relative',
                     c.kind === 'title' && 'text-foreground',
                     scan && c.kind === 'time' && 'text-body font-semibold text-foreground',
                     scan && c.kind === 'title' && 'text-body font-medium',
@@ -415,6 +417,13 @@ export function RunOfShowReadTable({
                     mark === 'current' && c.kind === 'title' && 'font-semibold',
                   )}
                 >
+                  {i === 0 && problemTone && (
+                    <span
+                      aria-hidden="true"
+                      data-problem-edge=""
+                      className={cn('pointer-events-none absolute inset-y-0 left-0 w-[3px]', TONES[problemTone].dot)}
+                    />
+                  )}
                   {mark === 'current' && !highlight && i === fillIndex && <FollowFill progress={follow?.progress ?? 0} />}
                   {columnValue(row, c, countdown, valueOpts)}
                   {!row.timed && c.key === markerKey && <NotTimedPill />}
