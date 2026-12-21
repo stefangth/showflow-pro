@@ -918,6 +918,14 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     },
   },
   {
+    id: 'R4.7', role: 'artist', stage: 4, status: 'new', surface: 'My bookings · Columns', updated: '2026-12-21',
+    q: { en: 'Some columns disappeared from the list. How do I get them back?', de: 'In der Liste fehlen Spalten. Wie hole ich sie zurück?' },
+    a: {
+      en: 'When the list is too narrow, it hides less important columns so the names stay readable. A chip at the end of the header, like +2 columns, says how many are hidden. Click it, or the Columns button above the list, and tick the ones you want. Your choice is saved on this device and wins at every width. Reset brings back the automatic layout.',
+      de: 'Wenn die Liste zu schmal ist, blendet sie weniger wichtige Spalten aus, damit die Namen lesbar bleiben. Ein Chip am Ende der Kopfzeile, zum Beispiel +2 Spalten, zeigt, wie viele ausgeblendet sind. Klick darauf oder auf den Button Spalten über der Liste und hake an, was du sehen willst. Deine Wahl wird auf diesem Gerät gespeichert und gilt bei jeder Breite. Zurücksetzen stellt das automatische Layout wieder her.',
+    },
+  },
+  {
     id: 'R3.8', role: 'artist', stage: 3, status: 'new', surface: '{{RunOfShow}} · Live', updated: '2026-12-17',
     q: { en: 'Can I follow the {{show}} live from the running order?', de: 'Kann ich den Ablauf live im {{runOfShow}} verfolgen?' },
     a: {
