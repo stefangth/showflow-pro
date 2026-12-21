@@ -96,5 +96,20 @@
     "personalHelp": "So werden Datum und Uhrzeit für dich geschrieben, in der App und in deinen E-Mails. {{HireOrders}} und geteilte Links nutzen das Format des Arbeitsbereichs.",
     "workspaceHelp": "So werden Datum und Uhrzeit in diesem Arbeitsbereich geschrieben. Das gilt auch für E-Mails, {{hireOrders}} und geteilte Links. Jede Person kann unter Konto ihr eigenes Format wählen.",
     "saved": "Format gespeichert"
+  },
+  "columns": {
+    "button": "Spalten",
+    "hiddenCount": "{{count}} ausgeblendet",
+    "menuTitle": "Spalten anzeigen",
+    "alwaysShown": "Immer sichtbar",
+    "hiddenToFit": "Ausgeblendet, damit es passt",
+    "underFirst": "Unter dem Namen",
+    "saved": "Für dich auf diesem Gerät gespeichert",
+    "reset": "Zurücksetzen",
+    "chip_one": "+{{count}} Spalte",
+    "chip_other": "+{{count}} Spalten",
+    "chipLabel_one": "{{count}} Spalte ausgeblendet, damit es passt: {{names}}. Spalten wählen",
+    "chipLabel_other": "{{count}} Spalten ausgeblendet, damit es passt: {{names}}. Spalten wählen",
+    "scrollHint": "Seitlich scrollen für mehr."
   }
 }

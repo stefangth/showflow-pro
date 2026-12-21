@@ -202,7 +202,7 @@ export function SkillsTab({ orgId }: { orgId: string }) {
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead>{t('table.headSkill')}</TableHead>
+                  <TableHead pinned>{t('table.headSkill')}</TableHead>
                   <TableHead numeric>{t('table.headArtists')}</TableHead>
                   <TableHead>{t('table.headRequiredBy')}</TableHead>
                   <TableHead className="text-right"> </TableHead>
@@ -221,7 +221,7 @@ export function SkillsTab({ orgId }: { orgId: string }) {
 
                   return (
                     <TableRow key={row.id} data-testid={`skill-row-${row.id}`}>
-                      <TableCell>
+                      <TableCell pinned>
                         <span className={cn('font-medium', isArchived && 'text-muted-foreground')}>
                           {row.name}
                         </span>

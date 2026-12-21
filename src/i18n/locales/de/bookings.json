@@ -157,7 +157,14 @@
       "mainFillCount": "{{filled}}/{{total}} Haupt",
       "groupingLabel": "Gruppierung",
       "groupingPerDate": "Pro {{ShowDate}}",
-      "groupingPerShow": "Pro {{Show}}"
+      "groupingPerShow": "Pro {{Show}}",
+      "columns": {
+        "date": "Datum",
+        "show": "{{Show}}",
+        "time": "Uhrzeit",
+        "fill": "Besetzung",
+        "status": "Status"
+      }
     },
     "week": {
       "tbdLabel": "n.n."

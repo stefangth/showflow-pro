@@ -22,34 +22,64 @@ import {
 import { toast } from "sonner";
 import { GripVertical, Pencil, Archive, ArchiveRestore, Trash2 } from "lucide-react";
 import { useColumnTemplate } from "@/features/editor/EditorContext";
-import { useColumnHeaders } from "@/features/editor/useColumnHeaders";
+import { useColumnHeaders, useColumnLabels } from "@/features/editor/useColumnHeaders";
 import { ColumnLayoutEditor } from "@/features/editor/ColumnLayoutEditor";
 import { PageMini } from "@/components/minis/PageMini";
 import { FinishSetupLink } from "@/components/getRunning/v3/FinishSetupLink";
 import { stepsForRoute } from "@/lib/getRunning/stepFeature";
 import { ROUTES } from "@/config/app.config";
+import { useListColumns } from "@/hooks/useListColumns";
+import type { ListColumn } from "@/lib/listColumns/fitColumns";
+import { ColumnsMenu, HiddenColumnsChip } from "@/components/ui/columns-menu";
+import { PINNED, PINNED_ON_WELL } from "@/components/ui/pinned-cell";
+import { cn } from "@/lib/utils";
 
 type StatusFilter = "active" | "archived" | "all";
 
-/** Tailwind width for a productions column. The first visible column flexes (identity);
- *  all others get a fixed width. */
-function colWidth(colId: string, isFirst: boolean): string {
-  if (isFirst) return "flex-1 min-w-0";
+/** The gap between a row's items (gap-3). */
+const GAP = 12;
+/** Everything in a row that is not a column: the row's padding (px-4) and the action cell
+ *  (w-24, the same in the header and every row). The gap before it belongs to the last column. */
+const FIXED_WIDTH = 32 + 96;
+
+/**
+ * The pixels each column needs: its rendered width (see `colWidth`) plus the gap after it, so
+ * the list overflows exactly when its content no longer fits. Also the order columns step
+ * aside in when the list is narrow: category first, then the sub-program, which folds under
+ * the name. The first column's 176 (min-w-44) already holds the drag grip.
+ */
+function columnFit(colId: string, isFirst: boolean): Pick<ListColumn, "minWidth" | "autoHide"> {
+  if (isFirst) return { minWidth: 176 + GAP };
   switch (colId) {
-    case "shows.program":
-    case "shows.sub_program": return "w-48 shrink-0";
-    case "shows.category": return "w-40 shrink-0";
+    case "shows.program": return { minWidth: 176 + GAP };
+    case "shows.sub_program": return { minWidth: 144 + GAP, autoHide: 2 };
+    case "shows.category": return { minWidth: 128 + GAP, autoHide: 1 };
     case "_computed.slots":
-    case "shows.main_cast_slots":
-    case "shows.understudy_slots": return "w-28 shrink-0";
+    case "_computed.date_count": return { minWidth: 80 + GAP };
+    default: return { minWidth: 112 + GAP };
+  }
+}
+
+/** Tailwind width for a productions column; `columnFit` declares the same widths in pixels.
+ *  The first visible column flexes (identity) while the list fits. While it scrolls, the row is
+ *  only as wide as its content, so the first column takes its declared width instead of growing
+ *  to its longest name. */
+function colWidth(colId: string, isFirst: boolean, overflow = false): string {
+  if (isFirst) return overflow ? "w-44 shrink-0" : "flex-1 min-w-44";
+  switch (colId) {
+    case "shows.program": return "w-44 shrink-0";
+    case "shows.sub_program": return "w-36 shrink-0";
+    case "shows.category": return "w-32 shrink-0";
+    case "_computed.slots":
     case "_computed.date_count": return "w-20 shrink-0";
-    case "shows.status": return "w-32 shrink-0";
-    default: return "w-32 shrink-0";
+    case "shows.status": return "w-28 shrink-0";
+    default: return "w-28 shrink-0";
   }
 }
 
 export default function ProductionsPage() {
   const { t } = useTranslation("productions");
+  const { t: tc } = useTranslation("common");
   const STATUS_LABEL: Record<string, string> = {
     active: t("status.active"), archived: t("status.archived"), draft: t("status.draft"),
   };
@@ -64,8 +94,26 @@ export default function ProductionsPage() {
 
   const { orderedColumns } = useColumnTemplate("shows-productions");
   const columnHeaders = useColumnHeaders(orderedColumns);
+  const columnLabels = useColumnLabels(orderedColumns);
   const visibleColumns = useMemo(() => orderedColumns.filter((c) => c.visible), [orderedColumns]);
   const firstColId = visibleColumns[0]?.columnId;
+
+  // The menu lists only the columns the template shows; the first one never hides.
+  const listColumns = useMemo<ListColumn[]>(
+    () =>
+      columnHeaders.map(({ columnId, headerLabel }, index) => ({
+        id: columnId,
+        label: columnLabels.get(columnId) ?? headerLabel,
+        ...columnFit(columnId, index === 0),
+        // The sub-program folds under the name only; under any other first column it steps aside.
+        ...(columnId === "shows.sub_program" && firstColId === "shows.program" ? { foldInto: firstColId } : {}),
+      })),
+    [columnHeaders, columnLabels, firstColId],
+  );
+  const { ref: measureList, fit, choices, setChoice, reset, canReset } = useListColumns("productions", listColumns, FIXED_WIDTH);
+  const columnsMenu = { columns: listColumns, fit, choices, onChange: setChoice, onReset: reset, canReset };
+  const shownColumns = new Set(fit.shown);
+  const foldedColumns = fit.folded;
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("active");
   const [formOpen, setFormOpen] = useState(false);
@@ -151,24 +199,46 @@ export default function ProductionsPage() {
     const label = showIdentityLabel(s);
     return (
       <div className="flex items-center gap-3 px-4 py-3 border-b last:border-b-0">
-        {draggable && <GripVertical className="h-4 w-4 text-muted-foreground cursor-grab shrink-0" />}
-        {visibleColumns.map((c) => (
-          <div
-            key={c.columnId}
-            className={`${colWidth(c.columnId, c.columnId === firstColId)} text-sm ${c.columnId === firstColId ? "font-medium truncate" : "text-muted-foreground"}`}
-          >
-            {c.columnId === firstColId && canManageProductions ? (
-              <button
-                type="button"
-                onClick={() => openEditFromName(s)}
-                className="max-w-full truncate rounded-chip text-left underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
+        {visibleColumns.filter((c) => shownColumns.has(c.columnId)).map((c) => {
+          if (c.columnId !== firstColId) {
+            return (
+              <div key={c.columnId} data-column={c.columnId} className={`${colWidth(c.columnId, false)} text-sm text-muted-foreground`}>
                 {cellContent(s, c.columnId)}
-              </button>
-            ) : cellContent(s, c.columnId)}
-          </div>
-        ))}
-        <div className="ml-auto flex items-center gap-1 shrink-0">
+              </div>
+            );
+          }
+          // The first column carries the grip, so both stay put while the list scrolls sideways,
+          // and any column folded into it as a grey second line.
+          const foldedLines = foldedColumns
+            .map((id) => (id === "shows.sub_program" ? s.sub_program : null))
+            .filter((v): v is string => Boolean(v));
+          return (
+            <div
+              key={c.columnId}
+              data-column={c.columnId}
+              className={cn("flex items-center gap-3", colWidth(c.columnId, true, fit.overflow), fit.overflow && PINNED)}
+            >
+              {draggable && <GripVertical className="h-4 w-4 text-muted-foreground cursor-grab shrink-0" />}
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-medium truncate">
+                  {canManageProductions ? (
+                    <button
+                      type="button"
+                      onClick={() => openEditFromName(s)}
+                      className="max-w-full truncate rounded-chip text-left underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {cellContent(s, c.columnId)}
+                    </button>
+                  ) : cellContent(s, c.columnId)}
+                </div>
+                {foldedLines.map((line) => (
+                  <div key={line} className="truncate text-xs text-muted-foreground">{line}</div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+        <div data-actions className="ml-auto flex w-24 items-center justify-end gap-1 shrink-0">
           <IconTooltip label={canManageProductions ? t("tooltips.edit", { name: label }) : t("tooltips.noPermissionEdit")}>
             <Button variant="ghost" size="icon" onClick={() => openEdit(s)} aria-label={t("tooltips.edit", { name: label })} disabled={!canManageProductions}>
               <Pencil className="h-4 w-4" />
@@ -232,6 +302,7 @@ export default function ProductionsPage() {
             <SelectItem value="all">{t("filter.all")}</SelectItem>
           </SelectContent>
         </Select>
+        <ColumnsMenu {...columnsMenu} />
       </div>
 
       <ColumnLayoutEditor pageKey="shows-productions" />
@@ -241,18 +312,39 @@ export default function ProductionsPage() {
       ) : (order.length === 0 ? (
         <Card><CardContent className="py-12 text-center text-muted-foreground">{t("empty")}</CardContent></Card>
       ) : (
+        <>
         <Card><CardContent className="p-0">
+          <div
+            ref={measureList}
+            data-overflow={fit.overflow ? "true" : "false"}
+            className="group/list overflow-x-auto"
+          >
+          <div className={cn(fit.overflow && "w-max min-w-full")}>
           <div className="flex items-center gap-3 px-4 py-2 border-b bg-well-tint text-xs font-medium text-muted-foreground">
-            {reorderable && <span className="h-4 w-4 shrink-0" aria-hidden />}
-            {columnHeaders.map(({ columnId, headerLabel }) => (
-              <div key={columnId} className={colWidth(columnId, columnId === firstColId)}>{headerLabel}</div>
-            ))}
-            <span className="ml-auto w-[120px] shrink-0" aria-hidden />
+            {columnHeaders.filter(({ columnId }) => shownColumns.has(columnId)).map(({ columnId, headerLabel }) =>
+              columnId === firstColId ? (
+                <div
+                  key={columnId}
+                  data-column={columnId}
+                  className={cn("flex items-center gap-3", colWidth(columnId, true, fit.overflow), fit.overflow && cn(PINNED, PINNED_ON_WELL))}
+                >
+                  {reorderable && <span className="h-4 w-4 shrink-0" aria-hidden />}
+                  <span className="min-w-0 truncate">{headerLabel}</span>
+                </div>
+              ) : (
+                <div key={columnId} data-column={columnId} className={colWidth(columnId, false)}>{headerLabel}</div>
+              ),
+            )}
+            <div data-actions className="ml-auto flex w-24 shrink-0 justify-end">
+              <HiddenColumnsChip {...columnsMenu} />
+            </div>
           </div>
           {reorderable ? (
             <Reorder.Group axis="y" values={order} onReorder={setOrder}>
               {order.map((s) => (
-                <Reorder.Item key={s.id} value={s} onDragStart={onDragStart} onDragEnd={persistOrder}>
+                // Each row is its own layer, so the pinned names (z-10) of the other rows stay
+                // inside it and the dragged row (framer gives it z-index 1) passes over them.
+                <Reorder.Item key={s.id} value={s} className="relative isolate" onDragStart={onDragStart} onDragEnd={persistOrder}>
                   {renderRow(s, true)}
                 </Reorder.Item>
               ))}
@@ -260,7 +352,11 @@ export default function ProductionsPage() {
           ) : (
             order.map((s) => <div key={s.id}>{renderRow(s, false)}</div>)
           )}
+          </div>
+          </div>
         </CardContent></Card>
+        {fit.overflow && <p className="text-xs text-muted-foreground">{tc("columns.scrollHint")}</p>}
+        </>
       ))}
 
       <ShowFormDialog open={formOpen} onOpenChange={setFormOpen} show={editing} allShows={shows ?? []} />

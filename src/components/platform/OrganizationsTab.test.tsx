@@ -67,6 +67,14 @@ describe("OrganizationsTab module chips", () => {
     expect(within(betaRow).queryByText("HO")).not.toBeInTheDocument();
   });
 
+  it("sits the table on a card, so the pinned name column has the same surface as the rows", async () => {
+    fetchPlatformOrgStatsSpy.mockResolvedValue([ORG_STAT("o1", "Acme", "acme")]);
+    fetchAllOrgEntitlementsSpy.mockResolvedValue([]);
+    wrap(<OrganizationsTab />);
+    await waitFor(() => expect(screen.getByText("Acme")).toBeInTheDocument());
+    expect(screen.getByRole("table").closest(".bg-card")).not.toBeNull();
+  });
+
   it("shows the workspace type in a Type column", async () => {
     fetchPlatformOrgStatsSpy.mockResolvedValue([
       { ...ORG_STAT("o1", "Acme", "acme"), org_kind: "production" as const },
