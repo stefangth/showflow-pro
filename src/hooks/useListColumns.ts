@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 import { useElementWidth } from "@/hooks/useElementWidth";
 import { fitColumns, type ColumnChoices, type FitResult, type ListColumn } from "@/lib/listColumns/fitColumns";
 
+const NONE: ColumnChoices = {};
+
 export const listColumnsStorageKey = (listKey: string) => `showflow.columns.${listKey}`;
 
 function readStored(key: string): ColumnChoices {
@@ -50,7 +52,11 @@ export function useListColumns(
 } {
   const key = listColumnsStorageKey(listKey);
   const [ref, width] = useElementWidth<HTMLDivElement>();
-  const [stored, setStored] = useState<ColumnChoices>(() => readStored(key));
+  const [state, setState] = useState(() => ({ key, stored: readStored(key) }));
+  // A new list key reads that list's own saved choices.
+  if (state.key !== key) setState({ key, stored: readStored(key) });
+  const stored = state.key === key ? state.stored : NONE;
+  const setStored = (next: ColumnChoices) => setState({ key, stored: next });
 
   const idsKey = columns.map((c) => c.id).join("|");
   const choices = useMemo(() => {
@@ -62,6 +68,8 @@ export function useListColumns(
 
   const fit = fitColumns(columns, width > 0 ? width : Infinity, choices, fixedWidth);
 
+  // Spreads the filtered `choices`, so a tick also drops ids of columns that are gone;
+  // `canReset` then reflects only what is still saved.
   const setChoice = (id: string, on: boolean) => {
     const next = { ...choices, [id]: on };
     setStored(next);

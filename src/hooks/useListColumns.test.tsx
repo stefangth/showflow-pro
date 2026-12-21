@@ -96,4 +96,18 @@ describe("useListColumns", () => {
     act(() => result.current.setChoice("cat", false));
     expect(result.current.choices).toEqual({ cat: false });
   });
+
+  it("reads the new list's choices when the list key changes", () => {
+    window.localStorage.setItem(KEY, '{"cat":true}');
+    window.localStorage.setItem(listColumnsStorageKey("other"), '{"slots":false}');
+    const { result, rerender } = renderHook(({ k }) => useListColumns(k, COLUMNS, 150), {
+      initialProps: { k: "test" },
+    });
+    expect(result.current.choices).toEqual({ cat: true });
+    rerender({ k: "other" });
+    expect(result.current.choices).toEqual({ slots: false });
+    act(() => result.current.setChoice("cat", false));
+    expect(JSON.parse(window.localStorage.getItem(listColumnsStorageKey("other")) ?? "{}")).toEqual({ slots: false, cat: false });
+    expect(JSON.parse(window.localStorage.getItem(KEY) ?? "{}")).toEqual({ cat: true });
+  });
 });

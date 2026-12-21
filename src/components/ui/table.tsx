@@ -72,7 +72,6 @@ interface TableHeadProps extends React.ThHTMLAttributes<HTMLTableCellElement> {
   pinned?: boolean;
 }
 
-
 const TableHead = React.forwardRef<HTMLTableCellElement, TableHeadProps>(
   ({ className, numeric, pinned, ...props }, ref) => (
     <th
