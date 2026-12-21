@@ -195,5 +195,23 @@ describe("ProductionsPage", () => {
       fireEvent.click(screen.getByRole("button", { name: /^Columns/ }));
       expect(screen.getByRole("checkbox", { name: "Category" })).toBeInTheDocument();
     });
+
+    it("needs exactly 920px for every column: one pixel less drops category", () => {
+      listWidth = 920;
+      const { unmount } = renderWithProviders(<ProductionsPage />);
+      expect(screen.queryByRole("button", { name: /hidden to fit/ })).not.toBeInTheDocument();
+      unmount();
+      listWidth = 919;
+      renderWithProviders(<ProductionsPage />);
+      expect(screen.getByRole("button", { name: /hidden to fit: shows\.category\./ })).toBeInTheDocument();
+    });
+
+    it("gives the header action cell and every row's actions the same width", () => {
+      listWidth = 1400;
+      const { container } = renderWithProviders(<ProductionsPage />);
+      const actions = container.querySelectorAll("[data-actions]");
+      expect(actions.length).toBe(SHOWS.length + 1);
+      actions.forEach((el) => expect(el.className).toContain("w-24"));
+    });
   });
 });

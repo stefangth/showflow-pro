@@ -36,26 +36,31 @@ import { cn } from "@/lib/utils";
 
 type StatusFilter = "active" | "archived" | "all";
 
-/** Everything in a row that is not a column: the drag grip, the action buttons, padding. */
-const FIXED_WIDTH = 160;
+/** The gap between a row's items (gap-3). */
+const GAP = 12;
+/** Everything in a row that is not a column: the row's padding (px-4) and the action cell
+ *  (w-24, the same in the header and every row). The gap before it belongs to the last column. */
+const FIXED_WIDTH = 32 + 96;
 
 /**
- * The pixels each column needs (gap included) and the order columns step aside in when the
- * list is narrow: category first, then the sub-program, which folds under the name.
+ * The pixels each column needs: its rendered width (see `colWidth`) plus the gap after it, so
+ * the list overflows exactly when its content no longer fits. Also the order columns step
+ * aside in when the list is narrow: category first, then the sub-program, which folds under
+ * the name. The first column's 176 (min-w-44) already holds the drag grip.
  */
-function columnFit(colId: string): Pick<ListColumn, "minWidth" | "autoHide"> {
+function columnFit(colId: string, isFirst: boolean): Pick<ListColumn, "minWidth" | "autoHide"> {
+  if (isFirst) return { minWidth: 176 + GAP };
   switch (colId) {
-    case "shows.program": return { minWidth: 180 };
-    case "shows.sub_program": return { minWidth: 160, autoHide: 2 };
-    case "shows.category": return { minWidth: 140, autoHide: 1 };
+    case "shows.program": return { minWidth: 176 + GAP };
+    case "shows.sub_program": return { minWidth: 144 + GAP, autoHide: 2 };
+    case "shows.category": return { minWidth: 128 + GAP, autoHide: 1 };
     case "_computed.slots":
-    case "_computed.date_count": return { minWidth: 90 };
-    case "shows.status": return { minWidth: 110 };
-    default: return { minWidth: 120 };
+    case "_computed.date_count": return { minWidth: 80 + GAP };
+    default: return { minWidth: 112 + GAP };
   }
 }
 
-/** Tailwind width for a productions column: the nearest token to its minimum, less the gap.
+/** Tailwind width for a productions column; `columnFit` declares the same widths in pixels.
  *  The first visible column flexes (identity). */
 function colWidth(colId: string, isFirst: boolean): string {
   if (isFirst) return "flex-1 min-w-44";
@@ -97,7 +102,7 @@ export default function ProductionsPage() {
       columnHeaders.map(({ columnId, headerLabel }, index) => ({
         id: columnId,
         label: columnLabels.get(columnId) ?? headerLabel,
-        ...columnFit(columnId),
+        ...columnFit(columnId, index === 0),
         ...(columnId === "shows.sub_program" && index > 0 && firstColId ? { foldInto: firstColId } : {}),
       })),
     [columnHeaders, columnLabels, firstColId],
@@ -211,7 +216,7 @@ export default function ProductionsPage() {
             </div>
           );
         })}
-        <div className="ml-auto flex items-center gap-1 shrink-0">
+        <div data-actions className="ml-auto flex w-24 items-center justify-end gap-1 shrink-0">
           <IconTooltip label={canManageProductions ? t("tooltips.edit", { name: label }) : t("tooltips.noPermissionEdit")}>
             <Button variant="ghost" size="icon" onClick={() => openEdit(s)} aria-label={t("tooltips.edit", { name: label })} disabled={!canManageProductions}>
               <Pencil className="h-4 w-4" />
@@ -308,7 +313,7 @@ export default function ProductionsPage() {
                 <div key={columnId} data-column={columnId} className={colWidth(columnId, false)}>{headerLabel}</div>
               ),
             )}
-            <div className="ml-auto flex w-[120px] shrink-0 justify-end">
+            <div data-actions className="ml-auto flex w-24 shrink-0 justify-end">
               <HiddenColumnsChip {...columnsMenu} />
             </div>
           </div>
