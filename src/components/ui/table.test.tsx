@@ -1,6 +1,12 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { Table, TableBody, TableCell, TableHead, TableRow } from "./table";
+import { PINNED_HOVER_TINT, PINNED_ON_WELL } from "./pinned-cell";
+
+const OVERFLOW = "group-data-[overflow=true]/list:";
+/** The wash classes that paint regardless of whether the list overflows. */
+const unconditionalWashes = (className: string) =>
+  className.split(/\s+/).filter(c => c.includes("before:bg-") && !c.startsWith(OVERFLOW));
 
 describe("Table primitives", () => {
   describe("TableCell with numeric prop", () => {
@@ -173,8 +179,8 @@ describe("Table primitives", () => {
       );
       expect(screen.getByTestId("row").className).toContain("group/row");
       const cell = screen.getByText("first").className;
-      expect(cell).toContain("group-hover/row:before:bg-muted/50");
-      expect(cell).toContain("group-data-[state=selected]/row:before:bg-muted");
+      expect(cell).toContain(`${OVERFLOW}group-hover/row:before:bg-muted/50`);
+      expect(cell).toContain(`${OVERFLOW}group-data-[state=selected]/row:before:bg-muted`);
     });
   });
 });
@@ -206,5 +212,13 @@ describe("Table overflow signal", () => {
   it("says no overflow when it fits", () => {
     const { container } = renderTable();
     expect(container.firstElementChild).toHaveAttribute("data-overflow", "false");
+  });
+
+  it("paints no wash of its own on a pinned cell while the table fits", () => {
+    // The row already paints its hover; a second wash on the first cell would read darker.
+    renderTable();
+    expect(unconditionalWashes(screen.getByText("first").className)).toEqual([]);
+    expect(unconditionalWashes(PINNED_HOVER_TINT)).toEqual([]);
+    expect(unconditionalWashes(PINNED_ON_WELL)).toEqual([]);
   });
 });

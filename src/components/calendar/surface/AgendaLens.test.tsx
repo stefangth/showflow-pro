@@ -450,6 +450,6 @@ describe('AgendaLens columns', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Fill' }));
     const dateCell = screen.getByTestId('agenda-row-pd-1').firstElementChild;
     expect(dateCell?.className).toContain('sticky');
-    expect(dateCell?.className).toContain('group-hover/row:before:bg-hover-tint');
+    expect(dateCell?.className).toContain('group-data-[overflow=true]/list:group-hover/row:before:bg-hover-tint');
   });
 });
