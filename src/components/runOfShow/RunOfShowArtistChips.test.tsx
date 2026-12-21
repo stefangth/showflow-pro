@@ -41,3 +41,43 @@ describe("RunOfShowArtistChips compact", () => {
     expect(screen.queryByText("+2")).not.toBeInTheDocument();
   });
 });
+
+describe("RunOfShowArtistChips full layout", () => {
+  it("sets each name as a chip with its initials", () => {
+    renderWithProviders(<RunOfShowArtistChips artists={[{ artistId: "m", name: "Marcus Bell", stillBooked: true }]} />);
+    const chip = document.querySelector('[data-artist-chip="m"]')!;
+    expect(chip).toHaveTextContent("MBMarcus Bell");
+    expect(chip.className).toMatch(/bg-well-tint/);
+  });
+
+  it("fills the chip of the person in focus and labels the viewer's own chip You", () => {
+    renderWithProviders(
+      <RunOfShowArtistChips
+        artists={[
+          { artistId: "m", name: "Marcus Bell", stillBooked: true },
+          { artistId: "j", name: "Jordan Reyes", stillBooked: true },
+        ]}
+        focusId="m"
+        youId="m"
+      />,
+    );
+    const mine = document.querySelector('[data-artist-chip="m"]')!;
+    expect(mine).toHaveAttribute("data-focused", "true");
+    expect(mine.className).toMatch(/bg-primary/);
+    expect(mine).toHaveTextContent("You");
+    expect(document.querySelector('[data-artist-chip="j"]')).not.toHaveAttribute("data-focused");
+  });
+
+  it("keeps the not booked chip and skips a name hidden from the reader", () => {
+    renderWithProviders(
+      <RunOfShowArtistChips
+        artists={[
+          { artistId: "a", name: "Ada", stillBooked: false },
+          { artistId: "h", name: "", stillBooked: true },
+        ]}
+      />,
+    );
+    expect(screen.getByText("Not booked on this date")).toBeInTheDocument();
+    expect(document.querySelector('[data-artist-chip="h"]')).toBeNull();
+  });
+});

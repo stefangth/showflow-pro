@@ -94,7 +94,15 @@
     "sessionCaption": "Times follow session {{session}}, starting at",
     "relativeCaption": "No session time is set, so times count from the start.",
     "yourMoments": "Your moments",
-    "momentOffset": "+{{minutes}} min"
+    "momentOffset": "+{{minutes}} min",
+    "range": "{{start}} to {{end}}",
+    "lastRun": "Last run ended {{time}} · ran {{duration}}",
+    "lastRunPlain": "Last run ended",
+    "focusLabel": "Focus on one of the {{artists}}",
+    "everyone": "Everyone",
+    "focusSummary": "{{name}} · {{rows}} · {{first}} · on for {{duration}}",
+    "focusFirstAt": "first at {{time}}",
+    "focusFirstAfter": "first {{time}} after the start"
   },
   "columns": {
     "time": "Time",
@@ -149,7 +157,8 @@
     "allLabel": "{{count}} {{artists}}: {{names}}",
     "notBookedName": "{{name}}, not booked on this date",
     "add": "Add",
-    "addLabel": "Add {{artists}}"
+    "addLabel": "Add {{artists}}",
+    "you": "You"
   },
   "editor": {
     "back": "Back to dates",
@@ -654,5 +663,13 @@
   "focus": {
     "label": "Focus",
     "all": "All"
+  },
+  "read": {
+    "sectionSpan": "{{start}} to {{end}} · {{duration}}",
+    "rows_one": "{{n}} row",
+    "rows_other": "{{n}} rows",
+    "notes_one": "{{n}} note",
+    "notes_other": "{{n}} notes",
+    "rowsAndNotes": "{{rows}}, {{notes}}"
   }
 }

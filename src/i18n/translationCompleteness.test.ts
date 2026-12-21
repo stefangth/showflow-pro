@@ -213,6 +213,7 @@ const IDENTICAL_OK: Record<string, string> = {
   'runOfShow.columns.artists': 'whole value is one vocabulary variable, so both languages carry the same token and the noun resolves per language at runtime',
   'runOfShow.history.entry.edits': 'a name and a time joined by a middle dot, no words to translate',
   'runOfShow.history.saveDialog.label': 'Name is the same word in German',
+  'runOfShow.read.rowsAndNotes': 'two counted phrases joined by a comma, nothing to translate',
   'onboarding.stageChain.org.hireName': 'whole value is one vocabulary variable, so both languages carry the same token and the noun resolves per language at runtime',
 };
 
