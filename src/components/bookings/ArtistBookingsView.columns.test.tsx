@@ -137,7 +137,12 @@ vi.mock("@/hooks/useOrgKind", () => ({ useOrgKind: () => "production" }));
 describe("ArtistBookingsView columns", () => {
   afterEach(() => {
     widthMock.value = 0;
+    vi.restoreAllMocks();
   });
+
+  /** A cell sticks only inside a list that says it overflows. */
+  const stuck = (cell: Element | null | undefined) =>
+    !!cell && cell.className.includes("group-data-[overflow=true]/list:sticky") && !!cell.closest('[data-overflow="true"]');
 
   it("folds the venue under the production name on a narrow list", async () => {
     widthMock.value = 520;
@@ -156,7 +161,25 @@ describe("ArtistBookingsView columns", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Columns/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Venue" }));
     expect(screen.getByRole("columnheader", { name: "Venue" })).toBeInTheDocument();
-    expect(screen.getByText("15/01/2026").closest("td")?.className).toContain("sticky");
+    expect(screen.getByText("15/01/2026").closest("td")?.className).toContain("group-data-[overflow=true]/list:sticky");
+  });
+
+  it("leaves pinning to the table's own measure: a narrow estimate alone pins nothing", async () => {
+    widthMock.value = 520;
+    renderWithProviders(<ArtistBookingsView />);
+    await screen.findByText("15/01/2026");
+    fireEvent.click(screen.getByRole("button", { name: /^Columns/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Venue" }));
+    expect(stuck(screen.getByText("15/01/2026").closest("td"))).toBe(false);
+  });
+
+  it("pins the date when the table measures wider than its box", async () => {
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(900);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(520);
+    widthMock.value = 520;
+    renderWithProviders(<ArtistBookingsView />);
+    await screen.findByText("15/01/2026");
+    expect(stuck(screen.getByText("15/01/2026").closest("td"))).toBe(true);
   });
 
   it("shows every column on a wide list, date not pinned", async () => {
@@ -166,7 +189,7 @@ describe("ArtistBookingsView columns", () => {
     for (const name of ["Date", "Production", "Venue", "Start", "Status"]) {
       expect(screen.getByRole("columnheader", { name })).toBeInTheDocument();
     }
-    expect(screen.getByText("15/01/2026").closest("td")?.className).not.toContain("sticky");
+    expect(stuck(screen.getByText("15/01/2026").closest("td"))).toBe(false);
   });
 
   it("ticking the last hidden column from the header chip keeps its menu open", async () => {

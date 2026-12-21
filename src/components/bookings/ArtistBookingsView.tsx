@@ -120,7 +120,8 @@ export function ArtistBookingsView() {
   const columnsMenu = { columns: listColumns, fit, choices, onChange: setChoice, onReset: reset, canReset };
   const shownColumns = new Set(fit.shown);
   const firstColId = listColumns[0]?.id;
-  const pin = (colId: string) => fit.overflow && colId === firstColId;
+  // Always marked pinned; it only sticks once the Table itself measures that it scrolls.
+  const pin = (colId: string) => colId === firstColId;
   const venueFolded = fit.folded.includes('show_dates.venue');
   // Default to All time (not the Upcoming preset the producer surfaces use): an
   // artist should see every date they hold a commitment on, including a past
@@ -270,7 +271,7 @@ export function ArtistBookingsView() {
         ) : view === 'list' ? (
           <Card>
             <CardContent className="p-0 overflow-x-auto">
-              <div ref={measureList} data-overflow={fit.overflow ? 'true' : 'false'} className="group/list">
+              <div ref={measureList}>
               <Table>
                 <TableHeader>
                   <TableRow>

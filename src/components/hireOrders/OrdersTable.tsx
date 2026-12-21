@@ -77,10 +77,12 @@ export function OrdersTable({ orders, orgId, onRowClick }: Props) {
   );
   const { ref: measureList, fit, choices, setChoice, reset, canReset } = useListColumns("contracts", listColumns, FIXED_WIDTH);
   const shown = new Set(fit.shown as ColumnId[]);
-  const pinned = fit.overflow;
+  // The checkbox and the number are always marked pinned; they only stick once the Table itself
+  // measures that it scrolls. The number sits 40px in, past the checkbox, only while stuck.
+  const pinnedOrder = "group-data-[overflow=true]/list:left-10";
   // Only the last pinned cell draws the hairline: drop it from the checkbox while the number
   // sits beside it.
-  const checkboxCell = cn(pinned && shown.has("order") && "group-data-[overflow=true]/list:border-r-0");
+  const checkboxCell = cn(shown.has("order") && "group-data-[overflow=true]/list:border-r-0");
 
   // Prune the selection to whatever is currently present in `orders`: the
   // caller (HireOrdersPage) re-derives this list on every status-chip click
@@ -188,14 +190,14 @@ export function OrdersTable({ orders, orgId, onRowClick }: Props) {
       </div>
       <Card>
         <CardContent className="p-0 overflow-x-auto">
-          <div ref={measureList} data-overflow={pinned ? "true" : "false"} className="group/list">
+          <div ref={measureList}>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className={cn("w-10", checkboxCell)} pinned={pinned}>
+                <TableHead className={cn("w-10", checkboxCell)} pinned>
                   <Checkbox checked={allSelected} onCheckedChange={toggleAll} aria-label={t("ordersTable.selectAllAria")} />
                 </TableHead>
-                {shown.has("order") && <TableHead pinned={pinned} className={cn(pinned && "left-10")}>{t("ordersTable.colOrder")}</TableHead>}
+                {shown.has("order") && <TableHead pinned className={pinnedOrder}>{t("ordersTable.colOrder")}</TableHead>}
                 {shown.has("artist") && <TableHead>{t("ordersTable.colArtist")}</TableHead>}
                 {shown.has("date") && <TableHead>{t("ordersTable.colDate")}</TableHead>}
                 {shown.has("fee") && <TableHead numeric>{t("ordersTable.colFee")}</TableHead>}
@@ -220,7 +222,7 @@ export function OrdersTable({ orders, orgId, onRowClick }: Props) {
                     }
                   }}
                 >
-                  <TableCell pinned={pinned} className={checkboxCell} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                  <TableCell pinned className={checkboxCell} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
                     <Checkbox
                       checked={selected.has(o.id)}
                       onCheckedChange={() => toggleRow(o.id)}
@@ -228,7 +230,7 @@ export function OrdersTable({ orders, orgId, onRowClick }: Props) {
                     />
                   </TableCell>
                   {shown.has("order") && (
-                    <TableCell pinned={pinned} className={cn("text-sm", pinned && "left-10")}><Token>{o.order_no}</Token></TableCell>
+                    <TableCell pinned className={cn("text-sm", pinnedOrder)}><Token>{o.order_no}</Token></TableCell>
                   )}
                   {shown.has("artist") && (
                     <TableCell>

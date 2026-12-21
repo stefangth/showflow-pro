@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import { createFakeSupabase, type TableSeed } from "@/test/supabaseFake";
@@ -288,12 +288,28 @@ describe("OrdersTable columns", () => {
     expect(screen.queryByText(/1[.,]?234/)).not.toBeInTheDocument();
   });
 
-  it("pins the number cell when the table is too narrow", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** A cell sticks only inside a list that says it overflows. */
+  const stuck = (cell: Element | null | undefined) =>
+    !!cell && cell.className.includes("group-data-[overflow=true]/list:sticky") && !!cell.closest('[data-overflow="true"]');
+
+  it("pins the checkbox and the number cell once the table really scrolls", () => {
+    widthMock.value = 400;
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(900);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(400);
+    const orders = [order({ id: "ho-1", order_no: "HO-1" })];
+    renderWithProviders(<OrdersTable orders={orders} orgId="org-1" onRowClick={vi.fn()} />);
+    expect(stuck(screen.getByText("HO-1").closest("td"))).toBe(true);
+    expect(stuck(screen.getByRole("checkbox", { name: /select contract ho-1/i }).closest("td"))).toBe(true);
+  });
+
+  it("leaves pinning to the table's own measure: a narrow estimate alone pins nothing", () => {
+    // The estimate says 400px is too narrow, but the table itself fits its box.
     widthMock.value = 400;
     const orders = [order({ id: "ho-1", order_no: "HO-1" })];
     renderWithProviders(<OrdersTable orders={orders} orgId="org-1" onRowClick={vi.fn()} />);
-    expect(screen.getByText("HO-1").closest("td")?.className).toContain("sticky");
-    expect(screen.getByRole("checkbox", { name: /select contract ho-1/i }).closest("td")?.className).toContain("sticky");
+    expect(stuck(screen.getByText("HO-1").closest("td"))).toBe(false);
   });
 
   it("never shows the header chip, since no column hides by itself", () => {
