@@ -78,15 +78,14 @@
       "offers": "Anfragen",
       "book": "{{Artists}} buchen",
       "order": "{{HireOrder}}",
-      "chat": "Chat",
-      "setup": "Einrichtung"
+      "chat": "Chat"
     },
     "slotActionOpenTier": "Nächste Runde öffnen",
     "slotActionBook": "{{Artist}} buchen",
     "editSchedule": "Zeitplan bearbeiten",
     "overflow": {
-      "editDateSetup": "{{ShowDate}}-Einrichtung bearbeiten",
-      "deleteDate": "{{ShowDate}} löschen"
+      "deleteDate": "{{ShowDate}} löschen",
+      "changeEligibility": "Ändern, wer angefragt werden kann"
     },
     "generateHireOrder": "{{HireOrder}} entwerfen",
     "generateHireOrderNoPermission": "Du hast keine Berechtigung, {{HireOrders}} zu entwerfen",
@@ -104,26 +103,10 @@
       "cancelled": "Abgesagt"
     },
     "setup": {
-      "dateConfiguration": "{{ShowDate}}-Konfiguration",
       "city": "Stadt",
       "selectCity": "Stadt auswählen",
       "none": "Keine",
-      "extraEligibleCasts": "$t(showsDetail:showDateSheet.setup.extraEligibleCasts_{{kind}})",
-      "extraEligibleCasts_production": "Zusätzlich anfragbare Besetzungen (dieser Termin)",
-      "extraEligibleCasts_staffing": "Zusätzlich anfragbare Teams (diese Schicht)",
-      "extraEligibleCasts_sport": "Zusätzlich anfragbare Kader (dieses Spiel)",
-      "addCastForDate": "$t(showsDetail:showDateSheet.setup.addCastForDate_{{kind}})",
-      "addCastForDate_production": "Besetzung für diesen Termin hinzufügen…",
-      "addCastForDate_staffing": "Team für diese Schicht hinzufügen…",
-      "addCastForDate_sport": "Kader für dieses Spiel hinzufügen…",
-      "addedCount": "{{count}} hinzugefügt",
       "noCastsYet": "Noch keine {{Casts}}.",
-      "inherited": "geerbt",
-      "inheritedVia": "geerbt über {{city}}",
-      "inheritedNote": "$t(showsDetail:showDateSheet.setup.inheritedNote_{{kind}})",
-      "inheritedNote_production": "Geerbte Besetzungen stammen aus der Besetzungsmatrix der Stadt unter Einstellungen → Städte & Besetzungen. Ändere die Stadt oben oder passe dort an, wer angefragt werden kann.",
-      "inheritedNote_staffing": "Geerbte Teams stammen aus der Team-Matrix der Stadt unter Einstellungen → Städte & Teams. Ändere die Stadt oben oder passe dort an, wer angefragt werden kann.",
-      "inheritedNote_sport": "Geerbte Kader stammen aus der Kadermatrix der Stadt unter Einstellungen → Städte & Kader. Ändere die Stadt oben oder passe dort an, wer angefragt werden kann.",
       "cancelDate": "{{ShowDate}} absagen",
       "cancelDateTitle": "$t(showsDetail:showDateSheet.setup.cancelDateTitle_{{kind}})",
       "cancelDateTitle_production": "Diesen Termin absagen?",
@@ -152,6 +135,24 @@
     "zone": {
       "venueTime": "Zeit in {{city}}",
       "yourTime": "{{times}}, deine Zeit in {{city}}"
+    },
+    "eligibility": {
+      "casts": "{{Casts}}",
+      "fromCity": "aus {{city}}",
+      "inheritedHint": "Die {{casts}} aus {{city}} änderst Du in den Einstellungen unter {{Casts}} und Abdeckung.",
+      "thisDateOnly": "$t(showsDetail:showDateSheet.eligibility.thisDateOnly_{{kind}})",
+      "thisDateOnly_production": "nur dieser Termin",
+      "thisDateOnly_staffing": "nur diese Schicht",
+      "thisDateOnly_sport": "nur dieses Spiel",
+      "count_one": "$t(showsDetail:showDateSheet.eligibility.count_{{kind}}_one)",
+      "count_other": "$t(showsDetail:showDateSheet.eligibility.count_{{kind}}_other)",
+      "count_production_one": "{{count}} Artist kann angefragt werden",
+      "count_production_other": "{{count}} Artists können angefragt werden",
+      "count_staffing_one": "{{count}} Teammitglied kann angefragt werden",
+      "count_staffing_other": "{{count}} Personen können angefragt werden",
+      "count_sport_one": "{{count}} Auftragnehmer kann angefragt werden",
+      "count_sport_other": "{{count}} Auftragnehmer können angefragt werden",
+      "done": "Fertig"
     }
   },
   "bookingRow": {
@@ -274,7 +275,6 @@
     "noRestrictionsCount_sport_one": "Keine Kader- oder Rollenbeschränkungen. {{count}} Auftragnehmer kann angefragt werden.",
     "noRestrictionsCount_sport_other": "Keine Kader- oder Rollenbeschränkungen. {{count}} Auftragnehmer können angefragt werden.",
     "inherited": "geerbt",
-    "editDateSetup": "{{ShowDate}}-Einrichtung bearbeiten",
     "airtableLocked": "Airtable · gesperrt",
     "manualEntry": "Manuelle Eingabe",
     "openChat": "$t(showsDetail:cockpitRail.openChat_{{kind}})",
@@ -284,7 +284,8 @@
     "messageCast": "$t(showsDetail:cockpitRail.messageCast_{{kind}})",
     "messageCast_production": "Schreibe der Besetzung im Chat-Tab",
     "messageCast_staffing": "Schreibe dem Team im Chat-Tab",
-    "messageCast_sport": "Schreibe dem Kader im Chat-Tab"
+    "messageCast_sport": "Schreibe dem Kader im Chat-Tab",
+    "changeEligibility": "Ändern, wer angefragt werden kann"
   },
   "dryRunDialog": {
     "previewOfferTier": "Vorschau, wer angefragt wird",
@@ -494,7 +495,8 @@
     "manageDefault_production": "Besetzungsmitglieder verwalten und festlegen, welche Städte anfragen können",
     "manageDefault_staffing": "Teammitglieder verwalten und festlegen, welche Städte anfragen können",
     "manageDefault_sport": "Kadermitglieder verwalten und festlegen, welche Städte anfragen können",
-    "editCast": "{{Cast}} bearbeiten",
+    "changeName": "Namen ändern",
+    "changeDescription": "Beschreibung ändern",
     "close": "Schließen",
     "eyebrow": "{{Cast}}",
     "kpi": {

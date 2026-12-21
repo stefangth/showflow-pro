@@ -208,7 +208,7 @@
     "notAvailable": "Not available",
     "lastSent": "Last sent",
     "notSentYet": "Not sent yet",
-    "edit": "Edit",
+    "edit": "Edit all",
     "view": "View",
     "resend": "Resend",
     "noPermissionVoid": "You don't have permission to void {{hireOrders}}",
@@ -428,7 +428,7 @@
     "loadErrorTitle": "Could not load this {{hireOrder}}",
     "loadErrorBody": "You may not have access to this {{hireOrder}}, or it no longer exists.",
     "title": "{{HireOrder}}",
-    "edit": "Edit",
+    "edit": "Edit all",
     "notIssuedTitle": "Not issued yet",
     "notIssuedBody": "This {{hireOrder}} has no document until it is issued to the {{artist}}.",
     "previewErrorTitle": "Couldn't load the document",
@@ -479,5 +479,18 @@
     "refreshError": "Could not refresh from ShowFlow",
     "checking": "Checking this {{hireOrder}}",
     "checkError": "Could not check this {{hireOrder}}. Reload the page and try again."
+  },
+  "inlineEdit": {
+    "editField": "Change {{label}}",
+    "save": "Save",
+    "cancel": "Cancel"
+  },
+  "mismatch": {
+    "summaryOpen_one": "{{count}} value on this {{hireOrder}} differs from the linked {{showDate}} or {{artist}}. Check it before you issue.",
+    "summaryOpen_other": "{{count}} values on this {{hireOrder}} differ from the linked {{showDate}} or {{artist}}. Check them before you issue.",
+    "summarySent": "This {{hireOrder}} was sent with details that differ from the {{showDate}} or {{artist}} now. If the current ones should apply, void it and create a new one.",
+    "dateSays": "The {{showDate}} says {{value}}.",
+    "profileSays": "The {{artist}} profile says {{value}}.",
+    "use": "Use {{value}}"
   }
 }

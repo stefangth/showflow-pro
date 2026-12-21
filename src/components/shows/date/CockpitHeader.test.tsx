@@ -13,7 +13,6 @@ const base: CockpitHeaderProps = {
   tabs: [
     { id: "cast", label: "Cast" }, { id: "offers", label: "Offers" },
     { id: "order", label: "Hire order", hidden: true }, { id: "chat", label: "Chat" },
-    { id: "setup", label: "Setup" },
   ],
   activeTab: "cast", onTab: vi.fn(),
 };

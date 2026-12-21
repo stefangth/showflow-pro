@@ -35,7 +35,8 @@ import {
 /** Every mutation below busts the whole `['hire-orders']` prefix, never a sub-key —
  *  the only pattern that stays correct as new consumers (Tasks 12-14) are added. */
 function invalidateHireOrders(qc: ReturnType<typeof useQueryClient>) {
-  qc.invalidateQueries({ queryKey: ["hire-orders"] });
+  // Returned so a mutation's `mutateAsync` resolves only once the refetch has landed.
+  return qc.invalidateQueries({ queryKey: ["hire-orders"] });
 }
 
 /** All hire orders for a show date (draft through countersigned), for the

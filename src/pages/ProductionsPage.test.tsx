@@ -140,6 +140,20 @@ describe("ProductionsPage", () => {
     expect(screen.getByLabelText("Edit TJE · Murder")).not.toBeDisabled();
   });
 
+  it("clicking a production's name opens its edit dialog; the pencil stays", async () => {
+    renderWithProviders(<ProductionsPage />);
+    expect(screen.getByLabelText("Edit Manual")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Manual" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("manage_productions off: the name is plain text, not a button", () => {
+    mockUseCan({ manage_productions: false });
+    renderWithProviders(<ProductionsPage />);
+    expect(screen.getByText("Manual")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Manual" })).not.toBeInTheDocument();
+  });
+
   it("archive_productions off: archive toggle is disabled for every row", () => {
     mockUseCan({ archive_productions: false });
     renderWithProviders(<ProductionsPage />);
@@ -213,6 +227,14 @@ describe("ProductionsPage", () => {
       renderWithProviders(<ProductionsPage />);
       expect(screen.getByText("Murder")).toBeInTheDocument();
       fireEvent.click(screen.getByLabelText("Edit TJE · Murder"));
+      expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    });
+
+    it("the name still opens the edit dialog with the folded line under it", async () => {
+      listWidth = 760;
+      renderWithProviders(<ProductionsPage />);
+      expect(screen.getByText("Murder")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "TJE" }));
       expect(await screen.findByRole("dialog")).toBeInTheDocument();
     });
 

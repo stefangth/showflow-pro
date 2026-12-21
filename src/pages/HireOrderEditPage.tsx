@@ -13,6 +13,7 @@ import { createSingleFlightRunner } from "@/lib/singleFlight";
 import { resolveFields } from "@/lib/hireOrders/resolveFields";
 import { formatMoney } from "@/lib/hireOrders/money";
 import { feeCents } from "@/lib/hireOrders/feeBasis";
+import { feeAmountOf, parseSessions } from "@/lib/hireOrders/inlineEdit";
 import { defaultTemplateId } from "@/lib/hireOrders/terms";
 import { ORDER_FIELD_KEYS, type EditableOrderFieldKey, type OrderData } from "@/lib/hireOrders/types";
 import { ROUTES, HIRE_ORDER_DEFAULT_TERMS } from "@/config/app.config";
@@ -48,9 +49,9 @@ const FIELD_LABEL_KEYS: Record<EditableOrderFieldKey, string> = {
 };
 
 /** Read a resolved field as an editable string. Arrays (e.g. showflow-sourced
- *  `sessions`) are joined with " · " for the text input; typing a new value
- *  back in always stores a plain string (resolveFields doesn't care about the
- *  type, only presence, and every downstream consumer stringifies anyway). */
+ *  `sessions`) are joined with " · " for the text input; a typed `sessions`
+ *  value is split back into a list (parseSessions) because the PDF renders
+ *  show times only from a list. */
 function fieldString(data: OrderData, key: EditableOrderFieldKey): string {
   const v = data[key]?.value;
   if (v === undefined || v === null) return "";
@@ -267,7 +268,12 @@ export default function HireOrderEditPage() {
 
   const baseLayers = useMemo(() => splitLayers(resolvedData ?? {}), [resolvedData]);
   const manualLayer = useMemo(
-    () => ({ ...baseLayers.manual, ...sessionEdits }),
+    () => ({
+      ...baseLayers.manual,
+      ...sessionEdits,
+      // The PDF renders show times only from a list, so a typed value goes back to one.
+      ...(typeof sessionEdits.sessions === "string" ? { sessions: parseSessions(sessionEdits.sessions) } : {}),
+    }),
     [baseLayers.manual, sessionEdits],
   );
   const displayData = useMemo(() => {
@@ -293,7 +299,7 @@ export default function HireOrderEditPage() {
 
   function buildPatch(): UpdateHireOrderDraftPatch {
     const feeRaw = displayData.fee?.value;
-    const feeAmount = feeRaw === undefined || feeRaw === null || feeRaw === "" ? null : Number(feeRaw as string | number);
+    const feeAmount = feeAmountOf(feeRaw);
     const currency = (displayData.currency?.value as string) || order?.fee_currency || "EUR";
     return { data: displayData, fee_amount: feeAmount, fee_currency: currency, terms_variant: termsVariant };
   }

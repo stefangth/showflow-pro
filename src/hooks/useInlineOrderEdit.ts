@@ -1,0 +1,87 @@
+import { useEffect, useRef, useState } from "react";
+import { useUpdateHireOrderDraft } from "@/hooks/useHireOrders";
+import { applyInlineFieldEdit, snapValue, type InlineEditKey } from "@/lib/hireOrders/inlineEdit";
+import type { FieldSource, OrderData } from "@/lib/hireOrders/types";
+
+export interface InlineEditableOrder {
+  id: string;
+  status: string;
+  data: unknown;
+  fee_currency: string | null;
+}
+
+type SaveSource = Extract<FieldSource, "manual" | "showflow">;
+
+/**
+ * Edit one value of a draft or ready hire order in place (side panel, order page).
+ * One value is open at a time. `save` resolves once stored and refetched, then
+ * closes that field; on failure it rethrows (the mutation already toasts) so it stays open.
+ *
+ * Saves write the whole `data` column, so they run one after another, and each builds on
+ * the data the previous save wrote: a quick second save never undoes the first while the
+ * refetch is still on its way.
+ */
+export function useInlineOrderEdit(order: InlineEditableOrder | null, enabled: boolean) {
+  const update = useUpdateHireOrderDraft();
+  // Keyed by order id, so a field left open does not carry over to the next order.
+  const [editing, setEditing] = useState<{ orderId: string; key: InlineEditKey } | null>(null);
+  const [busy, setBusy] = useState(0);
+  // The latest order for a queued save, which runs after later renders.
+  const orderRef = useRef(order);
+  // What the last save wrote, until the refetched order arrives.
+  const written = useRef<{ orderId: string; data: OrderData } | null>(null);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const orderData = order?.data;
+  useEffect(() => {
+    orderRef.current = order;
+  });
+  useEffect(() => {
+    written.current = null;
+  }, [orderData]);
+
+  const editable = enabled && !!order && (order.status === "draft" || order.status === "ready");
+  const editingKey = editable && editing && editing.orderId === order?.id ? editing.key : null;
+  const setEditingKey = (key: InlineEditKey | null) =>
+    setEditing(key && order ? { orderId: order.id, key } : null);
+  const closeIf = (orderId: string, key: InlineEditKey) =>
+    setEditing((cur) => (cur && cur.orderId === orderId && cur.key === key ? null : cur));
+
+  async function run(orderId: string, key: InlineEditKey, raw: string, source: SaveSource, shown?: string) {
+    const current = orderRef.current;
+    if (!current || current.id !== orderId) return;
+    const base = written.current?.orderId === orderId
+      ? written.current.data
+      : ((current.data ?? {}) as OrderData);
+    // Unchanged: write nothing, so an untouched value keeps its source.
+    if (raw.trim() === (shown ?? snapValue(base, key)).trim()) {
+      closeIf(orderId, key);
+      return;
+    }
+    const patch = applyInlineFieldEdit(base, key, raw, current.fee_currency, source);
+    setBusy((n) => n + 1);
+    try {
+      await update.mutateAsync({ id: orderId, patch });
+      // mutateAsync resolves after the hire order refetch (useUpdateHireOrderDraft).
+      // By then the refetched order usually holds this same data, so the ref is a
+      // harmless duplicate until the next data change clears it. It matters when the
+      // refetch lags or a later queued save runs before this render: that save then
+      // builds on what was written, not on the older order.
+      written.current = { orderId, data: patch.data as OrderData };
+    } finally {
+      setBusy((n) => n - 1);
+    }
+    closeIf(orderId, key);
+  }
+
+  /** `shown` is the value the field opened with, when that differs from the order's own
+   *  (a linked fallback): saving it unchanged then writes nothing. */
+  function save(key: InlineEditKey, raw: string, source: SaveSource = "manual", shown?: string) {
+    if (!order) return Promise.resolve();
+    const orderId = order.id;
+    const next = queue.current.catch(() => {}).then(() => run(orderId, key, raw, source, shown));
+    queue.current = next;
+    return next;
+  }
+
+  return { editable, editingKey, setEditingKey, save, saving: busy > 0 || update.isPending };
+}

@@ -5,7 +5,7 @@
  * and compared pixel-for-pixel. Never mounted in production — App.tsx gates the
  * route behind `import.meta.env.DEV`, and it uses only mock props (no Supabase).
  *
- * URL params: ?tab=cast|offers|order|chat|setup  ?flow=classic|direct  ?peek=1
+ * URL params: ?tab=cast|offers|order|chat  ?flow=classic|direct  ?peek=1
  */
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -102,11 +102,10 @@ export default function DevCockpitHarness() {
         { id: "offers", label: classic ? "Offers" : "Book artists" },
         { id: "order", label: "Hire order", badge: "3 LEFT" },
         { id: "chat", label: "Chat", badge: "3" },
-        { id: "setup", label: "Setup" },
       ]}
       activeTab={tab}
       onTab={noop}
-      overflowActions={[{ label: "Edit date setup", onSelect: noop }]}
+      overflowActions={[{ label: "Change who can be asked", onSelect: noop }]}
     />
     </>
   );
@@ -131,7 +130,6 @@ export default function DevCockpitHarness() {
       chatUnread={3}
       chatPreview={'Lena Vogt · "Can I swap to the 19:30 only?"'}
       onOpenChat={noop}
-      onEditSetup={noop}
     />
   );
 
@@ -151,7 +149,6 @@ export default function DevCockpitHarness() {
           )}
           {tab === "order" && <div className="text-sm text-muted-foreground">Hire order tab (HireOrdersCard in the live sheet).</div>}
           {tab === "chat" && <div className="text-sm text-muted-foreground">Chat tab (ChatPanel in the live sheet).</div>}
-          {tab === "setup" && <div className="text-sm text-muted-foreground">Setup tab (date configuration in the live sheet).</div>}
         </CockpitShell>
       </div>
     </div>
