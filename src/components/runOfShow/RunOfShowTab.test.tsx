@@ -274,7 +274,7 @@ describe("RunOfShowTab", () => {
       expect(b).toBeInTheDocument();
       expect(within(b).getByText("Aerial duet", { selector: "[aria-live]" })).toBeInTheDocument();
       expect(b).toHaveTextContent("2:14 left");
-      expect(b).toHaveTextContent("1:20 behind");
+      expect(b).toHaveTextContent("1:20 behind plan");
       expect(within(b).getByRole("button", { name: "Open timer" })).toBeInTheDocument();
       expect(within(b).getByRole("link", { name: "Open full view" })).toHaveAttribute("href", "/run-of-show/sd-1");
       expect(screen.queryByRole("switch")).not.toBeInTheDocument();

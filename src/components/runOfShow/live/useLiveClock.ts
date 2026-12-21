@@ -6,7 +6,8 @@ import {
   isCallable,
   itemRemainingSeconds,
   neighbourRowId,
-  plannedEndMs,
+  isUnscheduledRun,
+  livePlannedEndMs,
   projectedEndMs,
   running,
   type LiveRow,
@@ -45,11 +46,15 @@ export function useLiveClock({
   const next = nextId ? rows.find((r) => r.id === nextId) : undefined;
   const hasCallable = rows.some(isCallable);
   const canNext = current ? !!nextId : hasCallable;
+  // The current row is the last one to call: Next has nowhere to go, so the show ends here.
+  const isLast = !!current && !nextId;
   const canBack = current ? !!neighbourRowId(rows, current.id, 'back', NO_PLAYED) : hasCallable;
 
-  const plannedEnd = plannedEndMs(live.plannedStartAt ? Date.parse(live.plannedStartAt) : null, plannedMinutes, rows);
+  const plannedEnd = livePlannedEndMs(live, plannedMinutes, rows);
   const projectedEnd = projectedEndMs(live, rows, now);
   const pace = running(projectedEnd, plannedEnd);
 
-  return { now, paused, current, remaining, elapsed, next, canNext, canBack, plannedEnd, projectedEnd, pace };
+  const unscheduled = isUnscheduledRun(live);
+
+  return { now, paused, current, remaining, elapsed, next, canNext, canBack, isLast, plannedEnd, projectedEnd, pace, unscheduled };
 }

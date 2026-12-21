@@ -426,6 +426,8 @@
     },
     "venueTime": "Zeit in {{city}}",
     "yourTime": "{{time}} bei dir",
+    "lastRow": "letzte Zeile",
+    "rehearsalPace": "Probe, Tempo nach geplanten Längen",
     "leftOfShort": "übrig von {{duration}}",
     "leftShort": "{{duration}} übrig",
     "overShort": "{{duration}} drüber",

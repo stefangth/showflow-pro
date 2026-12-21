@@ -36,7 +36,7 @@ import {
   elapsedSeconds,
   isCallable,
   isRunning,
-  plannedEndMs,
+  livePlannedEndMs,
   rowLiveStatuses,
   type LiveLogEntry,
   type LiveRow,
@@ -439,11 +439,7 @@ export default function RunOfShowPage() {
     <FollowPageHeader
       live={followView}
       rows={liveRows}
-      plannedEndMs={plannedEndMs(
-        followView.plannedStartAt ? Date.parse(followView.plannedStartAt) : null,
-        plannedMinutes,
-        liveRows,
-      )}
+      plannedEndMs={livePlannedEndMs(followView, plannedMinutes, liveRows)}
       offsetMs={followQuery.offsetMs}
       venueZone={venueZone}
       viewerZone={viewerZone}
@@ -552,7 +548,9 @@ export default function RunOfShowPage() {
     <div className="min-w-0 space-y-4">
       <RunOfShowHeader
         // Under the title and above the toolbar, the same seam as every other page.
-        mini={<PageMini page="runOfShow" />}
+        // Folded once the sheet has rows: the work comes first. Its button says Guide, as the
+        // live bar already has a Resume.
+        mini={<PageMini page="runOfShow" foldedByDefault={hasRows || sheetQuery.isLoading} cta="guide" />}
         hidePlanStrip={actuals.active || !!liveBand}
         onEditSchedule={canEditSchedule ? openSchedule : undefined}
         showTitle={showTitle}

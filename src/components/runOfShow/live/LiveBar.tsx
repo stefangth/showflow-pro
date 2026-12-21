@@ -109,7 +109,7 @@ export function LiveBar({
   const clock = (ms: number) => venueClock(ms, venueZone);
   const { t } = useTranslation('runOfShow');
   const [confirmEnd, setConfirmEnd] = useState(false);
-  const { now, paused, current, remaining, elapsed, canNext, canBack, plannedEnd, projectedEnd, pace } = useLiveClock({
+  const { now, paused, current, remaining, elapsed, canNext, canBack, isLast, plannedEnd, projectedEnd, pace, unscheduled } = useLiveClock({
     live,
     rows,
     plannedMinutes,
@@ -216,6 +216,7 @@ export function LiveBar({
           {current && (
             <p className="m-0 text-caption text-accent-200">
               <WithMetric text={t('live.leftOfShort', { duration: MARK })} value={formatDuration(current.durationSeconds ?? 0)} />
+              {isLast && <> · {t('live.lastRow')}</>}
             </p>
           )}
           <p aria-live="polite" className="m-0 truncate text-control font-semibold">
@@ -243,6 +244,7 @@ export function LiveBar({
                 value={clock(projectedEnd)}
                 className="font-semibold text-accent-50"
               />
+              {unscheduled && <> · {t('live.rehearsalPace')}</>}
             </span>
           )}
           {/* Secondary clocks only where the line has room for them. */}
@@ -330,15 +332,28 @@ export function LiveBar({
                 </div>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button
-              className={cn('h-11 px-6 text-body font-semibold', pendingStyle)}
-              disabled={!canNext}
-              aria-disabled={pending || undefined}
-              onClick={() => step('next')}
-            >
-              {t('live.next')}
-              <ChevronRight aria-hidden="true" />
-            </Button>
+            {isLast ? (
+              // Nowhere left to step: the big button ends the show, behind the same confirm.
+              <Button
+                className={cn('h-11 px-6 text-body font-semibold', pendingStyle)}
+                aria-disabled={pending || undefined}
+                onClick={() => {
+                  if (!pending) setConfirmEnd(true);
+                }}
+              >
+                {t('live.end')}
+              </Button>
+            ) : (
+              <Button
+                className={cn('h-11 px-6 text-body font-semibold', pendingStyle)}
+                disabled={!canNext}
+                aria-disabled={pending || undefined}
+                onClick={() => step('next')}
+              >
+                {t('live.next')}
+                <ChevronRight aria-hidden="true" />
+              </Button>
+            )}
           </div>
         ) : (
           <div className="ml-auto flex flex-wrap items-center gap-2">

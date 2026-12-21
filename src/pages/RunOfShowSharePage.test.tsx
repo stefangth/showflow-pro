@@ -454,7 +454,7 @@ describe("RunOfShowSharePage", () => {
       answer({ data: { ok: true, snapshot: liveSnapshot() }, error: null });
       renderPage();
       expect(await screen.findByText("Live")).toBeInTheDocument();
-      expect(screen.getByText(/behind/)).toHaveTextContent("1:20 behind");
+      expect(screen.getByText(/behind/)).toHaveTextContent("1:20 behind plan");
       expect(screen.getByText(/Ends about/)).toHaveTextContent("Ends about 19:34 New York time");
       expect(current()).toHaveTextContent("Aerial duet");
       expect(current()).toHaveTextContent(/2:1[34]/);

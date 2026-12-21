@@ -26,10 +26,12 @@ export interface PageMiniViewProps {
   onHide: () => void;
   onResume: () => void;
   vocab: Vocabulary;
+  /** The folded bar's button: "guide" where the page has its own Resume. */
+  cta?: 'resume' | 'guide';
 }
 
 /** Pure presentational frame — no auth/storage, so it renders in tests directly. */
-export function PageMiniView({ def, role, lang, art, dismissed, onHide, onResume, vocab }: PageMiniViewProps) {
+export function PageMiniView({ def, role, lang, art, dismissed, onHide, onResume, vocab, cta = 'resume' }: PageMiniViewProps) {
   const steps = def.variants[role];
   if (!steps) return null;
 
@@ -38,7 +40,7 @@ export function PageMiniView({ def, role, lang, art, dismissed, onHide, onResume
       <PageMiniCollapsed
         label={interpolateVocabulary(def.eyebrow[lang], vocab)}
         hint={MINI_CHROME.resumeHint[lang]}
-        ctaLabel={MINI_CHROME.resumeCta[lang]}
+        ctaLabel={(cta === 'guide' ? MINI_CHROME.guideCta : MINI_CHROME.resumeCta)[lang]}
         onOpen={onResume}
       />
     );
@@ -88,14 +90,23 @@ export function PageMiniView({ def, role, lang, art, dismissed, onHide, onResume
 }
 
 /** Container: resolves the viewer's role + dismissal and renders the mini for `page`. */
-export function PageMini({ page }: { page: RegisteredPageKey }) {
+export function PageMini({
+  page,
+  foldedByDefault = false,
+  cta,
+}: {
+  page: RegisteredPageKey;
+  /** Folded until the viewer opens it (once the page has content of its own). */
+  foldedByDefault?: boolean;
+  cta?: PageMiniViewProps['cta'];
+}) {
   const def = MINIS[page];
   const { hasRole, isSuperAdmin, roles, viewAsRole, viewAsUser, currentOrg } = useAuth();
   const { lang } = useLanguage();
   const vocab = useVocabulary();
   const kind = useOrgKind();
   const orgId = currentOrg?.id ?? null;
-  const [dismissed, dismiss, undismiss] = useRailDismissed(`mini.${page}`, orgId);
+  const [dismissed, dismiss, undismiss] = useRailDismissed(`mini.${page}`, orgId, { defaultDismissed: foldedByDefault });
 
   const role = resolveMiniRole(def, {
     hasRole,
@@ -114,6 +125,7 @@ export function PageMini({ page }: { page: RegisteredPageKey }) {
       onHide={dismiss}
       onResume={undismiss}
       vocab={vocab}
+      cta={cta}
     />
   );
 }

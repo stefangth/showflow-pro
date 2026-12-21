@@ -374,8 +374,8 @@
     "noCurrent": "No row is current",
     "upNext": "Up next: {{title}}, {{duration}}",
     "running": {
-      "behind": "{{duration}} behind",
-      "ahead": "{{duration}} ahead",
+      "behind": "{{duration}} behind plan",
+      "ahead": "{{duration}} ahead of plan",
       "on": "On time"
     },
     "back": "Back",
@@ -417,6 +417,8 @@
     },
     "venueTime": "{{city}} time",
     "yourTime": "{{time}} your time",
+    "lastRow": "last row",
+    "rehearsalPace": "Rehearsal, paced by planned lengths",
     "leftOfShort": "left of {{duration}}",
     "leftShort": "{{duration}} left",
     "overShort": "{{duration}} over",
