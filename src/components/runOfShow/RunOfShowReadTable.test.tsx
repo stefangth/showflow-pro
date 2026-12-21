@@ -121,7 +121,7 @@ describe("RunOfShowReadTable pinning", () => {
     const cells = within(opening).getAllByRole("cell");
     expect(cells.filter((c) => c.dataset.pinned === "true")).toHaveLength(3);
     expect(cells[0]).toHaveClass("md:sticky");
-    expect(within(table).getByText("Act one")).toHaveClass("md:sticky");
+    expect(within(table).getByText("Act one").closest(".md\\:sticky")).not.toBeNull();
   });
 
   it("pins nothing in the header-less tab window", () => {
@@ -351,5 +351,86 @@ describe("RunOfShowReadTable follow", () => {
     expect(within(duet).queryByText("Length")).not.toBeInTheDocument();
     const doors = screen.getByText("Doors").closest("li")!;
     expect(within(doors).getByText("Length")).toBeInTheDocument();
+  });
+});
+
+describe("RunOfShowReadTable scan", () => {
+  const marcus = { artistId: "m", name: "Marcus Bell", stillBooked: true };
+  const SHEET: RunOfShowViewRow[] = [
+    item({ id: "s1", kind: "section", title: "Pregame", durationSeconds: null, startClock: "19:30" }),
+    item({ id: "a", title: "Doors open", durationSeconds: 900, startClock: "19:30" }),
+    item({ id: "b", title: "Anthem", durationSeconds: 180, startClock: "19:45", offsetSeconds: 900 }),
+    item({ id: "s2", kind: "section", title: "Game", durationSeconds: null, startClock: "19:48", offsetSeconds: 1080 }),
+    item({ id: "c", title: "First half", durationSeconds: 2400, startClock: "19:48", offsetSeconds: 1080 }),
+    item({ id: "n", kind: "note", title: "Timeouts on the videoboard", durationSeconds: null, startClock: "20:28", offsetSeconds: 3480 }),
+    item({ id: "d", title: "Halftime", durationSeconds: 900, startClock: "20:28", offsetSeconds: 3480, artists: [marcus] }),
+  ];
+  const builtins = () => display({ columns: [], showArtists: true });
+
+  it("gives each section header a swatch, its span and its row count", () => {
+    renderWithProviders(<RunOfShowReadTable view={{ rows: SHEET }} columns={builtins()} />);
+    const pregame = document.querySelector('[data-section-id="s1"]') as HTMLElement;
+    expect(pregame.querySelector("[data-section-span]")).toHaveTextContent("19:30 to 19:48 · 18:00");
+    expect(pregame.querySelector("[data-section-count]")).toHaveTextContent("2 rows");
+    const game = document.querySelector('[data-section-id="s2"]') as HTMLElement;
+    expect(game.querySelector("[data-section-span]")).toHaveTextContent("19:48 to 20:43 · 55:00");
+    expect(game.querySelector("[data-section-count]")).toHaveTextContent("2 rows, 1 note");
+  });
+
+  it("marks a note with its icon and starts it at the Title column", () => {
+    renderWithProviders(<RunOfShowReadTable view={{ rows: SHEET }} columns={builtins()} />);
+    const note = screen.getByText("Timeouts on the videoboard").closest("tr") as HTMLElement;
+    expect(note.querySelector("[data-note-icon]")).not.toBeNull();
+    const cells = note.querySelectorAll("td");
+    expect(cells).toHaveLength(3);
+    expect(cells[0]).toHaveTextContent("");
+    expect(cells[1]).toHaveTextContent("");
+    expect(cells[2]).toHaveAttribute("colspan", "2");
+    expect(cells[2]).toHaveTextContent("Timeouts on the videoboard");
+  });
+
+  it("puts a length bar under each timed length, scaled to the longest row", () => {
+    renderWithProviders(<RunOfShowReadTable view={{ rows: SHEET }} columns={builtins()} />);
+    const bar = (title: string) =>
+      (screen.getByText(title).closest("tr") as HTMLElement).querySelector("[data-length-bar] > span") as HTMLElement;
+    expect(bar("First half").style.width).toBe("100%");
+    expect(bar("Doors open").style.width).toBe("38%");
+    expect(bar("Anthem").style.width).toBe("8%");
+  });
+
+  it("sets the start time semibold and the title as the strongest text", () => {
+    renderWithProviders(<RunOfShowReadTable view={{ rows: SHEET }} columns={builtins()} />);
+    const cells = within(screen.getByText("Doors open").closest("tr") as HTMLElement).getAllByRole("cell");
+    expect(cells[0].className).toMatch(/font-semibold/);
+    expect(cells[2].className).toMatch(/font-medium/);
+    expect(cells[2].className).toMatch(/text-foreground/);
+  });
+
+  it("keeps the plain bands and no bars in the header-less tab window", () => {
+    renderWithProviders(<RunOfShowReadTable view={{ rows: SHEET }} columns={builtins()} hideHeader />);
+    expect(document.querySelector("[data-section-span]")).toBeNull();
+    expect(document.querySelector("[data-length-bar]")).toBeNull();
+    expect(document.querySelector("[data-note-icon]")).toBeNull();
+  });
+
+  it("focus tints the person's rows, fills their chip and fades every other row", () => {
+    renderWithProviders(
+      <RunOfShowReadTable view={{ rows: SHEET }} columns={builtins()} focus={{ artistId: "m", rowIds: new Set(["d"]) }} />,
+    );
+    const halftime = screen.getByText("Halftime").closest("tr") as HTMLElement;
+    expect(halftime).toHaveAttribute("data-focused", "true");
+    expect(halftime.className).toMatch(/bg-accent-tint/);
+    expect(halftime.querySelector('[data-artist-chip="m"]')).toHaveAttribute("data-focused", "true");
+    const doors = screen.getByText("Doors open").closest("tr") as HTMLElement;
+    expect(doors).toHaveAttribute("data-faded", "true");
+    expect(doors.className).toMatch(/opacity-55/);
+    expect(screen.getByText("Timeouts on the videoboard").closest("tr")).toHaveAttribute("data-faded", "true");
+    expect(document.querySelector('[data-section-id="s1"]')).not.toHaveAttribute("data-faded");
+  });
+
+  it("fades nothing without a focus", () => {
+    renderWithProviders(<RunOfShowReadTable view={{ rows: SHEET }} columns={builtins()} />);
+    expect(document.querySelector("[data-faded]")).toBeNull();
+    expect(document.querySelector("[data-focused]")).toBeNull();
   });
 });

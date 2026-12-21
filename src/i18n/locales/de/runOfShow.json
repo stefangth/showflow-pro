@@ -86,7 +86,15 @@
     "sessionCaption": "Die Zeiten folgen Session {{session}} und beginnen um",
     "relativeCaption": "Es ist keine Session-Zeit gesetzt, daher zählen die Zeiten ab dem Start.",
     "yourMoments": "Deine Einsätze",
-    "momentOffset": "+{{minutes}} Min."
+    "momentOffset": "+{{minutes}} Min.",
+    "range": "{{start}} bis {{end}}",
+    "lastRun": "Letzter Durchlauf endete {{time}} · Dauer {{duration}}",
+    "lastRunPlain": "Letzter Durchlauf beendet",
+    "focusLabel": "Fokus auf einzelne {{artists}}",
+    "everyone": "Alle",
+    "focusSummary": "{{name}} · {{rows}} · {{first}} · {{duration}} im Einsatz",
+    "focusFirstAt": "zuerst um {{time}}",
+    "focusFirstAfter": "zuerst {{time}} nach dem Start"
   },
   "columns": {
     "time": "Zeit",
@@ -132,7 +140,8 @@
     "more": "+{{count}}",
     "allTitle": "{{count}} {{artists}}",
     "allLabel": "{{count}} {{artists}}: {{names}}",
-    "notBookedName": "{{name}}, an diesem Termin nicht gebucht"
+    "notBookedName": "{{name}}, an diesem Termin nicht gebucht",
+    "you": "Du"
   },
   "editor": {
     "back": "Zurück zu den Terminen",
@@ -639,5 +648,13 @@
     "label": "Abschnitte nach Länge",
     "jump": "Zu {{title}} springen",
     "untitled": "Vor dem ersten Abschnitt"
+  },
+  "read": {
+    "sectionSpan": "{{start}} bis {{end}} · {{duration}}",
+    "rows_one": "{{n}} Zeile",
+    "rows_other": "{{n}} Zeilen",
+    "notes_one": "{{n}} Notiz",
+    "notes_other": "{{n}} Notizen",
+    "rowsAndNotes": "{{rows}}, {{notes}}"
   }
 }
