@@ -31,7 +31,7 @@ import { ROUTES } from "@/config/app.config";
 import { useListColumns } from "@/hooks/useListColumns";
 import type { ListColumn } from "@/lib/listColumns/fitColumns";
 import { ColumnsMenu, HiddenColumnsChip } from "@/components/ui/columns-menu";
-import { PINNED } from "@/components/ui/pinned-cell";
+import { PINNED, PINNED_ON_WELL } from "@/components/ui/pinned-cell";
 import { cn } from "@/lib/utils";
 
 type StatusFilter = "active" | "archived" | "all";
@@ -69,10 +69,6 @@ function colWidth(colId: string, isFirst: boolean): string {
     default: return "w-28 shrink-0";
   }
 }
-
-/** Keeps the pinned header cell on the header's well tint while the rows scroll under it. */
-const PINNED_HEADER_WASH =
-  "before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:bg-well-tint before:content-['']";
 
 export default function ProductionsPage() {
   const { t } = useTranslation("productions");
@@ -302,7 +298,7 @@ export default function ProductionsPage() {
                 <div
                   key={columnId}
                   data-column={columnId}
-                  className={cn("flex items-center gap-3", colWidth(columnId, true), fit.overflow && cn(PINNED, PINNED_HEADER_WASH))}
+                  className={cn("flex items-center gap-3", colWidth(columnId, true), fit.overflow && cn(PINNED, PINNED_ON_WELL))}
                 >
                   {reorderable && <span className="h-4 w-4 shrink-0" aria-hidden />}
                   <span className="min-w-0 truncate">{headerLabel}</span>

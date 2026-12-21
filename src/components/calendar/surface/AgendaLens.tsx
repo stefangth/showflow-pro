@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { format, startOfWeek } from 'date-fns';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
@@ -15,6 +15,11 @@ import type { RunOfShowCardContext } from '@/lib/calendar/runOfShowAction';
 import { FillMeter } from './FillMeter';
 import { RunOfShowButton } from './RunOfShowCardParts';
 import { formatDayMonth } from '@/lib/dateLabels';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { useListColumns } from '@/hooks/useListColumns';
+import type { ListColumn } from '@/lib/listColumns/fitColumns';
+import { ColumnsMenu, HiddenColumnsChip } from '@/components/ui/columns-menu';
+import { PINNED, PINNED_ON_WELL } from '@/components/ui/pinned-cell';
 
 const AGENDA_GROUPING_STORAGE_KEY = 'showflow.calendar.agendaGrouping';
 
@@ -26,6 +31,10 @@ function readStoredGrouping(): AgendaGrouping {
     return 'per-date';
   }
 }
+
+/** The row action (130) and the {{show}} and venue column (220), which never hides and is
+ *  not in the Columns menu. */
+const FIXED_WIDTH = 130 + 220;
 
 export type AgendaAction = 'generate' | 'confirm' | 'open';
 
@@ -115,6 +124,23 @@ export function AgendaLens({ entries, onOpenEntry, onAction, actionGates, runOfS
   const weeks = groupByWeek(entries);
   const [grouping, setGrouping] = useState<AgendaGrouping>(readStoredGrouping);
 
+  // Columns step aside to fit the list's own width: the fill meter first, then the time.
+  // Below md the rows stack, so the stacked layout keeps everything and there is no menu.
+  const isMobile = useIsMobile();
+  const listColumns = useMemo<ListColumn[]>(
+    () => [
+      { id: 'date', label: t('calendar.agenda.columns.date'), minWidth: 84 },
+      { id: 'time', label: t('calendar.agenda.columns.time'), minWidth: 70, autoHide: 2 },
+      { id: 'fill', label: t('calendar.agenda.columns.fill'), minWidth: 150, autoHide: 1 },
+      { id: 'status', label: t('calendar.agenda.columns.status'), minWidth: 100 },
+    ],
+    [t]
+  );
+  const { ref: measureList, fit, choices, setChoice, reset } = useListColumns('dates-agenda', listColumns, FIXED_WIDTH);
+  const columnsMenu = { columns: listColumns, fit, choices, onChange: setChoice, onReset: reset };
+  const visible = (id: string) => isMobile || fit.shown.includes(id);
+  const overflow = !isMobile && fit.overflow;
+
   const setGroupingPersisted = (next: AgendaGrouping) => {
     setGrouping(next);
     try {
@@ -125,159 +151,193 @@ export function AgendaLens({ entries, onOpenEntry, onAction, actionGates, runOfS
     }
   };
 
-  return (
-    <div data-testid="agenda-lens" className={cn('flex flex-col gap-5', className)}>
-      <div
-        role="group"
-        aria-label={t('calendar.agenda.groupingLabel')}
-        className="flex items-center justify-end gap-0.5 self-end rounded-control border border-border p-0.5"
-      >
-        <button
-          type="button"
-          data-testid="agenda-grouping-per-date"
-          aria-pressed={grouping === 'per-date'}
-          onClick={() => setGroupingPersisted('per-date')}
-          className={cn(
-            'rounded-field px-2 py-1 text-xs transition-colors',
-            grouping === 'per-date'
-              ? 'bg-accent-tint font-medium text-accent-text'
-              : 'text-muted-foreground hover:text-foreground'
-          )}
-        >
-          {t('calendar.agenda.groupingPerDate')}
-        </button>
-        <button
-          type="button"
-          data-testid="agenda-grouping-per-show"
-          aria-pressed={grouping === 'per-show'}
-          onClick={() => setGroupingPersisted('per-show')}
-          className={cn(
-            'rounded-field px-2 py-1 text-xs transition-colors',
-            grouping === 'per-show'
-              ? 'bg-accent-tint font-medium text-accent-text'
-              : 'text-muted-foreground hover:text-foreground'
-          )}
-        >
-          {t('calendar.agenda.groupingPerShow')}
-        </button>
+  // The slim header sits at the top of the first week's card, with the chip at its right end.
+  const header = (
+    <div
+      data-testid="agenda-header"
+      className="hidden items-center gap-3.5 border-b-[0.5px] border-border bg-well-tint px-3.5 py-2 text-xs font-medium text-muted-foreground md:flex"
+    >
+      <div className={cn('w-[62px] shrink-0', overflow && cn(PINNED, PINNED_ON_WELL))}>
+        {t('calendar.agenda.columns.date')}
       </div>
-      {weeks.map(week => (
-        <div key={week.key} data-testid={`agenda-week-${week.key}`}>
-          <div className="flex items-baseline gap-2.5 pb-2">
-            <Eyebrow className="text-primary">
-              {t('calendar.agenda.weekOfHeading', { weekStart: formatDayMonth(week.weekStart) })}
-            </Eyebrow>
-            <span className="text-eyebrow tabular-nums text-muted-foreground">
-              {t('calendar.agenda.dateCount', { count: week.entries.length })}
-            </span>
-          </div>
-          <div className="overflow-hidden rounded-card border-[0.5px] border-border bg-card">
-            {week.entries.flatMap(entry => buildAgendaRows(entry, grouping)).map(row => {
-              const toneSpec = PRODUCER_TONES[row.entry.status];
-              const meter =
-                row.entry.mainSlots > 0
-                  ? Array.from({ length: row.entry.mainSlots }, (_, i) => ({ filled: i < row.entry.confirmedMain }))
-                  : [];
-              const actionDef = actionForEntry(row.entry);
-              const actionGate = actionDef ? actionGates?.[GATE_KEY_BY_ACTION[actionDef.action]] : undefined;
-              const actionDisabled = actionGate?.disabled ?? false;
-              const showRunOfShow = !!runOfShow && row.showAction && row.entry.status !== 'cancelled';
+      {visible('time') && <div className="w-[84px] shrink-0">{t('calendar.agenda.columns.time')}</div>}
+      <div className="min-w-0 flex-1">{t('calendar.agenda.columns.show')}</div>
+      {visible('fill') && <div className="w-[150px] shrink-0">{t('calendar.agenda.columns.fill')}</div>}
+      {visible('status') && <div className="w-24 shrink-0">{t('calendar.agenda.columns.status')}</div>}
+      <div className="flex w-[132px] shrink-0 justify-end">
+        <HiddenColumnsChip {...columnsMenu} />
+      </div>
+    </div>
+  );
 
-              return (
-                <div
-                  key={row.key}
-                  data-testid={`agenda-row-${row.key}`}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => onOpenEntry(row.entry)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
-                      e.preventDefault();
-                      onOpenEntry(row.entry);
-                    }
-                  }}
-                  // Mobile-first: rows stack single-column (spec §4.5); `md:`
-                  // restores the desktop single-line row exactly at >=768px
-                  // (matching `useIsMobile`'s breakpoint) — every `md:`-only
-                  // utility below reproduces a value this row already had.
-                  className="flex cursor-pointer flex-col items-start gap-2 border-b-[0.5px] border-border px-3.5 py-3 last:border-b-0 hover:bg-hover-tint md:flex-row md:items-center md:gap-3.5 md:py-2.5"
-                >
-                  <div className="shrink-0 md:w-[62px]">
-                    <Eyebrow className="tracking-wide">{format(row.entry.date, 'EEE', { locale: dfLocale() })}</Eyebrow>
-                    <p className="text-sm font-semibold tabular-nums text-foreground">
-                      {format(row.entry.date, 'd')}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5 md:w-[84px]">
-                    <span className="text-xs tabular-nums text-muted-foreground">{row.time}</span>
-                    {row.extraSessions > 0 && (
-                      <span className="inline-flex items-center rounded-chip bg-accent-tint px-1 text-eyebrow font-medium text-accent-text">
-                        +{row.extraSessions}
-                      </span>
-                    )}
-                  </div>
-                  <div className="w-full min-w-0 md:flex-1">
-                    <p className="truncate text-control font-semibold text-foreground">{row.entry.program}</p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {[row.entry.venue, row.entry.city].filter(Boolean).join(' · ')}
-                    </p>
-                  </div>
-                  <div className="flex w-full items-center gap-2 md:w-[150px] md:shrink-0">
-                    {meter.length > 0 && <FillMeter segments={meter} tone={toneSpec.tone} />}
-                    <span className={cn('text-eyebrow font-medium tabular-nums', TONE_TEXT[toneSpec.tone])}>
-                      {t('calendar.agenda.mainFillCount', { filled: row.entry.confirmedMain, total: row.entry.mainSlots })}
-                    </span>
-                  </div>
-                  <span
-                    className={cn(
-                      'inline-flex h-5 w-24 shrink-0 items-center whitespace-nowrap rounded-chip px-1.5 text-eyebrow font-medium',
-                      toneSpec.badgeClass
-                    )}
-                  >
-                    {t(`calendar.producerStatus.${row.entry.status}`)}
-                  </span>
-                  <div
-                    className={cn(
-                      'flex w-full justify-start md:w-[132px] md:shrink-0 md:justify-end',
-                      // Room for the run of show button beside the row action.
-                      showRunOfShow && 'items-center gap-2 md:w-auto'
-                    )}
-                  >
-                    {runOfShow && showRunOfShow && (
-                      <RunOfShowButton ctx={runOfShow} showDateId={row.entry.id} testId={`agenda-ros-${row.entry.id}`} />
-                    )}
-                    {row.showAction &&
-                      (actionDef ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          data-testid={`agenda-action-${row.entry.id}`}
-                          disabled={actionDisabled}
-                          title={actionDisabled ? actionGate?.title : undefined}
-                          onClick={(event: MouseEvent) => {
-                            event.stopPropagation();
-                            onAction(row.entry, actionDef.action);
-                          }}
-                        >
-                          {t(actionDef.i18nKey)}
-                        </Button>
-                      ) : (
-                        row.entry.status === 'fully_filled' &&
-                        row.entry.hireOrderId &&
-                        row.entry.hireOrderStatus && (
-                          <span data-testid={`agenda-order-status-${row.entry.id}`}>
-                            <HireOrderStatusBadge status={row.entry.hireOrderStatus} />
-                          </span>
-                        )
-                      ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+  return (
+    <div ref={measureList} data-testid="agenda-lens" className={cn('flex flex-col gap-5', className)}>
+      <div className="flex items-center justify-end gap-2 self-end">
+        {!isMobile && <ColumnsMenu {...columnsMenu} />}
+        <div
+          role="group"
+          aria-label={t('calendar.agenda.groupingLabel')}
+          className="flex items-center justify-end gap-0.5 rounded-control border border-border p-0.5"
+        >
+          <button
+            type="button"
+            data-testid="agenda-grouping-per-date"
+            aria-pressed={grouping === 'per-date'}
+            onClick={() => setGroupingPersisted('per-date')}
+            className={cn(
+              'rounded-field px-2 py-1 text-xs transition-colors',
+              grouping === 'per-date'
+                ? 'bg-accent-tint font-medium text-accent-text'
+                : 'text-muted-foreground hover:text-foreground'
+            )}
+          >
+            {t('calendar.agenda.groupingPerDate')}
+          </button>
+          <button
+            type="button"
+            data-testid="agenda-grouping-per-show"
+            aria-pressed={grouping === 'per-show'}
+            onClick={() => setGroupingPersisted('per-show')}
+            className={cn(
+              'rounded-field px-2 py-1 text-xs transition-colors',
+              grouping === 'per-show'
+                ? 'bg-accent-tint font-medium text-accent-text'
+                : 'text-muted-foreground hover:text-foreground'
+            )}
+          >
+            {t('calendar.agenda.groupingPerShow')}
+          </button>
         </div>
-      ))}
+      </div>
+      <div data-overflow={overflow ? 'true' : 'false'} className="group/list overflow-x-auto">
+        <div className={cn('flex flex-col gap-5', overflow && 'w-max min-w-full')}>
+          {weeks.map((week, weekIndex) => (
+            <div key={week.key} data-testid={`agenda-week-${week.key}`}>
+              <div className="flex items-baseline gap-2.5 pb-2">
+                <Eyebrow className="text-primary">
+                  {t('calendar.agenda.weekOfHeading', { weekStart: formatDayMonth(week.weekStart) })}
+                </Eyebrow>
+                <span className="text-eyebrow tabular-nums text-muted-foreground">
+                  {t('calendar.agenda.dateCount', { count: week.entries.length })}
+                </span>
+              </div>
+              <div className="overflow-clip rounded-card border-[0.5px] border-border bg-card">
+                {weekIndex === 0 && header}
+                {week.entries.flatMap(entry => buildAgendaRows(entry, grouping)).map(row => {
+                  const toneSpec = PRODUCER_TONES[row.entry.status];
+                  const meter =
+                    row.entry.mainSlots > 0
+                      ? Array.from({ length: row.entry.mainSlots }, (_, i) => ({ filled: i < row.entry.confirmedMain }))
+                      : [];
+                  const actionDef = actionForEntry(row.entry);
+                  const actionGate = actionDef ? actionGates?.[GATE_KEY_BY_ACTION[actionDef.action]] : undefined;
+                  const actionDisabled = actionGate?.disabled ?? false;
+                  const showRunOfShow = !!runOfShow && row.showAction && row.entry.status !== 'cancelled';
+
+                  return (
+                    <div
+                      key={row.key}
+                      data-testid={`agenda-row-${row.key}`}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => onOpenEntry(row.entry)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+                          e.preventDefault();
+                          onOpenEntry(row.entry);
+                        }
+                      }}
+                      // Mobile-first: rows stack single-column (spec §4.5); `md:`
+                      // restores the desktop single-line row exactly at >=768px
+                      // (matching `useIsMobile`'s breakpoint) — every `md:`-only
+                      // utility below reproduces a value this row already had.
+                      className="flex cursor-pointer flex-col items-start gap-2 border-b-[0.5px] border-border px-3.5 py-3 last:border-b-0 hover:bg-hover-tint md:flex-row md:items-center md:gap-3.5 md:py-2.5"
+                    >
+                      <div className={cn('shrink-0 md:w-[62px]', overflow && PINNED)}>
+                        <Eyebrow className="tracking-wide">{format(row.entry.date, 'EEE', { locale: dfLocale() })}</Eyebrow>
+                        <p className="text-sm font-semibold tabular-nums text-foreground">
+                          {format(row.entry.date, 'd')}
+                        </p>
+                      </div>
+                      {visible('time') && (
+                        <div className="flex shrink-0 items-center gap-1.5 md:w-[84px]">
+                          <span className="text-xs tabular-nums text-muted-foreground">{row.time}</span>
+                          {row.extraSessions > 0 && (
+                            <span className="inline-flex items-center rounded-chip bg-accent-tint px-1 text-eyebrow font-medium text-accent-text">
+                              +{row.extraSessions}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      <div className="w-full min-w-0 md:flex-1">
+                        <p className="truncate text-control font-semibold text-foreground">{row.entry.program}</p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {[row.entry.venue, row.entry.city].filter(Boolean).join(' · ')}
+                        </p>
+                      </div>
+                      {visible('fill') && (
+                        <div className="flex w-full items-center gap-2 md:w-[150px] md:shrink-0">
+                          {meter.length > 0 && <FillMeter segments={meter} tone={toneSpec.tone} />}
+                          <span className={cn('text-eyebrow font-medium tabular-nums', TONE_TEXT[toneSpec.tone])}>
+                            {t('calendar.agenda.mainFillCount', { filled: row.entry.confirmedMain, total: row.entry.mainSlots })}
+                          </span>
+                        </div>
+                      )}
+                      {visible('status') && (
+                        <span
+                          data-testid={`agenda-status-${row.key}`}
+                          className={cn(
+                            'inline-flex h-5 w-24 shrink-0 items-center whitespace-nowrap rounded-chip px-1.5 text-eyebrow font-medium',
+                            toneSpec.badgeClass
+                          )}
+                        >
+                          {t(`calendar.producerStatus.${row.entry.status}`)}
+                        </span>
+                      )}
+                      <div
+                        className={cn(
+                          'flex w-full justify-start md:w-[132px] md:shrink-0 md:justify-end',
+                          // Room for the run of show button beside the row action.
+                          showRunOfShow && 'items-center gap-2 md:w-auto'
+                        )}
+                      >
+                        {runOfShow && showRunOfShow && (
+                          <RunOfShowButton ctx={runOfShow} showDateId={row.entry.id} testId={`agenda-ros-${row.entry.id}`} />
+                        )}
+                        {row.showAction &&
+                          (actionDef ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              data-testid={`agenda-action-${row.entry.id}`}
+                              disabled={actionDisabled}
+                              title={actionDisabled ? actionGate?.title : undefined}
+                              onClick={(event: MouseEvent) => {
+                                event.stopPropagation();
+                                onAction(row.entry, actionDef.action);
+                              }}
+                            >
+                              {t(actionDef.i18nKey)}
+                            </Button>
+                          ) : (
+                            row.entry.status === 'fully_filled' &&
+                            row.entry.hireOrderId &&
+                            row.entry.hireOrderStatus && (
+                              <span data-testid={`agenda-order-status-${row.entry.id}`}>
+                                <HireOrderStatusBadge status={row.entry.hireOrderStatus} />
+                              </span>
+                            )
+                          ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

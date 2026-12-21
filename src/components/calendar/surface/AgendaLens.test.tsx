@@ -1,8 +1,12 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { renderWithProviders } from '@/test/renderWithProviders';
 import { AgendaLens } from './AgendaLens';
 import type { ProducerDateEntry } from '@/lib/calendar/types';
+
+// The list's measured width; 0 = not measured, so nothing hides.
+const widthMock = vi.hoisted(() => ({ value: 0 }));
+vi.mock('@/hooks/useElementWidth', () => ({ useElementWidth: () => [() => {}, widthMock.value] }));
 
 function entry(overrides: Partial<ProducerDateEntry> = {}): ProducerDateEntry {
   const e: Omit<ProducerDateEntry, 'covering'> & { covering?: number } = {
@@ -342,3 +346,49 @@ describe('AgendaLens', () => {
     });
   });
 });
+
+describe('AgendaLens columns', () => {
+  afterEach(() => {
+    widthMock.value = 0;
+  });
+
+  it('drops the fill meter first on a narrow list and says so in the header chip', () => {
+    widthMock.value = 640;
+    render(<AgendaLens entries={[entry()]} onOpenEntry={vi.fn()} onAction={vi.fn()} />);
+    expect(screen.queryByTestId('fill-meter')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /hidden to fit: Fill/ })).toHaveTextContent('+1 column');
+    expect(screen.getByText('19:00')).toBeInTheDocument();
+  });
+
+  it('then drops the time at 560', () => {
+    widthMock.value = 560;
+    render(<AgendaLens entries={[entry()]} onOpenEntry={vi.fn()} onAction={vi.fn()} />);
+    expect(screen.queryByTestId('fill-meter')).not.toBeInTheDocument();
+    expect(screen.queryByText('19:00')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /hidden to fit/ })).toHaveTextContent('+2 columns');
+  });
+
+  it('renders every column at 1000', () => {
+    widthMock.value = 1000;
+    render(<AgendaLens entries={[entry()]} onOpenEntry={vi.fn()} onAction={vi.fn()} />);
+    expect(screen.getByTestId('fill-meter')).toBeInTheDocument();
+    expect(screen.getByText('19:00')).toBeInTheDocument();
+    expect(screen.getByText('Open')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /hidden to fit/ })).not.toBeInTheDocument();
+    for (const label of ['Date', 'Show', 'Time', 'Fill', 'Status']) {
+      expect(screen.getByTestId('agenda-header')).toHaveTextContent(label);
+    }
+  });
+
+  it('unticking Status removes the status pill from every row', () => {
+    widthMock.value = 1000;
+    const e1 = entry({ id: 'pd-1' });
+    const e2 = entry({ id: 'pd-2', date: new Date(2026, 7, 12) });
+    render(<AgendaLens entries={[e1, e2]} onOpenEntry={vi.fn()} onAction={vi.fn()} />);
+    expect(screen.getAllByText('Open')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: /^Columns/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Status' }));
+    expect(screen.queryAllByTestId(/^agenda-status-/)).toHaveLength(0);
+  });
+});
+

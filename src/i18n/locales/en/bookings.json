@@ -133,7 +133,14 @@
       "mainFillCount": "{{filled}}/{{total}} main",
       "groupingLabel": "Grouping",
       "groupingPerDate": "Per {{showDate}}",
-      "groupingPerShow": "Per {{show}}"
+      "groupingPerShow": "Per {{show}}",
+      "columns": {
+        "date": "Date",
+        "show": "{{Show}}",
+        "time": "Time",
+        "fill": "Fill",
+        "status": "Status"
+      }
     },
     "week": {
       "tbdLabel": "TBD"
