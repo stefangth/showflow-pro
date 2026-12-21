@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronDown, TriangleAlert } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { StatusDot } from '@/components/ui/status-dot';
+import { TONES } from '@/components/ui/tones';
 import { formatWallClock } from '@/lib/dates';
 import { formatDuration } from '@/lib/runOfShow/timing';
 import type { RunOfShowProblem } from '@/lib/runOfShow/problems';
@@ -43,8 +44,9 @@ export function ProblemsCheck({ problems, onJump, personAction }: Props) {
           data-testid="run-of-show-checks"
           aria-label={t('problems.chipLabel', { count })}
           className={cn(
-            'inline-flex h-6 items-center gap-1 rounded-chip border pl-1.5 pr-2 text-caption font-semibold text-[var(--amber-600)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            open ? 'border-[var(--amber-500)] bg-[var(--amber-100)]' : 'border-border bg-background hover:bg-hover-tint',
+            'inline-flex h-6 items-center gap-1 rounded-chip border pl-1.5 pr-2 text-caption font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            TONES.waiting.fg,
+            open ? cn('border-transparent', TONES.waiting.bg) : 'border-border bg-background hover:bg-hover-tint',
           )}
         >
           <TriangleAlert aria-hidden className="h-3.5 w-3.5 shrink-0" />

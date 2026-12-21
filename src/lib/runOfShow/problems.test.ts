@@ -107,6 +107,11 @@ describe('findProblems', () => {
     expect(out.map((p) => p.kind)).toEqual(['notBooked', 'overPlan', 'untitled', 'noLength', 'notOnRow']);
   });
 
+  it('lands over plan on the first row without sections', () => {
+    const out = findProblems(input([{ kind: 'item', title: 'Half', min: 130 }], { planned: 120 }));
+    expect(out[0]).toMatchObject({ kind: 'overPlan', rowId: 'r0' });
+  });
+
   it('leaves clocks null without an anchor', () => {
     const out = findProblems(input([{ kind: 'item', title: 'Half', min: 130 }], { planned: 120, anchor: null }));
     expect(out[0]).toMatchObject({ kind: 'overPlan', endClock: null, plannedEndClock: null, seconds: 600 });
