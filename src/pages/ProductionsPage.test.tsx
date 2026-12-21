@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
 const reorderShows = vi.fn((..._a: unknown[]) => Promise.resolve());
@@ -49,6 +50,42 @@ vi.mock("@/features/editor/EditorContext", () => ({
   useEditorConfig: () => editorConfig,
 }));
 vi.mock("@/features/editor/ColumnLayoutEditor", () => ({ ColumnLayoutEditor: () => null }));
+
+// framer's drag needs real pointer layout, which jsdom lacks. This stand-in keeps the page's
+// wiring under test: an item starts a drag on pointer down and, on pointer up, drops the row
+// at the end of the list, then ends the drag, which is when the page saves the order.
+vi.mock("framer-motion", async (orig) => {
+  const real = await orig<typeof import("framer-motion")>();
+  type GroupProps<T> = { values: T[]; onReorder: (next: T[]) => void; children?: React.ReactNode; axis?: string };
+  type ItemProps<T> = {
+    value: T; children?: React.ReactNode; className?: string;
+    onDragStart?: () => void; onDragEnd?: () => void;
+  };
+  let group: { values: unknown[]; onReorder: (next: unknown[]) => void } | null = null;
+  function Group<T>({ values, onReorder, children }: GroupProps<T>) {
+    group = { values, onReorder: onReorder as (next: unknown[]) => void };
+    return <ul>{children}</ul>;
+  }
+  const latestDragEnd = new Map<unknown, (() => void) | undefined>();
+  function Item<T>({ value, children, className, onDragStart, onDragEnd }: ItemProps<T>) {
+    // framer reads the handler at drag end, after the reorder re-rendered the page.
+    latestDragEnd.set(value, onDragEnd);
+    return (
+      <li
+        className={className}
+        onPointerDown={() => onDragStart?.()}
+        onPointerUp={() => {
+          if (group) group.onReorder([...group.values.filter((v) => v !== value), value]);
+          // Let the reordered state commit before the drag ends, as framer does.
+          setTimeout(() => latestDragEnd.get(value)?.(), 0);
+        }}
+      >
+        {children}
+      </li>
+    );
+  }
+  return { ...real, Reorder: { Group, Item } };
+});
 
 import ProductionsPage from "./ProductionsPage";
 
@@ -186,6 +223,27 @@ describe("ProductionsPage", () => {
       const rows = container.querySelectorAll("[data-column='shows.program']");
       // header + one per row, each still naming its show
       expect(within(rows[1] as HTMLElement).getByText("Manual")).toBeInTheDocument();
+    });
+
+    it("a drag on the pinned list still ends in a saved order", async () => {
+      listWidth = 300;
+      // Waiting lets FinishSetupLink settle into a <Link>, which needs a router.
+      const { container } = renderWithProviders(<MemoryRouter><ProductionsPage /></MemoryRouter>);
+      const items = container.querySelectorAll("li");
+      // The Reorder stand-in above: pointer down starts the drag, drop moves the row to the end.
+      fireEvent.pointerDown(items[0]);
+      fireEvent.pointerUp(items[0]);
+      await waitFor(() => expect(reorderShows).toHaveBeenCalled());
+      expect(reorderShows.mock.calls[0][1]).toEqual(["s2", "s3", "s4", "s1"]);
+    });
+
+    it("lifts each row into its own layer so a dragged row passes over pinned names", () => {
+      listWidth = 300;
+      const { container } = renderWithProviders(<ProductionsPage />);
+      container.querySelectorAll("li").forEach((li) => {
+        expect(li.className).toContain("relative");
+        expect(li.className).toContain("isolate");
+      });
     });
 
     it("names columns by their label in the menu, even in editor mode", () => {

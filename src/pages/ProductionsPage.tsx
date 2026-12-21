@@ -320,7 +320,9 @@ export default function ProductionsPage() {
           {reorderable ? (
             <Reorder.Group axis="y" values={order} onReorder={setOrder}>
               {order.map((s) => (
-                <Reorder.Item key={s.id} value={s} onDragStart={onDragStart} onDragEnd={persistOrder}>
+                // Each row is its own layer, so the pinned names (z-10) of the other rows stay
+                // inside it and the dragged row (framer gives it z-index 1) passes over them.
+                <Reorder.Item key={s.id} value={s} className="relative isolate" onDragStart={onDragStart} onDragEnd={persistOrder}>
                   {renderRow(s, true)}
                 </Reorder.Item>
               ))}
