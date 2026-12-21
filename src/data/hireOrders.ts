@@ -375,6 +375,19 @@ export async function updateHireOrderReview(
   if (error) throw error;
 }
 
+/** A draft save was refused because the order changed after the caller read it. */
+export class HireOrderConflictError extends Error {
+  readonly code = "hire_order_conflict";
+  constructor() {
+    super("hire_order_conflict");
+    this.name = "HireOrderConflictError";
+  }
+}
+
+export function isHireOrderConflict(error: unknown): error is HireOrderConflictError {
+  return error instanceof HireOrderConflictError;
+}
+
 /** Patch accepted by `updateHireOrderDraft`: the full resolved snapshot plus
  *  the optional columns that mirror parts of it. */
 export interface UpdateHireOrderDraftPatch {
@@ -430,19 +443,6 @@ export async function updateHireOrderDraft(
   // saved, or it is gone). Nothing was written.
   if (!row) throw new HireOrderConflictError();
   return { updatedAt: row.updated_at };
-}
-
-/** A draft save was refused because the order changed after the caller read it. */
-export class HireOrderConflictError extends Error {
-  readonly code = "hire_order_conflict";
-  constructor() {
-    super("hire_order_conflict");
-    this.name = "HireOrderConflictError";
-  }
-}
-
-export function isHireOrderConflict(error: unknown): error is HireOrderConflictError {
-  return error instanceof HireOrderConflictError;
 }
 
 /** Assign into a showflow-layer draft only when the value is meaningfully
