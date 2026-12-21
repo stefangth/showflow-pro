@@ -18,7 +18,8 @@ export function snapValue(data: OrderData, key: keyof OrderData): string {
 }
 
 /** Typed show times back into the list the PDF reads ("19:00 · 21:00", "19:00, 21:00"
- *  or one per line). The PDF only renders `sessions` when it is a list. */
+ *  or one per line). The PDF only renders `sessions` when it is a list. Entries are
+ *  show times, so a label containing a comma or "·" would split; that is accepted. */
 export function parseSessions(raw: string): string[] {
   return raw.split(/\s*[·,;\n]\s*/).map((v) => v.trim()).filter(Boolean);
 }

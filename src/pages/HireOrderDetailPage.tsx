@@ -328,7 +328,7 @@ function HireOrderDetail({
                   <button
                     type="button"
                     disabled={inline.saving}
-                    onClick={() => { inline.save(m.key, m.linkedValue, "showflow").catch(() => {}); }}
+                    onClick={() => { inline.save(m.key, m.linkedValue, "showflow").catch(() => {}); /* the mutation already shows a toast */ }}
                     className="font-medium text-accent-text underline underline-offset-2"
                   >
                     {t("mismatch.use", { value: shown })}
@@ -431,7 +431,9 @@ function HireOrderDetail({
                 duration={duration}
                 sessions={sessions}
                 editors={inline.editable ? {
-                  fee: field("fee", t("factsRail.fee"), fee ?? t("common.notSet"), "number", true),
+                  fee: field("fee", t("factsRail.fee"), fee ?? t("common.notSet"), "number", true,
+                    // An order can carry fee_amount with no data.fee: start from the amount shown.
+                    snapValue(data, "fee") || (order.fee_amount != null ? String(order.fee_amount) : "")),
                   duration: field("duration_min", t("factsRail.duration"), duration ?? t("common.notSet"), "number", true),
                   sessions: field("sessions", t("factsRail.sessions"), sessions ?? t("common.notSet"), "text", true),
                 } : undefined}

@@ -297,6 +297,15 @@ describe("OrderSlideOver in-place edit and mismatch warning", () => {
     await waitFor(() => expect(screen.queryByLabelText("Venue")).not.toBeInTheDocument());
   });
 
+  it("the fee input starts from fee_amount when data.fee is missing, and saving it unchanged writes nothing", async () => {
+    renderWithProviders(<OrderSlideOver order={order()} open onOpenChange={() => {}} orgId="org-1" />);
+    fireEvent.click(screen.getByRole("button", { name: /change fee/i }));
+    expect(screen.getByLabelText("Fee")).toHaveValue(1000);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByLabelText("Fee")).not.toBeInTheDocument());
+    expect(updates()).toHaveLength(0);
+  });
+
   it("the button that used to say Edit now says Edit all", () => {
     renderWithProviders(<OrderSlideOver order={order()} open onOpenChange={() => {}} orgId="org-1" />);
     expect(screen.getByRole("button", { name: /edit all/i })).toBeInTheDocument();
