@@ -28,7 +28,7 @@
         },
         {
           "title": "Share with crew who have no login",
-          "description": "Create a read-only link that ends on a day you pick, and switch it off any time. Give each link a name, such as Lighting desk, and pick the columns it shows, so the lighting desk sees the light cues without the sound notes. You can change a live link's columns later. Copy the link right after you make it. The page refreshes by itself and works on a phone. It never shows artist names, but everything in the columns a link shows is visible to anyone with it."
+          "description": "Create a read-only link that ends on a day you pick, and switch it off any time. Give each link a name, such as Lighting desk, and pick the columns it shows, so the lighting desk sees the light cues without the sound notes. You can change a live link's columns later. The link is copied as you create it and shown once more, and each active link sits on one line with Columns, Make a new link and Revoke in its menu. The page refreshes by itself and works on a phone. It never shows artist names, but everything in the columns a link shows is visible to anyone with it."
         },
         {
           "title": "Templates and segments",
@@ -64,7 +64,7 @@
         },
         {
           "title": "Follow the show live",
-          "description": "Everyone reading the running order sees the row that is on now, its countdown and whether the show runs ahead or behind: on the date, in the full view and on share links, which refresh every few seconds while the show is live. Booked artists see when their next moment is coming."
+          "description": "Everyone reading the running order sees the row that is on now, its countdown and whether the show runs ahead or behind: on the date, in the full view and on share links, which refresh every few seconds while the show is live. On a phone the row on now says how much time is left. Booked artists see when their next moment is coming."
         },
         {
           "title": "Speaker timer",

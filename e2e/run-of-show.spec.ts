@@ -23,8 +23,8 @@
  *
  *   4. Share links: a third describe seeds its own date and sheet (two rows, one linked to an
  *      artist, a visible and a hidden column each carrying a cell value). The admin switches the
- *      visible column off, creates a link in the Share dialog and reads the URL from the Copy it
- *      now step. A fresh context with no session opens it and sees both titles but neither the
+ *      visible column off, creates a link in the Share dialog and reads the URL from the Link
+ *      ready step. A fresh context with no session opens it and sees both titles but neither the
  *      artist's name nor either column's value. The admin revokes the link and the anonymous
  *      context reloads into the revoked state.
  *
@@ -422,7 +422,7 @@ test.describe("Run of show share link", () => {
     await dialog.getByRole("switch", { name: "Audio" }).click();
     await dialog.getByRole("button", { name: /^create link$/i }).click();
 
-    // Only a hash is stored: the full link is shown once, in the Copy it now step.
+    // Only a hash is stored: the full link is shown once, on the Link ready step.
     const copyNow = dialog.getByTestId("share-copy-now");
     const linkText = copyNow.getByText(/\/run-of-show\/share\/[A-Za-z0-9_-]+/);
     await expect(linkText).toBeVisible({ timeout: 15_000 });
@@ -442,10 +442,13 @@ test.describe("Run of show share link", () => {
       expect(body).not.toContain(SHARE_HIDDEN_VALUE);
       expect(body).not.toContain(SHARE_OFF_VALUE);
 
-      // Revoke as admin. Done leaves the Copy it now step for the list.
-      await copyNow.getByRole("button", { name: /^done$/i }).click();
-      await dialog.getByRole("button", { name: /revoke/i }).first().click();
-      await expect(dialog.getByTestId("share-link")).toHaveCount(0, { timeout: 15_000 });
+      // Revoke as admin from the new link's ··· menu on Link ready. Revoking the new link goes
+      // back to the form, whose Active links list is then empty.
+      await copyNow.getByRole("button", { name: /^actions for/i }).first().click();
+      await page.getByRole("menuitem", { name: /^revoke$/i }).click();
+      await expect(copyNow).toHaveCount(0, { timeout: 15_000 });
+      await dialog.getByRole("button", { name: /^active links/i }).click();
+      await expect(dialog.getByText("No active links.")).toBeVisible({ timeout: 15_000 });
 
       // The function caches a resolved link for a short while (about 45 s), so reload until the
       // revoked state shows instead of asserting on the first load.

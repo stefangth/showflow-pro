@@ -341,4 +341,15 @@ describe("RunOfShowReadTable follow", () => {
     expect(within(duet).getByText("2:14")).toBeInTheDocument();
     expect(within(duet).queryByText("4:30")).not.toBeInTheDocument();
   });
+
+  it("labels the current row's countdown Left on the phone list, other rows keep Length", () => {
+    renderWithProviders(
+      <RunOfShowReadList view={{ rows: FOLLOW_ROWS }} columns={display({ columns: [] })} follow={follow} />,
+    );
+    const duet = screen.getByText("Aerial duet").closest("li")!;
+    expect(within(duet).getByText("Left")).toBeInTheDocument();
+    expect(within(duet).queryByText("Length")).not.toBeInTheDocument();
+    const doors = screen.getByText("Doors").closest("li")!;
+    expect(within(doors).getByText("Length")).toBeInTheDocument();
+  });
 });
