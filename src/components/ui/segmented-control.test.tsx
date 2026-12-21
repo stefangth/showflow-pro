@@ -152,4 +152,28 @@ describe("SegmentedControl", () => {
     );
     expect(container.querySelector('[role="tablist"]')!.className).toContain("overflow-x-auto");
   });
+
+  it("as a radio group has one tab stop and moves the pick with the arrow keys", () => {
+    const onChange = vi.fn();
+    render(
+      <SegmentedControl
+        semantics="radio"
+        aria-label="Focus"
+        value="a"
+        onChange={onChange}
+        options={[
+          { value: "a", label: "A" },
+          { value: "b", label: "B" },
+        ]}
+      />,
+    );
+    const group = screen.getByRole("radiogroup", { name: "Focus" });
+    const [a, b] = screen.getAllByRole("radio");
+    expect(a).toHaveAttribute("aria-checked", "true");
+    expect(b).toHaveAttribute("tabindex", "-1");
+    fireEvent.keyDown(group, { key: "ArrowRight" });
+    expect(onChange).toHaveBeenCalledWith("b");
+    fireEvent.keyDown(group, { key: "ArrowLeft" });
+    expect(onChange).toHaveBeenLastCalledWith("b");
+  });
 });

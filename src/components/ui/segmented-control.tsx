@@ -25,6 +25,11 @@ export interface SegmentedControlProps<T extends string> {
   disabled?: boolean;
   /** Accessible name for the tablist, when no visible label names the choice. */
   "aria-label"?: string;
+  /**
+   * "tabs" (default) switches views. "radio" picks one setting: a radiogroup with one tab
+   * stop, where the arrow keys move the pick.
+   */
+  semantics?: "tabs" | "radio";
 }
 
 export function SegmentedControl<T extends string>({
@@ -35,11 +40,25 @@ export function SegmentedControl<T extends string>({
   scrollable = false,
   disabled = false,
   "aria-label": ariaLabel,
+  semantics = "tabs",
 }: SegmentedControlProps<T>) {
+  const radio = semantics === "radio";
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!radio || disabled) return;
+    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    if (step === 0 || options.length === 0) return;
+    e.preventDefault();
+    const at = options.findIndex((o) => o.value === value);
+    const next = options[(at + step + options.length) % options.length];
+    onChange(next.value);
+    const buttons = e.currentTarget.querySelectorAll<HTMLButtonElement>("button");
+    buttons[options.indexOf(next)]?.focus();
+  };
   return (
     <div
-      role="tablist"
+      role={radio ? "radiogroup" : "tablist"}
       aria-label={ariaLabel}
+      onKeyDown={onKeyDown}
       className={cn(
         "items-center rounded-control bg-well-tint p-[2px]",
         scrollable ? "flex gap-2 overflow-x-auto snap-x" : "inline-flex gap-[2px]",
@@ -53,8 +72,10 @@ export function SegmentedControl<T extends string>({
           <button
             key={option.value}
             type="button"
-            role="tab"
-            aria-selected={active}
+            role={radio ? "radio" : "tab"}
+            aria-selected={radio ? undefined : active}
+            aria-checked={radio ? active : undefined}
+            tabIndex={radio && !active ? -1 : undefined}
             data-testid={option.testId}
             data-active={active}
             disabled={disabled}
