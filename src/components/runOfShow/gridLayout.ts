@@ -34,3 +34,9 @@ export const SPINE_TONES = ["bg-accent-300", "bg-accent-500", "bg-accent-700"] a
 export function spineTone(index: number): string {
   return SPINE_TONES[index % SPINE_TONES.length];
 }
+
+/** The 3px left edge on a row with something to check: red for risk, amber for waiting (TONES). */
+export const PROBLEM_EDGE = {
+  risk: "border-l-[3px] border-l-[var(--red-500)]",
+  waiting: "border-l-[3px] border-l-[var(--amber-500)]",
+} as const;

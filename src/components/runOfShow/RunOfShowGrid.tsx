@@ -98,6 +98,8 @@ type Props = {
    * it is stored.
    */
   focusKey?: string | null;
+  /** Rows with something to check and their tone (problemRowTones). Not drawn while live. */
+  problemTones?: ReadonlyMap<string, "risk" | "waiting">;
 };
 
 /**
@@ -117,6 +119,7 @@ export function RunOfShowGrid({
   defaultItemSeconds = RUN_OF_SHOW_LIMITS.defaultItemSeconds,
   live,
   focusKey = null,
+  problemTones,
 }: Props) {
   const { t } = useTranslation("runOfShow");
   // A column being dragged shows its live width until the saved width arrives (or the save fails).
@@ -572,6 +575,7 @@ export function RunOfShowGrid({
     count,
     columns: shown,
     focusKey: focus,
+    problem: live ? undefined : problemTones?.get(row.id),
     // Only item rows hold column content; sections stay as landmarks. The live row never fades.
     faded:
       focus !== null &&

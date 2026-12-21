@@ -42,6 +42,8 @@ type Props = {
   onJump?: (sectionId: string) => void;
   /** Editors: the Focus picker in the plan card. */
   focus?: React.ComponentProps<typeof PlanCard>['focus'];
+  /** Editors: the "N to check" chip in the plan card, beside the plan pill. */
+  checks?: ReactNode;
   /** View controls after the session switch (Plan / Actual, run picker). */
   viewControls?: ReactNode;
   /** Actions on the right (Share, Export, History, More, Go live last). */
@@ -92,6 +94,7 @@ export function RunOfShowHeader({
   spans = NO_SPANS,
   onJump,
   focus,
+  checks,
   viewControls,
   actions,
   guide,
@@ -199,6 +202,7 @@ export function RunOfShowHeader({
           spans={spans}
           onJump={onJump}
           focus={focus}
+          checks={checks}
         />
       )}
     </>

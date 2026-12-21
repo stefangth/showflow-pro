@@ -20,7 +20,7 @@ import { notTimedHostKey, type RunOfShowViewRow } from '@/lib/runOfShow/viewMode
 import { cn } from '@/lib/utils';
 import { pinnedLefts } from '@/lib/runOfShow/pinnedColumns';
 import { longestItemSeconds, sectionSpans, type SectionSpan } from '@/lib/runOfShow/sections';
-import { PIN_CELL, PIN_EDGE, spineTone } from './gridLayout';
+import { PIN_CELL, PIN_EDGE, PROBLEM_EDGE, spineTone } from './gridLayout';
 import { MARK, WithMetric } from './live/WithMetric';
 import type { FollowRowProps } from './follow/followTiming';
 
@@ -45,6 +45,8 @@ type Props = {
   rowRef?: (id: string) => (el: HTMLElement | null) => void;
   /** Hide the column header row from view (kept for screen readers): the follow tab window. */
   hideHeader?: boolean;
+  /** Editors: rows with something to check, marked with a 3px edge (red risk, amber waiting). */
+  problemTones?: ReadonlyMap<string, 'risk' | 'waiting'>;
   /** The viewer's own rows (a booked artist): marked with an accent edge on the left. */
   mineIds?: ReadonlySet<string>;
   /**
@@ -243,6 +245,7 @@ export function RunOfShowReadTable({
   mineIds,
   focus = null,
   youArtistId = null,
+  problemTones,
 }: Props) {
   const span = Math.max(1, columns.length);
   // The header-less tab window is a slice of the sheet: spans and length bars need the whole
@@ -374,10 +377,13 @@ export function RunOfShowReadTable({
           const mark = followMark(follow, row.id);
           const { highlight, countdown } = currentLook(follow, mark);
           const focused = focus !== null && focus.rowIds.has(row.id);
+          const problemTone = problemTones?.get(row.id);
           return (
             <TableRow
               key={row.id}
               ref={rowRef?.(row.id)}
+              data-row-id={row.id}
+              data-problem={problemTone}
               data-live={mark}
               data-mine={mineIds?.has(row.id) ? 'true' : undefined}
               data-focused={focused ? 'true' : undefined}
@@ -398,10 +404,12 @@ export function RunOfShowReadTable({
                   className={cn(
                     pin(c.key)?.className,
                     i === 0 && mineIds?.has(row.id) && 'border-l-2 border-l-primary',
+                    i === 0 && problemTone && PROBLEM_EDGE[problemTone],
                     c.kind === 'title' && 'text-foreground',
                     scan && c.kind === 'time' && 'text-body font-semibold text-foreground',
                     scan && c.kind === 'title' && 'text-body font-medium',
                     scan && (c.kind === 'duration' || c.kind === 'cell') && 'text-muted-foreground',
+                    problemTone && c.kind === 'duration' && row.timed && row.durationSeconds === 0 && cn('font-semibold', TONES.waiting.fg),
                     c.kind === 'cell' && 'whitespace-pre-wrap',
                     mark === 'done' && 'text-muted-foreground',
                     mark === 'current' && c.kind === 'title' && 'font-semibold',

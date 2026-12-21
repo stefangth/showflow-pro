@@ -24,6 +24,7 @@ import { useBuiltinColumnLabels } from '@/hooks/useBuiltinColumnLabels';
 import { resolveColumns, type DisplayColumn } from '@/lib/runOfShow/columns';
 import { anchorForSession, formatDuration } from '@/lib/runOfShow/timing';
 import { sectionSpans } from '@/lib/runOfShow/sections';
+import { findProblems, problemRowTones, type RunOfShowProblem } from '@/lib/runOfShow/problems';
 import {
   focusStorageKey,
   linkedPeople,
@@ -44,6 +45,7 @@ import { isRunning, type RunOfShowLiveState } from '@/lib/runOfShow/live';
 import { zoneForDate } from '@/lib/timeZones';
 import { formatClockTime, formatWallClock } from '@/lib/dates';
 import { ShowSpine } from './ShowSpine';
+import { ProblemsCheck } from './ProblemsCheck';
 import { MARK, WithMetric } from './live/WithMetric';
 import { RunOfShowReadTable } from './RunOfShowReadTable';
 import { UntimedText } from './TotalVsPlan';
@@ -89,7 +91,7 @@ export function RunOfShowTab({
   const viewerZone = useViewerZone();
 
   const anchor = anchorForSession(showDate, 1);
-  const { sheetQuery, sheet, rows, view, showArtists, isStaff } = useRunOfShowView({
+  const { sheetQuery, sheet, rows, view, showArtists, isStaff, booked } = useRunOfShowView({
     showDateId: showDate.id,
     anchor,
     plannedMinutes: showDate.duration_minutes ?? null,
@@ -101,6 +103,14 @@ export function RunOfShowTab({
   // Share defaults are editor concerns; readers never fetch the settings here.
   const { settings } = useRunOfShowSettings({ enabled: canEdit });
   const builtinLabels = useBuiltinColumnLabels();
+  // Things to check: editors only (bookings are readable to staff only).
+  const problems = useMemo(
+    () =>
+      canEdit
+        ? findProblems({ rows: view.rows, totalSeconds: view.totalSeconds, delta: view.delta, anchor, booked: isStaff ? booked : null })
+        : [],
+    [canEdit, isStaff, view, anchor, booked],
+  );
 
   if (sheetQuery.isLoading) {
     return (
@@ -196,6 +206,8 @@ export function RunOfShowTab({
       myArtistId={myArtistId}
       ended={live?.state === 'ended' ? live : null}
       venueZone={venueZone}
+      problems={problems}
+      onOpenEditor={() => navigate(href)}
       actions={
         <>
           {shareAndExport}
@@ -223,6 +235,8 @@ function TabScan({
   myArtistId,
   ended,
   venueZone,
+  problems,
+  onOpenEditor,
   actions,
 }: {
   sheetId: string;
@@ -232,6 +246,9 @@ function TabScan({
   myArtistId: string | null;
   ended: RunOfShowLiveState | null;
   venueZone: string;
+  /** Things to check, editors only; empty for everyone else. */
+  problems: readonly RunOfShowProblem[];
+  onOpenEditor: () => void;
   actions: ReactNode;
 }) {
   const { t } = useTranslation('runOfShow');
@@ -260,11 +277,12 @@ function TabScan({
   const person = focusId ? people.find((p) => p.artistId === focusId) ?? null : null;
   const summary = useMemo(() => (focusId ? personSummary(view.rows, focusId) : null), [view.rows, focusId]);
 
-  const jump = (sectionId: string) => {
-    const rows = tableRef.current?.querySelectorAll<HTMLElement>('[data-section-id]') ?? [];
-    const el = [...rows].find((r) => r.dataset.sectionId === sectionId);
+  const jump = (rowId: string) => {
+    const rows = tableRef.current?.querySelectorAll<HTMLElement>('[data-section-id], [data-row-id]') ?? [];
+    const el = [...rows].find((r) => r.dataset.sectionId === rowId || r.dataset.rowId === rowId);
     el?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   };
+  const problemTones = useMemo(() => problemRowTones(problems), [problems]);
 
   const first = spans[0] ?? null;
   const last = spans[spans.length - 1] ?? null;
@@ -290,7 +308,7 @@ function TabScan({
         {delta === null ? (
           <span className="text-control text-muted-foreground">{t('total.noPlan')}</span>
         ) : (
-          <StatusPill tone={delta.state === 'over' ? 'risk' : 'confirmed'} dot>
+          <StatusPill tone={delta.state === 'over' ? 'waiting' : 'confirmed'} dot>
             {delta.state === 'on' ? (
               t('total.on')
             ) : (
@@ -302,6 +320,7 @@ function TabScan({
             )}
           </StatusPill>
         )}
+        <ProblemsCheck problems={problems} onJump={jump} personAction={{ label: t('tab.openEditor'), onClick: onOpenEditor }} />
         {ended && <FollowStatePill live={ended} currentTitle={null} venueZone={venueZone} lastRun />}
         {view.untimedCount > 0 && (
           <span className="text-control">
@@ -340,6 +359,7 @@ function TabScan({
           columns={columns}
           focus={focusId && summary ? { artistId: focusId, rowIds: summary.rowIds } : null}
           youArtistId={myArtistId}
+          problemTones={problemTones}
         />
       </div>
     </div>

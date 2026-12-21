@@ -303,6 +303,23 @@ describe("RunOfShowTab", () => {
     expect(screen.getAllByText("Not booked on this date")).toHaveLength(1);
   });
 
+  it("shows an editor what to check and edges the row with the problem", () => {
+    setData({ sheet, rows: [row({ id: "r1", title: "Halftime", artistIds: ["a2"] }), row({ id: "r2", title: "Lineups", duration_seconds: 0 })] });
+    vi.mocked(useRunOfShowArtistNames).mockReturnValue({ data: [{ artist_id: "a2", name: "Bo Peep" }] } as never);
+    renderTab(true);
+    expect(screen.getByTestId("run-of-show-checks")).toHaveTextContent("2 to check");
+    const rows = screen.getAllByRole("row");
+    expect(rows.find((r) => r.dataset.rowId === "r1")).toHaveAttribute("data-problem", "risk");
+    expect(rows.find((r) => r.dataset.rowId === "r2")).toHaveAttribute("data-problem", "waiting");
+  });
+
+  it("shows readers nothing to check", () => {
+    setData({ sheet, rows: [row({ id: "r2", title: "Lineups", duration_seconds: 0 })] });
+    renderTab(false);
+    expect(screen.queryByTestId("run-of-show-checks")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("row").some((r) => r.hasAttribute("data-problem"))).toBe(false);
+  });
+
   it("does not look up bookings for an artist and never flags anyone", () => {
     setRole("artist");
     setData({ sheet, rows: [row({ artistIds: ["a2"] })] });
