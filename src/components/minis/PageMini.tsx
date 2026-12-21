@@ -1,17 +1,15 @@
 import type { ReactNode } from 'react';
-import { useAuth } from '@/features/auth/AuthContext';
-import { isImpersonating } from '@/features/auth/orgRoles';
 import { useLanguage } from '@/features/i18n/LanguageContext';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import { useOrgKind } from '@/hooks/useOrgKind';
-import { useRailDismissed } from '@/components/setup/useRailDismissed';
+import { usePageMiniFolded } from './usePageMiniFolded';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Metric } from '@/components/ui/metric';
 import { PageMiniCollapsed } from './PageMiniCollapsed';
 import { MINI_CHROME } from './miniChrome';
 import type { Lang } from '@/i18n/config';
 import { interpolateVocabulary, VOCABULARY, type Vocabulary } from '@/lib/orgKind';
-import { MINIS, resolveMiniRole, type MiniDef, type MiniRole, type RegisteredPageKey } from '@/lib/minis';
+import { MINIS, type MiniDef, type MiniRole, type RegisteredPageKey } from '@/lib/minis';
 import { ART, resolveArt } from './illustrations';
 
 
@@ -94,26 +92,22 @@ export function PageMini({
   page,
   foldedByDefault = false,
   cta,
+  foldedView = 'bar',
 }: {
   page: RegisteredPageKey;
   /** Folded until the viewer opens it (once the page has content of its own). */
   foldedByDefault?: boolean;
   cta?: PageMiniViewProps['cta'];
+  /** "none" renders nothing while folded: the page has its own button that opens it. */
+  foldedView?: 'bar' | 'none';
 }) {
   const def = MINIS[page];
-  const { hasRole, isSuperAdmin, roles, viewAsRole, viewAsUser, currentOrg } = useAuth();
   const { lang } = useLanguage();
   const vocab = useVocabulary();
   const kind = useOrgKind();
-  const orgId = currentOrg?.id ?? null;
-  const [dismissed, dismiss, undismiss] = useRailDismissed(`mini.${page}`, orgId, { defaultDismissed: foldedByDefault });
-
-  const role = resolveMiniRole(def, {
-    hasRole,
-    isSuperAdmin,
-    impersonating: isImpersonating({ isSuperAdmin, roles, viewAsRole, viewAsUser }),
-  });
+  const { folded, fold, unfold, role } = usePageMiniFolded(page, foldedByDefault);
   if (!role) return null;
+  if (folded && foldedView === 'none') return null;
 
   return (
     <PageMiniView
@@ -121,9 +115,9 @@ export function PageMini({
       role={role}
       lang={lang}
       art={resolveArt(ART[page], VOCABULARY[kind].en, { kind, lang })}
-      dismissed={dismissed}
-      onHide={dismiss}
-      onResume={undismiss}
+      dismissed={folded}
+      onHide={fold}
+      onResume={unfold}
       vocab={vocab}
       cta={cta}
     />

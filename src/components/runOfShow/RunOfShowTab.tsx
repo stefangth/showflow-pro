@@ -1,30 +1,52 @@
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, ChevronDown, UserRound } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Metric } from '@/components/ui/metric';
+import { StatusPill } from '@/components/ui/status-pill';
 import { Skeleton } from '@/components/ui/skeleton';
 import { runOfShowPath } from '@/config/app.config';
 import { useRunOfShowView } from '@/hooks/useRunOfShowView';
 import { useRunOfShowRealtime } from '@/hooks/useRunOfShowRealtime';
 import { useRunOfShowSettings } from '@/hooks/useRunOfShowSettings';
 import { useBuiltinColumnLabels } from '@/hooks/useBuiltinColumnLabels';
-import { resolveColumns } from '@/lib/runOfShow/columns';
-import { anchorForSession } from '@/lib/runOfShow/timing';
-import { myMoments, wholeMinutes } from '@/lib/runOfShow/myMoments';
-import { Eyebrow } from '@/components/ui/eyebrow';
+import { resolveColumns, type DisplayColumn } from '@/lib/runOfShow/columns';
+import { anchorForSession, formatDuration } from '@/lib/runOfShow/timing';
+import { sectionSpans } from '@/lib/runOfShow/sections';
+import {
+  focusStorageKey,
+  linkedPeople,
+  personSummary,
+  readFocus,
+  writeFocus,
+  type LinkedPerson,
+  type PersonSummary,
+} from '@/lib/runOfShow/personFocus';
+import { useAuth } from '@/features/auth/AuthContext';
+import { cn } from '@/lib/utils';
 import { showIdentityLabel } from '@/types';
 import { ExportRunOfShowMenu } from './ExportRunOfShowMenu';
 import { ShareRunOfShowButton } from './ShareRunOfShowDialog';
 import { useViewerZone, useWorkspaceZone } from '@/hooks/useWorkspaceZone';
 import { useRunOfShowFollow } from '@/hooks/useRunOfShowFollow';
-import { isRunning } from '@/lib/runOfShow/live';
+import { isRunning, type RunOfShowLiveState } from '@/lib/runOfShow/live';
 import { zoneForDate } from '@/lib/timeZones';
 import { formatClockTime, formatWallClock } from '@/lib/dates';
+import { ShowSpine } from './ShowSpine';
+import { MARK, WithMetric } from './live/WithMetric';
 import { RunOfShowReadTable } from './RunOfShowReadTable';
-import { TotalVsPlan } from './TotalVsPlan';
+import { UntimedText } from './TotalVsPlan';
 import { FollowStatePill } from './follow/FollowStatePill';
 import { FollowTabBand } from './follow/FollowTabBand';
 import { toLiveRow } from './follow/followTiming';
@@ -58,7 +80,7 @@ export function RunOfShowTab({
 }: {
   showDate: RunOfShowTabDate;
   canEdit: boolean;
-  /** The viewing artist: their own rows are listed first as "Your moments". Null for staff. */
+  /** The viewing artist: the tab starts focused on them and their chip says You. Null for staff. */
   myArtistId?: string | null;
 }) {
   const { t } = useTranslation('runOfShow');
@@ -109,7 +131,6 @@ export function RunOfShowTab({
     );
   }
 
-  const moments = myArtistId ? myMoments(view.rows, myArtistId) : [];
   // One resolve: the export follows the sheet; the compact table keeps the built-ins only,
   // in the sheet's order and names. A sheet showing department columns only falls back to them.
   const columns = resolveColumns(sheet, builtinLabels, showArtists);
@@ -167,61 +188,232 @@ export function RunOfShowTab({
   }
 
   return (
-    <div className="space-y-3">
-      {live?.state === 'ended' && (
-        <FollowStatePill live={live} currentTitle={null} venueZone={venueZone} />
-      )}
-      {moments.length > 0 && (
-        <section aria-labelledby="run-of-show-your-moments" className="rounded-card bg-accent-tint px-4 py-3">
-          <Eyebrow tone="accent">
-            <span id="run-of-show-your-moments">{t('tab.yourMoments')}</span>
-          </Eyebrow>
-          <ol role="list" className="m-0 mt-1.5 flex list-none flex-col p-0 text-control">
-            {moments.map((m) => (
-              <li key={m.rowId} className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-3 py-1">
-                <span className="min-w-12 font-semibold text-accent-text">
-                  {m.startClock ? (
-                    <Metric size="body">{formatWallClock(m.startClock)}</Metric>
-                  ) : (
-                    <OffsetText minutes={wholeMinutes(m.offsetSeconds)} />
-                  )}
-                </span>
-                <span className="min-w-0 font-medium">{m.title}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-      <TotalVsPlan totalSeconds={view.totalSeconds} delta={view.delta} untimedCount={view.untimedCount} />
-      <p className="m-0 text-control text-muted-foreground">
-        {anchor ? (
-          <>
-            {t('tab.sessionCaption', { session: 1 })} <Metric size="body">{clock(anchor)}</Metric>
-          </>
-        ) : (
-          t('tab.relativeCaption')
+    <TabScan
+      sheetId={sheet.id}
+      view={view}
+      columns={compact}
+      anchor={anchor}
+      myArtistId={myArtistId}
+      ended={live?.state === 'ended' ? live : null}
+      venueZone={venueZone}
+      actions={
+        <>
+          {shareAndExport}
+          <Button asChild variant={canEdit ? 'default' : 'secondary'}>
+            <Link to={href}>{canEdit ? t('tab.openEditor') : t('tab.openFullView')}</Link>
+          </Button>
+        </>
+      }
+    />
+  );
+}
+
+type TabView = ReturnType<typeof useRunOfShowView>['view'];
+
+/**
+ * The tab when the show is not running: a summary line with the actions, the spine, the caption
+ * with the focus picker, then the read table. Focus on one person tints their rows and fades the
+ * rest; the pick is kept per viewer and sheet, and a booked artist starts focused on themselves.
+ */
+function TabScan({
+  sheetId,
+  view,
+  columns,
+  anchor,
+  myArtistId,
+  ended,
+  venueZone,
+  actions,
+}: {
+  sheetId: string;
+  view: TabView;
+  columns: DisplayColumn[];
+  anchor: string | null;
+  myArtistId: string | null;
+  ended: RunOfShowLiveState | null;
+  venueZone: string;
+  actions: ReactNode;
+}) {
+  const { t } = useTranslation('runOfShow');
+  const { user } = useAuth();
+  const tableRef = useRef<HTMLDivElement>(null);
+  const spans = useMemo(() => sectionSpans(view.rows), [view.rows]);
+  const people = useMemo(() => {
+    const list = linkedPeople(view.rows);
+    // A booked artist can always focus on themselves, even when their own name is not shown.
+    if (myArtistId && !list.some((p) => p.artistId === myArtistId) && view.rows.some((r) => r.artists.some((a) => a.artistId === myArtistId))) {
+      list.unshift({ artistId: myArtistId, name: t('artists.you') });
+    }
+    return list;
+  }, [view.rows, myArtistId, t]);
+
+  const storageKey = focusStorageKey(user?.id ?? null, sheetId);
+  const [stored, setStored] = useState<{ key: string; value: string | null }>(() => ({ key: storageKey, value: readFocus(storageKey) }));
+  const picked = stored.key === storageKey ? stored.value : readFocus(storageKey);
+  const fallback = myArtistId && people.some((p) => p.artistId === myArtistId) ? myArtistId : null;
+  // '' is a stored Everyone; an id no longer on the sheet falls back to the default.
+  const focusId = picked === '' ? null : picked !== null && people.some((p) => p.artistId === picked) ? picked : fallback;
+  const pick = (artistId: string | null) => {
+    writeFocus(storageKey, artistId);
+    setStored({ key: storageKey, value: artistId ?? '' });
+  };
+  const person = focusId ? people.find((p) => p.artistId === focusId) ?? null : null;
+  const summary = useMemo(() => (focusId ? personSummary(view.rows, focusId) : null), [view.rows, focusId]);
+
+  const jump = (sectionId: string) => {
+    const rows = tableRef.current?.querySelectorAll<HTMLElement>('[data-section-id]') ?? [];
+    const el = [...rows].find((r) => r.dataset.sectionId === sectionId);
+    el?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  };
+
+  const first = spans[0] ?? null;
+  const last = spans[spans.length - 1] ?? null;
+  const startClock = first?.startClock ?? null;
+  const endClock = last?.endClock ?? null;
+  const delta = view.delta;
+
+  return (
+    <div className="space-y-3.5">
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
+        {startClock !== null && endClock !== null && (
+          <span data-testid="run-of-show-range" className="text-title-sm text-muted-foreground">
+            <WithMetric
+              text={t('tab.range', { start: MARK, end: MARK })}
+              value={[formatWallClock(startClock), formatWallClock(endClock)]}
+              className="text-title-sm font-semibold text-foreground"
+            />
+          </span>
         )}
-      </p>
-      <RunOfShowReadTable view={view} columns={compact} />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button asChild variant={canEdit ? 'default' : 'secondary'}>
-          <Link to={href}>{canEdit ? t('tab.openEditor') : t('tab.openFullView')}</Link>
-        </Button>
-        {shareAndExport}
+        <Metric size="body" className="text-body font-semibold text-foreground">
+          {formatDuration(view.totalSeconds)}
+        </Metric>
+        {delta === null ? (
+          <span className="text-control text-muted-foreground">{t('total.noPlan')}</span>
+        ) : (
+          <StatusPill tone={delta.state === 'over' ? 'risk' : 'confirmed'} dot>
+            {delta.state === 'on' ? (
+              t('total.on')
+            ) : (
+              <WithMetric
+                text={t(`total.${delta.state}`, { duration: MARK })}
+                value={formatDuration(delta.deltaSeconds)}
+                className="text-eyebrow"
+              />
+            )}
+          </StatusPill>
+        )}
+        {ended && <FollowStatePill live={ended} currentTitle={null} venueZone={venueZone} lastRun />}
+        {view.untimedCount > 0 && (
+          <span className="text-control">
+            <UntimedText count={view.untimedCount} />
+          </span>
+        )}
+        <div data-testid="run-of-show-actions" className="flex flex-wrap items-center gap-2 sm:ml-auto">
+          {actions}
+        </div>
+      </div>
+      <ShowSpine spans={spans} onJump={jump} />
+      <div className="flex min-h-9 flex-wrap items-center gap-x-2.5 gap-y-1.5">
+        <p className="m-0 text-control text-muted-foreground">
+          {anchor ? (
+            <>
+              {t('tab.sessionCaption', { session: 1 })} <Metric size="body">{clock(anchor)}</Metric>
+            </>
+          ) : (
+            t('tab.relativeCaption')
+          )}
+        </p>
+        {people.length > 0 && (
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2.5">
+            {person && summary && (
+              <p data-testid="run-of-show-focus-summary" className="m-0 text-caption text-muted-foreground">
+                <FocusSummary name={person.name} summary={summary} />
+              </p>
+            )}
+            <FocusPicker people={people} focusId={focusId} myArtistId={myArtistId} onPick={pick} />
+          </div>
+        )}
+      </div>
+      <div ref={tableRef}>
+        <RunOfShowReadTable
+          view={view}
+          columns={columns}
+          focus={focusId && summary ? { artistId: focusId, rowIds: summary.rowIds } : null}
+          youArtistId={myArtistId}
+        />
       </div>
     </div>
   );
 }
 
-/** "+12 min" from the start, the number a Metric. */
-function OffsetText({ minutes }: { minutes: number }) {
+/** "Marcus Bell · 2 rows · first at 19:53 · on for 17:00", every figure a Metric. */
+function FocusSummary({ name, summary }: { name: string; summary: PersonSummary }) {
   const { t } = useTranslation('runOfShow');
-  const [before, after = ''] = t('tab.momentOffset', { minutes: '\u0000' }).split('\u0000');
+  const first =
+    summary.firstClock !== null
+      ? { text: t('tab.focusFirstAt', { time: MARK }), value: formatWallClock(summary.firstClock) }
+      : { text: t('tab.focusFirstAfter', { time: MARK }), value: formatDuration(summary.firstOffset ?? 0) };
+  const text = t('tab.focusSummary', {
+    name: NAME,
+    rows: t('read.rows', { count: summary.count, n: MARK }),
+    first: first.text,
+    duration: MARK,
+  });
+  const [before, after = ''] = text.split(NAME);
   return (
     <>
       {before}
-      <Metric size="body">{minutes}</Metric>
-      {after}
+      <span className="font-semibold text-accent-text">{name}</span>
+      <WithMetric text={after} value={[summary.count, first.value, formatDuration(summary.seconds)]} className="text-caption" />
     </>
+  );
+}
+
+/** Placeholder for the name in the focus summary, split out so it can be set apart. */
+const NAME = '\u0001';
+
+/** Everyone, or one person linked on the sheet. */
+function FocusPicker({
+  people,
+  focusId,
+  myArtistId,
+  onPick,
+}: {
+  people: LinkedPerson[];
+  focusId: string | null;
+  myArtistId: string | null;
+  onPick: (artistId: string | null) => void;
+}) {
+  const { t } = useTranslation('runOfShow');
+  const current = focusId ? people.find((p) => p.artistId === focusId) : null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="secondary"
+          aria-label={t('tab.focusLabel')}
+          data-focused={current ? 'true' : undefined}
+          className={cn('h-8 gap-1.5 px-2.5', current && 'border-accent-300 bg-accent-tint text-accent-text hover:bg-accent-tint')}
+        >
+          <UserRound aria-hidden="true" />
+          <span>{current ? current.name : t('tab.everyone')}</span>
+          <ChevronDown aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-48">
+        <DropdownMenuLabel>{t('tab.focusLabel')}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={focusId ?? ''} onValueChange={(v) => onPick(v === '' ? null : v)}>
+          <DropdownMenuRadioItem value="">{t('tab.everyone')}</DropdownMenuRadioItem>
+          {people.map((p) => (
+            <DropdownMenuRadioItem key={p.artistId} value={p.artistId}>
+              {p.name}
+              {p.artistId === myArtistId && p.name !== t('artists.you') && (
+                <span className="ml-1.5 text-accent-text">{t('artists.you')}</span>
+              )}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

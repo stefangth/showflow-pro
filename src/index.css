@@ -456,6 +456,10 @@
     --pin-wash: var(--well-tint);
   }
 
+  .pin-wash-hover {
+    --pin-wash: var(--hover-tint);
+  }
+
   .pin-wash-accent {
     --pin-wash: var(--accent-tint);
   }

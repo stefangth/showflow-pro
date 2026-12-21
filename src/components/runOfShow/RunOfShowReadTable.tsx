@@ -1,5 +1,6 @@
-import { Fragment, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { StickyNote } from 'lucide-react';
 import { RunOfShowArtistChips } from './RunOfShowArtistChips';
 import { Metric } from '@/components/ui/metric';
 import { StatusPill } from '@/components/ui/status-pill';
@@ -18,7 +19,9 @@ import { formatWallClock } from '@/lib/dates';
 import { notTimedHostKey, type RunOfShowViewRow } from '@/lib/runOfShow/viewModel';
 import { cn } from '@/lib/utils';
 import { pinnedLefts } from '@/lib/runOfShow/pinnedColumns';
-import { PIN_CELL, PIN_EDGE } from './gridLayout';
+import { longestItemSeconds, sectionSpans, type SectionSpan } from '@/lib/runOfShow/sections';
+import { PIN_CELL, PIN_EDGE, spineTone } from './gridLayout';
+import { MARK, WithMetric } from './live/WithMetric';
 import type { FollowRowProps } from './follow/followTiming';
 
 export type { FollowRowProps };
@@ -44,7 +47,17 @@ type Props = {
   hideHeader?: boolean;
   /** The viewer's own rows (a booked artist): marked with an accent edge on the left. */
   mineIds?: ReadonlySet<string>;
+  /**
+   * One person in focus (the date tab): their rows tinted and their chip filled, every other
+   * item and note faded. Null or absent shows everyone alike.
+   */
+  focus?: { artistId: string; rowIds: ReadonlySet<string> } | null;
+  /** The viewer's own artist id: their chip says You. */
+  youArtistId?: string | null;
 };
+
+/** Where a section header sits in its sheet: its block and the block's index for the swatch. */
+type SectionInfo = { span: SectionSpan; index: number };
 
 type FollowMark = 'done' | 'current' | undefined;
 
@@ -94,35 +107,61 @@ function NotTimedPill() {
 }
 
 /** The start time: the clock time with an anchor, else the offset. Dimmed when left out of timing. */
-function StartValue({ row }: { row: RunOfShowViewRow }) {
+function StartValue({ row, large = false }: { row: RunOfShowViewRow; large?: boolean }) {
   return (
-    <Metric size="body" className={cn(!row.timed && 'text-muted-foreground')}>
+    <Metric size="body" className={cn(large && 'text-body', !row.timed && 'text-muted-foreground')}>
       {row.startClock !== null ? formatWallClock(row.startClock) : formatDuration(row.offsetSeconds)}
     </Metric>
   );
 }
 
 /** The length, struck through when left out of timing. Nothing without a length. */
-function LengthValue({ row }: { row: RunOfShowViewRow }) {
+function LengthValue({ row, longest = 0 }: { row: RunOfShowViewRow; longest?: number }) {
   if (row.durationSeconds === null) return null;
-  return (
+  const value = (
     <Metric size="body" className={cn(!row.timed && 'text-muted-foreground line-through')}>
       {formatDuration(row.durationSeconds)}
     </Metric>
   );
+  if (longest <= 0 || !row.timed) return value;
+  return (
+    <span className="flex flex-col gap-1">
+      {value}
+      <LengthBar share={row.durationSeconds / longest} />
+    </span>
+  );
 }
 
+/** A thin bar under a length, scaled to the sheet's longest item, so long rows read at a glance. */
+function LengthBar({ share }: { share: number }) {
+  const width = Math.round(Math.min(1, Math.max(0.06, share)) * 100);
+  return (
+    <span aria-hidden="true" data-length-bar="" className="block h-[3px] w-16 overflow-hidden rounded-pill bg-well-tint">
+      <span className="block h-full bg-accent-300" style={{ width: `${width}%` }} />
+    </span>
+  );
+}
+
+type ValueOptions = { longest?: number; large?: boolean; focusId?: string | null; youId?: string | null };
+
 /** One item row's value in one column, or null when it has none. */
-function columnValue(row: RunOfShowViewRow, col: DisplayColumn, countdown: number | null = null): ReactNode {
+function columnValue(
+  row: RunOfShowViewRow,
+  col: DisplayColumn,
+  countdown: number | null = null,
+  opts: ValueOptions = {},
+): ReactNode {
   switch (col.kind) {
     case 'time':
-      return <StartValue row={row} />;
+      return <StartValue row={row} large={opts.large} />;
     case 'duration':
-      return countdown !== null ? <Countdown seconds={countdown} /> : <LengthValue row={row} />;
+      return countdown !== null ? <Countdown seconds={countdown} /> : <LengthValue row={row} longest={opts.longest} />;
     case 'title':
       return row.title === '' ? null : row.title;
     case 'artists':
-      return row.artists.length === 0 ? null : <RunOfShowArtistChips artists={row.artists} />;
+      return row.artists.length === 0 ? null : (
+        <RunOfShowArtistChips artists={row.artists} focusId={opts.focusId} youId={opts.youId} />
+      );
     case 'cell': {
       const value = row.cells[col.key] ?? '';
       return value === '' ? null : value;
@@ -159,6 +198,29 @@ function usePinnedLefts(count: number) {
   return { values, ref: (i: number) => (el: HTMLElement | null) => { cells.current[i] = el; } };
 }
 
+/** "19:30 to 19:48 · 18:00", or the length alone without clock times. Nothing for an empty block. */
+function SectionSpanText({ span }: { span: SectionSpan }) {
+  const { t } = useTranslation('runOfShow');
+  if (span.seconds === 0) return null;
+  const duration = formatDuration(span.seconds);
+  if (span.startClock === null || span.endClock === null) return <Metric size="body">{duration}</Metric>;
+  return (
+    <WithMetric
+      text={t('read.sectionSpan', { start: MARK, end: MARK, duration: MARK })}
+      value={[formatWallClock(span.startClock), formatWallClock(span.endClock), duration]}
+    />
+  );
+}
+
+/** "2 rows" or "3 rows, 1 note". */
+function SectionCount({ span }: { span: SectionSpan }) {
+  const { t } = useTranslation('runOfShow');
+  const rows = t('read.rows', { count: span.itemCount, n: MARK });
+  if (span.noteCount === 0) return <WithMetric text={rows} value={span.itemCount} className="text-caption" />;
+  const text = t('read.rowsAndNotes', { rows, notes: t('read.notes', { count: span.noteCount, n: MARK }) });
+  return <WithMetric text={text} value={[span.itemCount, span.noteCount]} className="text-caption" />;
+}
+
 /** A section or note band's text: kept in view while the table scrolls sideways. */
 function BandText({ pinned, children }: { pinned: boolean; children: ReactNode }) {
   return pinned ? <span className="md:sticky md:left-4 md:inline-block">{children}</span> : <>{children}</>;
@@ -171,8 +233,32 @@ function BandText({ pinned, children }: { pinned: boolean; children: ReactNode }
  * the start. An item left out of timing keeps A0's look: clock and length dimmed, the length
  * struck through, plus a pill under the length (or the next column in line when Length is hidden).
  */
-export function RunOfShowReadTable({ view, columns, useColumnWidths = false, follow, rowRef, hideHeader = false, mineIds }: Props) {
+export function RunOfShowReadTable({
+  view,
+  columns,
+  useColumnWidths = false,
+  follow,
+  rowRef,
+  hideHeader = false,
+  mineIds,
+  focus = null,
+  youArtistId = null,
+}: Props) {
   const span = Math.max(1, columns.length);
+  // The header-less tab window is a slice of the sheet: spans and length bars need the whole
+  // sheet, so it keeps the plain bands and weights it has always had.
+  const scan = !hideHeader;
+  const sections = useMemo(() => {
+    const map = new Map<string, SectionInfo>();
+    if (!scan) return map;
+    sectionSpans(view.rows).forEach((s, index) => {
+      if (s.id !== null) map.set(s.id, { span: s, index });
+    });
+    return map;
+  }, [scan, view.rows]);
+  const longest = useMemo(() => (scan ? longestItemSeconds(view.rows) : 0), [scan, view.rows]);
+  const titleIndex = columns.findIndex((c) => c.kind === 'title');
+  const valueOpts: ValueOptions = { longest, large: scan, focusId: focus?.artistId ?? null, youId: youArtistId };
   const markerKey = notTimedHostKey(columns);
   // Time and Title stay put while the table scrolls sideways (not in the header-less tab window).
   const pinnedKeys = hideHeader ? [] : [...pinnedLefts(columns, 0).keys()];
@@ -191,7 +277,7 @@ export function RunOfShowReadTable({ view, columns, useColumnWidths = false, fol
   return (
     <Table>
       <TableHeader className={cn(hideHeader && 'sr-only')}>
-        <TableRow className="pin-wash-well">
+        <TableRow className="bg-well-tint pin-wash-well hover:bg-well-tint">
           {columns.map((c) => {
             const p = pin(c.key);
             return (
@@ -211,32 +297,94 @@ export function RunOfShowReadTable({ view, columns, useColumnWidths = false, fol
       <TableBody>
         {view.rows.map((row) => {
           if (row.kind === 'section') {
+            const info = sections.get(row.id);
+            if (!info) {
+              return (
+                <TableRow key={row.id} ref={rowRef?.(row.id)} data-section-id={row.id} className="bg-well-tint pin-wash-well">
+                  <TableCell colSpan={span} className="font-semibold text-foreground">
+                    <BandText pinned={pinnedKeys.length > 0}>{row.title}</BandText>
+                  </TableCell>
+                </TableRow>
+              );
+            }
             return (
-              <TableRow key={row.id} ref={rowRef?.(row.id)} className="bg-well-tint pin-wash-well">
-                <TableCell colSpan={span} className="font-semibold text-foreground">
-                  <BandText pinned={pinnedKeys.length > 0}>{row.title}</BandText>
+              <TableRow
+                key={row.id}
+                ref={rowRef?.(row.id)}
+                data-section-id={row.id}
+                className="scroll-mt-12 border-t border-border bg-well-tint pin-wash-well hover:bg-well-tint"
+              >
+                <TableCell colSpan={span}>
+                  <div className="flex items-center gap-4">
+                    <BandText pinned={pinnedKeys.length > 0}>
+                      <span className="flex items-baseline gap-2.5">
+                        <span aria-hidden="true" className={cn('size-2 shrink-0 self-center rounded-chip', spineTone(info.index))} />
+                        <span className="text-body font-semibold text-foreground">{row.title}</span>
+                        <span data-section-span="" className="text-muted-foreground">
+                          <SectionSpanText span={info.span} />
+                        </span>
+                      </span>
+                    </BandText>
+                    <span data-section-count="" className="ml-auto whitespace-nowrap text-caption text-muted-foreground">
+                      <SectionCount span={info.span} />
+                    </span>
+                  </div>
                 </TableCell>
               </TableRow>
             );
           }
+          const faded = focus !== null && !focus.rowIds.has(row.id);
           if (row.kind === 'note') {
+            if (!scan) {
+              return (
+                <TableRow key={row.id} ref={rowRef?.(row.id)}>
+                  <TableCell colSpan={span} className="text-muted-foreground">
+                    <BandText pinned={pinnedKeys.length > 0}>{row.title}</BandText>
+                  </TableCell>
+                </TableRow>
+              );
+            }
+            // A note starts at the Title column, so it reads as part of the rows around it. The
+            // cells before it keep their pins, and its text sticks beside them while scrolling.
+            const indent = Math.max(0, titleIndex);
+            const titlePin = titleIndex >= 0 ? pin(columns[titleIndex].key) : null;
             return (
-              <TableRow key={row.id} ref={rowRef?.(row.id)}>
-                <TableCell colSpan={span} className="text-muted-foreground">
-                  <BandText pinned={pinnedKeys.length > 0}>{row.title}</BandText>
+              <TableRow
+                key={row.id}
+                ref={rowRef?.(row.id)}
+                data-note=""
+                data-faded={faded ? 'true' : undefined}
+                className={cn(faded && '[&>td]:opacity-55')}
+              >
+                {columns.slice(0, indent).map((c) => (
+                  <TableCell key={c.key} aria-hidden="true" className={pin(c.key)?.className} style={pin(c.key)?.style} />
+                ))}
+                <TableCell colSpan={span - indent} className="text-muted-foreground">
+                  <span
+                    className={cn('inline-flex items-center gap-2', titlePin && 'md:sticky')}
+                    style={titlePin ? { left: titlePin.style.left } : undefined}
+                  >
+                    <StickyNote aria-hidden="true" data-note-icon="" className="size-3.5 shrink-0" />
+                    {row.title}
+                  </span>
                 </TableCell>
               </TableRow>
             );
           }
           const mark = followMark(follow, row.id);
           const { highlight, countdown } = currentLook(follow, mark);
+          const focused = focus !== null && focus.rowIds.has(row.id);
           return (
             <TableRow
               key={row.id}
               ref={rowRef?.(row.id)}
               data-live={mark}
               data-mine={mineIds?.has(row.id) ? 'true' : undefined}
+              data-focused={focused ? 'true' : undefined}
+              data-faded={faded ? 'true' : undefined}
               className={cn(
+                focused && 'bg-accent-tint pin-wash-accent hover:bg-accent-tint',
+                faded && '[&>td]:opacity-55',
                 mark === 'done' && 'bg-well-tint pin-wash-well',
                 mark === 'current' && (highlight ? 'bg-accent-tint' : 'relative isolate'),
                 mark === 'current' && 'pin-wash-accent',
@@ -251,13 +399,16 @@ export function RunOfShowReadTable({ view, columns, useColumnWidths = false, fol
                     pin(c.key)?.className,
                     i === 0 && mineIds?.has(row.id) && 'border-l-2 border-l-primary',
                     c.kind === 'title' && 'text-foreground',
+                    scan && c.kind === 'time' && 'text-body font-semibold text-foreground',
+                    scan && c.kind === 'title' && 'text-body font-medium',
+                    scan && (c.kind === 'duration' || c.kind === 'cell') && 'text-muted-foreground',
                     c.kind === 'cell' && 'whitespace-pre-wrap',
                     mark === 'done' && 'text-muted-foreground',
                     mark === 'current' && c.kind === 'title' && 'font-semibold',
                   )}
                 >
                   {mark === 'current' && !highlight && i === fillIndex && <FollowFill progress={follow?.progress ?? 0} />}
-                  {columnValue(row, c, countdown)}
+                  {columnValue(row, c, countdown, valueOpts)}
                   {!row.timed && c.key === markerKey && <NotTimedPill />}
                 </TableCell>
               ))}

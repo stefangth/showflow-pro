@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
@@ -271,13 +271,30 @@ describe("RunOfShowPage", () => {
     expect(screen.queryByText(/can read this sheet/)).not.toBeInTheDocument();
   });
 
-  it("renders the run of show page mini under the title and above the toolbar, like other pages", () => {
+  it("renders the run of show page mini under the compact header row and above the plan", () => {
     setup({ sheetData: withRows });
     const mini = screen.getByTestId("page-mini-runOfShow");
     const title = screen.getByRole("heading", { level: 1 });
-    const toolbar = screen.getByTestId("run-of-show-toolbar");
     expect(title.compareDocumentPosition(mini) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(mini.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(mini.compareDocumentPosition(screen.getByTestId("plan-card")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The guide opens from an icon button in the header row.
+    expect(within(screen.getByTestId("run-of-show-toolbar")).getByRole("button", { name: "Guide" })).toBeInTheDocument();
+  });
+
+  it("has no eyebrow above the title: the compact header starts with back, title and date", () => {
+    setup({ sheetData: withRows });
+    const toolbar = screen.getByTestId("run-of-show-toolbar");
+    expect(within(toolbar).getByRole("link", { name: /^Back to/ })).toBeInTheDocument();
+    expect(within(toolbar).getByRole("heading", { level: 1 }).className).toContain("text-title");
+  });
+
+  it("offers a Focus picker to an editor: All, then the people and department columns", () => {
+    setup({ sheetData: withRows });
+    const group = screen.getByRole("radiogroup", { name: "Focus" });
+    const options = within(group).getAllByRole("radio");
+    expect(options[0]).toHaveTextContent("All");
+    fireEvent.click(options[options.length - 1]);
+    expect(options[options.length - 1]).toHaveAttribute("aria-checked", "true");
   });
 
   it("shows the artists hint to an editor", () => {
@@ -414,7 +431,10 @@ describe("RunOfShowPage", () => {
     it("offers Replace from another date to an editor with rows, and confirms before copying", async () => {
       const copyMutate = vi.fn();
       setup({ sheetData: withRows, sources: [SOURCE], copyMutate });
-      fireEvent.click(screen.getByRole("button", { name: "Replace from another date" }));
+      // In the More menu now, not a header button of its own.
+      expect(screen.queryByRole("button", { name: "Replace from another date" })).not.toBeInTheDocument();
+      fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
+      fireEvent.click(screen.getByRole("menuitem", { name: "Replace from another date" }));
       fireEvent.click(await screen.findByRole("option", { name: /Main Hall/ }));
       expect(copyMutate).not.toHaveBeenCalled();
       expect(screen.getByText("Replace this running order?")).toBeInTheDocument();
@@ -423,13 +443,16 @@ describe("RunOfShowPage", () => {
       expect(copyMutate.mock.calls[0][0]).toEqual({ showDateId: "sd-1", sourceSheetId: "sh-old", replace: true });
     });
 
-    it("has no Replace button for an empty sheet, without sources or for a reader", () => {
-      setup({ sheetData: { sheet, rows: [] }, sources: [SOURCE] });
-      expect(screen.queryByRole("button", { name: "Replace from another date" })).not.toBeInTheDocument();
-      setup({ sheetData: withRows, sources: [] });
-      expect(screen.queryByRole("button", { name: "Replace from another date" })).not.toBeInTheDocument();
+    it("has no Replace for an empty sheet, without sources or for a reader", () => {
+      const empty = setup({ sheetData: { sheet, rows: [] }, sources: [SOURCE] });
+      expect(screen.queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
+      empty.unmount();
+      const none = setup({ sheetData: withRows, sources: [] });
+      fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
+      expect(screen.queryByRole("menuitem", { name: "Replace from another date" })).not.toBeInTheDocument();
+      none.unmount();
       setup({ sheetData: withRows, sources: [SOURCE], access: { canView: true, canEdit: false }, role: "producer" });
-      expect(screen.queryByRole("button", { name: "Replace from another date" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
     });
 
     it("a copyNotEmpty answer from the panel opens the same confirm instead of toasting", async () => {
@@ -687,24 +710,22 @@ describe("RunOfShowPage", () => {
       await waitFor(() => expect(screen.getByRole("heading", { name: "History" })).toHaveFocus());
     });
 
-    it("while previewing, the header hides Replace from and More, and Export exports the preview", () => {
+    it("while previewing, the header hides More (with Replace from), and Export exports the preview", () => {
       const sources = [{
         sheetId: "sh-old", showDateId: "sd-0", date: "2026-01-17", venue: "Main Hall",
         status: "fully_filled", rowCount: 5, suggested: false,
       }];
       setup({ sheetData: historySheet, versions: [newest, older], versionState: { data: snapshotState }, sources });
       expect(screen.getByRole("button", { name: "More actions" })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /Replace from/ })).toBeInTheDocument();
       openHistory();
       fireEvent.click(screen.getByTestId("history-entry-v-old"));
+      // Replace from lives in More, which steps aside.
       expect(screen.queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /Replace from/ })).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Export" })).toHaveAttribute("data-rows", "Old opening");
       fireEvent.click(screen.getByRole("button", { name: "Back to now" }));
       expect(screen.getByRole("button", { name: "Export" })).toHaveAttribute("data-rows", "Opening|Act one");
       expect(screen.getByRole("button", { name: "More actions" })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /Replace from/ })).toBeInTheDocument();
     });
 
     it("the newest entry (the sheet as it is now) keeps the header's editing actions", () => {

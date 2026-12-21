@@ -66,6 +66,14 @@
       "start": "{{time}} start",
       "length": "{{duration}} planned",
       "end": "{{time}} end"
+    },
+    "card": {
+      "label": "Plan",
+      "range": "{{start}} to {{end}}",
+      "timedRows_one": "<m>{{count}}</m> timed row",
+      "timedRows_other": "<m>{{count}}</m> timed rows",
+      "onPill": "On plan, rows add up",
+      "rowsTotal": "{{duration}} in rows"
     }
   },
   "total": {
@@ -86,7 +94,15 @@
     "sessionCaption": "Times follow session {{session}}, starting at",
     "relativeCaption": "No session time is set, so times count from the start.",
     "yourMoments": "Your moments",
-    "momentOffset": "+{{minutes}} min"
+    "momentOffset": "+{{minutes}} min",
+    "range": "{{start}} to {{end}}",
+    "lastRun": "Last run ended {{time}} · ran {{duration}}",
+    "lastRunPlain": "Last run ended",
+    "focusLabel": "Focus on one of the {{artists}}",
+    "everyone": "Everyone",
+    "focusSummary": "{{name}} · {{rows}} · {{first}} · on for {{duration}}",
+    "focusFirstAt": "first at {{time}}",
+    "focusFirstAfter": "first {{time}} after the start"
   },
   "columns": {
     "time": "Time",
@@ -120,7 +136,14 @@
     "hiddenCount_other": "{{count}} hidden",
     "show": "Unhide {{column}}",
     "liveNotes": "Show while calling",
-    "liveNotesStop": "Stop showing while calling"
+    "liveNotesStop": "Stop showing while calling",
+    "drag": {
+      "grab": "Move column {{column}}",
+      "pickedUp": "{{column}} picked up. Use the left and right arrow keys to move it, Space to drop it, Escape to cancel.",
+      "moved": "{{column}} at position {{position}} of {{total}}.",
+      "dropped": "{{column}} dropped at position {{position}} of {{total}}.",
+      "cancelled": "Moving {{column}} cancelled."
+    }
   },
   "artists": {
     "noLongerBooked": "Not booked on this date",
@@ -132,7 +155,10 @@
     "more": "+{{count}}",
     "allTitle": "{{count}} {{artists}}",
     "allLabel": "{{count}} {{artists}}: {{names}}",
-    "notBookedName": "{{name}}, not booked on this date"
+    "notBookedName": "{{name}}, not booked on this date",
+    "add": "Add",
+    "addLabel": "Add {{artists}}",
+    "you": "You"
   },
   "editor": {
     "back": "Back to dates",
@@ -149,7 +175,8 @@
     "sessions": "Sessions",
     "backArtist": "Back to availability",
     "backHome": "Back to Today",
-    "artistsCannotRead": "Booked {{artists}} cannot read this sheet. An admin can change that in Settings."
+    "artistsCannotRead": "Booked {{artists}} cannot read this sheet. An admin can change that in Settings.",
+    "guide": "Guide"
   },
   "library": {
     "open": "From the library",
@@ -208,7 +235,9 @@
     "leaveOutOfTiming": "Leave out of timing",
     "countInTiming": "Count in timing",
     "notTimed": "Not timed",
-    "fromLibrary": "From library"
+    "fromLibrary": "From library",
+    "sectionSpan": "{{start}} to {{end}} · {{duration}}",
+    "noteLabel": "Note"
   },
   "templates": {
     "panelTitle": "Start this {{runOfShow}}",
@@ -625,5 +654,22 @@
       "rowsSkipped_one": "{{mark}} row was skipped",
       "rowsSkipped_other": "{{mark}} rows were skipped"
     }
+  },
+  "spine": {
+    "label": "Sections by length",
+    "jump": "Go to {{title}}",
+    "untitled": "Before the first section"
+  },
+  "focus": {
+    "label": "Focus",
+    "all": "All"
+  },
+  "read": {
+    "sectionSpan": "{{start}} to {{end}} · {{duration}}",
+    "rows_one": "{{n}} row",
+    "rows_other": "{{n}} rows",
+    "notes_one": "{{n}} note",
+    "notes_other": "{{n}} notes",
+    "rowsAndNotes": "{{rows}}, {{notes}}"
   }
 }

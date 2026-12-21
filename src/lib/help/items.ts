@@ -926,6 +926,14 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     },
   },
   {
+    id: 'P4.21', role: 'producer', stage: 4, status: 'new', surface: '{{RunOfShow}} · Focus and columns', updated: '2026-12-21',
+    q: { en: 'How do I see only what matters to one department or person, and move a column?', de: 'Wie sehe ich nur, was eine Abteilung oder Person betrifft, und wie verschiebe ich eine Spalte?' },
+    a: {
+      en: 'This applies only if {{runOfShow}} is turned on for your workspace. The bar under the plan numbers draws each section sized by its length; click a section to jump to it. In the editor, Focus next to the plan numbers picks one column, such as Lights: it moves next to Title, and rows with nothing in it fade back. On the {{RunOfShow}} tab of a {{showDate}}, Focus picks one person: their rows light up and a line sums up when they are on. Focus only changes your own view and is remembered on this device. To move a column for everyone, drag its header by the dotted grabber, or focus the grabber and use Space and the arrow keys. Time, Length and Title stay in place.',
+      de: 'Das gilt nur, wenn der {{runOfShow}} für deinen Arbeitsbereich eingeschaltet ist. Der Balken unter den Planzahlen zeigt jeden Abschnitt nach seiner Länge; klick auf einen Abschnitt, um dorthin zu springen. Im Editor wählt Fokus neben den Planzahlen eine Spalte, zum Beispiel Licht: Sie rückt neben den Titel, und Zeilen ohne Eintrag darin treten zurück. Im Tab {{runOfShow}} eines Termins wählt Fokus eine Person: Ihre Zeilen werden hervorgehoben, und eine Zeile fasst zusammen, wann sie dran ist. Fokus ändert nur deine eigene Ansicht und wird auf diesem Gerät gemerkt. Um eine Spalte für alle zu verschieben, zieh ihren Kopf am gepunkteten Griff, oder setz den Fokus auf den Griff und nutze Leertaste und Pfeiltasten. Zeit, Länge und Titel bleiben an ihrem Platz.',
+    },
+  },
+  {
     id: 'R4.7', role: 'artist', stage: 4, status: 'new', surface: 'My bookings · Columns', updated: '2026-12-21',
     q: { en: 'Some columns disappeared from the list. How do I get them back?', de: 'In der Liste fehlen Spalten. Wie hole ich sie zurück?' },
     a: {

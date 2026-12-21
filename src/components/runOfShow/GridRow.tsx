@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef } from "react";
 import { Reorder, useDragControls } from "framer-motion";
 import { useTranslation } from "react-i18next";
-import { GripVertical } from "lucide-react";
+import { GripVertical, StickyNote } from "lucide-react";
 import { Metric } from "@/components/ui/metric";
 import { Checkbox } from "@/components/ui/checkbox";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -18,7 +18,10 @@ import { formatDuration } from "@/lib/runOfShow/timing";
 import { formatWallClock } from "@/lib/dates";
 import type { RunOfShowViewRow } from "@/lib/runOfShow/viewModel";
 import { cn } from "@/lib/utils";
-import { GRID_WIDTH, HANDLE_PX, MENU_PX, PIN_CELL, PIN_EDGE } from "./gridLayout";
+import { GRID_WIDTH, HANDLE_PX, MENU_PX, PIN_CELL, PIN_EDGE, spineTone } from "./gridLayout";
+import type { SectionSpan } from "@/lib/runOfShow/sections";
+import { DropLine } from "./DropLine";
+import type { ColumnDragMark } from "./useColumnDrag";
 import { bandCol } from "./gridKeyboard";
 import { ClampedNotes } from "./ClampedNotes";
 import { EditableCell } from "./EditableCell";
@@ -73,6 +76,18 @@ type Props = {
   selecting: boolean;
   /** Pinned columns and their left offsets (pinnedLefts); empty pins nothing, the handle included. */
   pinned?: ReadonlyMap<string, number>;
+  /** The Focus column: its cells are washed. */
+  focusKey?: string | null;
+  /** Nothing in the Focus column: the row fades, still editable. */
+  faded?: boolean;
+  /** Column drag marks (useColumnDrag): the lifted column and the drop line. */
+  columnMarks?: ReadonlyMap<string, ColumnDragMark>;
+  /** A section row's block (sectionSpans) and its index there, for the swatch and span. */
+  section?: { span: SectionSpan; index: number };
+  /** The longest timed item, for the length bar. Zero draws no bar. */
+  longestSeconds?: number;
+  /** Pixels from the gutter to the Title column, where a note's text starts. */
+  noteIndent?: number;
 } & GridRowHandlers;
 
 const normalizeDuration = (text: string) => {
@@ -83,6 +98,9 @@ const validateDuration = (text: string) =>
   parseDurationInput(text) === null ? "grid.badDuration" : null;
 
 const NO_PINS: ReadonlyMap<string, number> = new Map();
+const NO_MARKS: ReadonlyMap<string, ColumnDragMark> = new Map();
+/** The shortest length bar, so a short item still shows one. */
+const MIN_BAR_PERCENT = 6;
 
 export function GridRow({
   pinned = NO_PINS,
@@ -103,6 +121,12 @@ export function GridRow({
   rowRef,
   picked,
   selecting,
+  focusKey = null,
+  faded = false,
+  columnMarks = NO_MARKS,
+  section,
+  longestSeconds = 0,
+  noteIndent = 0,
   onTitle,
   onDuration,
   onCell,
@@ -164,6 +188,23 @@ export function GridRow({
     </div>
   ) : null;
 
+  // A thin bar under the length, as long as the item is against the longest one. The live row
+  // shows its time left there instead.
+  const barPercent =
+    isItem && !untimed && longestSeconds > 0 && (row.durationSeconds ?? 0) > 0 && !(isCurrent && remainingSeconds !== null)
+      ? Math.max(MIN_BAR_PERCENT, Math.min(100, ((row.durationSeconds ?? 0) / longestSeconds) * 100))
+      : null;
+  const lengthBar =
+    barPercent === null ? null : (
+      <span
+        aria-hidden="true"
+        data-length-bar=""
+        className="mx-2 -mt-1 mb-1.5 block h-[3px] w-16 overflow-hidden rounded-pill bg-well-tint"
+      >
+        <span className="block h-full bg-accent-300" style={{ width: `${barPercent}%` }} />
+      </span>
+    );
+
   const titleCell = (label: string, col: number) => (
     <>
       <EditableCell
@@ -173,11 +214,15 @@ export function GridRow({
         onCommit={(next) => onTitle(row.id, next)}
         pos={{ row: index, col }}
         className={cn(
-          row.kind === "section" && "font-semibold",
+          row.kind === "section" && "w-auto min-w-24 font-semibold",
           row.kind === "note" && "text-muted-foreground",
         )}
-        // The current row's title reads first: one step up and bold, edited at the usual size.
-        displayClassName={cn(isCurrent && "text-body font-semibold")}
+        // Titles read at body size; the current row's goes bold. Edited at the usual size.
+        displayClassName={cn(
+          row.kind !== "note" && "text-body text-foreground",
+          isItem && (isCurrent ? "font-semibold" : "font-medium"),
+          isDone && "text-muted-foreground",
+        )}
       />
       {libraryTag}
     </>
@@ -192,7 +237,10 @@ export function GridRow({
           <div className="px-2 py-1.5 text-control">
             <Metric
               size="body"
-              className={cn(untimed && "text-muted-foreground")}
+              className={cn(
+                "font-semibold",
+                untimed || isDone ? "text-muted-foreground" : "text-foreground",
+              )}
             >
               {time}
             </Metric>
@@ -200,7 +248,8 @@ export function GridRow({
         );
       case "duration":
         return (
-          <>
+          // The length bar steps aside while the length is being typed.
+          <div className="[&:has(input)_[data-length-bar]]:hidden">
             <EditableCell
               value={formatDurationInput(row.durationSeconds ?? 0)}
               maxLength={8}
@@ -213,9 +262,11 @@ export function GridRow({
               pos={{ row: index, col }}
               className="tabular-nums"
               displayClassName={cn(
-                untimed && "text-muted-foreground line-through",
+                "text-muted-foreground",
+                untimed && "line-through",
               )}
             />
+            {lengthBar}
             {doneDiff !== null && actualSeconds !== null && (
               // One line under the planned length: what it took, then over (amber) or early
               // (muted). Running short is not a win to celebrate, an overrun is what to watch.
@@ -274,7 +325,7 @@ export function GridRow({
                 <StatusPill tone="neutral">{t("grid.notTimed")}</StatusPill>
               </div>
             )}
-          </>
+          </div>
         );
       case "title":
         return chip ? (
@@ -319,51 +370,95 @@ export function GridRow({
             ariaLabel={t("grid.cellLabel", { column: c.label, n })}
             onCommit={(next) => onCell(row.id, c.key, next)}
             pos={{ row: index, col }}
+            // Department notes sit back; the Focus column reads at full strength.
+            displayClassName={c.key === focusKey ? "text-foreground" : "text-muted-foreground"}
           />
         );
     }
   };
 
   // Sections and notes are full-width bands showing their title, even with Title hidden.
-  const body = isItem ? (
-    columns.map((c) => (
-      <div
-        key={c.key}
-        role="gridcell"
-        data-pinned={pinned.has(c.key) ? "true" : undefined}
-        // Positioned so the cell paints above the live fill.
-        className={cn(
-          "shrink-0",
-          fillPercent !== null && "relative",
-          pinned.has(c.key) && PIN_CELL,
-          c.key === pinnedEdge && PIN_EDGE,
+  const span = section?.span;
+  const band =
+    row.kind === "section" ? (
+      <div className="flex min-w-0 items-center gap-2 pl-1">
+        {section && (
+          <span
+            aria-hidden="true"
+            data-section-swatch=""
+            className={cn("h-2 w-2 shrink-0 rounded-chip", spineTone(section.index))}
+          />
         )}
-        style={{ width: c.width, left: pinned.get(c.key) }}
-      >
-        {itemCell(c)}
+        <div className="min-w-0">{titleCell(bandLabel, bandCol(nav))}</div>
+        {span && span.itemCount > 0 && (
+          <span data-section-span="" className="shrink-0 whitespace-nowrap pr-2 text-control text-muted-foreground">
+            {span.startClock !== null && span.endClock !== null ? (
+              <WithMetric
+                size="inline"
+                text={t("grid.sectionSpan", { start: MARK, end: MARK, duration: MARK })}
+                value={[formatWallClock(span.startClock), formatWallClock(span.endClock), formatDuration(span.seconds)]}
+              />
+            ) : (
+              <Metric>{formatDuration(span.seconds)}</Metric>
+            )}
+          </span>
+        )}
       </div>
-    ))
+    ) : (
+      // A note lines up under the Title column, after a note mark.
+      <div className="flex min-w-0 items-start gap-1" style={{ paddingLeft: noteIndent }}>
+        <StickyNote
+          aria-label={t("grid.noteLabel")}
+          role="img"
+          className="mt-2 h-3.5 w-3.5 shrink-0 text-muted-foreground"
+        />
+        <div className="min-w-0 flex-1">{titleCell(bandLabel, bandCol(nav))}</div>
+      </div>
+    );
+  const body = isItem ? (
+    columns.map((c) => {
+      const mark = columnMarks.get(c.key);
+      return (
+        <div
+          key={c.key}
+          role="gridcell"
+          data-pinned={pinned.has(c.key) ? "true" : undefined}
+          // Positioned so the cell paints above the live fill.
+          className={cn(
+            "shrink-0",
+            (fillPercent !== null || mark !== undefined) && "relative",
+            pinned.has(c.key) && PIN_CELL,
+            c.key === pinnedEdge && PIN_EDGE,
+            (c.key === focusKey || mark === "lifted") && "bg-accent-tint",
+          )}
+          style={{ width: c.width, left: pinned.get(c.key) }}
+        >
+          <DropLine mark={mark} />
+          {itemCell(c)}
+        </div>
+      );
+    })
   ) : (
     <div role="gridcell" className="min-w-0 flex-1">
       {pinned.size > 0 ? (
-        // The band title stays in view while the grid scrolls sideways, as wide as the visible
+        // The band stays in view while the grid scrolls sideways, as wide as the visible
         // part of the grid (PinnedScroll sets --pin-view) less the handle and row menu.
         <div
           data-band-pinned=""
           className="md:sticky"
           style={{ left: HANDLE_PX, maxWidth: `calc(var(--pin-view, 100%) - ${HANDLE_PX + MENU_PX}px)` }}
         >
-          {titleCell(bandLabel, bandCol(nav))}
+          {band}
         </div>
       ) : (
-        titleCell(bandLabel, bandCol(nav))
+        band
       )}
     </div>
   );
 
   const rowClass = cn(
     "flex min-w-max items-start border-b border-border",
-    row.kind === "section" && "bg-well-tint",
+    row.kind === "section" && "bg-hover-tint",
   );
 
   return (
@@ -375,18 +470,21 @@ export function GridRow({
       dragControls={controls}
       onDragEnd={onDragEnd}
       ref={setEl}
+      data-row-id={row.id}
       data-live={liveStatus && (live ?? "passive")}
       aria-selected={selecting ? picked : undefined}
       className={cn(
         rowClass,
-        "group relative bg-background",
-        row.kind === "section" && "bg-well-tint",
+        // A jump from the spine lands the row under the stuck header and column labels.
+        "group relative scroll-mt-[calc(var(--ros-sticky-top,0px)+3rem)] bg-background",
+        row.kind === "section" && "bg-hover-tint",
         isDone && "text-muted-foreground",
+        faded && "opacity-[0.55]",
         // The current row is washed whole, so pinned and scrolling cells read as one band;
         // its progress is the bar along the bottom edge.
         (picked || fillPercent !== null) && "bg-accent-tint",
         // The wash pinned cells paint over their opaque surface, so they carry the row's wash.
-        row.kind === "section" && "pin-wash-well",
+        row.kind === "section" && "pin-wash-hover",
         (picked || fillPercent !== null) && "pin-wash-accent",
       )}
     >

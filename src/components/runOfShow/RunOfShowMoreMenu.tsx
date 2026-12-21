@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookmarkPlus, MoreHorizontal, Trash2 } from 'lucide-react';
+import { BookmarkPlus, CopyPlus, MoreHorizontal, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,9 +21,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import type { RunOfShowCopySource } from '@/data/runOfShow';
 import { useClearRunOfShow } from '@/hooks/useRunOfShow';
 import { formatDateWithWeekday } from '@/lib/dates';
 import { SaveTemplateDialog } from './SaveTemplateDialog';
+import { CopySourceList } from './CopySourcePicker';
 
 export type RunOfShowMoreMenuProps = {
   sheetId: string;
@@ -41,10 +44,14 @@ export type RunOfShowMoreMenuProps = {
   columnCount: number;
   /** True while the sheet is live or paused: Clear is greyed out (the server refuses it too). */
   live?: boolean;
+  /** Dates to replace the rows from. Without any, Replace from another date is not offered. */
+  replaceSources?: RunOfShowCopySource[];
+  onReplaceFrom?: (source: RunOfShowCopySource) => void;
 };
 
 /**
- * Editor-only "More" menu at the end of the header actions. Holds Save as template, and
+ * Editor-only "More" menu at the end of the header actions. Holds Replace from another date,
+ * Save as template, and
  * Clear all rows, which empties the sheet behind a confirm that names the row count.
  * Columns, share links and settings stay (clear_run_of_show deletes rows only).
  */
@@ -59,11 +66,15 @@ export function RunOfShowMoreMenu({
   totalSeconds,
   columnCount,
   live = false,
+  replaceSources = [],
+  onReplaceFrom,
 }: RunOfShowMoreMenuProps) {
   const { t } = useTranslation('runOfShow');
   const clear = useClearRunOfShow();
   const [confirming, setConfirming] = useState(false);
   const [savingTemplate, setSavingTemplate] = useState(false);
+  const [replacing, setReplacing] = useState(false);
+  const canReplace = !live && !!onReplaceFrom && replaceSources.length > 0;
 
   return (
     <>
@@ -74,6 +85,12 @@ export function RunOfShowMoreMenu({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-72">
+          {canReplace && (
+            <DropdownMenuItem onSelect={() => setReplacing(true)}>
+              <CopyPlus className="h-4 w-4" />
+              {t('copy.replaceFrom')}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onSelect={() => setSavingTemplate(true)}>
             <BookmarkPlus className="h-4 w-4" />
             {t('templates.saveAction')}
@@ -126,6 +143,20 @@ export function RunOfShowMoreMenu({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <Dialog open={replacing && canReplace} onOpenChange={setReplacing}>
+        <DialogContent className="gap-0 p-0 sm:max-w-md">
+          <DialogHeader className="px-4 pb-3 pt-4">
+            <DialogTitle>{t('copy.replaceFrom')}</DialogTitle>
+          </DialogHeader>
+          <CopySourceList
+            sources={replaceSources}
+            onPick={(source) => {
+              setReplacing(false);
+              onReplaceFrom?.(source);
+            }}
+          />
+        </DialogContent>
+      </Dialog>
       <SaveTemplateDialog
         sheetId={sheetId}
         orgId={orgId}

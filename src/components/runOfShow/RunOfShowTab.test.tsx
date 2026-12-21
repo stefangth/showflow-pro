@@ -91,9 +91,168 @@ describe("RunOfShowTab", () => {
     });
     renderTab(true);
     expect(screen.getByText("Opening")).toBeInTheDocument();
-    expect(screen.getAllByText("20:00").length).toBe(2); // first row and the session caption
+    expect(screen.getAllByText("20:00").length).toBe(3); // the range, the first row and the session caption
     expect(screen.getAllByText("20:05").length).toBeGreaterThan(0);
-    expect(screen.getByText(/Total/)).toBeInTheDocument();
+  });
+
+  it("leads with the planned range, the total, the plan pill and the actions above the table", () => {
+    setData({ sheet, rows: [row({ id: "r1", title: "Opening", duration_seconds: 3600 })] });
+    renderTab(true);
+    expect(screen.getByTestId("run-of-show-range")).toHaveTextContent("20:00 to 21:00");
+    const summary = screen.getByTestId("run-of-show-range").parentElement!;
+    expect(summary).toHaveTextContent("1:00:00");
+    expect(within(summary).getByText("On plan")).toBeInTheDocument();
+    const actions = screen.getByTestId("run-of-show-actions");
+    expect(within(actions).getAllByRole("button").map((b) => b.textContent)).toEqual(["Share", "Export"]);
+    expect(within(actions).getByRole("link", { name: "Open editor" })).toBeInTheDocument();
+    // The actions come before the table in the page.
+    const table = screen.getByRole("table");
+    expect(actions.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("says how far the plan is off and how many rows are not timed", () => {
+    setData({ sheet, rows: [row({ id: "r1", duration_seconds: 3900 }), row({ id: "r2", timed: false })] });
+    renderTab(true);
+    expect(screen.getByText(/over plan/)).toHaveTextContent("5:00 over plan");
+    expect(screen.getByText(/not timed/)).toHaveTextContent("1 row not timed");
+  });
+
+  describe("sections and notes", () => {
+    const ROWS = [
+      row({ id: "s1", kind: "section", title: "Pregame", duration_seconds: null }),
+      row({ id: "r1", title: "Doors open", duration_seconds: 900 }),
+      row({ id: "r2", title: "Anthem", duration_seconds: 180 }),
+      row({ id: "s2", kind: "section", title: "Game", duration_seconds: null }),
+      row({ id: "r3", title: "First half", duration_seconds: 2400 }),
+      row({ id: "n1", kind: "note", title: "Timeouts on the videoboard", duration_seconds: null }),
+    ];
+
+    it("shows the spine and jumps to a section's header", () => {
+      setData({ sheet, rows: ROWS });
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      renderTab(true);
+      expect(screen.getByRole("list", { name: "Sections by length" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Go to Game" }));
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect(scroll.mock.contexts[0]).toBe(document.querySelector('[data-section-id="s2"]'));
+    });
+
+    it("gives each section header its span and count, and marks notes", () => {
+      setData({ sheet, rows: ROWS });
+      renderTab(true);
+      const pregame = document.querySelector('[data-section-id="s1"]')!;
+      expect(pregame).toHaveTextContent("20:00 to 20:18 · 18:00");
+      expect(pregame).toHaveTextContent("2 rows");
+      expect(document.querySelector('[data-section-id="s2"]')).toHaveTextContent("1 row, 1 note");
+      const note = screen.getByText("Timeouts on the videoboard").closest("tr")!;
+      expect(note.querySelector("[data-note-icon]")).not.toBeNull();
+    });
+  });
+
+  describe("focus on one person", () => {
+    const PEOPLE = [
+      { artist_id: "m", name: "Marcus Bell" },
+      { artist_id: "j", name: "Jordan Reyes" },
+    ];
+    const ROWS = [
+      row({ id: "r1", title: "Starting lineups", duration_seconds: 300 }),
+      row({ id: "r2", title: "Mascot entrance", duration_seconds: 120, artistIds: ["m"] }),
+      row({ id: "n1", kind: "note", title: "Timeouts", duration_seconds: null }),
+      row({ id: "r3", title: "Halftime show", duration_seconds: 900, artistIds: ["j", "m"] }),
+    ];
+    const picker = () => screen.getByRole("button", { name: "Focus on one of the artists" });
+    function choose(name: string) {
+      fireEvent.keyDown(picker(), { key: "Enter" });
+      fireEvent.click(screen.getByRole("menuitemradio", { name }));
+    }
+    function renderFocus(myArtistId: string | null = null) {
+      vi.mocked(useRunOfShowArtistNames).mockReturnValue({ data: PEOPLE } as never);
+      setData({ sheet, rows: ROWS });
+      return renderWithProviders(
+        <MemoryRouter>
+          <RunOfShowTab showDate={DATE} canEdit={myArtistId === null} myArtistId={myArtistId} />
+        </MemoryRouter>,
+      );
+    }
+    beforeEach(() => window.localStorage.clear());
+
+    it("starts on Everyone and lists the people linked on the sheet", () => {
+      renderFocus();
+      expect(picker()).toHaveTextContent("Everyone");
+      fireEvent.keyDown(picker(), { key: "Enter" });
+      expect(screen.getAllByRole("menuitemradio").map((i) => i.textContent)).toEqual([
+        "Everyone",
+        "Marcus Bell",
+        "Jordan Reyes",
+      ]);
+      expect(document.querySelector("[data-faded]")).toBeNull();
+    });
+
+    it("tints the person's rows, fills their chips, fades the rest and sums them up", () => {
+      renderFocus();
+      choose("Marcus Bell");
+      expect(picker()).toHaveTextContent("Marcus Bell");
+      const tr = (title: string) => screen.getByText(title).closest("tr")!;
+      expect(tr("Mascot entrance")).toHaveAttribute("data-focused", "true");
+      expect(tr("Halftime show")).toHaveAttribute("data-focused", "true");
+      expect(tr("Starting lineups")).toHaveAttribute("data-faded", "true");
+      expect(tr("Timeouts")).toHaveAttribute("data-faded", "true");
+      expect(tr("Halftime show").querySelector('[data-artist-chip="m"]')).toHaveAttribute("data-focused", "true");
+      expect(tr("Halftime show").querySelector('[data-artist-chip="j"]')).not.toHaveAttribute("data-focused");
+      expect(screen.getByTestId("run-of-show-focus-summary")).toHaveTextContent(
+        "Marcus Bell · 2 rows · first at 20:05 · on for 17:00",
+      );
+    });
+
+    it("remembers the pick for the sheet", () => {
+      const first = renderFocus();
+      choose("Jordan Reyes");
+      first.unmount();
+      const second = renderFocus();
+      expect(picker()).toHaveTextContent("Jordan Reyes");
+      choose("Everyone");
+      second.unmount();
+      renderFocus();
+      expect(picker()).toHaveTextContent("Everyone");
+    });
+
+    it("starts a booked artist on themselves, their chip saying You, in place of a moments box", () => {
+      setRole("artist");
+      renderFocus("m");
+      expect(picker()).toHaveTextContent("Marcus Bell");
+      expect(screen.getByTestId("run-of-show-focus-summary")).toHaveTextContent("Marcus Bell · 2 rows");
+      const chip = screen.getByText("Mascot entrance").closest("tr")!.querySelector('[data-artist-chip="m"]')!;
+      expect(chip).toHaveTextContent("You");
+      expect(screen.queryByRole("region", { name: "Your moments" })).not.toBeInTheDocument();
+    });
+
+    it("lets the booked artist switch to Everyone and keeps that", () => {
+      setRole("artist");
+      const { unmount } = renderFocus("m");
+      choose("Everyone");
+      expect(document.querySelector("[data-faded]")).toBeNull();
+      unmount();
+      renderFocus("m");
+      expect(picker()).toHaveTextContent("Everyone");
+    });
+
+    it("counts the first moment from the start when there is no session time", () => {
+      vi.mocked(useRunOfShowArtistNames).mockReturnValue({ data: PEOPLE } as never);
+      setData({ sheet, rows: ROWS });
+      renderWithProviders(
+        <MemoryRouter>
+          <RunOfShowTab showDate={{ ...DATE, session_1: null }} canEdit={false} myArtistId="m" />
+        </MemoryRouter>,
+      );
+      expect(screen.getByTestId("run-of-show-focus-summary")).toHaveTextContent("first 5:00 after the start");
+    });
+
+    it("offers no picker when nobody is linked", () => {
+      setData({ sheet, rows: [row({ id: "r1" })] });
+      renderTab(true);
+      expect(screen.queryByRole("button", { name: "Focus on one of the artists" })).not.toBeInTheDocument();
+    });
   });
 
   it("date tab compact keeps built-in order and labels", () => {
@@ -194,48 +353,6 @@ describe("RunOfShowTab", () => {
     setData(undefined, { isError: true });
     renderTab(true);
     expect(screen.getByRole("alert")).toHaveTextContent("The running order could not be loaded.");
-  });
-
-  it("lists the viewing artist's own moments first", () => {
-    setRole("artist");
-    vi.mocked(useRunOfShowArtistNames).mockReturnValue({ data: [{ artist_id: "me", name: "Lena" }] } as never);
-    setData({
-      sheet,
-      rows: [
-        row({ id: "r1", title: "Welcome", duration_seconds: 600 }),
-        row({ id: "r2", title: "Opening", duration_seconds: 300, artistIds: ["me"] }),
-        row({ id: "r3", kind: "section", title: "Act two", duration_seconds: null, artistIds: ["me"] }),
-      ],
-    });
-    renderWithProviders(
-      <MemoryRouter>
-        <RunOfShowTab showDate={DATE} canEdit={false} myArtistId="me" />
-      </MemoryRouter>,
-    );
-    const mine = screen.getByRole("region", { name: "Your moments" });
-    expect(mine.textContent).toBe("Your moments20:10Opening");
-  });
-
-  it("shows no moments block for staff or an artist on no row", () => {
-    setData({ sheet, rows: [row({ id: "r1", artistIds: ["someone"] })] });
-    renderWithProviders(
-      <MemoryRouter>
-        <RunOfShowTab showDate={DATE} canEdit={false} myArtistId="me" />
-      </MemoryRouter>,
-    );
-    expect(screen.queryByRole("region", { name: "Your moments" })).not.toBeInTheDocument();
-  });
-
-  it("counts the artist's moments from the start when there is no session time", () => {
-    setRole("artist");
-    vi.mocked(useRunOfShowArtistNames).mockReturnValue({ data: [] } as never);
-    setData({ sheet, rows: [row({ id: "r1", duration_seconds: 720 }), row({ id: "r2", title: "Duet", artistIds: ["me"] })] });
-    renderWithProviders(
-      <MemoryRouter>
-        <RunOfShowTab showDate={{ ...DATE, session_1: null }} canEdit={false} myArtistId="me" />
-      </MemoryRouter>,
-    );
-    expect(screen.getByRole("region", { name: "Your moments" }).textContent).toBe("Your moments+12 minDuet");
   });
 
   describe("follow view", () => {
@@ -350,7 +467,7 @@ describe("RunOfShowTab", () => {
     it("ended shows the ended pill over the normal tab", () => {
       renderLive({ live: liveState({ state: "ended", currentRowId: null, currentStartedAt: null, endedAt: ago(60) }) });
       expect(band()).not.toBeInTheDocument();
-      expect(screen.getByText(/^Ended/)).toBeInTheDocument();
+      expect(screen.getByText(/^Last run ended/)).toBeInTheDocument();
       expect(screen.getByRole("link", { name: "Open full view" })).toBeInTheDocument();
       expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).not.toContain("Notes");
     });
@@ -360,7 +477,7 @@ describe("RunOfShowTab", () => {
       expect(band()).not.toBeInTheDocument();
       expect(screen.queryByText("Live")).not.toBeInTheDocument();
       expect(screen.queryByText(/Your next moment/)).not.toBeInTheDocument();
-      expect(screen.getByRole("region", { name: "Your moments" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Focus on one of the artists" })).toHaveTextContent("Lena");
       expect(screen.getByRole("link", { name: "Open full view" })).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Open timer" })).not.toBeInTheDocument();
     });

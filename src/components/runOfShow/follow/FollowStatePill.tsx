@@ -14,10 +14,13 @@ export function FollowStatePill({
   live,
   currentTitle,
   venueZone,
+  lastRun = false,
 }: {
   live: RunOfShowLiveState;
   currentTitle: string | null;
   venueZone: string;
+  /** Ended, said as the last run ("Last run ended 12:49 · ran 0:43"): the date tab's summary line. */
+  lastRun?: boolean;
 }) {
   const { t } = useTranslation('runOfShow');
 
@@ -31,14 +34,15 @@ export function FollowStatePill({
   }
 
   if (live.state === 'ended') {
-    if (!live.endedAt || !live.showStartedAt) return <StatusPill tone="neutral">{t('follow.endedPlain')}</StatusPill>;
+    if (!live.endedAt || !live.showStartedAt)
+      return <StatusPill tone="neutral">{lastRun ? t('tab.lastRunPlain') : t('follow.endedPlain')}</StatusPill>;
     const ended = Date.parse(live.endedAt);
     const length = Math.max(0, Math.floor((ended - Date.parse(live.showStartedAt)) / 1000));
     return (
       <StatusPill tone="neutral">
         <span>
           <WithMetric
-            text={t('follow.ended', { time: MARK, duration: MARK })}
+            text={t(lastRun ? 'tab.lastRun' : 'follow.ended', { time: MARK, duration: MARK })}
             value={[formatClockIn(venueZone, new Date(ended)), formatDuration(length)]}
             className="text-eyebrow"
           />

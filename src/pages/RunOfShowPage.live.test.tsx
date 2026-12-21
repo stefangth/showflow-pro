@@ -185,7 +185,7 @@ function setup(opts: {
 
 const lastGridProps = () => vi.mocked(RunOfShowGrid).mock.calls.at(-1)![0];
 const liveBar = () => screen.queryByRole("region", { name: "Live" });
-const planStrip = () => screen.queryByText("Planned start");
+const planStrip = () => screen.queryByTestId("plan-card");
 
 describe("RunOfShowPage live show calling", () => {
   beforeEach(() => {

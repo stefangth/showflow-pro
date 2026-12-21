@@ -239,7 +239,7 @@ describe("RunOfShowPage follow view (full view for readers)", () => {
     expect(screen.getByText(/^Ended/)).toBeInTheDocument();
     expect(document.querySelector("[data-live]")).toBeNull();
     expect(followSwitch()).not.toBeInTheDocument();
-    expect(screen.getByText("Planned start")).toBeInTheDocument();
+    expect(screen.getByTestId("plan-card")).toBeInTheDocument();
   });
 
   it("idle: the read view is unchanged", () => {

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, UserPlus } from "lucide-react";
+import { Check, Plus, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -18,7 +18,12 @@ import {
 import type { BookedArtist } from "@/data/runOfShow";
 import { useSetRowArtists } from "@/hooks/useRunOfShow";
 import type { RunOfShowViewRow } from "@/lib/runOfShow/viewModel";
+import { cn } from "@/lib/utils";
 import { RunOfShowArtistChips } from "./RunOfShowArtistChips";
+
+/** Hidden until its row is hovered or holds focus, while its picker is open, and always on touch. */
+const REVEAL =
+  "opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100";
 
 type Props = {
   rowId: string;
@@ -63,14 +68,38 @@ export function RowArtistsCell({
   return (
     // One line, so a row with a whole cast stays as tall as any other: two names, then +N.
     <div className="flex min-w-0 items-center gap-1">
-      <div className="min-w-0">
-        <RunOfShowArtistChips artists={artists} compact />
-      </div>
+      {artists.length > 0 && (
+        <div className="min-w-0">
+          <RunOfShowArtistChips artists={artists} compact />
+        </div>
+      )}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button variant="ghost" size="icon" className="shrink-0" aria-label={t("artists.choose")}>
-            <UserPlus className="h-4 w-4" />
-          </Button>
+          {artists.length === 0 ? (
+            // An empty cell shows nothing: the add pill comes up on row hover or keyboard focus.
+            <button
+              type="button"
+              data-reveal=""
+              aria-label={t("artists.addLabel")}
+              className={cn(
+                "inline-flex h-6 shrink-0 items-center gap-1 rounded-pill border border-dashed border-border px-2 text-caption font-medium text-muted-foreground hover:bg-hover-tint hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                REVEAL,
+              )}
+            >
+              <Plus aria-hidden="true" className="h-3 w-3" />
+              {t("artists.add")}
+            </button>
+          ) : (
+            <Button
+              variant="ghost"
+              size="icon"
+              data-reveal=""
+              className={cn("shrink-0", REVEAL)}
+              aria-label={t("artists.choose")}
+            >
+              <UserPlus className="h-4 w-4" />
+            </Button>
+          )}
         </PopoverTrigger>
         <PopoverContent align="start" className="w-64 p-0">
           <Command>
