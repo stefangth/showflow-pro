@@ -219,7 +219,20 @@ export function GridRow({
             {doneDiff !== null && actualSeconds !== null && (
               // One line under the planned length: what it took, then over (amber) or early
               // (muted). Running short is not a win to celebrate, an overrun is what to watch.
-              <div className="whitespace-nowrap px-2 pb-2 text-caption">
+              <div
+                className="truncate px-2 pb-2 text-caption"
+                // A narrow Length column cuts the line short: the whole of it on hover.
+                title={[
+                  formatDuration(actualSeconds),
+                  doneDiff > 0
+                    ? t("live.overShort", { duration: formatDuration(doneDiff) })
+                    : doneDiff < 0
+                      ? t("live.early", { duration: formatDuration(doneDiff) })
+                      : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              >
                 <Metric>{formatDuration(actualSeconds)}</Metric>
                 {doneDiff !== 0 && " · "}
                 {doneDiff > 0 && (

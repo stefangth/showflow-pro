@@ -33,6 +33,8 @@ What's new in ShowFlow, newest first.
 
 ### Improved
 - **Collapse the sidebar from the top bar** — The button that folds the sidebar down to its icons now sits at the left end of the top bar, right where you look first. Press [ anywhere to fold or unfold it.
+- **A running order that stays in reach** — Rows keep to one line: the first two artists by name, then +N with everyone on hover. Time, Length and Title stay put when you scroll sideways. Scroll down and the title, plan and actions fold into one bar at the top, with the column labels right under it, or under the live bar while you call the show. The page guide starts folded once a running order has rows.
+- **Calling to the end** — On the last row, Next becomes End show, with the same confirm. In a rehearsal, ahead or behind is measured against the planned row lengths, and the live bar says so.
 
 ## 1.21.0 — December 4, 2026
 

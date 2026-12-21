@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Eyebrow } from '@/components/ui/eyebrow';
 import { Metric } from '@/components/ui/metric';
+import { StatusPill } from '@/components/ui/status-pill';
 import { TONES } from '@/components/ui/tones';
 import { cn } from '@/lib/utils';
 import { formatWallClock } from '@/lib/dates';
@@ -140,5 +141,45 @@ export function PlanStrip({ anchor, plannedMinutes, rows, totalSeconds, delta, u
         )}
       </div>
     </Card>
+  );
+}
+
+/**
+ * The plan strip folded into the stuck toolbar: start, planned length and end on one line, and
+ * how the rows sit against the plan. Values stay in mono, as on the strip itself.
+ */
+export function PlanStripFolded({
+  anchor,
+  plannedMinutes,
+  rows,
+  delta,
+}: Pick<Props, 'anchor' | 'plannedMinutes' | 'rows' | 'delta'>) {
+  const { t } = useTranslation('runOfShow');
+  const strip = planStrip({ anchor, plannedMinutes, rows });
+  const parts: { key: string; text: string; value: string }[] = [];
+  if (strip.plannedStart !== null) parts.push({ key: 'start', text: t('plan.folded.start', { time: MARK }), value: formatWallClock(strip.plannedStart) });
+  if (strip.plannedLengthSeconds !== null)
+    parts.push({ key: 'length', text: t('plan.folded.length', { duration: MARK }), value: formatDuration(strip.plannedLengthSeconds) });
+  if (strip.plannedEnd !== null) parts.push({ key: 'end', text: t('plan.folded.end', { time: MARK }), value: formatWallClock(strip.plannedEnd) });
+
+  return (
+    <div data-testid="plan-strip-folded" className="flex shrink-0 items-baseline gap-4 whitespace-nowrap text-caption text-muted-foreground">
+      {parts.map((p) => (
+        <span key={p.key}>
+          <WithMetric text={p.text} value={p.value} size="plan" className="text-body" />
+        </span>
+      ))}
+      {delta !== null && (
+        <span className="self-center">
+          <StatusPill tone={delta.state === 'over' ? 'risk' : 'confirmed'} dot>
+            {delta.state === 'on' ? (
+              t('plan.on')
+            ) : (
+              <WithMetric text={t(`plan.${delta.state}`, { duration: MARK })} value={formatDuration(delta.deltaSeconds)} className="text-eyebrow" />
+            )}
+          </StatusPill>
+        </span>
+      )}
+    </div>
   );
 }

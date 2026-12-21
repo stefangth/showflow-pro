@@ -61,7 +61,12 @@
     "noPlanToCompare": "no plan to compare",
     "addStart": "Add start",
     "addLength": "Add length",
-    "needsStart": "Needs a start time"
+    "needsStart": "Needs a start time",
+    "folded": {
+      "start": "{{time}} start",
+      "length": "{{duration}} planned",
+      "end": "{{time}} end"
+    }
   },
   "total": {
     "over": "{{duration}} over plan",

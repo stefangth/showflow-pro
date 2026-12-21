@@ -863,7 +863,8 @@ describe("RunOfShowGrid live row states", () => {
     expect(exact(walk, "0:40 over").className).toContain(
       TONES.waiting.fg,
     );
-    expect(exact(walk, "15:40 · 0:40 over").className).toContain("whitespace-nowrap");
+    expect(exact(walk, "15:40 · 0:40 over").className).toContain("truncate");
+    expect(exact(walk, "15:40 · 0:40 over")).toHaveAttribute("title", "15:40 · 0:40 over");
     const open = gridRow(2);
     expect(open).toHaveAttribute("data-live", "done");
     expect(open).toHaveTextContent("8:15 · 0:15 early");
