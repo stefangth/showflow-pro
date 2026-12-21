@@ -174,23 +174,24 @@ describe("RunOfShowGrid", () => {
     });
   });
 
-  it("pins Time and Title, with the row handle, while the grid scrolls sideways", () => {
+  it("pins Time, Length and Title, with the row handle, while the grid scrolls sideways", () => {
     renderGrid();
     const pinned = screen
       .getAllByRole("columnheader")
       .filter((h) => h.dataset.pinned === "true")
       .map((h) => h.textContent?.replace(/\s+/g, " ").trim());
-    expect(pinned).toHaveLength(2);
+    expect(pinned).toHaveLength(3);
     expect(pinned[0]).toMatch(/^Time/);
-    expect(pinned[1]).toMatch(/^Title/);
+    expect(pinned[1]).toMatch(/^Length/);
+    expect(pinned[2]).toMatch(/^Title/);
     const title = screen.getAllByRole("columnheader").find((h) => h.textContent?.startsWith("Title")) as HTMLElement;
     expect(title).toHaveClass("md:sticky");
-    // Time (80) after the handle gutter (56).
-    expect(title.style.left).toBe("136px");
+    // Time (80) and Length (96) after the handle gutter (56).
+    expect(title.style.left).toBe("232px");
     const firstRow = screen.getAllByRole("row")[1];
     const cells = within(firstRow).getAllByRole("gridcell");
     expect(cells[0]).toHaveClass("md:sticky");
-    expect(cells.filter((c) => c.dataset.pinned === "true")).toHaveLength(2);
+    expect(cells.filter((c) => c.dataset.pinned === "true")).toHaveLength(3);
   });
 
   it("shows a header's column menu arrow on hover or focus only, over the label", () => {
@@ -853,21 +854,22 @@ describe("RunOfShowGrid live row states", () => {
         !Array.from(el.children).some((c) => c.textContent === text),
     );
 
-  it("done rows are marked, muted and show the actual length and the difference", () => {
+  it("done rows are marked, muted and show the actual length and the difference on one line", () => {
     renderGrid({ rows: LIVE_ROWS, live: LIVE });
     const walk = gridRow(1);
     expect(walk).toHaveAttribute("data-live", "done");
     expect(walk.className).toContain("text-muted-foreground");
-    expect(walk).toHaveTextContent("15:40 · +0:40");
-    expect(exact(walk, "+0:40").className).toContain(
+    expect(walk).toHaveTextContent("15:40 · 0:40 over");
+    expect(exact(walk, "0:40 over").className).toContain(
       TONES.waiting.fg,
     );
+    expect(exact(walk, "15:40 · 0:40 over").className).toContain("whitespace-nowrap");
     const open = gridRow(2);
     expect(open).toHaveAttribute("data-live", "done");
     expect(open).toHaveTextContent("8:15 · 0:15 early");
-    expect(exact(open, "0:15 early").className).toContain(
-      TONES.confirmed.fg,
-    );
+    // Early is muted, not celebrated: only an overrun gets a colour.
+    expect(exact(open, "0:15 early").className).toContain("text-muted-foreground");
+    expect(exact(open, "0:15 early").className).not.toContain(TONES.confirmed.fg);
   });
 
   it("the current row has a Now chip and a fill as wide as the progress", () => {

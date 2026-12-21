@@ -123,7 +123,11 @@
     "choose": "{{Artists}} auswählen",
     "search": "{{Artists}} suchen",
     "noMatch": "Kein Treffer",
-    "linkedState": "Verknüpft"
+    "linkedState": "Verknüpft",
+    "more": "+{{count}}",
+    "allTitle": "{{count}} {{artists}}",
+    "allLabel": "{{count}} {{artists}}: {{names}}",
+    "notBookedName": "{{name}}, an diesem Termin nicht gebucht"
   },
   "editor": {
     "back": "Zurück zu den Terminen",

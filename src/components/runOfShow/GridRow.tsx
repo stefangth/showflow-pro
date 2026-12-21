@@ -217,20 +217,22 @@ export function GridRow({
               )}
             />
             {doneDiff !== null && actualSeconds !== null && (
-              <div className="px-2 pb-2">
+              // One line under the planned length: what it took, then over (amber) or early
+              // (muted). Running short is not a win to celebrate, an overrun is what to watch.
+              <div className="whitespace-nowrap px-2 pb-2 text-caption">
                 <Metric>{formatDuration(actualSeconds)}</Metric>
                 {doneDiff !== 0 && " · "}
                 {doneDiff > 0 && (
-                  <span className={TONES.waiting.fg}>
+                  <span className={cn("font-medium", TONES.waiting.fg)}>
                     <WithMetric
                       size="inline"
-                      text={t("live.late", { duration: MARK })}
+                      text={t("live.overShort", { duration: MARK })}
                       value={formatDuration(doneDiff)}
                     />
                   </span>
                 )}
                 {doneDiff < 0 && (
-                  <span className={TONES.confirmed.fg}>
+                  <span className="text-muted-foreground">
                     <WithMetric
                       size="inline"
                       text={t("live.early", { duration: MARK })}
@@ -243,7 +245,7 @@ export function GridRow({
             {isCurrent && remainingSeconds !== null && (
               <div
                 className={cn(
-                  "px-2 pb-2 text-caption font-semibold",
+                  "whitespace-nowrap px-2 pb-2 text-caption font-semibold",
                   remainingSeconds < 0 ? TONES.risk.fg : "text-accent-700",
                 )}
               >

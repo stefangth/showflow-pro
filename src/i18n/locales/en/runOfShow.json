@@ -123,7 +123,11 @@
     "choose": "Choose {{artists}}",
     "search": "Search {{artists}}",
     "noMatch": "No match",
-    "linkedState": "Linked"
+    "linkedState": "Linked",
+    "more": "+{{count}}",
+    "allTitle": "{{count}} {{artists}}",
+    "allLabel": "{{count}} {{artists}}: {{names}}",
+    "notBookedName": "{{name}}, not booked on this date"
   },
   "editor": {
     "back": "Back to dates",
