@@ -332,7 +332,9 @@ export function RunOfShowReadList({ view, columns, follow, rowRef }: Omit<Props,
               <dl className="m-0 mt-1.5 grid grid-cols-[minmax(0,6rem)_minmax(0,1fr)] gap-x-2 gap-y-0.5">
                 {pairs.map(({ col, value }) => (
                   <Fragment key={col.key}>
-                    <dt className="truncate text-muted-foreground">{col.label}</dt>
+                    <dt className="truncate text-muted-foreground">
+                      {col.kind === 'duration' && countdown !== null ? t('public.liveLeft') : col.label}
+                    </dt>
                     <dd className={cn('m-0', col.kind === 'cell' && 'whitespace-pre-wrap')}>{value}</dd>
                   </Fragment>
                 ))}
