@@ -88,6 +88,8 @@ type Props = {
   longestSeconds?: number;
   /** Pixels from the gutter to the Title column, where a note's text starts. */
   noteIndent?: number;
+  /** Something to check on this row (findProblems): a 3px edge on the left in its tone. */
+  problem?: "risk" | "waiting";
 } & GridRowHandlers;
 
 const normalizeDuration = (text: string) => {
@@ -127,6 +129,7 @@ export function GridRow({
   section,
   longestSeconds = 0,
   noteIndent = 0,
+  problem,
   onTitle,
   onDuration,
   onCell,
@@ -264,6 +267,8 @@ export function GridRow({
               displayClassName={cn(
                 "text-muted-foreground",
                 untimed && "line-through",
+                // A flagged 0:00 length reads amber, like its edge.
+                problem && !untimed && row.durationSeconds === 0 && cn("font-semibold", TONES.waiting.fg),
               )}
             />
             {lengthBar}
@@ -471,6 +476,7 @@ export function GridRow({
       onDragEnd={onDragEnd}
       ref={setEl}
       data-row-id={row.id}
+      data-problem={problem}
       data-live={liveStatus && (live ?? "passive")}
       aria-selected={selecting ? picked : undefined}
       className={cn(
@@ -488,6 +494,13 @@ export function GridRow({
         (picked || fillPercent !== null) && "pin-wash-accent",
       )}
     >
+      {problem && (
+        <span
+          aria-hidden="true"
+          // Above the pinned cells (z-10), like the live fill.
+          className={cn("pointer-events-none absolute inset-y-0 left-0 z-20 w-[3px]", TONES[problem].dot)}
+        />
+      )}
       {fillPercent !== null && (
         <span
           aria-hidden="true"

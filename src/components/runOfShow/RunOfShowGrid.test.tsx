@@ -73,6 +73,7 @@ function renderGrid(
     orgId?: string;
     focusKey?: string | null;
     anchor?: string | null;
+    problemTones?: ReadonlyMap<string, "risk" | "waiting">;
   } = {},
 ) {
   fake = createFakeSupabase({
@@ -96,6 +97,7 @@ function renderGrid(
       columns={columns}
       live={opts.live}
       focusKey={opts.focusKey}
+      problemTones={opts.problemTones}
     />
   );
   const result = renderWithProviders(
@@ -1151,6 +1153,13 @@ describe("RunOfShowGrid scan", () => {
     expect(within(gridRow(2)).getByRole("button", { name: "Title, row 2" })).toBeEnabled();
     expect(within(gridRow(3)).getByRole("button", { name: "Video, row 3" }).className).toContain("text-foreground");
     expect(call("rpc:move_run_of_show_column")).toHaveLength(0);
+  });
+
+  it("edges a row with something to check in its tone", () => {
+    const id = SCAN_ROWS[2].id;
+    renderGrid({ rows: SCAN_ROWS, columns: COLS, problemTones: new Map([[id, "risk"]]) });
+    expect(gridRow(3)).toHaveAttribute("data-problem", "risk");
+    expect(gridRow(2)).not.toHaveAttribute("data-problem");
   });
 
   it("Artists focus keeps rows with linked people", () => {

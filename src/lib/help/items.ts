@@ -934,6 +934,14 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     },
   },
   {
+    id: 'P4.22', role: 'producer', stage: 4, status: 'new', surface: '{{RunOfShow}} · To check', updated: '2026-12-21',
+    q: { en: 'What does the amber "to check" chip in the {{runOfShow}} mean?', de: 'Was bedeutet der gelbe Hinweis "zu prüfen" im {{runOfShow}}?' },
+    a: {
+      en: 'This applies only if {{runOfShow}} is turned on for your workspace, and only people who can edit see it. Next to the plan pill, a chip such as 3 to check counts what needs a look: someone on a row whose booking was cancelled (red), rows that run past the planned end, an item with a length of 0:00, an item without a title, and someone booked on the date but linked to no row. Click it for the list; each line jumps to its row, and rows with a problem have a coloured edge on the left. Fix the row and the line goes away. Nothing in the list blocks sharing, exporting or going live, and it is hidden while live.',
+      de: 'Das gilt nur, wenn der {{runOfShow}} für deinen Arbeitsbereich eingeschaltet ist, und nur wer bearbeiten darf, sieht ihn. Neben der Plan-Anzeige zählt ein Hinweis wie 3 zu prüfen, was einen Blick braucht: jemand in einer Zeile, dessen Buchung storniert wurde (rot), Zeilen, die über das geplante Ende laufen, ein Eintrag mit der Länge 0:00, ein Eintrag ohne Titel und jemand, der an diesem Termin gebucht, aber mit keiner Zeile verknüpft ist. Klick darauf für die Liste; jede Zeile springt zu ihrer Stelle, und Zeilen mit einem Problem haben links einen farbigen Rand. Behebst du es, verschwindet der Eintrag. Nichts davon blockiert Teilen, Exportieren oder Live gehen, und im Live-Modus ist es ausgeblendet.',
+    },
+  },
+  {
     id: 'R4.7', role: 'artist', stage: 4, status: 'new', surface: 'My bookings · Columns', updated: '2026-12-21',
     q: { en: 'Some columns disappeared from the list. How do I get them back?', de: 'In der Liste fehlen Spalten. Wie hole ich sie zurück?' },
     a: {

@@ -20,7 +20,7 @@ export type SectionSpan = {
   noteCount: number;
 };
 
-function addClock(hhmm: string, seconds: number): string {
+export function addClock(hhmm: string, seconds: number): string {
   const [h, m] = hhmm.split(':').map(Number);
   const total = (((h * 60 + m) * 60 + seconds) % 86400 + 86400) % 86400;
   const minutes = Math.floor(total / 60);

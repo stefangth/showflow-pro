@@ -680,5 +680,43 @@
     "notes_one": "{{n}} Notiz",
     "notes_other": "{{n}} Notizen",
     "rowsAndNotes": "{{rows}}, {{notes}}"
+  },
+  "problems": {
+    "chip_one": "{{n}} zu prüfen",
+    "chip_other": "{{n}} zu prüfen",
+    "chipLabel_one": "{{count}} Punkt zu prüfen. Liste öffnen",
+    "chipLabel_other": "{{count}} Punkte zu prüfen. Liste öffnen",
+    "title_one": "{{count}} Punkt zu prüfen",
+    "title_other": "{{count}} Punkte zu prüfen",
+    "hint": "Nur wer bearbeiten darf, sieht das. Im Live-Modus ist es ausgeblendet.",
+    "footer": "Nichts davon blockiert Teilen, Exportieren oder Live gehen.",
+    "someone": "Jemand",
+    "aRow": "Eine Zeile",
+    "goToRow": "Zur Zeile",
+    "goToSection": "Zum Abschnitt",
+    "focusColumn": "Fokus auf {{column}}",
+    "notBooked": {
+      "title": "{{name}} ist nicht mehr gebucht",
+      "detail": "Steht noch bei {{row}} um {{time}}.",
+      "detailNoTime": "Steht noch bei {{row}}."
+    },
+    "overPlan": {
+      "title": "Läuft {{duration}} über das geplante Ende",
+      "detail": "Die Zeilen enden um {{end}}. Geplant ist {{planned}}.",
+      "detailNoClock": "Die Zeilen sind länger als die geplante Länge."
+    },
+    "noLength": {
+      "title": "{{row}} hat keine Länge",
+      "detail": "Länge {{duration}}, also beginnt die nächste Zeile zur selben Zeit."
+    },
+    "untitled": {
+      "title": "Die Zeile um {{time}} hat keinen Titel",
+      "titleNoTime": "Eine Zeile hat keinen Titel",
+      "detail": "Gib ihr einen Titel, damit alle wissen, worum es geht."
+    },
+    "notOnRow": {
+      "title": "{{name}} ist gebucht, aber in keiner Zeile",
+      "detail": "An diesem Termin gebucht, noch mit keiner Zeile verknüpft."
+    }
   }
 }

@@ -38,6 +38,8 @@ type Props = {
     options: { key: string; label: string }[];
     onChange: (key: string | null) => void;
   };
+  /** Editors: the "N to check" chip, right after the plan pill. */
+  checks?: React.ReactNode;
 };
 
 function AddAction({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
@@ -71,6 +73,7 @@ export function PlanCard({
   spans,
   onJump,
   focus,
+  checks,
 }: Props) {
   const { t } = useTranslation('runOfShow');
   const strip = planStrip({ anchor, plannedMinutes, rows });
@@ -117,7 +120,7 @@ export function PlanCard({
             <WithMetric text={t('plan.card.rowsTotal', { duration: MARK })} value={formatDuration(totalSeconds)} size="inline" />
           </span>
         ) : (
-          <StatusPill tone={delta.state === 'over' ? 'risk' : 'confirmed'} dot>
+          <StatusPill tone={delta.state === 'over' ? 'waiting' : 'confirmed'} dot>
             {delta.state === 'on' ? (
               t('plan.card.onPill')
             ) : (
@@ -125,6 +128,7 @@ export function PlanCard({
             )}
           </StatusPill>
         )}
+        {checks}
         {untimedCount > 0 && (
           <span className="text-caption">
             <UntimedText count={untimedCount} />

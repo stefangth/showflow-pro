@@ -671,5 +671,43 @@
     "notes_one": "{{n}} note",
     "notes_other": "{{n}} notes",
     "rowsAndNotes": "{{rows}}, {{notes}}"
+  },
+  "problems": {
+    "chip_one": "{{n}} to check",
+    "chip_other": "{{n}} to check",
+    "chipLabel_one": "{{count}} thing to check. Open the list",
+    "chipLabel_other": "{{count}} things to check. Open the list",
+    "title_one": "{{count}} thing to check",
+    "title_other": "{{count}} things to check",
+    "hint": "Only people who can edit see this. It is hidden while live.",
+    "footer": "Nothing here blocks sharing, exporting or going live.",
+    "someone": "Someone",
+    "aRow": "A row",
+    "goToRow": "Go to row",
+    "goToSection": "Go to section",
+    "focusColumn": "Focus {{column}}",
+    "notBooked": {
+      "title": "{{name}} is no longer booked",
+      "detail": "Still on {{row}} at {{time}}.",
+      "detailNoTime": "Still on {{row}}."
+    },
+    "overPlan": {
+      "title": "Runs {{duration}} past the planned end",
+      "detail": "The rows end at {{end}}. The planned end is {{planned}}.",
+      "detailNoClock": "The rows add up to more than the planned length."
+    },
+    "noLength": {
+      "title": "{{row}} has no length",
+      "detail": "Length {{duration}}, so the next row starts at the same time."
+    },
+    "untitled": {
+      "title": "The row at {{time}} has no title",
+      "titleNoTime": "A row has no title",
+      "detail": "Give it a title so everyone knows what it is."
+    },
+    "notOnRow": {
+      "title": "{{name}} is booked but on no row",
+      "detail": "Booked on this date, not linked to any row yet."
+    }
   }
 }

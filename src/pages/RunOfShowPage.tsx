@@ -24,6 +24,8 @@ import { useRunOfShowDate } from '@/hooks/useRunOfShowDate';
 import { useRunOfShowRealtime } from '@/hooks/useRunOfShowRealtime';
 import { useRunOfShowSettings } from '@/hooks/useRunOfShowSettings';
 import { useRunOfShowView } from '@/hooks/useRunOfShowView';
+import { findProblems, problemRowTones } from '@/lib/runOfShow/problems';
+import { ProblemsCheck } from '@/components/runOfShow/ProblemsCheck';
 import { myMoments } from '@/lib/runOfShow/myMoments';
 import { useRunOfShowLive, useServerNow, type LiveAction } from '@/hooks/useRunOfShowLive';
 import { useRunOfShowFollow } from '@/hooks/useRunOfShowFollow';
@@ -218,6 +220,14 @@ export default function RunOfShowPage() {
   // The grid's Focus pick, per person per sheet. A view only: the stored column order stays.
   const [focusKey, setFocusKey] = useColumnFocus(meUserId, sheet?.id ?? null);
   const spans = useMemo(() => sectionSpans(view.rows), [view.rows]);
+  const problems = useMemo(
+    () =>
+      canEdit
+        ? findProblems({ rows: view.rows, totalSeconds: view.totalSeconds, delta: view.delta, anchor, booked: isStaff ? booked : null })
+        : [],
+    [canEdit, isStaff, view, anchor, booked],
+  );
+  const problemTones = useMemo(() => problemRowTones(problems), [problems]);
   // The guide folds away once the sheet has rows; the header's Guide button brings it back.
   const guideMini = usePageMiniFolded('runOfShow', hasRows || sheetQuery.isLoading);
   const jumpToSection = useCallback((sectionId: string) => {
@@ -564,6 +574,7 @@ export default function RunOfShowPage() {
         notesKey={notesColumn?.key ?? null}
         currentRef={currentRef}
         focusKey={focusKey}
+        problemTones={problemTones}
       />
     ) : phoneCards ? (
       followView ? (
@@ -606,6 +617,9 @@ export default function RunOfShowPage() {
 
   // The editor grid is on screen (not a preview, Actual vs plan, or a reader's view).
   const editorGridShown = bodyScrolls;
+  // Things to check: editors on the grid, never while live.
+  const checksShown = editorGridShown && !running;
+  const artistsColumn = columns.find((c) => c.kind === 'artists') ?? null;
   // Focus offers the people column and each visible department column, by their names.
   const focusOptions = columns
     .filter((c) => c.kind === 'artists' || c.kind === 'cell')
@@ -630,6 +644,19 @@ export default function RunOfShowPage() {
         }
         spans={spans}
         onJump={editorGridShown ? jumpToSection : undefined}
+        checks={
+          checksShown ? (
+            <ProblemsCheck
+              problems={problems}
+              onJump={jumpToSection}
+              personAction={
+                artistsColumn
+                  ? { label: t('problems.focusColumn', { column: artistsColumn.label }), onClick: () => setFocusKey(artistsColumn.key) }
+                  : undefined
+              }
+            />
+          ) : undefined
+        }
         focus={
           editorGridShown && focusOptions.length > 0
             ? { value: focusOptions.some((o) => o.key === focusKey) ? focusKey : null, options: focusOptions, onChange: setFocusKey }
