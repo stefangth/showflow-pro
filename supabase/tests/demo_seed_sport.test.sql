@@ -8,7 +8,7 @@
 --   * wipe + seed runs again cleanly, twice
 --   * the season refuses an org that is neither a sport sample nor a sport demo
 begin;
-select plan(30);
+select plan(33);
 
 -- ── Fixtures ────────────────────────────────────────────────────────────────
 insert into auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -147,6 +147,17 @@ select throws_ok(
   $$ select public.seed_sport_season('5d0e0000-0000-4000-8000-000000002004', 'en', null, true) $$,
   'P0001', 'seed_sport_season refused: 5d0e0000-0000-4000-8000-000000002004 is not a sport sample or sport demo org',
   'the season refuses a sport org that is not a demo');
+
+-- ── Privileges: the season runs only through its two callers ───────────────
+select ok(
+  not has_function_privilege('authenticated', 'public.seed_sport_season(uuid,text,uuid,boolean)', 'EXECUTE'),
+  'authenticated cannot call seed_sport_season');
+select ok(
+  not has_function_privilege('anon', 'public.seed_sport_season(uuid,text,uuid,boolean)', 'EXECUTE'),
+  'anon cannot call seed_sport_season');
+select ok(
+  has_function_privilege('service_role', 'public.seed_sport_season(uuid,text,uuid,boolean)', 'EXECUTE'),
+  'service_role can call seed_sport_season');
 
 select * from finish();
 rollback;

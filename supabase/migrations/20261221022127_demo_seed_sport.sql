@@ -527,6 +527,8 @@ begin
 end;
 $$;
 
+revoke all on function public.seed_sport_season(uuid, text, uuid, boolean) from public, anon, authenticated;
+grant execute on function public.seed_sport_season(uuid, text, uuid, boolean) to service_role;
 
 -- ── 2. seed_sport_sample ────────────────────────────────────────────────────
 create or replace function public.seed_sport_sample(p_org uuid, p_lang text default 'en')
