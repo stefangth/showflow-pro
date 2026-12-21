@@ -333,6 +333,8 @@ export function useUpdateHireOrderDraft() {
           action: {
             label: i18n.t("hireOrdersPages:saveConflict.reload"),
             onClick: async (event) => {
+              // Sonner closes a toast after its action unless the click was
+              // default-prevented (checked against sonner 1.7.4), so this keeps it up.
               event.preventDefault();
               try {
                 await qc.invalidateQueries({ queryKey: ["hire-orders"] }, { throwOnError: true });

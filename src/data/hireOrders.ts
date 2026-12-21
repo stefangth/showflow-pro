@@ -435,6 +435,8 @@ export async function updateHireOrderDraft(
     .from("hire_orders")
     .update(update)
     .eq("id", id)
+    // The version string exactly as PostgREST returned it. Never round-trip it through
+    // `Date`: that drops the microseconds and every save would then be refused.
     .eq("updated_at", expectedUpdatedAt)
     .select("updated_at");
   if (error) throw error;
