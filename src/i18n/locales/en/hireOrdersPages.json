@@ -489,7 +489,8 @@
     "title": "Someone else changed this {{hireOrder}}",
     "description": "Your change was not saved. Reload to get their changes, then save again. What you typed stays here.",
     "reload": "Reload",
-    "reloadFailed": "Could not reload. Check your connection and try again."
+    "reloadFailed": "Could not reload. Check your connection and try again.",
+    "saveFailed": "Could not save the changes to this {{hireOrder}}"
   },
   "mismatch": {
     "summaryOpen_one": "{{count}} value on this {{hireOrder}} differs from the linked {{showDate}} or {{artist}}. Check it before you issue.",

@@ -557,6 +557,16 @@ describe("useUpdateHireOrderDraft", () => {
     expect(toast.error).toHaveBeenCalledWith("stale");
   });
 
+  it("falls back to the translated save error when the error has no message", async () => {
+    vi.mocked(updateHireOrderDraft).mockRejectedValue(new Error(""));
+    const { Wrapper } = wrapper();
+    const { result } = renderHook(() => useUpdateHireOrderDraft(), { wrapper: Wrapper });
+    await act(async () => {
+      await expect(result.current.mutateAsync({ id: "ho-1", patch: { data: {} }, expectedUpdatedAt: "v1" })).rejects.toThrow();
+    });
+    expect(toast.error).toHaveBeenCalledWith("Could not save the changes to this contract");
+  });
+
   it("on a conflict, toasts the reload message and its Reload action refetches hire orders", async () => {
     vi.mocked(updateHireOrderDraft).mockRejectedValue(new HireOrderConflictError());
     const { Wrapper, qc } = wrapper();

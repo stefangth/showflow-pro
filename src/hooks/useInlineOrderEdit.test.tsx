@@ -75,6 +75,48 @@ describe("useInlineOrderEdit", () => {
     expect(result.current.editingKey).toBeNull();
   });
 
+  it("a version bump that leaves data alone (currency, status) is picked up, not stuck behind the last own save", async () => {
+    const V2 = "2026-01-10T09:00:00.000002+00:00";
+    const { result, rerender } = renderHook(
+      ({ order }) => useInlineOrderEdit(order, true),
+      { wrapper, initialProps: { order: ORDER } },
+    );
+    // Own save writes v2. As in the real mutation, its refetch lands (new data at v2)
+    // BEFORE mutateAsync resolves, so the hook records v2 after the data change.
+    let written: unknown;
+    let resolveSave: (v: { updatedAt: string }) => void = () => {};
+    mutateAsync.mockReset();
+    mutateAsync.mockImplementationOnce((vars: { patch: { data: unknown } }) => {
+      written = vars.patch.data;
+      return new Promise((r) => { resolveSave = r; });
+    }).mockResolvedValue({ updatedAt: "x" });
+    let saving: Promise<unknown> = Promise.resolve();
+    await act(async () => { saving = result.current.save("venue", "Theater am Park"); });
+    act(() => rerender({ order: { ...ORDER, data: written as typeof ORDER.data, updated_at: V2 } }));
+    await act(async () => { resolveSave({ updatedAt: V2 }); await saving; });
+    // Someone else changes only fee_currency: same data, newer version.
+    rerender({ order: { ...ORDER, data: written as typeof ORDER.data, fee_currency: "USD", updated_at: "2026-01-10T09:00:00.000003+00:00" } });
+
+    await act(async () => { await result.current.save("date", "2027-05-24"); });
+    expect(mutateAsync.mock.calls[1][0].expectedUpdatedAt).toBe("2026-01-10T09:00:00.000003+00:00");
+  });
+
+  it("an older refetch arriving after an own save does not drop the version that save wrote", async () => {
+    mutateAsync.mockReset();
+    mutateAsync.mockResolvedValueOnce({ updatedAt: "2026-01-10T09:00:00.000005+00:00" }).mockResolvedValue({ updatedAt: "x" });
+    const v1 = { ...ORDER, updated_at: "2026-01-10T09:00:00.000004+00:00" };
+    const { result, rerender } = renderHook(
+      ({ order }) => useInlineOrderEdit(order, true),
+      { wrapper, initialProps: { order: v1 } },
+    );
+    await act(async () => { await result.current.save("venue", "Theater am Park"); });
+    // A refetch that started before the save lands late, with new data at the old version.
+    rerender({ order: { ...v1, data: { ...v1.data } } });
+    await act(async () => { await result.current.save("date", "2027-05-24"); });
+    expect(mutateAsync.mock.calls[1][0].expectedUpdatedAt).toBe("2026-01-10T09:00:00.000005+00:00");
+    expect(mutateAsync.mock.calls[1][0].patch.data.venue).toEqual({ value: "Theater am Park", source: "manual" });
+  });
+
   it("saving an unchanged value writes nothing and closes the field", async () => {
     const { result } = renderHook(() => useInlineOrderEdit(ORDER, true), { wrapper });
     act(() => result.current.setEditingKey("venue"));

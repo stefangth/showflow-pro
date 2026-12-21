@@ -26,6 +26,8 @@ describe("save conflict copy on the real i18n instance", () => {
     expect(i18n.t("hireOrdersPages:saveConflict.reload", { lng: "de" })).toBe("Neu laden");
     expect(i18n.t("hireOrdersPages:saveConflict.description", { lng: "de" })).toMatch(/^Deine Änderung wurde nicht gespeichert/);
     expect(i18n.t("hireOrdersPages:saveConflict.reloadFailed", { lng: "de" })).not.toMatch(/saveConflict/);
+    expect(i18n.t("hireOrdersPages:saveConflict.saveFailed", { lng: "de" }))
+      .toBe("Die Änderungen am Engagementvertrag konnten nicht gespeichert werden");
     expect(i18n.t("hireOrdersPages:saveConflict.reloadFailed", { lng: "en" }))
       .toBe("Could not reload. Check your connection and try again.");
   });

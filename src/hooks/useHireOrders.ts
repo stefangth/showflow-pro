@@ -345,7 +345,7 @@ export function useUpdateHireOrderDraft() {
         });
         return;
       }
-      toast.error(error.message || "Could not save contract changes");
+      toast.error(error.message || i18n.t("hireOrdersPages:saveConflict.saveFailed"));
     },
   });
 }
