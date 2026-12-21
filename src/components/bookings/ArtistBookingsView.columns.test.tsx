@@ -182,6 +182,26 @@ describe("ArtistBookingsView columns", () => {
     expect(stuck(screen.getByText("15/01/2026").closest("td"))).toBe(true);
   });
 
+  it("spans the empty state across exactly the header's cells when columns are hidden", async () => {
+    // No bookings at all, so the list shows its empty row.
+    const seeded = { ...client };
+    Object.assign(client, createFakeSupabase({ bookings: [{ when: { artist_id: "artist-1" }, data: [], error: null }] }));
+    try {
+      widthMock.value = 520; // the venue steps aside
+      renderWithProviders(<ArtistBookingsView />);
+      fireEvent.click(await screen.findByRole("button", { name: /^Columns/ }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Status" }));
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+      const empty = (await screen.findByText(/no dates/i)).closest("td")!;
+      const headerCells = screen.getAllByRole("columnheader");
+      expect(screen.queryByRole("columnheader", { name: "Venue" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("columnheader", { name: "Status" })).not.toBeInTheDocument();
+      expect(empty.colSpan).toBe(headerCells.length);
+    } finally {
+      Object.assign(client, seeded);
+    }
+  });
+
   it("shows every column on a wide list, date not pinned", async () => {
     widthMock.value = 1400;
     renderWithProviders(<ArtistBookingsView />);
