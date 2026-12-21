@@ -14,11 +14,11 @@ describe("DiffBar", () => {
     expect((container.querySelector('[data-bar="early"]') as HTMLElement).style.width).toBe("0%");
   });
 
-  it("draws an early bar left of the centre line", () => {
-    const { container } = render(<DiffBar earlyShare={0.1} lateShare={0} tone="confirmed" />);
+  it("draws an early bar left of the centre line in grey", () => {
+    const { container } = render(<DiffBar earlyShare={0.1} lateShare={0} tone="neutral" />);
     const early = container.querySelector('[data-bar="early"]') as HTMLElement;
     expect(early.style.width).toBe("10%");
-    expect(early.className).toContain(TONES.confirmed.dot);
+    expect(early.className).toContain(TONES.neutral.dot);
     expect(container.querySelector('[data-bar="centre"]')).not.toBeNull();
   });
 });

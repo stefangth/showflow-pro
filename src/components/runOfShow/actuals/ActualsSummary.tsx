@@ -7,11 +7,9 @@ import { TONES } from '@/components/ui/tones';
 import { cn } from '@/lib/utils';
 import { zonesDiffer } from '@/lib/timeZones';
 import { formatDuration } from '@/lib/runOfShow/timing';
-import type { ActualSummary, DiffTone } from '@/lib/runOfShow/actuals';
+import { formatDiff, isOnTime, type ActualSummary } from '@/lib/runOfShow/actuals';
 import { MARK, WithMetric } from '../live/WithMetric';
 import { venueClock } from '../live/useLiveClock';
-
-const valueTone = (tone: DiffTone) => (tone === 'neutral' ? undefined : TONES[tone].fg);
 
 function Cell({
   label,
@@ -54,35 +52,56 @@ export function ActualsSummary({
     <WithMetric text={t('actuals.yourTime', { time: MARK })} value={formatClockIn(viewerZone, new Date(ms), true)} />
   );
   const planned = (text: string) => <WithMetric text={t('actuals.planned', { time: MARK })} value={text} />;
-  const big = (text: string, tone?: DiffTone) => (
-    <Metric size="lg" className={cn(tone && valueTone(tone))}>
-      {text}
-    </Metric>
+  // Values stay neutral: the verdict line and the amber overrun say what went wrong.
+  const big = (text: string) => <Metric size="lg">{text}</Metric>;
+
+  const startDiff = Math.round((summary.startedMs - summary.plannedStartMs) / 1000);
+  const startedSub = isOnTime(startDiff) ? (
+    planned(venueClock(summary.plannedStartMs, venueZone))
+  ) : (
+    <WithMetric
+      text={`${t('actuals.planned', { time: MARK })} · ${t(startDiff > 0 ? 'actuals.lateBy' : 'actuals.early', { duration: MARK })}`}
+      value={[venueClock(summary.plannedStartMs, venueZone), formatDiff(startDiff).text]}
+    />
   );
+
+  const lengthDiff = summary.lengthSeconds - summary.plannedLengthSeconds;
+  const lengthSub =
+    lengthDiff > 0 && !isOnTime(lengthDiff) ? (
+      <span className={cn('font-medium', TONES.waiting.fg)}>
+        <WithMetric
+          text={t('actuals.lengthOver', { duration: MARK, planned: MARK })}
+          value={[formatDiff(lengthDiff).text, formatDuration(summary.plannedLengthSeconds)]}
+          className={TONES.waiting.fg}
+        />
+      </span>
+    ) : (
+      planned(formatDuration(summary.plannedLengthSeconds))
+    );
 
   return (
     <Card aria-label={t('actuals.summary')} role="region" className="grid grid-cols-2 overflow-hidden md:grid-cols-4">
       <Cell
         label={t('actuals.started')}
-        value={big(venueClock(summary.startedMs, venueZone), summary.startedTone)}
-        sub={planned(venueClock(summary.plannedStartMs, venueZone))}
+        value={big(venueClock(summary.startedMs, venueZone))}
+        sub={startedSub}
         extra={differs ? yourTime(summary.startedMs) : undefined}
       />
       <Cell
         label={t('actuals.ended')}
-        value={big(venueClock(summary.endedMs, venueZone), summary.endedTone)}
+        value={big(venueClock(summary.endedMs, venueZone))}
         sub={planned(venueClock(summary.plannedEndMs, venueZone))}
         extra={differs ? yourTime(summary.endedMs) : undefined}
       />
       <Cell
         label={runKind === 'rehearsal' ? t('actuals.lengthRehearsal') : t('actuals.length')}
         value={big(formatDuration(summary.lengthSeconds))}
-        sub={planned(formatDuration(summary.plannedLengthSeconds))}
+        sub={lengthSub}
       />
       <Cell
         label={t('actuals.longest')}
         value={
-          summary.longest ? big(t('actuals.late', { duration: formatDuration(summary.longest.seconds) }), 'risk') : (
+          summary.longest ? big(formatDuration(summary.longest.seconds)) : (
             <span className="text-2xl font-semibold text-foreground">{t('actuals.none')}</span>
           )
         }

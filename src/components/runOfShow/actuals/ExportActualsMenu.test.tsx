@@ -21,15 +21,15 @@ vi.mock("@/hooks/useOrgKind", () => ({ useOrgKind: () => "production" }));
 const T0 = Date.parse("2026-12-19T18:30:00Z");
 const rows: ActualRow[] = [
   {
-    kind: "item", key: "a", title: "Opening", removed: false, played: true, plannedStartMs: T0,
+    kind: "item", key: "a", title: "Opening", removed: false, played: true, skipped: false, plannedStartMs: T0,
     actualStartMs: T0 + 65_000, plannedSeconds: 900, actualSeconds: 940, diffSeconds: 40, tone: "waiting",
     earlyShare: 0, lateShare: 0.5,
   },
 ];
 const run: ActualRun = { runId: "r", kind: "show", startedAt: new Date(T0 + 65_000).toISOString(), endedAt: new Date(T0 + 8_232_000).toISOString(), entries: [] };
 const summary: ActualSummary = {
-  startedMs: T0 + 65_000, plannedStartMs: T0, startedTone: "waiting", endedMs: T0 + 8_232_000, plannedEndMs: T0 + 8_100_000,
-  endedTone: "waiting", lengthSeconds: 8167, plannedLengthSeconds: 8100, longest: null,
+  startedMs: T0 + 65_000, plannedStartMs: T0, endedMs: T0 + 8_232_000, plannedEndMs: T0 + 8_100_000,
+  lengthSeconds: 8167, plannedLengthSeconds: 8100, longest: null, overCount: 1, skippedCount: 0,
 };
 const props: ExportActualsMenuProps = {
   showTitle: "Gala", dateIso: "2026-12-19", venue: "Tempodrom", run, rows, summary, zone: "Europe/Berlin", calledBy: "called by Anna K.",

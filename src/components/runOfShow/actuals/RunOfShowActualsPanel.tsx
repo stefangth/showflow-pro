@@ -9,6 +9,7 @@ import type { LiveRow } from '@/lib/runOfShow/live';
 import { ExportActualsMenu } from './ExportActualsMenu';
 import { runDayKey, runWhenLabels } from './runWhen';
 import { ActualsSummary } from './ActualsSummary';
+import { ActualsVerdict } from './ActualsVerdict';
 import { ActualsTable } from './ActualsTable';
 
 type View = 'plan' | 'actual';
@@ -137,6 +138,7 @@ export function useRunOfShowActualsPanel(a: {
   const content =
     active && built ? (
       <div className="space-y-4">
+        <ActualsVerdict summary={built.summary} />
         <ActualsSummary
           summary={built.summary}
           venueZone={a.zone}
