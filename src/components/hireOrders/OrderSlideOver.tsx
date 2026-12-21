@@ -99,7 +99,10 @@ export function OrderSlideOver({ order, open, onOpenChange, orgId, isSample = fa
   const fee = displayOrder?.fee_amount != null ? formatMoney(displayOrder.fee_amount, displayOrder.fee_currency, i18n.language) : null;
 
   const inline = useInlineOrderEdit(
-    displayOrder ? { id: displayOrder.id, status: displayOrder.status, data: displayOrder.data, fee_currency: displayOrder.fee_currency } : null,
+    displayOrder ? {
+      id: displayOrder.id, status: displayOrder.status, data: displayOrder.data,
+      fee_currency: displayOrder.fee_currency, updated_at: displayOrder.updated_at,
+    } : null,
     !isSample,
   );
   const isOpenStatus = displayOrder?.status === "draft" || displayOrder?.status === "ready";

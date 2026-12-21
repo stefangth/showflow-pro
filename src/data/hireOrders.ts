@@ -396,12 +396,20 @@ export interface UpdateHireOrderDraftPatch {
  * twelve order fields across its four sections, not just the fee. Callers are
  * responsible for keeping `fee_amount` in step with `data.fee?.value` (see
  * `HireOrderEditPage`'s patch builder).
+ *
+ * Optimistic concurrency: the write only lands while the row still carries the
+ * `updated_at` the caller last read (`expectedUpdatedAt`). Because `data` is
+ * written whole, a save built on an older read would otherwise put back fields
+ * someone else changed in between. On a mismatch nothing is written and this
+ * throws `HireOrderConflictError`. Resolves with the new `updated_at`, which a
+ * caller saving again before its refetch lands must pass as the next expected one.
  */
 export async function updateHireOrderDraft(
   client: SupabaseClient<Database>,
   id: string,
   patch: UpdateHireOrderDraftPatch,
-): Promise<void> {
+  expectedUpdatedAt: string,
+): Promise<{ updatedAt: string }> {
   const update: Database["public"]["Tables"]["hire_orders"]["Update"] = {
     data: patch.data as Database["public"]["Tables"]["hire_orders"]["Update"]["data"],
   };
@@ -410,8 +418,31 @@ export async function updateHireOrderDraft(
   }
   if (patch.fee_currency !== undefined) update.fee_currency = patch.fee_currency;
   if (patch.terms_variant !== undefined) update.terms_variant = patch.terms_variant;
-  const { error } = await client.from("hire_orders").update(update).eq("id", id);
+  const { data, error } = await client
+    .from("hire_orders")
+    .update(update)
+    .eq("id", id)
+    .eq("updated_at", expectedUpdatedAt)
+    .select("updated_at");
   if (error) throw error;
+  const row = (data ?? [])[0];
+  // No row came back: the order moved on since the caller read it (someone else
+  // saved, or it is gone). Nothing was written.
+  if (!row) throw new HireOrderConflictError();
+  return { updatedAt: row.updated_at };
+}
+
+/** A draft save was refused because the order changed after the caller read it. */
+export class HireOrderConflictError extends Error {
+  readonly code = "hire_order_conflict";
+  constructor() {
+    super("hire_order_conflict");
+    this.name = "HireOrderConflictError";
+  }
+}
+
+export function isHireOrderConflict(error: unknown): error is HireOrderConflictError {
+  return error instanceof HireOrderConflictError;
 }
 
 /** Assign into a showflow-layer draft only when the value is meaningfully

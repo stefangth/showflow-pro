@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { toast } from "sonner";
+import i18n from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { useMyArtist } from "@/hooks/useMyArtist";
 import { resolveOrgSetting } from "@/data/settings";
@@ -21,6 +22,7 @@ import {
   updateHireOrderStatus,
   markHireOrderSeen,
   updateHireOrderDraft,
+  isHireOrderConflict,
   bulkImportHireOrders,
   createArtistLite,
   signHireOrder,
@@ -306,14 +308,32 @@ export function useUpdateHireOrderReview() {
  * debounced live-preview refresh AND the explicit "Save draft" action share
  * this mutation, and a background preview-persist popping a toast on every
  * keystroke would be noisy. The "Save draft" button toasts explicitly itself
- * once its own `mutateAsync` resolves — same pattern as `useUpdateHireOrderReview`. */
+ * once its own `mutateAsync` resolves — same pattern as `useUpdateHireOrderReview`.
+ *
+ * `expectedUpdatedAt` is the order version the caller's snapshot was built on; the
+ * write is refused when the row has moved on (see `updateHireOrderDraft`). Resolves
+ * with the new version for a caller that saves again before its refetch lands. */
 export function useUpdateHireOrderDraft() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (vars: { id: string; patch: UpdateHireOrderDraftPatch }) =>
-      updateHireOrderDraft(supabase, vars.id, vars.patch),
+    mutationFn: (vars: { id: string; patch: UpdateHireOrderDraftPatch; expectedUpdatedAt: string }) =>
+      updateHireOrderDraft(supabase, vars.id, vars.patch, vars.expectedUpdatedAt),
     onSuccess: () => invalidateHireOrders(qc),
-    onError: (error: Error) => {
+    onError: (error: Error, vars) => {
+      if (isHireOrderConflict(error)) {
+        // Someone else saved first and nothing was written. Reload refetches the
+        // order in place (no page reload), so whatever the user typed stays put.
+        // Keyed per order: repeated failed saves update one toast, not a stack.
+        toast.error(i18n.t("hireOrdersPages:saveConflict.title"), {
+          id: `hire-order-conflict-${vars.id}`,
+          description: i18n.t("hireOrdersPages:saveConflict.description"),
+          action: {
+            label: i18n.t("hireOrdersPages:saveConflict.reload"),
+            onClick: () => { void invalidateHireOrders(qc); },
+          },
+        });
+        return;
+      }
       toast.error(error.message || "Could not save contract changes");
     },
   });

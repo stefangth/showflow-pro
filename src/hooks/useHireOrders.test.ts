@@ -5,7 +5,10 @@ import React from "react";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/hooks/useMyArtist", () => ({ useMyArtist: vi.fn() }));
-vi.mock("@/data/hireOrders", () => ({
+vi.mock("@/data/hireOrders", async (importOriginal) => ({
+  // The real conflict error, so the hook's conflict branch is exercised as shipped.
+  HireOrderConflictError: (await importOriginal<typeof import("@/data/hireOrders")>()).HireOrderConflictError,
+  isHireOrderConflict: (await importOriginal<typeof import("@/data/hireOrders")>()).isHireOrderConflict,
   fetchHireOrdersForDate: vi.fn(),
   fetchHireOrder: vi.fn(),
   fetchMyHireOrders: vi.fn(),
@@ -31,6 +34,7 @@ import {
   invokeHireOrderAction,
   updateHireOrderStatus,
   updateHireOrderDraft,
+  HireOrderConflictError,
 } from "@/data/hireOrders";
 import {
   useHireOrdersForDate,
@@ -521,18 +525,19 @@ describe("useMarkCountersigned", () => {
 describe("useUpdateHireOrderDraft", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("calls updateHireOrderDraft with id + patch, invalidates hire-orders, and stays silent on success", async () => {
-    vi.mocked(updateHireOrderDraft).mockResolvedValue(undefined);
+  it("calls updateHireOrderDraft with id + patch + expected version, invalidates hire-orders, and stays silent on success", async () => {
+    vi.mocked(updateHireOrderDraft).mockResolvedValue({ updatedAt: "v2" });
     const { Wrapper, qc } = wrapper();
     const invalidateSpy = vi.spyOn(qc, "invalidateQueries");
     const { result } = renderHook(() => useUpdateHireOrderDraft(), { wrapper: Wrapper });
 
     const patch = { data: { fee: { value: 100, source: "manual" as const } } };
     await act(async () => {
-      await result.current.mutateAsync({ id: "ho-1", patch });
+      await expect(result.current.mutateAsync({ id: "ho-1", patch, expectedUpdatedAt: "v1" }))
+        .resolves.toEqual({ updatedAt: "v2" });
     });
 
-    expect(updateHireOrderDraft).toHaveBeenCalledWith(expect.anything(), "ho-1", patch);
+    expect(updateHireOrderDraft).toHaveBeenCalledWith(expect.anything(), "ho-1", patch, "v1");
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["hire-orders"] });
     expect(toast.success).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
@@ -544,10 +549,38 @@ describe("useUpdateHireOrderDraft", () => {
     const { result } = renderHook(() => useUpdateHireOrderDraft(), { wrapper: Wrapper });
 
     await act(async () => {
-      await expect(result.current.mutateAsync({ id: "ho-1", patch: { data: {} } })).rejects.toThrow();
+      await expect(result.current.mutateAsync({ id: "ho-1", patch: { data: {} }, expectedUpdatedAt: "v1" })).rejects.toThrow();
     });
 
     expect(toast.error).toHaveBeenCalledWith("stale");
+  });
+
+  it("on a conflict, toasts the reload message and its Reload action refetches hire orders", async () => {
+    vi.mocked(updateHireOrderDraft).mockRejectedValue(new HireOrderConflictError());
+    const { Wrapper, qc } = wrapper();
+    const invalidateSpy = vi.spyOn(qc, "invalidateQueries");
+    const { result } = renderHook(() => useUpdateHireOrderDraft(), { wrapper: Wrapper });
+
+    await act(async () => {
+      await expect(result.current.mutateAsync({ id: "ho-1", patch: { data: {} }, expectedUpdatedAt: "v1" }))
+        .rejects.toBeInstanceOf(HireOrderConflictError);
+    });
+
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    const [title, opts] = vi.mocked(toast.error).mock.calls[0] as [string, {
+      id: string; description: string; action: { label: string; onClick: () => void };
+    }];
+    expect(title).toBe("Someone else changed this contract");
+    expect(opts.description).toBe(
+      "Your change was not saved. Reload to get their changes, then save again. What you typed stays here.",
+    );
+    // One toast per order, so repeated failed saves update it instead of stacking.
+    expect(opts.id).toBe("hire-order-conflict-ho-1");
+    expect(opts.action.label).toBe("Reload");
+
+    invalidateSpy.mockClear();
+    opts.action.onClick();
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["hire-orders"] });
   });
 });
 
