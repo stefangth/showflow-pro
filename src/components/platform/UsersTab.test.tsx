@@ -67,6 +67,15 @@ describe("UsersTab", () => {
     expect(screen.getByText("Grace")).toBeInTheDocument();
   });
 
+  it("sits the table on a card, so the pinned name column has the same surface as the rows", () => {
+    usePlatformUsersMock.mockReturnValue({
+      data: { users: [ADA], truncated: false },
+      isLoading: false, isError: false, error: null,
+    });
+    renderWithProviders(<UsersTab />);
+    expect(screen.getByRole("table").closest(".bg-card")).not.toBeNull();
+  });
+
   it("filters by email too", () => {
     usePlatformUsersMock.mockReturnValue({
       data: { users: [ADA, GRACE], truncated: false },

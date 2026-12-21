@@ -4,6 +4,7 @@ import { UserDetailSheet } from "./UserDetailSheet";
 import { formatLastActivity } from "./platformFormat";
 import { ROLES, type AppRole, roleLabel } from "@/config/app.config";
 import type { PlatformUser } from "@/data/platformUsers";
+import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -113,72 +114,74 @@ export function UsersTab() {
         </Select>
       </div>
 
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead pinned>Name</TableHead>
-            <TableHead>Email</TableHead>
-            <TableHead>Orgs</TableHead>
-            <TableHead>Roles</TableHead>
-            <TableHead>Artist</TableHead>
-            <TableHead>Last sign-in</TableHead>
-            <TableHead>Invite</TableHead>
-            <TableHead>Status</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {filtered.map((u) => {
-            const roles = Array.from(new Set(u.memberships.flatMap((m) => m.roles)));
-            const isLinked = u.memberships.some((m) => m.artist !== null);
-            const visibleOrgs = u.memberships.slice(0, MAX_ORG_CHIPS);
-            const overflowCount = u.memberships.length - visibleOrgs.length;
-            const pendingOrgs = u.memberships.filter((m) => m.invitePending);
-            // Cap the named orgs the same way the Orgs cell caps its chips (MAX_ORG_CHIPS + "+N"),
-            // so a user pending in many orgs cannot render an unbounded string that wraps the row.
-            const pendingNames = pendingOrgs.slice(0, MAX_ORG_CHIPS).map((m) => m.org_name).join(", ");
-            const pendingExtra = pendingOrgs.length - Math.min(pendingOrgs.length, MAX_ORG_CHIPS);
-            const inviteLabel = pendingOrgs.length === 0
-              ? null
-              : pendingOrgs.length < u.memberships.length
-                ? `Pending · ${pendingNames}${pendingExtra > 0 ? ` +${pendingExtra}` : ""}`
-                : "Pending";
-            return (
-              <TableRow
-                key={u.id}
-                onClick={() => setSelected(u)}
-                className={cn("cursor-pointer", u.suspended && "opacity-60 text-muted-foreground")}
-              >
-                <TableCell pinned className="font-medium">{u.display_name || u.email || u.id}</TableCell>
-                <TableCell className="text-muted-foreground">{u.email}</TableCell>
-                <TableCell>
-                  <div className="flex flex-wrap gap-1">
-                    {visibleOrgs.map((m) => <Badge key={m.org_id} variant="outline">{m.org_name}</Badge>)}
-                    {overflowCount > 0 && <Badge variant="outline">+{overflowCount}</Badge>}
-                  </div>
-                </TableCell>
-                <TableCell className="text-muted-foreground">{roles.map((role) => roleLabel(role)).join(", ")}</TableCell>
-                <TableCell>{isLinked && <Badge variant="outline">Linked</Badge>}</TableCell>
-                <TableCell className="text-muted-foreground">{formatLastActivity(u.last_sign_in_at)}</TableCell>
-                <TableCell>
-                  {inviteLabel ? (
-                    <Badge variant="accent" dot>{inviteLabel}</Badge>
-                  ) : (
-                    <span className="text-muted-foreground">—</span>
-                  )}
-                </TableCell>
-                <TableCell>
-                  <Badge variant={u.suspended ? "destructive" : "secondary"}>
-                    {u.suspended ? "Suspended" : "Active"}
-                  </Badge>
-                </TableCell>
-              </TableRow>
-            );
-          })}
-          {filtered.length === 0 && (
-            <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground py-6">No users match these filters</TableCell></TableRow>
-          )}
-        </TableBody>
-      </Table>
+      <Card>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead pinned>Name</TableHead>
+              <TableHead>Email</TableHead>
+              <TableHead>Orgs</TableHead>
+              <TableHead>Roles</TableHead>
+              <TableHead>Artist</TableHead>
+              <TableHead>Last sign-in</TableHead>
+              <TableHead>Invite</TableHead>
+              <TableHead>Status</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filtered.map((u) => {
+              const roles = Array.from(new Set(u.memberships.flatMap((m) => m.roles)));
+              const isLinked = u.memberships.some((m) => m.artist !== null);
+              const visibleOrgs = u.memberships.slice(0, MAX_ORG_CHIPS);
+              const overflowCount = u.memberships.length - visibleOrgs.length;
+              const pendingOrgs = u.memberships.filter((m) => m.invitePending);
+              // Cap the named orgs the same way the Orgs cell caps its chips (MAX_ORG_CHIPS + "+N"),
+              // so a user pending in many orgs cannot render an unbounded string that wraps the row.
+              const pendingNames = pendingOrgs.slice(0, MAX_ORG_CHIPS).map((m) => m.org_name).join(", ");
+              const pendingExtra = pendingOrgs.length - Math.min(pendingOrgs.length, MAX_ORG_CHIPS);
+              const inviteLabel = pendingOrgs.length === 0
+                ? null
+                : pendingOrgs.length < u.memberships.length
+                  ? `Pending · ${pendingNames}${pendingExtra > 0 ? ` +${pendingExtra}` : ""}`
+                  : "Pending";
+              return (
+                <TableRow
+                  key={u.id}
+                  onClick={() => setSelected(u)}
+                  className={cn("cursor-pointer", u.suspended && "opacity-60 text-muted-foreground")}
+                >
+                  <TableCell pinned className="font-medium">{u.display_name || u.email || u.id}</TableCell>
+                  <TableCell className="text-muted-foreground">{u.email}</TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap gap-1">
+                      {visibleOrgs.map((m) => <Badge key={m.org_id} variant="outline">{m.org_name}</Badge>)}
+                      {overflowCount > 0 && <Badge variant="outline">+{overflowCount}</Badge>}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">{roles.map((role) => roleLabel(role)).join(", ")}</TableCell>
+                  <TableCell>{isLinked && <Badge variant="outline">Linked</Badge>}</TableCell>
+                  <TableCell className="text-muted-foreground">{formatLastActivity(u.last_sign_in_at)}</TableCell>
+                  <TableCell>
+                    {inviteLabel ? (
+                      <Badge variant="accent" dot>{inviteLabel}</Badge>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={u.suspended ? "destructive" : "secondary"}>
+                      {u.suspended ? "Suspended" : "Active"}
+                    </Badge>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+            {filtered.length === 0 && (
+              <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground py-6">No users match these filters</TableCell></TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </Card>
 
       <UserDetailSheet user={selected} open={selected !== null} onOpenChange={(open) => !open && setSelected(null)} />
     </div>

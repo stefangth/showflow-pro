@@ -15,6 +15,7 @@ import { EditOrgDialog } from "./EditOrgDialog";
 import { OrgInvitePopover } from "./OrgInvitePopover";
 import { OrgMembersPopover } from "./OrgMembersPopover";
 import { useResetDemo, useWipeDemoOrg } from "@/hooks/useDemo";
+import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/common/IconTooltip";
@@ -83,75 +84,77 @@ export function OrganizationsTab() {
   return (
     <div className="space-y-4">
       <div className="flex justify-end gap-2"><NewDemoOrgDialog /><NewOrgDialog /></div>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead pinned>Name</TableHead><TableHead>Slug</TableHead><TableHead>Status</TableHead><TableHead>Type</TableHead><TableHead>Modules</TableHead>
-            <TableHead numeric>Members</TableHead><TableHead numeric>Active artists</TableHead><TableHead numeric>Bookings 30d</TableHead>
-            <TableHead>Last activity</TableHead><TableHead className="text-right">Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {(orgs ?? []).map((o) => (
-            <TableRow key={o.org_id}>
-              <TableCell pinned className="font-medium">{o.name}</TableCell>
-              <TableCell className="text-muted-foreground">{o.slug}</TableCell>
-              <TableCell>
-                <div className="flex items-center gap-1">
-                  <Badge variant={o.status === "suspended" ? "destructive" : "secondary"}>{o.status}</Badge>
-                  {o.is_demo && <Badge variant="outline" className="border-primary text-primary">DEMO</Badge>}
-                </div>
-              </TableCell>
-              <TableCell className="text-muted-foreground">{ORG_KIND_LABELS[o.org_kind].en.title}</TableCell>
-              <TableCell>
-                <div className="flex flex-wrap gap-1">
-                  {[...enabledFeatures(entitlementsByOrg.get(o.org_id) ?? [])].map((feature) => (
-                    <Badge key={feature} variant="outline">{FEATURE_REGISTRY[feature].short}</Badge>
-                  ))}
-                </div>
-              </TableCell>
-              <TableCell numeric>{o.member_count}</TableCell>
-              <TableCell numeric>{o.active_artist_count}</TableCell>
-              <TableCell numeric>{o.bookings_30d}</TableCell>
-              <TableCell className="text-muted-foreground">{formatLastActivity(o.last_activity_at)}</TableCell>
-              <TableCell className="text-right">
-                <div className="flex items-center justify-end gap-1">
-                  <OrgInvitePopover orgId={o.org_id} />
-                  <OrgMembersPopover orgId={o.org_id} />
-                  <IconTooltip label="Edit org">
-                    <Button size="icon" variant="ghost" onClick={() => setEditing(o)} aria-label="Edit org"><Pencil className="h-3.5 w-3.5" /></Button>
-                  </IconTooltip>
-                  <IconTooltip label={o.status === "suspended" ? "Reactivate" : "Suspend"}>
-                    <Button size="icon" variant="ghost" aria-label={o.status === "suspended" ? "Reactivate" : "Suspend"}
-                      onClick={() => o.status === "suspended"
-                        ? statusMutation.mutate({ id: o.org_id, status: "active" })
-                        : setToSuspend(o)}>
-                      {o.status === "suspended" ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-                    </Button>
-                  </IconTooltip>
-                  {o.is_demo && (
-                    <>
-                      <IconTooltip label="Reseed demo">
-                        <Button size="icon" variant="ghost" aria-label="Reseed demo" disabled={reseed.isPending}
-                          onClick={() => setToReseed(o)}>
-                          <RefreshCw className="h-3.5 w-3.5" />
-                        </Button>
-                      </IconTooltip>
-                      <IconTooltip label="Wipe demo">
-                        <Button size="icon" variant="ghost" aria-label="Wipe demo" disabled={wipe.isPending} onClick={() => setToWipe(o)}>
-                          <Eraser className="h-3.5 w-3.5" />
-                        </Button>
-                      </IconTooltip>
-                    </>
-                  )}
-                  <Button size="sm" variant="outline" onClick={() => enter(o.org_id)}><LogIn className="h-3.5 w-3.5 mr-1" />Enter</Button>
-                </div>
-              </TableCell>
+      <Card>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead pinned>Name</TableHead><TableHead>Slug</TableHead><TableHead>Status</TableHead><TableHead>Type</TableHead><TableHead>Modules</TableHead>
+              <TableHead numeric>Members</TableHead><TableHead numeric>Active artists</TableHead><TableHead numeric>Bookings 30d</TableHead>
+              <TableHead>Last activity</TableHead><TableHead className="text-right">Actions</TableHead>
             </TableRow>
-          ))}
-          {orgs?.length === 0 && <TableRow><TableCell colSpan={10} className="text-center text-muted-foreground py-6">No organizations yet</TableCell></TableRow>}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {(orgs ?? []).map((o) => (
+              <TableRow key={o.org_id}>
+                <TableCell pinned className="font-medium">{o.name}</TableCell>
+                <TableCell className="text-muted-foreground">{o.slug}</TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-1">
+                    <Badge variant={o.status === "suspended" ? "destructive" : "secondary"}>{o.status}</Badge>
+                    {o.is_demo && <Badge variant="outline" className="border-primary text-primary">DEMO</Badge>}
+                  </div>
+                </TableCell>
+                <TableCell className="text-muted-foreground">{ORG_KIND_LABELS[o.org_kind].en.title}</TableCell>
+                <TableCell>
+                  <div className="flex flex-wrap gap-1">
+                    {[...enabledFeatures(entitlementsByOrg.get(o.org_id) ?? [])].map((feature) => (
+                      <Badge key={feature} variant="outline">{FEATURE_REGISTRY[feature].short}</Badge>
+                    ))}
+                  </div>
+                </TableCell>
+                <TableCell numeric>{o.member_count}</TableCell>
+                <TableCell numeric>{o.active_artist_count}</TableCell>
+                <TableCell numeric>{o.bookings_30d}</TableCell>
+                <TableCell className="text-muted-foreground">{formatLastActivity(o.last_activity_at)}</TableCell>
+                <TableCell className="text-right">
+                  <div className="flex items-center justify-end gap-1">
+                    <OrgInvitePopover orgId={o.org_id} />
+                    <OrgMembersPopover orgId={o.org_id} />
+                    <IconTooltip label="Edit org">
+                      <Button size="icon" variant="ghost" onClick={() => setEditing(o)} aria-label="Edit org"><Pencil className="h-3.5 w-3.5" /></Button>
+                    </IconTooltip>
+                    <IconTooltip label={o.status === "suspended" ? "Reactivate" : "Suspend"}>
+                      <Button size="icon" variant="ghost" aria-label={o.status === "suspended" ? "Reactivate" : "Suspend"}
+                        onClick={() => o.status === "suspended"
+                          ? statusMutation.mutate({ id: o.org_id, status: "active" })
+                          : setToSuspend(o)}>
+                        {o.status === "suspended" ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+                      </Button>
+                    </IconTooltip>
+                    {o.is_demo && (
+                      <>
+                        <IconTooltip label="Reseed demo">
+                          <Button size="icon" variant="ghost" aria-label="Reseed demo" disabled={reseed.isPending}
+                            onClick={() => setToReseed(o)}>
+                            <RefreshCw className="h-3.5 w-3.5" />
+                          </Button>
+                        </IconTooltip>
+                        <IconTooltip label="Wipe demo">
+                          <Button size="icon" variant="ghost" aria-label="Wipe demo" disabled={wipe.isPending} onClick={() => setToWipe(o)}>
+                            <Eraser className="h-3.5 w-3.5" />
+                          </Button>
+                        </IconTooltip>
+                      </>
+                    )}
+                    <Button size="sm" variant="outline" onClick={() => enter(o.org_id)}><LogIn className="h-3.5 w-3.5 mr-1" />Enter</Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+            {orgs?.length === 0 && <TableRow><TableCell colSpan={10} className="text-center text-muted-foreground py-6">No organizations yet</TableCell></TableRow>}
+          </TableBody>
+        </Table>
+      </Card>
       <EditOrgDialog org={editing} onClose={() => setEditing(null)} />
       <AlertDialog open={toSuspend !== null} onOpenChange={(o) => !o && setToSuspend(null)}>
         <AlertDialogContent>
