@@ -13,6 +13,7 @@ import { createSingleFlightRunner } from "@/lib/singleFlight";
 import { resolveFields } from "@/lib/hireOrders/resolveFields";
 import { formatMoney } from "@/lib/hireOrders/money";
 import { feeCents } from "@/lib/hireOrders/feeBasis";
+import { feeAmountOf } from "@/lib/hireOrders/inlineEdit";
 import { defaultTemplateId } from "@/lib/hireOrders/terms";
 import { ORDER_FIELD_KEYS, type EditableOrderFieldKey, type OrderData } from "@/lib/hireOrders/types";
 import { ROUTES, HIRE_ORDER_DEFAULT_TERMS } from "@/config/app.config";
@@ -293,7 +294,7 @@ export default function HireOrderEditPage() {
 
   function buildPatch(): UpdateHireOrderDraftPatch {
     const feeRaw = displayData.fee?.value;
-    const feeAmount = feeRaw === undefined || feeRaw === null || feeRaw === "" ? null : Number(feeRaw as string | number);
+    const feeAmount = feeAmountOf(feeRaw);
     const currency = (displayData.currency?.value as string) || order?.fee_currency || "EUR";
     return { data: displayData, fee_amount: feeAmount, fee_currency: currency, terms_variant: termsVariant };
   }

@@ -32,6 +32,11 @@ describe("applyInlineFieldEdit", () => {
     expect(p.fee_amount).toBeNull();
   });
 
+  it("a fee that is not a plain number writes fee_amount null, not NaN", () => {
+    expect(applyInlineFieldEdit(base, "fee", "1.200,50", "EUR").fee_amount).toBeNull();
+    const legacy = { ...base, fee: { value: "1.200,50", source: "sheet" as const } };
+    expect(applyInlineFieldEdit(legacy, "venue", "Halle 3", "EUR").fee_amount).toBeNull();
+  });
   it("a changed fee drops fee_basis and fee_per_date", () => {
     const p = applyInlineFieldEdit(base, "fee", "1200", "EUR");
     expect(p.fee_amount).toBe(1200);

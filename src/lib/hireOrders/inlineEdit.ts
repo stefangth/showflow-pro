@@ -17,6 +17,14 @@ export function snapValue(data: OrderData, key: keyof OrderData): string {
   return String(v);
 }
 
+/** The `fee_amount` column for a snapshot fee: null when empty or not a plain number
+ *  (an imported "1.200,50"), so a save never sends NaN. */
+export function feeAmountOf(raw: unknown): number | null {
+  if (raw === undefined || raw === null || raw === "") return null;
+  const n = Number(raw as string | number);
+  return Number.isFinite(n) ? n : null;
+}
+
 /**
  * The patch for saving ONE value of a draft or ready order, matching what the full edit
  * page (`HireOrderEditPage`) sends when only that value changed:
@@ -41,8 +49,7 @@ export function applyInlineFieldEdit(
     delete next.fee_basis;
     delete next.fee_per_date;
   }
-  const feeRaw = next.fee?.value;
-  const fee_amount = feeRaw === undefined || feeRaw === null || feeRaw === "" ? null : Number(feeRaw as string | number);
+  const fee_amount = feeAmountOf(next.fee?.value);
   const fee_currency = (next.currency?.value as string | undefined) || currentCurrency || "EUR";
   return { data: next, fee_amount, fee_currency };
 }
