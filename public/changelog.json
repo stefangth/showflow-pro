@@ -72,7 +72,7 @@
         },
         {
           "title": "Actual vs plan",
-          "description": "After the show, switch the running order to Actual vs plan to see when each row really started and how long it took next to the plan, how far each ran over or under, and the longest overrun. Kept rehearsals are there too. Export it as a PDF or CSV with the actual times."
+          "description": "After the show, switch the running order to Actual vs plan to see when each row really started and how long it took next to the plan, how far each ran over or under, and the longest overrun. A line at the top says how it went, such as Ran 5:10 over plan. Overruns are amber and early rows grey, so the rows that cost time stand out, and a row the caller stepped straight through says Skipped. Kept rehearsals are there too. Export it as a PDF or CSV with the actual times."
         },
         {
           "title": "Run of show settings",

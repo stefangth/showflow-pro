@@ -14,6 +14,7 @@ const item = (over: Partial<Extract<ActualRow, { kind: "item" }>>): ActualRow =>
   title: "Row",
   removed: false,
   played: true,
+  skipped: false,
   plannedStartMs: at("19:30:00"),
   actualStartMs: at("19:31:05"),
   plannedSeconds: 900,
@@ -36,7 +37,7 @@ const rows: ActualRow[] = [
     plannedSeconds: 510,
     actualSeconds: 495,
     diffSeconds: -15,
-    tone: "confirmed",
+    tone: "neutral",
     earlyShare: 0.1,
     lateShare: 0,
   }),
@@ -48,7 +49,7 @@ const rows: ActualRow[] = [
     plannedSeconds: 2700,
     actualSeconds: 2800,
     diffSeconds: 100,
-    tone: "risk",
+    tone: "waiting",
     lateShare: 0.67,
   }),
   item({
@@ -85,15 +86,39 @@ describe("ActualsTable", () => {
     const diff = walk.getByText("0:40");
     expect(diff.className).toContain(TONES.waiting.fg);
     expect(diff.className).toContain("tabular-nums");
-    expect(diff.parentElement?.textContent).toBe("+0:40");
+    expect(diff.parentElement?.textContent).toBe("0:40 over");
+    expect(diff.parentElement?.className).toContain("font-semibold");
     expect(diff.parentElement?.className).toContain("whitespace-nowrap");
   });
 
-  it("tones early and long differences", () => {
+  it("keeps early grey and every overrun amber", () => {
     renderWithProviders(<ActualsTable rows={rows} venueZone="Europe/Berlin" />);
-    expect(within(rowOf("Opening number")).getByText("0:15").className).toContain(TONES.confirmed.fg);
+    expect(within(rowOf("Opening number")).getByText("0:15").className).toContain(TONES.neutral.fg);
     expect(within(rowOf("Opening number")).getByText("0:15").parentElement?.textContent).toBe("0:15 early");
-    expect(within(rowOf("Act one main block")).getByText("1:40").className).toContain(TONES.risk.fg);
+    expect(within(rowOf("Act one main block")).getByText("1:40").className).toContain(TONES.waiting.fg);
+    expect(within(rowOf("Act one main block")).getByText("1:40").parentElement?.textContent).toBe("1:40 over");
+  });
+
+  it("calls a difference within 10 seconds On time, with no bar", () => {
+    renderWithProviders(
+      <ActualsTable rows={[item({ key: "close", title: "Close call", diffSeconds: 8, tone: "neutral", lateShare: 0 })]} venueZone="Europe/Berlin" />,
+    );
+    expect(within(rowOf("Close call")).getByText("On time").className).toContain(TONES.neutral.fg);
+    expect(rowOf("Close call").querySelector("[data-bar]")).toBeNull();
+  });
+
+  it("marks a row stepped through as Skipped, with its time but no bar", () => {
+    renderWithProviders(
+      <ActualsTable
+        rows={[item({ key: "skip2", title: "Finale", skipped: true, plannedSeconds: 300, actualSeconds: 6, diffSeconds: -294, tone: "neutral", lateShare: 0 })]}
+        venueZone="Europe/Berlin"
+      />,
+    );
+    const r = within(rowOf("Finale"));
+    expect(r.getByText("Skipped").className).toContain(TONES.neutral.fg);
+    expect(r.getByText("0:06")).toBeInTheDocument();
+    expect(rowOf("Finale").querySelector("[data-bar]")).toBeNull();
+    expect(rowOf("Finale").textContent).not.toContain("early");
   });
 
   it("renders sections as a full-width band", () => {

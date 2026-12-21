@@ -581,7 +581,7 @@
       "took": "Took",
       "diff": "Difference"
     },
-    "late": "+{{duration}}",
+    "late": "{{duration}} over",
     "early": "{{duration}} early",
     "onTime": "On time",
     "footnote": "Times were recorded when the caller pressed Next.",
@@ -602,6 +602,22 @@
       "difference": "Difference",
       "early": "early"
     },
-    "summaryLine": "Started {{started}} · Ended {{ended}} · {{length}} · planned {{planned}}"
+    "summaryLine": "Started {{started}} · Ended {{ended}} · {{length}} · planned {{planned}}",
+    "lateBy": "{{duration}} late",
+    "lengthOver": "{{duration}} over the planned {{planned}}",
+    "skipped": "Skipped",
+    "verdict": {
+      "label": "How the run went",
+      "over": "Ran {{duration}} over plan.",
+      "under": "Ran {{duration}} under plan.",
+      "onPlan": "Ran to plan.",
+      "most": "{{title}} took the most.",
+      "rowsOver_one": "{{mark}} row ran over",
+      "rowsOver_other": "{{mark}} rows ran over",
+      "andSkipped_one": "{{mark}} was skipped",
+      "andSkipped_other": "{{mark}} were skipped",
+      "rowsSkipped_one": "{{mark}} row was skipped",
+      "rowsSkipped_other": "{{mark}} rows were skipped"
+    }
   }
 }

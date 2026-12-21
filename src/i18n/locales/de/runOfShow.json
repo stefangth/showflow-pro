@@ -590,7 +590,7 @@
       "took": "Gedauert",
       "diff": "Abweichung"
     },
-    "late": "+{{duration}}",
+    "late": "{{duration}} länger",
     "early": "{{duration}} früher",
     "onTime": "Pünktlich",
     "footnote": "Die Zeiten wurden erfasst, als auf Weiter gedrückt wurde.",
@@ -611,6 +611,22 @@
       "difference": "Abweichung",
       "early": "früher"
     },
-    "summaryLine": "Begonnen {{started}} · Beendet {{ended}} · {{length}} · geplant {{planned}}"
+    "summaryLine": "Begonnen {{started}} · Beendet {{ended}} · {{length}} · geplant {{planned}}",
+    "lateBy": "{{duration}} später",
+    "lengthOver": "{{duration}} länger als geplant ({{planned}})",
+    "skipped": "Übersprungen",
+    "verdict": {
+      "label": "So lief der Durchlauf",
+      "over": "Lief {{duration}} länger als geplant.",
+      "under": "Lief {{duration}} kürzer als geplant.",
+      "onPlan": "Lief nach Plan.",
+      "most": "Am meisten: {{title}}.",
+      "rowsOver_one": "{{mark}} Zeile hat überzogen",
+      "rowsOver_other": "{{mark}} Zeilen haben überzogen",
+      "andSkipped_one": "{{mark}} wurde übersprungen",
+      "andSkipped_other": "{{mark}} wurden übersprungen",
+      "rowsSkipped_one": "{{mark}} Zeile wurde übersprungen",
+      "rowsSkipped_other": "{{mark}} Zeilen wurden übersprungen"
+    }
   }
 }

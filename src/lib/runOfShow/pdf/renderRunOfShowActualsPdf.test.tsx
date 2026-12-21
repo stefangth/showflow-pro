@@ -9,7 +9,7 @@ const T0 = Date.parse('2026-12-19T18:30:00Z');
 const rows: ActualRow[] = [
   { kind: 'section', key: 's', title: 'Act one' },
   {
-    kind: 'item', key: 'a', title: 'Walk in music', removed: false, played: true, plannedStartMs: T0,
+    kind: 'item', key: 'a', title: 'Walk in music', removed: false, played: true, skipped: false, plannedStartMs: T0,
     actualStartMs: T0 + 65_000, plannedSeconds: 900, actualSeconds: 940, diffSeconds: 40, tone: 'waiting',
     earlyShare: 0, lateShare: 0.5,
   },

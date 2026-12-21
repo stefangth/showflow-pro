@@ -22,7 +22,7 @@ const labels: ActualsExportLabels = {
 const T0 = Date.parse('2026-12-19T18:30:00Z');
 function item(over: Partial<Extract<ActualRow, { kind: 'item' }>>): ActualRow {
   return {
-    kind: 'item', key: 'k', title: 'Row', removed: false, played: true, plannedStartMs: T0,
+    kind: 'item', key: 'k', title: 'Row', removed: false, played: true, skipped: false, plannedStartMs: T0,
     actualStartMs: T0 + 65_000, plannedSeconds: 900, actualSeconds: 940, diffSeconds: 40,
     tone: 'waiting', earlyShare: 0, lateShare: 0.5, ...over,
   };
@@ -30,7 +30,7 @@ function item(over: Partial<Extract<ActualRow, { kind: 'item' }>>): ActualRow {
 const rows: ActualRow[] = [
   { kind: 'section', key: 's', title: 'Act one' },
   item({ title: 'Walk in music' }),
-  item({ title: 'Opening number', plannedSeconds: 300, actualSeconds: 285, diffSeconds: -15, tone: 'confirmed' }),
+  item({ title: 'Opening number', plannedSeconds: 300, actualSeconds: 285, diffSeconds: -15, tone: 'neutral' }),
   item({ title: '=SUM(A1)', diffSeconds: 0, tone: 'neutral' }),
   item({ title: 'Skipped', actualStartMs: null, actualSeconds: null, diffSeconds: null, played: false }),
   item({ title: 'Gone', removed: true, plannedStartMs: null }),

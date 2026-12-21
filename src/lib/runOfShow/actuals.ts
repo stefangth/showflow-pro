@@ -19,7 +19,8 @@ export type ActualRun = {
   entries: RunLogEntry[];
 };
 
-export type DiffTone = 'confirmed' | 'waiting' | 'risk' | 'neutral';
+/** Over is amber so the eye goes to overruns; early, on time and skipped stay grey. */
+export type DiffTone = 'waiting' | 'neutral';
 
 export type ActualRow =
   | { kind: 'section'; key: string; title: string }
@@ -29,6 +30,8 @@ export type ActualRow =
       title: string;
       removed: boolean;
       played: boolean;
+      /** Played, but the caller stepped through it in under SKIP_SECONDS: shown as Skipped, not as early. */
+      skipped: boolean;
       /** Null for a removed row: it has no place in today's plan, so no planned start is shown. */
       plannedStartMs: number | null;
       actualStartMs: number | null;
@@ -43,19 +46,23 @@ export type ActualRow =
 export type ActualSummary = {
   startedMs: number;
   plannedStartMs: number;
-  startedTone: DiffTone;
   endedMs: number;
   plannedEndMs: number;
-  endedTone: DiffTone;
   lengthSeconds: number;
   plannedLengthSeconds: number;
   longest: { title: string; seconds: number } | null;
+  /** Rows that ran over by more than ON_TIME_SECONDS. */
+  overCount: number;
+  skippedCount: number;
 };
 
 /** Within this many seconds of the plan counts as on time (B1's ON_TIME_SECONDS). */
-const ON_TIME_SECONDS = 10;
-/** Up to this many seconds long is a small overrun. */
-const SMALL_OVERRUN_SECONDS = 60;
+export const ON_TIME_SECONDS = 10;
+/** A played row that took less than this was stepped through, not performed. */
+export const SKIP_SECONDS = 10;
+
+/** True when a difference is close enough to the plan to read as on time. */
+export const isOnTime = (diffSeconds: number) => Math.abs(diffSeconds) <= ON_TIME_SECONDS;
 
 const byStart = (a: RunLogEntry, b: RunLogEntry) => Date.parse(a.startedAt) - Date.parse(b.startedAt);
 
@@ -111,9 +118,7 @@ export function runPlannedStartMs(
 }
 
 export function diffTone(diffSeconds: number | null): DiffTone {
-  if (diffSeconds === null || diffSeconds === 0) return 'neutral';
-  if (diffSeconds < 0) return 'confirmed';
-  return diffSeconds <= SMALL_OVERRUN_SECONDS ? 'waiting' : 'risk';
+  return diffSeconds !== null && diffSeconds > ON_TIME_SECONDS ? 'waiting' : 'neutral';
 }
 
 /** Absolute value as m:ss (h:mm:ss from an hour), without a sign. Zero has no text. */
@@ -133,12 +138,6 @@ function playedSeconds(entries: RunLogEntry[]): number {
     const seconds = Math.floor((Date.parse(e.endedAt as string) - Date.parse(e.startedAt)) / 1000) - e.pausedSeconds;
     return sum + Math.max(0, seconds);
   }, 0);
-}
-
-function clockTone(diffSeconds: number): DiffTone {
-  if (diffSeconds > ON_TIME_SECONDS) return 'waiting';
-  if (diffSeconds < -ON_TIME_SECONDS) return 'confirmed';
-  return 'neutral';
 }
 
 type ItemRow = Extract<ActualRow, { kind: 'item' }>;
@@ -166,12 +165,14 @@ export function buildActuals(input: {
     const played = entries.length > 0;
     const planned = played ? entries[0].plannedSeconds : fallbackPlanned;
     const actual = played ? playedSeconds(entries) : null;
+    const skipped = actual !== null && actual < SKIP_SECONDS && planned > SKIP_SECONDS;
     const item: ItemRow = {
       kind: 'item',
       key,
       title,
       removed,
       played,
+      skipped,
       plannedStartMs: removed ? null : cursorMs,
       actualStartMs: played ? Date.parse(entries[0].startedAt) : null,
       plannedSeconds: planned,
@@ -181,7 +182,7 @@ export function buildActuals(input: {
       earlyShare: 0,
       lateShare: 0,
     };
-    item.tone = diffTone(item.diffSeconds);
+    item.tone = skipped ? 'neutral' : diffTone(item.diffSeconds);
     cursorMs += planned * 1000;
     items.push(item);
     return item;
@@ -203,9 +204,11 @@ export function buildActuals(input: {
     rows.push(makeItem(`removed-${i}`, entries[0].title, true, entries, entries[0].plannedSeconds));
   });
 
-  const maxAbs = items.reduce((m, it) => Math.max(m, it.diffSeconds === null ? 0 : Math.abs(it.diffSeconds)), 0);
+  // Skipped and on time rows get no bar and do not set the scale.
+  const barred = items.filter((it) => it.diffSeconds !== null && !it.skipped && !isOnTime(it.diffSeconds));
+  const maxAbs = barred.reduce((m, it) => Math.max(m, Math.abs(it.diffSeconds as number)), 0);
   if (maxAbs > 0) {
-    for (const it of items) {
+    for (const it of barred) {
       if (it.diffSeconds === null) continue;
       const share = Math.abs(it.diffSeconds) / (1.5 * maxAbs);
       if (it.diffSeconds > 0) it.lateShare = share;
@@ -221,7 +224,7 @@ export function buildActuals(input: {
 
   let longest: ActualSummary['longest'] = null;
   for (const it of items) {
-    if (it.diffSeconds !== null && it.diffSeconds > 0 && (longest === null || it.diffSeconds > longest.seconds)) {
+    if (it.tone === 'waiting' && it.diffSeconds !== null && (longest === null || it.diffSeconds > longest.seconds)) {
       longest = { title: it.title, seconds: it.diffSeconds };
     }
   }
@@ -231,13 +234,13 @@ export function buildActuals(input: {
     summary: {
       startedMs,
       plannedStartMs,
-      startedTone: clockTone(Math.round((startedMs - plannedStartMs) / 1000)),
       endedMs,
       plannedEndMs: plannedEnd,
-      endedTone: clockTone(Math.round((endedMs - plannedEnd) / 1000)),
       lengthSeconds: Math.floor((endedMs - startedMs) / 1000),
       plannedLengthSeconds,
       longest,
+      overCount: items.filter((it) => it.tone === 'waiting').length,
+      skippedCount: items.filter((it) => it.skipped).length,
     },
   };
 }
