@@ -28,6 +28,15 @@ describe("orderMismatches", () => {
   it("skips a key when the order value is empty", () => {
     expect(orderMismatches({ ...data, venue: { value: "", source: "manual" } }, { ...same, venue: "X" })).toEqual([]);
   });
+  it("does not compare a date that is not YYYY-MM-DD", () => {
+    const typed = { ...data, date: { value: "14.03.2027", source: "manual" as const } };
+    expect(orderMismatches(typed, same)).toEqual([]);
+  });
+  it("still reports two different YYYY-MM-DD dates", () => {
+    expect(orderMismatches(data, { ...same, date: "2027-03-15" })).toEqual([
+      { key: "date", orderValue: "2027-03-14", linkedValue: "2027-03-15" },
+    ]);
+  });
   it("lists all three in key order", () => {
     const r = orderMismatches(data, { artistName: "A", venue: "B", date: "2027-01-01" });
     expect(r.map((m) => m.key)).toEqual(["artist_name", "venue", "date"]);

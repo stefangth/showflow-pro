@@ -62,6 +62,10 @@ export function useInlineOrderEdit(order: InlineEditableOrder | null, enabled: b
     try {
       await update.mutateAsync({ id: orderId, patch });
       // mutateAsync resolves after the hire order refetch (useUpdateHireOrderDraft).
+      // By then the refetched order usually holds this same data, so the ref is a
+      // harmless duplicate until the next data change clears it. It matters when the
+      // refetch lags or a later queued save runs before this render: that save then
+      // builds on what was written, not on the older order.
       written.current = { orderId, data: patch.data as OrderData };
     } finally {
       setBusy((n) => n - 1);
