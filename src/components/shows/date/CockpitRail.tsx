@@ -1,6 +1,7 @@
 import { Clock, Hourglass, Lock, MapPin, Pencil, Plus, Ticket } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
+import type * as React from "react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { Metric } from "@/components/ui/metric";
 import { MARK, WithMetric } from "@/components/runOfShow/live/WithMetric";
@@ -52,9 +53,15 @@ export interface CockpitRailProps {
   /** Jump to the Chat tab. When there is no live preview yet, the teaser is a
    *  neutral affordance rather than a (possibly false) "No messages yet". */
   onOpenChat?: () => void;
-  onEditSetup: () => void; // jump to Setup tab
-  /** Hidden for roles without a Setup tab (e.g. artists). Defaults to shown. */
-  showEditSetup?: boolean;
+  /** Set for people who may change who can be asked: the eligibility chips (or the
+   *  no-restrictions line) become the trigger of a pop-out holding `content`. The sheet
+   *  owns the open state so other entry points ("Set up next cast", the overflow menu)
+   *  can open the same pop-out. Omitted: the section is read-only. */
+  eligibilityPopover?: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    content: React.ReactNode;
+  };
 }
 
 // Activity is a personal moment: stamps are bucketed and formatted in the viewer's zone
@@ -138,7 +145,7 @@ export function CockpitRail({
   times, venueZoneLabel, yourTime, stampZone = "Europe/Berlin", venue, city, source, plannedMinutes = null, onEditSchedule,
   notes, castChips, skillChips, eligibleCount = null,
   customFields = [], upNext = [], activity,
-  chatUnread, chatPreview, onOpenChat, onEditSetup, showEditSetup = true,
+  chatUnread, chatPreview, onOpenChat, eligibilityPopover,
 }: CockpitRailProps) {
   const { t } = useTranslation("showsDetail");
   const synced = source === "airtable";
@@ -233,16 +240,18 @@ export function CockpitRail({
       {/* Eligibility */}
       <div className="space-y-2">
         <SectionLabel>{t("cockpitRail.eligibility")}</SectionLabel>
-        {castChips.length === 0 && skillChips.length === 0 ? (
-          <p className="text-xs text-muted-foreground">
+        {(() => {
+          const body = castChips.length === 0 && skillChips.length === 0 ? (
+          // Spans, not p/div: this can sit inside the pop-out button below.
+          <span className="block text-xs text-muted-foreground">
             {eligibleCount === null
               ? t("cockpitRail.noRestrictions")
               : eligibleCount === 0
                 ? t("cockpitRail.noRestrictionsEmpty")
                 : t("cockpitRail.noRestrictionsCount", { count: eligibleCount })}
-          </p>
-        ) : (
-          <div className="flex flex-wrap gap-[5px]">
+          </span>
+          ) : (
+          <span className="flex flex-wrap gap-[5px]">
             {castChips.map((c) =>
               c.kind === "inherited" ? (
                 <span
@@ -268,18 +277,37 @@ export function CockpitRail({
                 {s}
               </span>
             ))}
-          </div>
-        )}
-        {showEditSetup && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="mt-1 h-[30px] w-full rounded-control border-[0.5px] border-[var(--line-strong)] bg-[var(--surface)] text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-3)] hover:text-[var(--text)]"
-            onClick={onEditSetup}
-          >
-            {t("cockpitRail.editDateSetup")}
-          </Button>
-        )}
+          </span>
+          );
+          if (!eligibilityPopover) return body;
+          return (
+            <Popover open={eligibilityPopover.open} onOpenChange={eligibilityPopover.onOpenChange}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  data-eligibility-trigger=""
+                  className="group flex w-full items-start gap-2 rounded-control px-1.5 py-1 text-left hover:bg-hover-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {/* No aria-label: screen readers read the chips, then the action. */}
+                  <span className="min-w-0 flex-1">{body}</span>
+                  <span className="sr-only">{t("cockpitRail.changeEligibility")}</span>
+                  <Pencil aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="start"
+                side="right"
+                className="w-80"
+                // The overflow menu hands focus back to its own button as it closes, which
+                // would dismiss a pop-out it just opened. Outside clicks, Escape and Done
+                // still close it.
+                onFocusOutside={(e) => e.preventDefault()}
+              >
+                {eligibilityPopover.content}
+              </PopoverContent>
+            </Popover>
+          );
+        })()}
       </div>
 
       {upNext.length > 0 && (

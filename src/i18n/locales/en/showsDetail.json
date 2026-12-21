@@ -48,15 +48,14 @@
       "offers": "Asks",
       "book": "Book {{artists}}",
       "order": "{{HireOrder}}",
-      "chat": "Chat",
-      "setup": "Setup"
+      "chat": "Chat"
     },
     "slotActionOpenTier": "Open the next round",
     "slotActionBook": "Book {{artist}}",
     "editSchedule": "Edit schedule",
     "overflow": {
-      "editDateSetup": "Edit {{showDate}} setup",
-      "deleteDate": "Delete {{showDate}}"
+      "deleteDate": "Delete {{showDate}}",
+      "changeEligibility": "Change who can be asked"
     },
     "generateHireOrder": "Draft the {{hireOrder}}",
     "generateHireOrderNoPermission": "You don't have permission to draft {{hireOrders}}",
@@ -71,17 +70,10 @@
       "cancelled": "Cancelled"
     },
     "setup": {
-      "dateConfiguration": "{{ShowDate}} configuration",
       "city": "City",
       "selectCity": "Select city",
       "none": "None",
-      "extraEligibleCasts": "Extra {{casts}} that can be asked (this {{showDate}})",
-      "addCastForDate": "Add {{cast}} for this {{showDate}}…",
-      "addedCount": "{{count}} added",
       "noCastsYet": "No {{casts}} yet.",
-      "inherited": "inherited",
-      "inheritedVia": "inherited via {{city}}",
-      "inheritedNote": "Inherited {{casts}} come from the city's {{cast}} matrix in Settings → Cities & {{Casts}}. Update the city above or adjust who can be asked there.",
       "cancelDate": "Cancel {{showDate}}",
       "cancelDateTitle": "Cancel this {{showDate}}?",
       "cancelDateDescription": "This releases all bookings for this {{showDate}} and notifies booked {{artists}}. Add a reason:",
@@ -98,6 +90,15 @@
     "zone": {
       "venueTime": "{{city}} time",
       "yourTime": "{{times}}, your time in {{city}}"
+    },
+    "eligibility": {
+      "casts": "{{Casts}}",
+      "fromCity": "from {{city}}",
+      "inheritedHint": "To change the {{casts}} from {{city}}, go to Settings, {{Casts}} & coverage.",
+      "thisDateOnly": "this {{showDate}} only",
+      "count_one": "{{count}} {{artist}} can be asked",
+      "count_other": "{{count}} {{artists}} can be asked",
+      "done": "Done"
     }
   },
   "bookingRow": {
@@ -181,11 +182,11 @@
     "noRestrictionsCount_one": "No {{cast}} or {{skill}} restrictions. {{count}} {{artist}} can be asked.",
     "noRestrictionsCount_other": "No {{cast}} or {{skill}} restrictions. {{count}} {{artists}} can be asked.",
     "inherited": "inherited",
-    "editDateSetup": "Edit {{showDate}} setup",
     "airtableLocked": "Airtable · locked",
     "manualEntry": "Manual entry",
     "openChat": "Open the Chat tab to message the {{cast}}",
-    "messageCast": "Message the {{cast}} in the Chat tab"
+    "messageCast": "Message the {{cast}} in the Chat tab",
+    "changeEligibility": "Change who can be asked"
   },
   "dryRunDialog": {
     "previewOfferTier": "Preview who gets asked",
@@ -311,7 +312,8 @@
     "save": "Save",
     "cancel": "Cancel",
     "manageDefault": "Manage {{cast}} members and which cities can be asked",
-    "editCast": "Edit {{cast}}",
+    "changeName": "Change name",
+    "changeDescription": "Change description",
     "close": "Close",
     "eyebrow": "{{Cast}}",
     "kpi": {

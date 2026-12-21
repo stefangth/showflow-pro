@@ -13,6 +13,8 @@ export type HireOrderStatus = Database["public"]["Enums"]["hire_order_status"];
 /** A `hire_orders` row, with the linked artist's name joined in (when selected). */
 export type HireOrderRow = Database["public"]["Tables"]["hire_orders"]["Row"] & {
   artists?: { name: string } | null;
+  /** Joined by `fetchHireOrder` only: the linked date, for the order and date mismatch warning. */
+  show_dates?: { date: string; venue: string | null } | null;
   hire_order_dates?: Array<{ show_date_id: string }> | null;
 };
 
@@ -117,14 +119,14 @@ export async function fetchDatesReadyForHireOrder(
   return { readyIds, orderByDate };
 }
 
-/** A single hire order by id, artist name joined. */
+/** A single hire order by id, artist name and linked date joined. */
 export async function fetchHireOrder(
   client: SupabaseClient<Database>,
   id: string,
 ): Promise<HireOrderRow> {
   const { data, error } = await client
     .from("hire_orders")
-    .select("*, artists(name)")
+    .select("*, artists(name), show_dates!hire_orders_show_date_id_fkey(date, venue)")
     .eq("id", id)
     .single();
   if (error) throw error;

@@ -250,7 +250,7 @@ describe("HireOrdersPage", () => {
     expect(within(dialog).getByRole("button", { name: /download/i })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: /mark countersigned/i })).toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: /issue and send/i })).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole("button", { name: /^edit$/i })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: /^edit all$/i })).not.toBeInTheDocument();
   });
 
   it("shows Edit alongside Issue and send for a draft order, and navigates to the V2 builder", async () => {
@@ -258,7 +258,7 @@ describe("HireOrdersPage", () => {
     const cell = await screen.findByText("HO-2026-0201-1");
     fireEvent.click(cell);
     const dialog = await screen.findByRole("dialog");
-    const editBtn = within(dialog).getByRole("button", { name: /^edit$/i });
+    const editBtn = within(dialog).getByRole("button", { name: /^edit all$/i });
     fireEvent.click(editBtn);
     expect(navigate).toHaveBeenCalledWith("/contracts/ho-1/edit");
   });

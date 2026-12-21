@@ -11,18 +11,13 @@ import { useCan } from '@/hooks/useCapabilities';
 import { useEditorConfig } from '@/features/editor/EditorContext';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Users, Check, ChevronsUpDown } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Users } from 'lucide-react';
 import { useEligibleArtists } from '@/hooks/useEligibleArtists';
 import { useSkills } from '@/hooks/useSkills';
 import { useBookingFlow, useReferenceField } from '@/hooks/useBookingFlow';
@@ -52,6 +47,7 @@ import { TierTimeline } from '@/components/shows/date/TierTimeline';
 import { DryRunDialog } from '@/components/shows/date/DryRunDialog';
 import { EligibilityBookList } from '@/components/shows/date/EligibilityBookList';
 import { RequiredSkillsSection } from '@/components/shows/date/RequiredSkillsSection';
+import { EligibilityEditor } from '@/components/shows/date/EligibilityEditor';
 import { CockpitHeader, type CockpitTab } from '@/components/shows/date/CockpitHeader';
 import { CockpitRail } from '@/components/shows/date/CockpitRail';
 import { MARK } from '@/components/runOfShow/live/WithMetric';
@@ -239,15 +235,19 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
   const [activeTab, setActiveTab] = useState<CockpitTab>(initialTab ?? 'cast');
   // The sheet instance is reused across dates (no key at the mount sites), so reset
   // to the default (or caller-requested) tab whenever it opens for a different date
-  // — otherwise a stale tab (e.g. Setup) carries over. Render-time reset avoids an
+  // — otherwise a stale tab (e.g. Chat) carries over. Render-time reset avoids an
   // effect-driven flash.
   const [tabResetFor, setTabResetFor] = useState(showDateId);
   // The date the run of show landing (below) already ran for; cleared with the tab reset so
   // reopening the same date lands again.
   const [runOfShowLandingFor, setRunOfShowLandingFor] = useState<string | null>(null);
+  // The "Who can be asked" pop-out on the rail (it replaced the Setup tab). Owned here so
+  // "Set up next cast" and the overflow menu can open it too.
+  const [eligibilityOpen, setEligibilityOpen] = useState(false);
   if (showDateId !== tabResetFor) {
     setTabResetFor(showDateId);
     setActiveTab(initialTab ?? 'cast');
+    setEligibilityOpen(false);
     setRunOfShowLandingFor(null);
   }
 
@@ -865,6 +865,18 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
     ? [venueZoneLabel && sessionTimes ? `${sessionTimes} ${venueZoneLabel}` : sessionTimes, showDate.venue, showDate.city?.name].filter(Boolean).join(' · ')
     : '';
   const railSource: 'airtable' | 'manual' = showDate?.airtable_record_id ? 'airtable' : 'manual';
+  // How many artists are left to ask on this date (rail line + pop-out count). See the
+  // comment at the rail's eligibleCount prop for why this is null rather than 0 when unknown.
+  const askableCount = canManage && !directListLoading && !directListError
+    ? eligibleArtistList.filter((a) => !bookedArtistIds.has(a.id)).length
+    : null;
+  // On a phone the rail stacks above the tab content, so its chips can be scrolled out of
+  // view when "Set up next cast" or the overflow item opens the pop-out: bring the
+  // trigger into view first so the pop-out anchors where the person can see it.
+  const openEligibility = () => {
+    document.querySelector<HTMLElement>('[data-eligibility-trigger]')?.scrollIntoView({ block: 'nearest' });
+    setEligibilityOpen(true);
+  };
   const castChips = [
     ...Array.from(inheritedCastIds).map((cid) => ({
       label: casts?.find((c) => c.id === cid)?.name ?? t('showDateSheet.castFallback'),
@@ -1019,13 +1031,12 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
                     { id: 'order', label: t('showDateSheet.tabs.order'), hidden: !hireOrdersOn },
                     { id: 'run-of-show', label: termLabel('runOfShow', i18n.language?.startsWith('de') ? 'de' : 'en', orgKind), hidden: !runOfShowAccess.canView },
                     { id: 'chat', label: t('showDateSheet.tabs.chat') },
-                    { id: 'setup', label: t('showDateSheet.tabs.setup'), hidden: !canManage },
                   ]}
                   activeTab={activeTab}
                   onTab={selectTab}
                   devBadge={isEditorMode && isRealAdmin}
                   overflowActions={canManage ? [
-                    { label: t('showDateSheet.overflow.editDateSetup'), onSelect: () => setActiveTab('setup') },
+                    { label: t('showDateSheet.overflow.changeEligibility'), onSelect: openEligibility },
                     // Opening the schedule dialog requires manage_show_dates, not just the
                     // broad admin|producer read gate. The rail's Date lines open it too.
                     ...(canManageShowDates
@@ -1092,11 +1103,7 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
                   // left to ASK, so the booked set comes off. `bookedArtistIds` already
                   // excludes cancelled bookings, and an unresolved `bookingsForDate` is
                   // already part of `directListLoading`, so no extra gate is needed.
-                  eligibleCount={
-                    canManage && !directListLoading && !directListError
-                      ? eligibleArtistList.filter((a) => !bookedArtistIds.has(a.id)).length
-                      : null
-                  }
+                  eligibleCount={askableCount}
                   customFields={customFieldRows}
                   // Expiry is folded into the header status line; the rail keeps
                   // the lower-priority digest-send / auto-escalate signals.
@@ -1105,10 +1112,38 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
                   chatUnread={0}
                   chatPreview={null}
                   onOpenChat={() => setActiveTab('chat')}
-                  // The rail persists across tabs, so hide its jump-to-Setup CTA once
-                  // Setup is active: it would point where the user already is.
-                  showEditSetup={canManage && activeTab !== 'setup'}
-                  onEditSetup={() => setActiveTab('setup')}
+                  eligibilityPopover={canManage ? {
+                    open: eligibilityOpen,
+                    onOpenChange: setEligibilityOpen,
+                    content: (
+                      <EligibilityEditor
+                        cities={cities ?? []}
+                        cityId={showDate.city_id ?? null}
+                        onCityChange={(id) => updateDateCity.mutate(id)}
+                        casts={casts ?? []}
+                        inheritedCastIds={inheritedCastIds}
+                        overrideCastIds={overrideCastIds}
+                        onToggleCast={(castId, on) => toggleDateCast.mutate({ castId, on })}
+                        cityName={showDate.city?.name ?? null}
+                        skillsSection={
+                          <RequiredSkillsSection
+                            skills={orgSkills ?? []}
+                            showSkillIds={requiredSkillsQ.data?.showSkillIds ?? []}
+                            dateSkillIds={requiredSkillsQ.data?.dateSkillIds ?? []}
+                            droppedSkillIds={dropsQ.data ?? []}
+                            onAdd={(id) => addDateSkill.mutate(id)}
+                            onRemove={(id) => removeDateSkill.mutate(id)}
+                            onDrop={(id) => dropDateSkill.mutate(id)}
+                            onRestore={(id) => restoreDateSkill.mutate(id)}
+                            pending={addDateSkill.isPending || removeDateSkill.isPending
+                              || dropDateSkill.isPending || restoreDateSkill.isPending}
+                          />
+                        }
+                        eligibleCount={askableCount}
+                        onDone={() => setEligibilityOpen(false)}
+                      />
+                    ),
+                  } : undefined}
                 />
               }
               footer={footer ? <CockpitFooter {...footer} /> : undefined}
@@ -1157,7 +1192,7 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
                             onOpenTier={(tier, skillFilterIds) => openOffers.mutate({ tier, skillFilterIds })}
                             onCloseTier={(tier, withdraw) => closeOffers.mutate({ tier, withdraw })}
                             onPreviewTier={(tier, skillFilterIds) => setDryRun({ tier, skillFilterIds })}
-                            onSetUpNextCast={() => setActiveTab('setup')}
+                            onSetUpNextCast={openEligibility}
                             ladderRows={ladderRows}
                             cityName={showDate.city?.name ?? ''}
                             statusByTier={statusByTier}
@@ -1262,114 +1297,6 @@ export function ShowDateDetailSheet({ showDateId, open, onOpenChange, pager, ini
                   <ChatPanel showDateId={showDate.id} showDate={showDate.date} />
                 )}
 
-                {activeTab === 'setup' && canManage && (
-                  <div className="space-y-6">
-                    <Card elevation={2}>
-                      <CardHeader>
-                        <CardTitle className="font-display text-base">{t('showDateSheet.setup.dateConfiguration')}</CardTitle>
-                      </CardHeader>
-                      <CardContent className="space-y-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div>
-                            <label className="text-xs text-muted-foreground mb-1 block">{t('showDateSheet.setup.city')}</label>
-                            <Select
-                              value={showDate.city_id ?? 'none'}
-                              onValueChange={v => updateDateCity.mutate(v === 'none' ? null : v)}
-                            >
-                              <SelectTrigger>
-                                <SelectValue placeholder={t('showDateSheet.setup.selectCity')} />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="none">{t('showDateSheet.setup.none')}</SelectItem>
-                                {(cities ?? []).map(c => (
-                                  <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div>
-                            <label className="text-xs text-muted-foreground mb-1 block">
-                              {t('showDateSheet.setup.extraEligibleCasts')}
-                            </label>
-                            <Popover>
-                              <PopoverTrigger asChild>
-                                <Button variant="outline" className="w-full justify-between">
-                                  <span className="truncate">
-                                    {overrideCastIds.size === 0
-                                      ? t('showDateSheet.setup.addCastForDate')
-                                      : t('showDateSheet.setup.addedCount', { count: overrideCastIds.size })}
-                                  </span>
-                                  <ChevronsUpDown className="h-4 w-4 ml-2 opacity-50" />
-                                </Button>
-                              </PopoverTrigger>
-                              <PopoverContent className="w-64 p-1" align="end">
-                                <div className="max-h-64 overflow-y-auto">
-                                  {(casts ?? []).length === 0 && (
-                                    <p className="text-xs text-muted-foreground p-2">{t('showDateSheet.setup.noCastsYet')}</p>
-                                  )}
-                                  {(casts ?? []).map(c => {
-                                    const on = overrideCastIds.has(c.id);
-                                    return (
-                                      <button
-                                        key={c.id}
-                                        onClick={() => toggleDateCast.mutate({ castId: c.id, on: !on })}
-                                        className="flex items-center w-full px-2 py-1.5 text-sm rounded hover:bg-hover-tint text-left"
-                                      >
-                                        <Check className={cn('h-4 w-4 mr-2', on ? 'opacity-100' : 'opacity-0')} />
-                                        {c.name}
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </PopoverContent>
-                            </Popover>
-                          </div>
-                        </div>
-
-                        {(inheritedCastIds.size > 0 || overrideCastIds.size > 0) && (
-                          <div className="space-y-1">
-                            <div className="flex flex-wrap gap-1">
-                              {Array.from(inheritedCastIds).map(cid => (
-                                <Badge key={cid} variant="outline" className="text-xs">
-                                  {casts?.find(c => c.id === cid)?.name}
-                                  <span className="ml-1 opacity-60">
-                                    {showDate.city?.name
-                                      ? t('showDateSheet.setup.inheritedVia', { city: showDate.city.name })
-                                      : t('showDateSheet.setup.inherited')}
-                                  </span>
-                                </Badge>
-                              ))}
-                              {Array.from(overrideCastIds).map(cid => (
-                                <Badge key={cid} variant="secondary" className="text-xs">
-                                  {casts?.find(c => c.id === cid)?.name}
-                                </Badge>
-                              ))}
-                            </div>
-                            {inheritedCastIds.size > 0 && (
-                              <p className="text-xs text-muted-foreground">
-                                {t('showDateSheet.setup.inheritedNote')}
-                              </p>
-                            )}
-                          </div>
-                        )}
-
-                        <RequiredSkillsSection
-                          skills={orgSkills ?? []}
-                          showSkillIds={requiredSkillsQ.data?.showSkillIds ?? []}
-                          dateSkillIds={requiredSkillsQ.data?.dateSkillIds ?? []}
-                          droppedSkillIds={dropsQ.data ?? []}
-                          onAdd={(id) => addDateSkill.mutate(id)}
-                          onRemove={(id) => removeDateSkill.mutate(id)}
-                          onDrop={(id) => dropDateSkill.mutate(id)}
-                          onRestore={(id) => restoreDateSkill.mutate(id)}
-                          pending={addDateSkill.isPending || removeDateSkill.isPending
-                            || dropDateSkill.isPending || restoreDateSkill.isPending}
-                        />
-                      </CardContent>
-                    </Card>
-
-                  </div>
-                )}
             </CockpitShell>
 
             <ShowDateFormDialog

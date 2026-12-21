@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Download, Eye, Pencil, Send } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { openViewedOrder, viewOrderRequest } from "@/lib/hireOrders/viewOrder";
@@ -20,13 +20,13 @@ import type { HireOrderListRow } from "@/data/hireOrders";
 import { useCan } from "@/hooks/useCapabilities";
 import { useHireOrderAction, useMarkCountersigned, useVoidHireOrder, useHireOrderCountersignMode } from "@/hooks/useHireOrders";
 import { ROUTES } from "@/config/app.config";
+import { InlineEditField } from "@/components/hireOrders/InlineEditField";
+import { MismatchNote, OrderMismatchNotice } from "@/components/hireOrders/OrderMismatchNotice";
+import { useInlineOrderEdit } from "@/hooks/useInlineOrderEdit";
+import { snapValue, type InlineEditKey } from "@/lib/hireOrders/inlineEdit";
+import { orderMismatches, type MismatchKey } from "@/lib/hireOrders/mismatch";
 
-/** Read a resolved snapshot field as a trimmed string ("" when absent). */
-function snap(data: OrderData, key: keyof OrderData): string {
-  const v = data[key]?.value;
-  if (v === null || v === undefined) return "";
-  return String(v);
-}
+const snap = snapValue;
 
 interface Props {
   order: HireOrderListRow | null;
@@ -86,14 +86,75 @@ export function OrderSlideOver({ order, open, onOpenChange, orgId, isSample = fa
   const isElectronic = (orderMode ?? countersignMode.data?.mode) === "electronic";
 
   const data = (displayOrder?.data ?? {}) as OrderData;
-  const artistName = displayOrder?.artists?.name || snap(data, "artist_name") || t("common.unknownArtist");
+  // The order's own artist, venue and date come first: they are what its PDF prints, and
+  // what an in-place edit changes. The linked values fill in only when the order has none;
+  // where both exist and differ, the mismatch warning below says so.
+  const artistName = snap(data, "artist_name") || displayOrder?.artists?.name || t("common.unknownArtist");
   const email = snap(data, "recipient_email");
-  const venue = displayOrder?.show_dates?.venue || snap(data, "venue");
-  const dateStr = displayOrder?.show_dates?.date || snap(data, "date");
+  const venue = snap(data, "venue") || displayOrder?.show_dates?.venue || "";
+  const dateStr = snap(data, "date") || displayOrder?.show_dates?.date || "";
   const durationRaw = snap(data, "duration_min");
   const duration = durationRaw ? `${durationRaw} min` : null;
   const sessions = snap(data, "sessions") || null;
   const fee = displayOrder?.fee_amount != null ? formatMoney(displayOrder.fee_amount, displayOrder.fee_currency, i18n.language) : null;
+
+  const inline = useInlineOrderEdit(
+    displayOrder ? { id: displayOrder.id, status: displayOrder.status, data: displayOrder.data, fee_currency: displayOrder.fee_currency } : null,
+    !isSample,
+  );
+  const isOpenStatus = displayOrder?.status === "draft" || displayOrder?.status === "ready";
+  const mismatches = displayOrder && displayOrder.status !== "void"
+    ? orderMismatches(data, {
+        artistName: displayOrder.artists?.name ?? null,
+        venue: displayOrder.show_dates?.venue ?? null,
+        date: displayOrder.show_dates?.date ?? null,
+      })
+    : [];
+
+  function mismatchNote(key: MismatchKey): ReactNode {
+    const m = mismatches.find((x) => x.key === key);
+    if (!m) return undefined;
+    const shown = key === "date" ? formatDateDMY(m.linkedValue) : m.linkedValue;
+    const text = key === "artist_name" ? t("mismatch.profileSays", { value: shown }) : t("mismatch.dateSays", { value: shown });
+    const action = isOpenStatus && inline.editable ? (
+      <button
+        type="button"
+        disabled={inline.saving}
+        onClick={() => { inline.save(key, m.linkedValue, "showflow").catch(() => {}); /* the mutation already shows a toast */ }}
+        className="font-medium text-accent-text underline underline-offset-2"
+      >
+        {t("mismatch.use", { value: shown })}
+      </button>
+    ) : undefined;
+    return <MismatchNote text={text} action={action} />;
+  }
+
+  function field(
+    key: InlineEditKey, label: string, display: ReactNode,
+    type: "text" | "email" | "date" | "number" = "text", alignEnd = false,
+    shown?: string,
+  ) {
+    // The input starts from what the field shows (a linked fallback included); saving
+    // that unchanged writes nothing.
+    const initial = shown ?? snapValue(data, key);
+    return (
+      <InlineEditField
+        label={label}
+        value={initial}
+        display={display}
+        type={type}
+        step={key === "duration_min" ? "1" : key === "fee" ? "0.01" : undefined}
+        editable={inline.editable}
+        editing={inline.editingKey === key}
+        saving={inline.saving}
+        onStartEdit={() => inline.setEditingKey(key)}
+        onCancel={() => inline.setEditingKey(null)}
+        onSave={(raw) => inline.save(key, raw, "manual", initial)}
+        alignEnd={alignEnd}
+        note={key === "artist_name" || key === "venue" || key === "date" ? mismatchNote(key) : undefined}
+      />
+    );
+  }
 
   function handleIssue() {
     if (!displayOrder) return;
@@ -151,8 +212,19 @@ export function OrderSlideOver({ order, open, onOpenChange, orgId, isSample = fa
 
   return (
     <>
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+    <Sheet
+      open={open}
+      onOpenChange={(next) => {
+        // A field left open should not reappear the next time this order opens.
+        if (!next) inline.setEditingKey(null);
+        onOpenChange(next);
+      }}
+    >
+      <SheetContent
+        className="w-full overflow-y-auto sm:max-w-md"
+        // Escape first closes an open in-place field, not the whole panel.
+        onEscapeKeyDown={(e) => { if (inline.editingKey) { e.preventDefault(); inline.setEditingKey(null); } }}
+      >
         {displayOrder && (
           <>
             <SheetHeader>
@@ -163,32 +235,48 @@ export function OrderSlideOver({ order, open, onOpenChange, orgId, isSample = fa
             </SheetHeader>
 
             <div className="mt-6 space-y-6">
+              {mismatches.length > 0 && (
+                <OrderMismatchNotice>
+                  {isOpenStatus ? t("mismatch.summaryOpen", { count: mismatches.length }) : t("mismatch.summarySent")}
+                </OrderMismatchNotice>
+              )}
               <dl className="grid grid-cols-2 gap-4 text-sm">
                 <div>
                   {/* eslint-disable-next-line no-restricted-syntax -- dl/dt field label, not a standard eyebrow (12px/tracking-wide, no font-semibold) */}
                   <dt className="text-xs uppercase tracking-wide text-muted-foreground">{t("slideOver.artist")}</dt>
-                  <dd className="mt-0.5 text-foreground">{artistName}</dd>
+                  <dd className="mt-0.5 text-foreground">{field("artist_name", t("slideOver.artist"), artistName, "text", false, snap(data, "artist_name") || displayOrder?.artists?.name || "")}</dd>
                 </div>
-                {email && (
+                {(email || inline.editable) && (
                   <div>
                     {/* eslint-disable-next-line no-restricted-syntax -- dl/dt field label, not a standard eyebrow */}
                     <dt className="text-xs uppercase tracking-wide text-muted-foreground">{t("slideOver.email")}</dt>
-                    <dd className="mt-0.5 break-words text-foreground">{email}</dd>
+                    <dd className="mt-0.5 break-words text-foreground">{field("recipient_email", t("slideOver.email"), email || t("common.notSet"), "email")}</dd>
                   </div>
                 )}
                 <div>
                   {/* eslint-disable-next-line no-restricted-syntax -- dl/dt field label, not a standard eyebrow */}
                   <dt className="text-xs uppercase tracking-wide text-muted-foreground">{t("slideOver.venue")}</dt>
-                  <dd className="mt-0.5 text-foreground">{venue || t("common.notSet")}</dd>
+                  <dd className="mt-0.5 text-foreground">{field("venue", t("slideOver.venue"), venue || t("common.notSet"), "text", false, venue)}</dd>
                 </div>
                 <div>
                   {/* eslint-disable-next-line no-restricted-syntax -- dl/dt field label, not a standard eyebrow */}
                   <dt className="text-xs uppercase tracking-wide text-muted-foreground">{t("slideOver.date")}</dt>
-                  <dd className="mt-0.5 tabular-nums text-foreground">{dateStr ? formatDateDMY(dateStr) : t("common.notSet")}</dd>
+                  <dd className="mt-0.5 tabular-nums text-foreground">{field("date", t("slideOver.date"), dateStr ? formatDateDMY(dateStr) : t("common.notSet"), "date", false, dateStr)}</dd>
                 </div>
               </dl>
 
-              <OrderFactsRail fee={fee} duration={duration} sessions={sessions} />
+              <OrderFactsRail
+                fee={fee}
+                duration={duration}
+                sessions={sessions}
+                editors={inline.editable ? {
+                  fee: field("fee", t("factsRail.fee"), fee ?? t("common.notSet"), "number", true,
+                    // An order can carry fee_amount with no data.fee: start from the amount shown.
+                    snapValue(data, "fee") || (displayOrder?.fee_amount != null ? String(displayOrder?.fee_amount) : "")),
+                  duration: field("duration_min", t("factsRail.duration"), duration ?? t("common.notSet"), "number", true),
+                  sessions: field("sessions", t("factsRail.sessions"), sessions ?? t("common.notSet"), "text", true),
+                } : undefined}
+              />
 
               <div>
                 {/* eslint-disable-next-line no-restricted-syntax -- section subheading, not a standard eyebrow (12px/tracking-wide, font-medium not font-semibold) */}

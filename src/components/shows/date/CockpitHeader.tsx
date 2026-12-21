@@ -29,7 +29,7 @@ export interface CockpitOverflowAction {
   separatorBefore?: boolean;
 }
 
-export type CockpitTab = "cast" | "offers" | "order" | "run-of-show" | "chat" | "setup";
+export type CockpitTab = "cast" | "offers" | "order" | "run-of-show" | "chat";
 export interface CockpitTabDef {
   id: CockpitTab;
   label: string;

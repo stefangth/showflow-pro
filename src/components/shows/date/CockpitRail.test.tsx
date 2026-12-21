@@ -18,7 +18,6 @@ const base: CockpitRailProps = {
   ],
   chatUnread: 3,
   chatPreview: "See you at the stage door",
-  onEditSetup: vi.fn(),
 };
 
 describe("CockpitRail", () => {
@@ -63,11 +62,37 @@ describe("CockpitRail", () => {
     expect(screen.queryByTestId("chat-unread")).not.toBeInTheDocument();
   });
 
-  it("fires onEditSetup when the Edit date setup button is clicked", () => {
-    const onEditSetup = vi.fn();
-    render(<CockpitRail {...base} onEditSetup={onEditSetup} />);
-    fireEvent.click(screen.getByRole("button", { name: /edit date setup/i }));
-    expect(onEditSetup).toHaveBeenCalledOnce();
+  it("the eligibility chips open the pop-out for a manager", () => {
+    const onOpenChange = vi.fn();
+    render(<CockpitRail {...base} eligibilityPopover={{ open: false, onOpenChange, content: <p>pop body</p> }} />);
+    fireEvent.click(screen.getByRole("button", { name: /Change who can be asked/ }));
+    expect(onOpenChange).toHaveBeenCalledWith(true);
+  });
+
+  it("the trigger's accessible name keeps the chips for screen readers", () => {
+    render(<CockpitRail {...base} eligibilityPopover={{ open: false, onOpenChange: vi.fn(), content: null }} />);
+    expect(screen.getByRole("button", { name: /Aurora Cast.*Change who can be asked/ })).toBeInTheDocument();
+  });
+
+  it("renders the pop-out content when open", () => {
+    render(<CockpitRail {...base} eligibilityPopover={{ open: true, onOpenChange: vi.fn(), content: <p>pop body</p> }} />);
+    expect(screen.getByText("pop body")).toBeInTheDocument();
+  });
+
+  it("the no-restrictions line is a trigger too", () => {
+    const onOpenChange = vi.fn();
+    render(<CockpitRail {...base} castChips={[]} skillChips={[]} eligibleCount={4}
+      eligibilityPopover={{ open: false, onOpenChange, content: null }} />);
+    const trigger = screen.getByRole("button", { name: /Change who can be asked/ });
+    expect(trigger).toHaveTextContent(/4 artists can be asked/i);
+    fireEvent.click(trigger);
+    expect(onOpenChange).toHaveBeenCalledWith(true);
+  });
+
+  it("is read-only without eligibilityPopover", () => {
+    render(<CockpitRail {...base} />);
+    expect(screen.queryByRole("button", { name: /Change who can be asked/ })).not.toBeInTheDocument();
+    expect(screen.getByText("Aurora Cast")).toBeInTheDocument();
   });
 
   it("renders the Up next block (digest / auto-escalate) when items are provided", () => {

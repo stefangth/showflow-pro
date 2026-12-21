@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
 const reorderShows = vi.fn((..._a: unknown[]) => Promise.resolve());
@@ -96,6 +96,20 @@ describe("ProductionsPage", () => {
     renderWithProviders(<ProductionsPage />);
     expect(screen.getByRole("button", { name: "New production" })).not.toBeDisabled();
     expect(screen.getByLabelText("Edit TJE · Murder")).not.toBeDisabled();
+  });
+
+  it("clicking a production's name opens its edit dialog; the pencil stays", async () => {
+    renderWithProviders(<ProductionsPage />);
+    expect(screen.getByLabelText("Edit Manual")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Manual" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("manage_productions off: the name is plain text, not a button", () => {
+    mockUseCan({ manage_productions: false });
+    renderWithProviders(<ProductionsPage />);
+    expect(screen.getByText("Manual")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Manual" })).not.toBeInTheDocument();
   });
 
   it("archive_productions off: archive toggle is disabled for every row", () => {

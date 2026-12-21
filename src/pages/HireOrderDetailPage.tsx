@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
@@ -32,13 +32,13 @@ import type { OrderData } from "@/lib/hireOrders/types";
 import { OrderTimeline } from "@/components/hireOrders/OrderTimeline";
 import { OrderFactsRail } from "@/components/hireOrders/OrderFactsRail";
 import { HireOrderStatusBadge } from "@/components/hireOrders/HireOrderStatusBadge";
+import { InlineEditField } from "@/components/hireOrders/InlineEditField";
+import { MismatchNote, OrderMismatchNotice } from "@/components/hireOrders/OrderMismatchNotice";
+import { useInlineOrderEdit } from "@/hooks/useInlineOrderEdit";
+import { snapValue, type InlineEditKey } from "@/lib/hireOrders/inlineEdit";
+import { orderMismatches } from "@/lib/hireOrders/mismatch";
 
-/** Read a resolved snapshot field as a trimmed string ("" when absent). */
-function snap(data: OrderData, key: keyof OrderData): string {
-  const v = data[key]?.value;
-  if (v === null || v === undefined) return "";
-  return String(v);
-}
+const snap = snapValue;
 
 /**
  * Full-page hire-order document viewer at `/hire-orders/:id`. This is where the
@@ -175,7 +175,7 @@ export default function HireOrderDetailPage() {
   // off the order's issue-time mode (see effectiveMode above), not the live setting.
   const isElectronic = effectiveMode === "electronic";
 
-  return <HireOrderDetail order={order} canManage={canManage} canSign={canSign} orgId={orgId}
+  return <HireOrderDetail order={order} canManage={canManage} canSign={canSign} orgId={orgId} inSample={inSample}
     canManageCountersign={canManageCountersign}
     isElectronic={isElectronic}
     navigateBack={() => navigate(-1)}
@@ -197,6 +197,8 @@ interface DetailProps {
   canManageCountersign: boolean;
   canSign: boolean;
   orgId: string;
+  /** Shared read-only sample workspace: no in-place edits. */
+  inSample?: boolean;
   isElectronic: boolean;
   navigateBack: () => void;
   onEdit: () => void;
@@ -213,13 +215,14 @@ interface DetailProps {
 /** The loaded-state body — split out so the page shell handles loading/error
  *  and this renders the header + document grid for a known-good order. */
 function HireOrderDetail({
-  order, canManage, canManageCountersign, canSign, orgId, isElectronic, navigateBack, onEdit, onDownload, downloadBusy,
+  order, canManage, canManageCountersign, canSign, orgId, inSample = false, isElectronic, navigateBack, onEdit, onDownload, downloadBusy,
   onCountersign, countersignBusy, pdfUrl, pdfUrlLoading, pdfUrlError, hasPdf,
 }: DetailProps) {
   const { t, i18n } = useTranslation("hireOrdersPages");
   const [signOpen, setSignOpen] = useState(false);
   const data = (order.data ?? {}) as OrderData;
-  const artistName = order.artists?.name || snap(data, "artist_name") || t("common.unknownArtist");
+  // The order's own name first: it is what the PDF prints and what an in-place edit changes.
+  const artistName = snap(data, "artist_name") || order.artists?.name || t("common.unknownArtist");
   const email = snap(data, "recipient_email");
   const venue = snap(data, "venue");
   const dateStr = snap(data, "date");
@@ -227,6 +230,46 @@ function HireOrderDetail({
   const duration = durationRaw ? t("common.minutes", { value: durationRaw }) : null;
   const sessions = snap(data, "sessions") || null;
   const fee = order.fee_amount != null ? formatMoney(order.fee_amount, order.fee_currency, i18n.language) : null;
+
+  const inline = useInlineOrderEdit(
+    { id: order.id, status: order.status, data: order.data, fee_currency: order.fee_currency },
+    canManage && !inSample,
+  );
+  const isOpenStatus = order.status === "draft" || order.status === "ready";
+  // Managers only: an artist reading their own contract gets no "void it" advice.
+  const mismatches = canManage && order.status !== "void"
+    ? orderMismatches(data, {
+        artistName: order.artists?.name ?? null,
+        venue: order.show_dates?.venue ?? null,
+        date: order.show_dates?.date ?? null,
+      })
+    : [];
+
+  function field(
+    key: InlineEditKey, label: string, display: ReactNode,
+    type: "text" | "email" | "date" | "number" = "text", alignEnd = false,
+    shown?: string,
+  ) {
+    // The input starts from what the field shows (a linked fallback included); saving
+    // that unchanged writes nothing.
+    const initial = shown ?? snapValue(data, key);
+    return (
+      <InlineEditField
+        label={label}
+        value={initial}
+        display={display}
+        type={type}
+        step={key === "duration_min" ? "1" : key === "fee" ? "0.01" : undefined}
+        editable={inline.editable}
+        editing={inline.editingKey === key}
+        saving={inline.saving}
+        onStartEdit={() => inline.setEditingKey(key)}
+        onCancel={() => inline.setEditingKey(null)}
+        onSave={(raw) => inline.save(key, raw, "manual", initial)}
+        alignEnd={alignEnd}
+      />
+    );
+  }
 
   const subtitleParts = [
     <Token key="no">{order.order_no}</Token>,
@@ -271,6 +314,31 @@ function HireOrderDetail({
           </Button>
         </div>
       </div>
+
+      {mismatches.length > 0 && (
+        <OrderMismatchNotice>
+          <p className="m-0">{isOpenStatus ? t("mismatch.summaryOpen", { count: mismatches.length }) : t("mismatch.summarySent")}</p>
+          {mismatches.map((m) => {
+            const shown = m.key === "date" ? formatDateDMY(m.linkedValue) : m.linkedValue;
+            return (
+              <MismatchNote
+                key={m.key}
+                text={m.key === "artist_name" ? t("mismatch.profileSays", { value: shown }) : t("mismatch.dateSays", { value: shown })}
+                action={isOpenStatus && inline.editable ? (
+                  <button
+                    type="button"
+                    disabled={inline.saving}
+                    onClick={() => { inline.save(m.key, m.linkedValue, "showflow").catch(() => {}); /* the mutation already shows a toast */ }}
+                    className="font-medium text-accent-text underline underline-offset-2"
+                  >
+                    {t("mismatch.use", { value: shown })}
+                  </button>
+                ) : undefined}
+              />
+            );
+          })}
+        </OrderMismatchNotice>
+      )}
 
       {/* Document + rail */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_312px]">
@@ -336,14 +404,40 @@ function HireOrderDetail({
             <CardContent className="space-y-1">
               {/* eslint-disable-next-line no-restricted-syntax -- 12px + tracking-wide card-header caption, not the 11px Eyebrow pattern */}
               <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("detailPage.recipient")}</h3>
-              <p className="text-sm font-medium text-foreground">{artistName}</p>
-              {email && <p className="text-sm text-muted-foreground break-words">{email}</p>}
+              <div className="text-sm font-medium text-foreground">{field("artist_name", t("slideOver.artist"), artistName, "text", false, snap(data, "artist_name") || order.artists?.name || "")}</div>
+              {(email || inline.editable) && (
+                <div className="text-sm text-muted-foreground break-words">{field("recipient_email", t("slideOver.email"), email || t("common.notSet"), "email")}</div>
+              )}
+              {/* Editable here too; read-only visitors see them in the header line. */}
+              {inline.editable && (
+                <>
+                  <div className="pt-2 text-sm text-foreground">
+                    <span className="block text-xs text-muted-foreground">{t("slideOver.venue")}</span>
+                    {field("venue", t("slideOver.venue"), venue || t("common.notSet"))}
+                  </div>
+                  <div className="text-sm tabular-nums text-foreground">
+                    <span className="block text-xs text-muted-foreground">{t("slideOver.date")}</span>
+                    {field("date", t("slideOver.date"), dateStr ? formatDateDMY(dateStr) : t("common.notSet"), "date")}
+                  </div>
+                </>
+              )}
             </CardContent>
           </Card>
 
           <Card>
             <CardContent className="space-y-5">
-              <OrderFactsRail fee={fee} duration={duration} sessions={sessions} />
+              <OrderFactsRail
+                fee={fee}
+                duration={duration}
+                sessions={sessions}
+                editors={inline.editable ? {
+                  fee: field("fee", t("factsRail.fee"), fee ?? t("common.notSet"), "number", true,
+                    // An order can carry fee_amount with no data.fee: start from the amount shown.
+                    snapValue(data, "fee") || (order.fee_amount != null ? String(order.fee_amount) : "")),
+                  duration: field("duration_min", t("factsRail.duration"), duration ?? t("common.notSet"), "number", true),
+                  sessions: field("sessions", t("factsRail.sessions"), sessions ?? t("common.notSet"), "text", true),
+                } : undefined}
+              />
               <PrimaryAction
                 canManage={canManage}
                 canManageCountersign={canManageCountersign}

@@ -58,6 +58,8 @@ export function CastDetailsSheet({ cast, open, onOpenChange, onArtistClick }: Pr
   const [editMode, setEditMode] = useState(false);
   const [editName, setEditName] = useState('');
   const [editDescription, setEditDescription] = useState('');
+  // Which field the click came from, so the cursor lands where the user clicked.
+  const [editFocus, setEditFocus] = useState<'name' | 'description'>('name');
   const searchRef = useRef<HTMLInputElement>(null);
 
   const updateCast = useMutation({
@@ -71,9 +73,10 @@ export function CastDetailsSheet({ cast, open, onOpenChange, onArtistClick }: Pr
     onError: (e: Error) => toast.error(e.message),
   });
 
-  function startEdit() {
+  function startEdit(focus: 'name' | 'description') {
     setEditName(cast?.name ?? '');
     setEditDescription(cast?.description ?? '');
+    setEditFocus(focus);
     setEditMode(true);
   }
 
@@ -295,6 +298,13 @@ export function CastDetailsSheet({ cast, open, onOpenChange, onArtistClick }: Pr
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         className="flex h-full w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-[1040px] [&>button]:hidden"
+        onEscapeKeyDown={(e) => {
+          // Escape while editing the name or description cancels the edit, not the sheet.
+          if (editMode) {
+            e.preventDefault();
+            cancelEdit();
+          }
+        }}
       >
         {/* ── Header ── */}
         <SheetHeader className="shrink-0 space-y-0 border-b border-border p-6 text-left">
@@ -316,13 +326,14 @@ export function CastDetailsSheet({ cast, open, onOpenChange, onArtistClick }: Pr
                   onChange={(e) => setEditName(e.target.value)}
                   placeholder={t('castDetails.castNamePlaceholder')}
                   required
-                  autoFocus
+                  autoFocus={editFocus === 'name'}
                   className="font-display text-lg font-semibold"
                 />
                 <Textarea
                   value={editDescription}
                   onChange={(e) => setEditDescription(e.target.value)}
                   placeholder={t('castDetails.descriptionOptional')}
+                  autoFocus={editFocus === 'description'}
                   rows={2}
                 />
                 <div className="flex gap-2">
@@ -345,21 +356,45 @@ export function CastDetailsSheet({ cast, open, onOpenChange, onArtistClick }: Pr
                 <div className="min-w-0 flex-1">
                   {/* eslint-disable-next-line no-restricted-syntax -- eyebrow label paired with the sheet title, primitive adoption deferred */}
                   <p className="text-eyebrow font-semibold uppercase tracking-[1.6px] text-accent-600">{eyebrow}</p>
-                  <SheetTitle className="mt-0.5 font-display text-title font-semibold tracking-[-0.3px] text-foreground">
-                    {cast?.name}
+                  {/* aria-label keeps the heading (and the sheet's name) the plain cast name,
+                      without the hidden "Change name" text of the button inside it. */}
+                  <SheetTitle
+                    aria-label={cast?.name}
+                    className="mt-0.5 font-display text-title font-semibold tracking-[-0.3px] text-foreground"
+                  >
+                    {canManage ? (
+                      <button
+                        type="button"
+                        onClick={() => startEdit('name')}
+                        className="group -mx-1.5 inline-flex max-w-full items-center gap-1.5 rounded-control px-1.5 text-left hover:bg-hover-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <span className="truncate">{cast?.name}</span>
+                        <Pencil aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
+                        <span className="sr-only">{t('castDetails.changeName')}</span>
+                      </button>
+                    ) : (
+                      cast?.name
+                    )}
                   </SheetTitle>
                   <SheetDescription className="mt-1 text-sm leading-5 text-muted-foreground">
-                    {cast?.description || t('castDetails.manageDefault')}
+                    {canManage ? (
+                      <button
+                        type="button"
+                        onClick={() => startEdit('description')}
+                        className="group -mx-1.5 inline-flex max-w-full items-center gap-1.5 rounded-control px-1.5 text-left hover:bg-hover-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <span>{cast?.description || t('castDetails.manageDefault')}</span>
+                        <Pencil aria-hidden className="h-3.5 w-3.5 shrink-0 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
+                        <span className="sr-only">{t('castDetails.changeDescription')}</span>
+                      </button>
+                    ) : (
+                      cast?.description || t('castDetails.manageDefault')
+                    )}
                   </SheetDescription>
                 </div>
               </>
             )}
             <div className="flex shrink-0 items-center gap-2">
-              {!editMode && canManage && (
-                <Button size="sm" variant="outline" className="h-9 shadow-elev1" onClick={startEdit}>
-                  <Pencil className="mr-1.5 h-4 w-4" />{t('castDetails.editCast')}
-                </Button>
-              )}
               {!editMode && canManage && (
                 <Button size="sm" className="h-9 shadow-elev1" onClick={focusAddArtist}>
                   <Plus className="mr-1.5 h-4 w-4" />{t('castDetails.addArtists')}

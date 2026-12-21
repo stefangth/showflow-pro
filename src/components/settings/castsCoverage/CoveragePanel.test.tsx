@@ -6,7 +6,7 @@ import { createFakeSupabase } from "@/test/supabaseFake";
 const { client } = vi.hoisted(() => ({ client: {} as Record<string, unknown> }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: client }));
 vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => ({ hasRole: () => true, currentOrg: { id: "org-1" } }) }));
-vi.mock("@/hooks/useCapabilities", () => ({ useCan: () => true }));
+vi.mock("@/hooks/useCapabilities", () => ({ useCan: vi.fn(() => true) }));
 // Stub the cast detail sheet: it pulls in EditorProvider/useEditorConfig which the
 // bare test harness doesn't supply. We only need to assert CoveragePanel opens it
 // with the clicked cast.
@@ -52,6 +52,7 @@ Object.assign(
 );
 
 import { CoveragePanel } from "./CoveragePanel";
+import { useCan } from "@/hooks/useCapabilities";
 
 describe("CoveragePanel", () => {
   describe("organization-default scope", () => {
@@ -80,6 +81,26 @@ describe("CoveragePanel", () => {
     // ON DELETE CASCADE, so a city with a configured tier ladder (Berlin: cast-1 @ Tier 1)
     // but zero upcoming shows must still block delete — usage/showsCount alone is not
     // "referenced."
+    it("renames a city by clicking its name; there is no separate pencil button", async () => {
+      renderWithProviders(<CoveragePanel orgId="org-1" />);
+      const nameButton = await screen.findByRole("button", { name: /Rename Berlin/ });
+      expect(nameButton).toHaveTextContent("Berlin");
+      expect(screen.getAllByRole("button", { name: /Rename Berlin/ })).toHaveLength(1);
+      fireEvent.click(nameButton);
+      expect(screen.getByRole("textbox", { name: "Rename Berlin" })).toHaveValue("Berlin");
+    });
+
+    it("shows the city name as plain text without the right to manage cities", async () => {
+      vi.mocked(useCan).mockReturnValue(false);
+      try {
+        renderWithProviders(<CoveragePanel orgId="org-1" />);
+        expect((await screen.findAllByText("Hamburg")).length).toBeGreaterThan(0);
+        expect(screen.queryByRole("button", { name: /Rename Berlin/ })).not.toBeInTheDocument();
+      } finally {
+        vi.mocked(useCan).mockReturnValue(true);
+      }
+    });
+
     it("disables deleting a city that only has an org-default tier assigned (no upcoming shows)", async () => {
       renderWithProviders(<CoveragePanel orgId="org-1" />);
 

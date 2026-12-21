@@ -306,11 +306,50 @@ describe("HireOrderDetailPage", () => {
     expect(screen.queryByText(/^not issued yet$/i)).not.toBeInTheDocument();
   });
 
+  it("a producer edits the fee in place on a draft order", async () => {
+    authAs("producer");
+    seedFor(order({ status: "draft", pdf_path: null, issued_at: null }));
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /change fee/i }));
+    fireEvent.change(screen.getByLabelText("Fee"), { target: { value: "5000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      const calls = (client.calls ?? []) as { table: string; method: string; args: unknown[] }[];
+      const upd = calls.find((c) => c.table === "hire_orders" && c.method === "update");
+      expect(upd).toBeDefined();
+      expect((upd!.args[0] as { fee_amount: number }).fee_amount).toBe(5000);
+    });
+  });
+
+  it("an issued order has no in-place edit", async () => {
+    authAs("producer");
+    seedFor(order({ status: "issued" }));
+    renderPage();
+    await screen.findByRole("heading", { name: "Contract" });
+    expect(screen.queryByRole("button", { name: /change fee/i })).not.toBeInTheDocument();
+  });
+
+  it("a draft that differs from its date shows the warning above the document", async () => {
+    authAs("producer");
+    seedFor(order({ status: "draft", pdf_path: null, issued_at: null, show_dates: { date: "2026-02-01", venue: "Theater am Park" } }));
+    renderPage();
+    expect(await screen.findByText(/1 value on this contract differs from the linked date or artist/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Use Theater am Park" })).toBeInTheDocument();
+  });
+
+  it("an artist reading the same order sees no warning", async () => {
+    authAs("artist");
+    seedFor(order({ show_dates: { date: "2026-02-01", venue: "Theater am Park" } }));
+    renderPage();
+    await screen.findByRole("heading", { name: "Contract" });
+    expect(screen.queryByText(/differ/i)).not.toBeInTheDocument();
+  });
+
   it("shows an Edit button for a draft order that navigates to the V2 builder", async () => {
     authAs("producer");
     seedFor(order({ status: "draft", pdf_path: null, issued_at: null }));
     renderPage();
-    const editBtn = await screen.findByRole("button", { name: /^edit$/i });
+    const editBtn = await screen.findByRole("button", { name: /^edit all$/i });
     fireEvent.click(editBtn);
     expect(await screen.findByText("EDIT STUB")).toBeInTheDocument();
   });
@@ -319,7 +358,7 @@ describe("HireOrderDetailPage", () => {
     authAs("producer");
     seedFor(order({ status: "ready", pdf_path: null, issued_at: null }));
     renderPage();
-    expect(await screen.findByRole("button", { name: /^edit$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^edit all$/i })).toBeInTheDocument();
   });
 
   it("hides the Edit button for issued/countersigned orders and for an artist viewer", async () => {
@@ -327,7 +366,7 @@ describe("HireOrderDetailPage", () => {
     seedFor(order({ status: "issued" }));
     renderPage();
     await screen.findByRole("heading", { name: "Contract" });
-    expect(screen.queryByRole("button", { name: /^edit$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^edit all$/i })).not.toBeInTheDocument();
   });
 
   it("shows an artist only a Download control, never Edit, even on a draft order", async () => {
@@ -335,7 +374,7 @@ describe("HireOrderDetailPage", () => {
     seedFor(order({ status: "draft", pdf_path: null, issued_at: null }));
     renderPage();
     await screen.findByRole("button", { name: /download pdf/i });
-    expect(screen.queryByRole("button", { name: /^edit$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^edit all$/i })).not.toBeInTheDocument();
   });
 
   it("shows the same inline error when a super-admin has no current org (org_id resolves to empty)", async () => {

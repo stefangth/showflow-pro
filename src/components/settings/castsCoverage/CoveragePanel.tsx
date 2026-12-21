@@ -601,7 +601,19 @@ export function CoveragePanel({ orgId, onOpenCast }: CoveragePanelProps) {
                         ) : (
                           <>
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate font-medium text-foreground">{c.name}</span>
+                              {canManage ? (
+                                <button
+                                  type="button"
+                                  onClick={() => startEditCity(c.id, c.name)}
+                                  className="group -mx-1 flex max-w-full items-center gap-1 rounded-chip px-1 text-left font-medium text-foreground hover:bg-hover-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                >
+                                  <span className="truncate">{c.name}</span>
+                                  <Pencil aria-hidden className="h-3 w-3 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
+                                  <span className="sr-only">{t('coverage.renameCity', { name: c.name })}</span>
+                                </button>
+                              ) : (
+                                <span className="block truncate font-medium text-foreground">{c.name}</span>
+                              )}
                               <span className="block text-xs text-muted-foreground">
                                 <span>{usageText}</span>
                                 <span aria-hidden="true">{" · "}</span>
@@ -633,18 +645,6 @@ export function CoveragePanel({ orgId, onOpenCast }: CoveragePanelProps) {
                                   </button>
                                 }
                               />
-                            )}
-                            {canManage && (
-                              <IconTooltip label={t('coverage.renameCity', { name: c.name })}>
-                                <button
-                                  type="button"
-                                  onClick={() => startEditCity(c.id, c.name)}
-                                  aria-label={t('coverage.renameCity', { name: c.name })}
-                                  className="rounded p-1 text-muted-foreground hover:bg-hover-tint hover:text-foreground"
-                                >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                </button>
-                              </IconTooltip>
                             )}
                             <IconTooltip label={referenced ? t('coverage.removeCityReferenced') : t('coverage.removeCity', { name: c.name })}>
                               <button

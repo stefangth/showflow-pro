@@ -452,6 +452,14 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     },
   },
   {
+    id: 'P3.7', role: 'producer', stage: 3, status: 'new', surface: 'Show date cockpit, rail', updated: '2026-12-20',
+    q: { en: 'How do I change who can be asked for one {{showDate}}?', de: '{{ShowDate}}: Wie ändere ich, wer angefragt werden kann?' },
+    a: {
+      en: 'Open the {{showDate}} and click the chips under Who can be asked in the left column. A small window opens with the city, the extra {{casts}} for this {{showDate}} and the required {{skills}}. {{Casts}} that come from the city are ticked and say so. Press Done when you are finished. The set up button in the ask rounds and the menu at the top open the same window.',
+      de: 'Öffne die Detailansicht und klick in der linken Spalte auf die Chips unter Wer angefragt werden kann. Es öffnet sich ein kleines Fenster mit der Stadt, den zusätzlichen {{casts}}, die nur hier gelten, und den nötigen {{skills}}. {{Casts}}, die über die Stadt kommen, sind angehakt und entsprechend markiert. Drück Fertig, wenn du fertig bist. Der Knopf zum Einrichten in den Anfragerunden und das Menü oben öffnen dasselbe Fenster.',
+    },
+  },
+  {
     id: 'P3.6', role: 'producer', stage: 3, status: 'new', surface: 'Show date cockpit', updated: '2026-08-14',
     q: { en: 'When do {{artists}} hear about what I just did?', de: 'Wann erfahren {{Artists}} von dem, was ich gerade gemacht habe?' },
     a: {
