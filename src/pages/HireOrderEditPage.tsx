@@ -155,14 +155,16 @@ type WrittenVersion = { seed: string; updatedAt: string } | null;
  * Save a patch, expecting the version the page's snapshot builds on: the version
  * this page's own last save wrote on top of `seed`, else `seed` itself. Records the
  * new version in `writtenRef` on success and reports the refused version through
- * `onConflict` (the mutation itself shows the reload toast), then rethrows. Module
+ * `setConflict` (the mutation itself shows the reload toast), then rethrows. A save
+ * that goes through clears any open conflict, so one a reload could not explain (the
+ * same version came back) ends at the next successful explicit save. Module
  * level and fed only a ref and a stable setter, so the once-created preview cycle
  * and the button handlers share it without capturing render state.
  */
 async function persistDraft(
   mutation: DraftMutation,
   writtenRef: { current: WrittenVersion },
-  onConflict: (refused: string) => void,
+  setConflict: (refused: string | null) => void,
   args: { orderId: string; patch: UpdateHireOrderDraftPatch; seed: string },
 ): Promise<void> {
   const own = writtenRef.current;
@@ -170,8 +172,9 @@ async function persistDraft(
   try {
     const { updatedAt } = await mutation.mutateAsync({ id: args.orderId, patch: args.patch, expectedUpdatedAt });
     writtenRef.current = { seed: args.seed, updatedAt };
+    setConflict(null);
   } catch (e) {
-    if (isHireOrderConflict(e)) onConflict(expectedUpdatedAt);
+    if (isHireOrderConflict(e)) setConflict(expectedUpdatedAt);
     throw e;
   }
 }

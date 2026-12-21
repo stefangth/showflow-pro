@@ -48,6 +48,8 @@ export function useInlineOrderEdit(order: InlineEditableOrder | null, enabled: b
   // data must still be picked up, and an older refetch landing late must not drop it.
   useEffect(() => {
     const own = written.current;
+    // A version that does not parse makes isNewerVersion false, so the ref is dropped
+    // and the next save falls back to the order's own version: the safe direction.
     if (own && orderUpdatedAt && !isNewerVersion(own.updatedAt, orderUpdatedAt)) written.current = null;
   }, [orderUpdatedAt]);
 

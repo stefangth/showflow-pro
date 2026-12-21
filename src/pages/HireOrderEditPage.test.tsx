@@ -650,6 +650,39 @@ describe("HireOrderEditPage", () => {
   );
 
   it(
+    "a conflict that a reload cannot explain clears once an explicit save goes through, and background saves resume",
+    async () => {
+      // The refusal is not backed by a newer order (say a stale read): Reload brings
+      // back the same version, so the page has nothing to re-seed from.
+      seedFor(order(), {
+        hire_orders: [
+          { when: { updated_at: V1 }, data: [], error: null },
+          { data: order(), error: null },
+        ],
+      });
+      renderPage();
+      await screen.findByTitle(/contract live preview/i);
+      fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "First" } });
+      fireEvent.click(screen.getByRole("button", { name: /^save draft$/i }));
+      await waitFor(() => expect(updateCalls().length).toBeGreaterThan(0));
+
+      // Now the same version is writable again; the user presses Save draft as the toast says.
+      seedFor(order());
+      fireEvent.click(screen.getByRole("button", { name: /^save draft$/i }));
+      await waitFor(() => expect(updateCalls().length).toBe(1));
+      await waitFor(() => expect(screen.getByRole("button", { name: /^save draft$/i })).not.toBeDisabled());
+
+      // The background save is back: the next edit persists without another click.
+      invokeCalls().length = 0;
+      fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "Second" } });
+      await waitFor(() => expect(updateCalls().length).toBe(1), { timeout: 2000 });
+      const patch = updateCalls()[0].args[0] as { data: Record<string, { value: unknown }> };
+      expect(patch.data.notes.value).toBe("Second");
+    },
+    10000,
+  );
+
+  it(
     "re-requests the preview action debounced 800ms after an edit (save-then-preview)",
     async () => {
       seedFor(order());
