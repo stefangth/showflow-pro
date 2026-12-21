@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react';
+import type { CSSProperties, MouseEvent } from 'react';
 import { useMemo, useState } from 'react';
 import { format, startOfWeek } from 'date-fns';
 import { useTranslation } from 'react-i18next';
@@ -17,6 +17,7 @@ import { RunOfShowButton } from './RunOfShowCardParts';
 import { formatDayMonth } from '@/lib/dateLabels';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useListColumns } from '@/hooks/useListColumns';
+import { useWidestWidth } from '@/hooks/useWidestWidth';
 import type { ListColumn } from '@/lib/listColumns/fitColumns';
 import { ColumnsMenu, HiddenColumnsChip } from '@/components/ui/columns-menu';
 import { PINNED, PINNED_HOVER_TINT, PINNED_ON_WELL } from '@/components/ui/pinned-cell';
@@ -41,8 +42,10 @@ function readStoredGrouping(): AgendaGrouping {
 const ROW_CHROME = 28 + 2;
 const SHOW_COLUMN = 208 + 14;
 /**
- * One action width for the header and every row: room for the row action, or for the row action
- * beside the run of show button when that is on. Sized from the widest real labels, measured in
+ * One action width for the header and every row, measured from the widest action this list
+ * actually shows (its buttons in this language, or the header chip), so a short English label
+ * does not reserve room for the longest German one. Until that is measured, and in a test DOM,
+ * the list falls back to room for the widest real labels anywhere, measured in
  * Geist 500 at 13px across every workspace type in English and German. A small button adds 22px
  * (10px padding and a 1px border each side); the run of show button adds 22px more for its 14px
  * icon and 8px gap.
@@ -53,8 +56,6 @@ const SHOW_COLUMN = 208 + 14;
  *   production pair is 208 + 179 + 8 = 395. 416 (26rem; the spacing scale stops at 384).
  */
 const ACTION_WIDTH = { plain: 224, withRunOfShow: 416 } as const;
-const ACTION_CLASS = { plain: 'w-56', withRunOfShow: 'w-[26rem]' } as const;
-const ACTION_CLASS_MD = { plain: 'md:w-56', withRunOfShow: 'md:w-[26rem]' } as const;
 
 export type AgendaAction = 'generate' | 'confirm' | 'open';
 
@@ -148,6 +149,8 @@ export function AgendaLens({ entries, onOpenEntry, onAction, actionGates, runOfS
   // Below md the rows stack, so the stacked layout keeps everything and there is no menu.
   const isMobile = useIsMobile();
   const actionKind = runOfShow ? 'withRunOfShow' : 'plain';
+  const { measure: measureAction, width: measuredAction } = useWidestWidth();
+  const actionWidth = measuredAction ?? ACTION_WIDTH[actionKind];
   const listColumns = useMemo<ListColumn[]>(
     () => [
       { id: 'date', label: t('calendar.agenda.columns.date'), minWidth: 64 + 14 },
@@ -160,7 +163,7 @@ export function AgendaLens({ entries, onOpenEntry, onAction, actionGates, runOfS
   const { ref: measureList, fit, choices, setChoice, reset, canReset } = useListColumns(
     'dates-agenda',
     listColumns,
-    ROW_CHROME + SHOW_COLUMN + ACTION_WIDTH[actionKind]
+    ROW_CHROME + SHOW_COLUMN + actionWidth
   );
   const columnsMenu = { columns: listColumns, fit, choices, onChange: setChoice, onReset: reset, canReset };
   const visible = (id: string) => isMobile || fit.shown.includes(id);
@@ -191,14 +194,21 @@ export function AgendaLens({ entries, onOpenEntry, onAction, actionGates, runOfS
       </div>
       {visible('fill') && <div className="w-40 shrink-0">{t('calendar.agenda.columns.fill')}</div>}
       {visible('status') && <div className="w-24 shrink-0">{t('calendar.agenda.columns.status')}</div>}
-      <div className={cn('flex shrink-0 justify-end', ACTION_CLASS[actionKind])}>
-        <HiddenColumnsChip {...columnsMenu} />
+      <div data-testid="agenda-header-action" className="flex w-[var(--agenda-action)] shrink-0 justify-end">
+        <div ref={measureAction} className="inline-flex">
+          <HiddenColumnsChip {...columnsMenu} />
+        </div>
       </div>
     </div>
   );
 
   return (
-    <div ref={measureList} data-testid="agenda-lens" className={cn('flex flex-col gap-5', className)}>
+    <div
+      ref={measureList}
+      data-testid="agenda-lens"
+      style={{ '--agenda-action': `${actionWidth}px` } as CSSProperties}
+      className={cn('flex flex-col gap-5', className)}
+    >
       <div className="flex items-center justify-end gap-2 self-end">
         {!isMobile && <ColumnsMenu {...columnsMenu} />}
         <div
@@ -325,12 +335,12 @@ export function AgendaLens({ entries, onOpenEntry, onAction, actionGates, runOfS
                       )}
                       <div
                         className={cn(
-                          'flex w-full justify-start md:shrink-0 md:justify-end',
-                          ACTION_CLASS_MD[actionKind],
-                          // The run of show button sits beside the row action.
-                          showRunOfShow && 'items-center gap-2'
+                          'flex w-full justify-start md:w-[var(--agenda-action)] md:shrink-0 md:justify-end'
                         )}
                       >
+                        {/* The run of show button sits beside the row action. Measured, so the
+                            whole list's action width follows the widest one shown. */}
+                        <div ref={measureAction} className="inline-flex items-center gap-2 whitespace-nowrap">
                         {runOfShow && showRunOfShow && (
                           <RunOfShowButton ctx={runOfShow} showDateId={row.entry.id} testId={`agenda-ros-${row.entry.id}`} />
                         )}
@@ -359,6 +369,7 @@ export function AgendaLens({ entries, onOpenEntry, onAction, actionGates, runOfS
                               </span>
                             )
                           ))}
+                        </div>
                       </div>
                     </div>
                   );

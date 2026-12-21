@@ -7,6 +7,14 @@ import type { ProducerDateEntry } from '@/lib/calendar/types';
 // The list's measured width; 0 = not measured, so nothing hides.
 const widthMock = vi.hoisted(() => ({ value: 0 }));
 vi.mock('@/hooks/useElementWidth', () => ({ useElementWidth: () => [() => {}, widthMock.value] }));
+// The widest action the list shows; null = not measured, so the list falls back to room for
+// the widest real labels anywhere.
+const actionMock = vi.hoisted(() => ({ value: null as number | null }));
+vi.mock('@/hooks/useWidestWidth', () => ({ useWidestWidth: () => ({ measure: () => {}, width: actionMock.value }) }));
+
+afterEach(() => {
+  actionMock.value = null;
+});
 
 function entry(overrides: Partial<ProducerDateEntry> = {}): ProducerDateEntry {
   const e: Omit<ProducerDateEntry, 'covering'> & { covering?: number } = {
@@ -433,14 +441,27 @@ describe('AgendaLens columns', () => {
         runOfShow={rosCtx({ 'pd-1': 3 })}
       />
     );
-    // With run of show on, the action cell is wide enough for both buttons on every row.
-    const headerAction = screen.getByTestId('agenda-header').lastElementChild;
-    expect(headerAction?.className).toContain('w-[26rem]');
+    // Header and rows read one shared width; unmeasured, it is room for both buttons.
+    expect(screen.getByTestId('agenda-lens').style.getPropertyValue('--agenda-action')).toBe('416px');
+    expect(screen.getByTestId('agenda-header-action').className).toContain('w-[var(--agenda-action)]');
     for (const id of ['pd-1', 'pd-2']) {
       const action = screen.getByTestId(`agenda-row-${id}`).lastElementChild;
-      expect(action?.className).toContain('md:w-[26rem]');
+      expect(action?.className).toContain('md:w-[var(--agenda-action)]');
       expect(action?.className).not.toContain('md:w-auto');
     }
+  });
+
+  it('sizes the action from the widest one shown, so short labels keep every column', () => {
+    // A short English action measures 110px: 708 for the columns plus 110 fits in 818.
+    actionMock.value = 110;
+    widthMock.value = 818;
+    const { unmount } = render(<AgendaLens entries={[entry()]} onOpenEntry={vi.fn()} onAction={vi.fn()} />);
+    expect(screen.getByTestId('agenda-lens').style.getPropertyValue('--agenda-action')).toBe('110px');
+    expect(screen.queryByRole('button', { name: /hidden to fit/ })).not.toBeInTheDocument();
+    unmount();
+    widthMock.value = 817;
+    render(<AgendaLens entries={[entry()]} onOpenEntry={vi.fn()} onAction={vi.fn()} />);
+    expect(screen.getByRole('button', { name: /hidden to fit: Fill/ })).toBeInTheDocument();
   });
 
   it('gives the {{show}} column its declared fixed width while the list scrolls', () => {
