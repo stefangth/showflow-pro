@@ -8,13 +8,14 @@ import { useAuth } from "@/features/auth/AuthContext";
 import {
   useHireOrder, useHireOrderAction, useUpdateHireOrderDraft, useHireOrderTerms, ISSUE_FAILURE_COPY,
 } from "@/hooks/useHireOrders";
-import { fetchShowflowLayerForOrder, type UpdateHireOrderDraftPatch } from "@/data/hireOrders";
+import { fetchShowflowLayerForOrder, isHireOrderConflict, type UpdateHireOrderDraftPatch } from "@/data/hireOrders";
 import { createSingleFlightRunner } from "@/lib/singleFlight";
 import { resolveFields } from "@/lib/hireOrders/resolveFields";
 import { formatMoney } from "@/lib/hireOrders/money";
 import { feeCents } from "@/lib/hireOrders/feeBasis";
 import { feeAmountOf, parseSessions } from "@/lib/hireOrders/inlineEdit";
 import { defaultTemplateId } from "@/lib/hireOrders/terms";
+import { isNewerVersion } from "@/lib/hireOrders/version";
 import { ORDER_FIELD_KEYS, type EditableOrderFieldKey, type OrderData } from "@/lib/hireOrders/types";
 import { ROUTES, HIRE_ORDER_DEFAULT_TERMS } from "@/config/app.config";
 import { Button } from "@/components/ui/button";
@@ -147,6 +148,37 @@ function applyClearedOverrides(data: OrderData, cleared: Set<EditableOrderFieldK
   return out;
 }
 
+type DraftMutation = ReturnType<typeof useUpdateHireOrderDraft>;
+type WrittenVersion = { seed: string; updatedAt: string } | null;
+
+/**
+ * Save a patch, expecting the version the page's snapshot builds on: the version
+ * this page's own last save wrote on top of `seed`, else `seed` itself. Records the
+ * new version in `writtenRef` on success and reports the refused version through
+ * `setConflict` (the mutation itself shows the reload toast), then rethrows. A save
+ * that goes through clears any open conflict, so one a reload could not explain (the
+ * same version came back) ends at the next successful explicit save. Module
+ * level and fed only a ref and a stable setter, so the once-created preview cycle
+ * and the button handlers share it without capturing render state.
+ */
+async function persistDraft(
+  mutation: DraftMutation,
+  writtenRef: { current: WrittenVersion },
+  setConflict: (refused: string | null) => void,
+  args: { orderId: string; patch: UpdateHireOrderDraftPatch; seed: string },
+): Promise<void> {
+  const own = writtenRef.current;
+  const expectedUpdatedAt = own && own.seed === args.seed ? own.updatedAt : args.seed;
+  try {
+    const { updatedAt } = await mutation.mutateAsync({ id: args.orderId, patch: args.patch, expectedUpdatedAt });
+    writtenRef.current = { seed: args.seed, updatedAt };
+    setConflict(null);
+  } catch (e) {
+    if (isHireOrderConflict(e)) setConflict(expectedUpdatedAt);
+    throw e;
+  }
+}
+
 /**
  * V2 split builder: draft editor at `/hire-orders/:id/edit` with a live PDF
  * preview and per-field provenance chips. Left column = four numbered
@@ -204,6 +236,19 @@ export default function HireOrderEditPage() {
   const [termsVariant, setTermsVariant] = useState("");
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
 
+  // Optimistic concurrency. `seedVersion` is the `updated_at` of the order the
+  // snapshot (`resolvedData`) was seeded from. `writtenRef` holds the version this
+  // page's own last save produced on top of that seed, so the next save (often the
+  // debounced preview persist, before any refetch lands) expects that one instead.
+  // A ref, not state: the single-flight preview cycle runs between renders.
+  // `conflictAt` is the version a refused save expected; once the order arrives at
+  // a NEWER version (the Reload in the conflict toast), the snapshot re-seeds from it
+  // below while the session edits stay on top. Newer, not just different: a cached
+  // order older than the page's own last write must never replace the snapshot.
+  const [seedVersion, setSeedVersion] = useState<string | null>(null);
+  const [conflictAt, setConflictAt] = useState<string | null>(null);
+  const writtenRef = useRef<WrittenVersion>(null);
+
   const isReadOnly = !!order && READ_ONLY_STATUSES.has(order.status);
 
   // Seed the editable snapshot once, from the order that just loaded. A later
@@ -230,6 +275,7 @@ export default function HireOrderEditPage() {
     setHydrated(true);
     const data = (order.data ?? {}) as OrderData;
     setResolvedData(data);
+    setSeedVersion(order.updated_at);
     setTermsVariant(order.terms_variant || defaultTemplateId(terms) || "");
     // A field previously saved as an explicit empty manual value is the
     // durable, on-the-record marker for "the user cleared this" — restore
@@ -241,6 +287,22 @@ export default function HireOrderEditPage() {
       if (field && field.source === "manual" && field.value === "") initiallyCleared.add(key);
     }
     if (initiallyCleared.size > 0) setClearedFields(initiallyCleared);
+  }
+
+  // After a refused save, re-seed from the newer order once it is here: everything
+  // the user did not touch takes the other person's values, and the session edits,
+  // cleared fields and picked terms stay on top for the next save. Same
+  // adjust-during-render pattern as the hydration above (converges: `conflictAt`
+  // is cleared in the same pass).
+  // "Not older" rather than "newer": a version that does not parse re-seeds too,
+  // so an unexpected timestamp format can never leave the page stuck in a conflict.
+  if (
+    order && conflictAt !== null && order.updated_at !== conflictAt
+    && !isNewerVersion(conflictAt, order.updated_at)
+  ) {
+    setConflictAt(null);
+    setResolvedData((order.data ?? {}) as OrderData);
+    setSeedVersion(order.updated_at);
   }
 
   // The seed above may have used the HIRE_ORDER_DEFAULT_TERMS fallback (id
@@ -344,12 +406,12 @@ export default function HireOrderEditPage() {
   // uncoordinated preview fetches (mount + an edit that lands inside the
   // mount fetch's round trip) could otherwise resolve out of order and let
   // the stale mount preview overwrite a newer edit's preview in `previewSrc`.
-  const latestRef = useRef({ order, orgId, isReadOnly, buildPatch, updateDraft, action, dirty });
+  const latestRef = useRef({ order, orgId, isReadOnly, buildPatch, updateDraft, action, dirty, seedVersion, conflictAt });
   // Keep the single-flight runner's view of state current without a render-time ref
   // write (react-hooks/refs): a trailing rerun always reads the LATEST state, not
   // whatever the timer's closure captured when it fired.
   useEffect(() => {
-    latestRef.current = { order, orgId, isReadOnly, buildPatch, updateDraft, action, dirty };
+    latestRef.current = { order, orgId, isReadOnly, buildPatch, updateDraft, action, dirty, seedVersion, conflictAt };
   });
 
   // The single-flight runner is created once, inside a mount effect (not during
@@ -362,11 +424,16 @@ export default function HireOrderEditPage() {
       const {
         order: curOrder, orgId: curOrgId, isReadOnly: curReadOnly, buildPatch: curBuildPatch,
         updateDraft: curUpdateDraft, action: curAction, dirty: curDirty,
+        seedVersion: curSeed, conflictAt: curConflictAt,
       } = latestRef.current;
       if (!curOrder || curReadOnly || !curOrgId) return;
       try {
-        if (curDirty) {
-          await curUpdateDraft.mutateAsync({ id: curOrder.id, patch: curBuildPatch() });
+        // While a refused save waits for the Reload, keep previewing but stop the
+        // background save: it would only be refused again and re-raise the toast.
+        if (curDirty && curConflictAt === null) {
+          await persistDraft(curUpdateDraft, writtenRef, setConflictAt, {
+            orderId: curOrder.id, patch: curBuildPatch(), seed: curSeed ?? curOrder.updated_at,
+          });
         }
         const res = await curAction.mutateAsync({ action: "preview", org_id: curOrgId, order_id: curOrder.id });
         const b64 = (res as { pdf_base64?: string } | null)?.pdf_base64;
@@ -402,7 +469,9 @@ export default function HireOrderEditPage() {
     if (!order) return;
     try {
       const patch = buildPatch();
-      await updateDraft.mutateAsync({ id: order.id, patch });
+      await persistDraft(updateDraft, writtenRef, setConflictAt, {
+        orderId: order.id, patch, seed: seedVersion ?? order.updated_at,
+      });
       commit(displayData);
       toast.success(t("editPage.draftSaved"));
     } catch {
@@ -414,7 +483,9 @@ export default function HireOrderEditPage() {
     if (!order || !orgId) return;
     try {
       if (dirty) {
-        await updateDraft.mutateAsync({ id: order.id, patch: buildPatch() });
+        await persistDraft(updateDraft, writtenRef, setConflictAt, {
+          orderId: order.id, patch: buildPatch(), seed: seedVersion ?? order.updated_at,
+        });
         commit(displayData);
       }
       const res = await action.mutateAsync({ action: "issue", org_id: orgId, order_ids: [order.id] });

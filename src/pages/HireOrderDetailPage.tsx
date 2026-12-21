@@ -232,7 +232,10 @@ function HireOrderDetail({
   const fee = order.fee_amount != null ? formatMoney(order.fee_amount, order.fee_currency, i18n.language) : null;
 
   const inline = useInlineOrderEdit(
-    { id: order.id, status: order.status, data: order.data, fee_currency: order.fee_currency },
+    {
+      id: order.id, status: order.status, data: order.data,
+      fee_currency: order.fee_currency, updated_at: order.updated_at,
+    },
     canManage && !inSample,
   );
   const isOpenStatus = order.status === "draft" || order.status === "ready";

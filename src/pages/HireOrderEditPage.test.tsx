@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import { createTestQueryClient } from "@/test/queryClient";
@@ -54,6 +54,20 @@ const DATA = {
   notes: { value: "Bring own mic", source: "manual" },
 };
 
+const V1 = "2026-01-10T09:00:00.000001+00:00";
+
+/** hire_orders seed: the order row for the fetch, and for a save filtered on the
+ *  order's own version a returned row (the fake keeps the version unchanged, so any
+ *  number of saves in one test match). A save expecting another version gets the
+ *  plain row, not a list, and fails as a conflict, just as no row would. */
+function hireOrdersSeed(orderRow: Record<string, unknown> | null): TableSeed {
+  if (!orderRow) return { data: null, error: null };
+  return [
+    { when: { updated_at: orderRow.updated_at }, data: [{ updated_at: orderRow.updated_at }], error: null },
+    { data: orderRow, error: null },
+  ];
+}
+
 function order(overrides: Record<string, unknown> = {}) {
   return {
     id: "ho-1",
@@ -68,6 +82,7 @@ function order(overrides: Record<string, unknown> = {}) {
     terms_variant: "standard",
     pdf_path: null,
     created_at: "2026-01-10T09:00:00Z",
+    updated_at: V1,
     issued_at: null,
     countersigned_at: null,
     data: DATA,
@@ -116,7 +131,7 @@ function termsSeed(templates: { id: string; name: string }[], defaultId: string)
 // letterhead-only tests below want.
 function seedFor(orderRow: Record<string, unknown> | null, extra: Record<string, TableSeed> = {}) {
   seedClient({
-    hire_orders: { data: orderRow, error: null },
+    hire_orders: hireOrdersSeed(orderRow),
     app_settings: [
       {
         when: { key: "hire_order_letterhead" },
@@ -287,6 +302,121 @@ describe("HireOrderEditPage", () => {
       expect(patch.fee_amount).toBe(4500);
     });
     await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["hire-orders"] }));
+  });
+
+  it("a save someone else beat is refused, and after a reload the typed values land on their version", async () => {
+    seedFor(order());
+    const queryClient = createTestQueryClient();
+    renderPage("ho-1", { queryClient });
+    await screen.findByText("HO-2026-0201-1");
+    fireEvent.change(screen.getByLabelText("Role"), { target: { value: "Swing" } });
+
+    // Meanwhile someone else saved a new venue: the row is at V2 now.
+    const V2 = "2026-01-10T09:05:00.000002+00:00";
+    const theirs = order({ updated_at: V2, data: { ...DATA, venue: { value: "Studio B", source: "manual" } } });
+    seedFor(theirs, {
+      hire_orders: [
+        { when: { updated_at: V1 }, data: [], error: null },
+        { when: { updated_at: V2 }, data: [{ updated_at: V2 }], error: null },
+        { data: theirs, error: null },
+      ],
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /^save draft$/i }));
+    await waitFor(() => expect(updateCalls().length).toBeGreaterThan(0));
+    // Refused: the venue on screen is still the one this page read, the typed role stays.
+    expect(screen.getByLabelText("Venue")).toHaveValue("Main Hall");
+    expect(screen.getByLabelText("Role")).toHaveValue("Swing");
+
+    // Reload (what the toast's button does): their venue arrives, the typed role stays.
+    await act(async () => { await queryClient.invalidateQueries({ queryKey: ["hire-orders"] }); });
+    await waitFor(() => expect(screen.getByLabelText("Venue")).toHaveValue("Studio B"));
+    expect(screen.getByLabelText("Role")).toHaveValue("Swing");
+
+    invokeCalls().length = 0;
+    fireEvent.click(screen.getByRole("button", { name: /^save draft$/i }));
+    await waitFor(() => expect(updateCalls().length).toBeGreaterThan(0));
+    expect(invokeCalls()).toContainEqual({ table: "hire_orders", method: "eq", args: ["updated_at", V2] });
+    const patch = updateCalls().at(-1)!.args[0] as { data: Record<string, { value: unknown }> };
+    expect(patch.data.venue.value).toBe("Studio B");
+    expect(patch.data.role.value).toBe("Swing");
+  });
+
+  it("a cleared field and a picked terms template survive the re-seed after a reload", async () => {
+    const V2 = "2026-01-10T09:05:00.000002+00:00";
+    const settings = [LETTERHEAD_SEED, termsSeed([{ id: "tpl-a", name: "Standard" }, { id: "tpl-b", name: "VIP" }], "tpl-a")];
+    const mine = order({ terms_variant: "tpl-a" });
+    seedFor(mine, { app_settings: settings });
+    const queryClient = createTestQueryClient();
+    renderPage("ho-1", { queryClient });
+    await screen.findByText("HO-2026-0201-1");
+
+    fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "" } });
+    fireEvent.click(await screen.findByRole("radio", { name: "VIP" }));
+
+    // Someone else saved a new venue (their terms and notes unchanged): this save is refused.
+    const theirs = order({
+      terms_variant: "tpl-a", updated_at: V2,
+      data: { ...DATA, venue: { value: "Studio B", source: "manual" } },
+    });
+    seedFor(theirs, {
+      app_settings: settings,
+      hire_orders: [
+        { when: { updated_at: V1 }, data: [], error: null },
+        { when: { updated_at: V2 }, data: [{ updated_at: V2 }], error: null },
+        { data: theirs, error: null },
+      ],
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^save draft$/i }));
+    await waitFor(() => expect(updateCalls().length).toBeGreaterThan(0));
+
+    await act(async () => { await queryClient.invalidateQueries({ queryKey: ["hire-orders"] }); });
+    await waitFor(() => expect(screen.getByLabelText("Venue")).toHaveValue("Studio B"));
+    expect(screen.getByLabelText("Notes")).toHaveValue("");
+    expect(screen.getByRole("radio", { name: "VIP" })).toBeChecked();
+
+    invokeCalls().length = 0;
+    fireEvent.click(screen.getByRole("button", { name: /^save draft$/i }));
+    await waitFor(() => expect(updateCalls().length).toBeGreaterThan(0));
+    const patch = updateCalls().at(-1)!.args[0] as {
+      data: Record<string, { value: unknown; source: string }>; terms_variant?: string;
+    };
+    expect(patch.data.notes).toEqual({ value: "", source: "manual" });
+    expect(patch.terms_variant).toBe("tpl-b");
+    expect(patch.data.venue.value).toBe("Studio B");
+    expect(invokeCalls()).toContainEqual({ table: "hire_orders", method: "eq", args: ["updated_at", V2] });
+  });
+
+  it("a conflict before the page's own save has refetched does not re-seed from the stale order", async () => {
+    // The first save writes V2, but every fetch still returns the order at V1 (the
+    // refetch of that save has not caught up). The second save expects V2 and is refused.
+    const V2 = "2026-01-10T09:05:00.000002+00:00";
+    seedFor(order(), {
+      hire_orders: [
+        { when: { updated_at: V1 }, data: [{ updated_at: V2 }], error: null },
+        { when: { updated_at: V2 }, data: [], error: null },
+        { data: order(), error: null },
+      ],
+    });
+    renderPage();
+    await screen.findByText("HO-2026-0201-1");
+
+    fireEvent.change(screen.getByLabelText("Role"), { target: { value: "Swing" } });
+    fireEvent.click(screen.getByRole("button", { name: /^save draft$/i }));
+    await waitFor(() => expect(updateCalls().length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getByRole("button", { name: /^save draft$/i })).not.toBeDisabled());
+
+    fireEvent.change(screen.getByLabelText("Venue"), { target: { value: "Studio B" } });
+    const before = updateCalls().length;
+    fireEvent.click(screen.getByRole("button", { name: /^save draft$/i }));
+    await waitFor(() => expect(updateCalls().length).toBeGreaterThan(before));
+    expect(invokeCalls()).toContainEqual({ table: "hire_orders", method: "eq", args: ["updated_at", V2] });
+    await waitFor(() => expect(screen.getByRole("button", { name: /^save draft$/i })).not.toBeDisabled());
+
+    // The stale V1 order (older than the refused V2) must not replace the snapshot:
+    // the saved role and the typed venue both stay.
+    expect(screen.getByLabelText("Role")).toHaveValue("Swing");
+    expect(screen.getByLabelText("Venue")).toHaveValue("Studio B");
   });
 
   it("preserves aggregate engagement dates when an editable field is re-resolved and the full snapshot is saved", async () => {
@@ -473,6 +603,83 @@ describe("HireOrderEditPage", () => {
       expect(patch.data?.notes?.value).toBe("Updated during mount fetch");
     },
     8000,
+  );
+
+  it(
+    "after a refused background save, later edits only re-preview until a reload, then save again",
+    async () => {
+      const V2 = "2026-01-10T09:05:00.000002+00:00";
+      const theirs = order({ updated_at: V2 });
+      // Someone else is already at V2; the page read V1, so its saves are refused.
+      seedFor(order(), {
+        hire_orders: [
+          { when: { updated_at: V1 }, data: [], error: null },
+          { when: { updated_at: V2 }, data: [{ updated_at: V2 }], error: null },
+          { data: order(), error: null },
+        ],
+      });
+      const queryClient = createTestQueryClient();
+      renderPage("ho-1", { queryClient });
+      await screen.findByTitle(/contract live preview/i);
+      await waitFor(() => expect(previewInvokeCalls().length).toBe(1));
+
+      fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "First" } });
+      await waitFor(() => expect(updateCalls().length).toBe(1), { timeout: 2000 });
+
+      // The conflict is open: the next debounced cycle previews but does not save.
+      const previews = previewInvokeCalls().length;
+      fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "Second" } });
+      await waitFor(() => expect(previewInvokeCalls().length).toBeGreaterThan(previews), { timeout: 2000 });
+      expect(updateCalls().length).toBe(1);
+
+      // Reload brings V2; the page re-seeds and the next edit saves against V2.
+      seedFor(theirs, {
+        hire_orders: [
+          { when: { updated_at: V2 }, data: [{ updated_at: V2 }], error: null },
+          { data: theirs, error: null },
+        ],
+      });
+      await act(async () => { await queryClient.invalidateQueries({ queryKey: ["hire-orders"] }); });
+      fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "Third" } });
+      await waitFor(() => expect(updateCalls().length).toBe(1), { timeout: 2000 });
+      expect(invokeCalls()).toContainEqual({ table: "hire_orders", method: "eq", args: ["updated_at", V2] });
+      const patch = updateCalls()[0].args[0] as { data: Record<string, { value: unknown }> };
+      expect(patch.data.notes.value).toBe("Third");
+    },
+    10000,
+  );
+
+  it(
+    "a conflict that a reload cannot explain clears once an explicit save goes through, and background saves resume",
+    async () => {
+      // The refusal is not backed by a newer order (say a stale read): Reload brings
+      // back the same version, so the page has nothing to re-seed from.
+      seedFor(order(), {
+        hire_orders: [
+          { when: { updated_at: V1 }, data: [], error: null },
+          { data: order(), error: null },
+        ],
+      });
+      renderPage();
+      await screen.findByTitle(/contract live preview/i);
+      fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "First" } });
+      fireEvent.click(screen.getByRole("button", { name: /^save draft$/i }));
+      await waitFor(() => expect(updateCalls().length).toBeGreaterThan(0));
+
+      // Now the same version is writable again; the user presses Save draft as the toast says.
+      seedFor(order());
+      fireEvent.click(screen.getByRole("button", { name: /^save draft$/i }));
+      await waitFor(() => expect(updateCalls().length).toBe(1));
+      await waitFor(() => expect(screen.getByRole("button", { name: /^save draft$/i })).not.toBeDisabled());
+
+      // The background save is back: the next edit persists without another click.
+      invokeCalls().length = 0;
+      fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "Second" } });
+      await waitFor(() => expect(updateCalls().length).toBe(1), { timeout: 2000 });
+      const patch = updateCalls()[0].args[0] as { data: Record<string, { value: unknown }> };
+      expect(patch.data.notes.value).toBe("Second");
+    },
+    10000,
   );
 
   it(
@@ -686,7 +893,7 @@ describe("HireOrderEditPage", () => {
   // confident, wrong statement about the customer's own document.
   it("does not state a failed org-settings read as a gap on the document", async () => {
     seedClient({
-      hire_orders: { data: order(), error: null },
+      hire_orders: hireOrdersSeed(order()),
       app_settings: { data: null, error: new Error("boom") },
       "fn:generate-hire-orders": { data: { pdf_base64: PREVIEW_PDF_B64 }, error: null },
     });
