@@ -75,7 +75,7 @@ export function OrdersTable({ orders, orgId, onRowClick }: Props) {
     ],
     [t],
   );
-  const { ref: measureList, fit, choices, setChoice, reset } = useListColumns("contracts", listColumns, FIXED_WIDTH);
+  const { ref: measureList, fit, choices, setChoice, reset, canReset } = useListColumns("contracts", listColumns, FIXED_WIDTH);
   const shown = new Set(fit.shown as ColumnId[]);
   const pinned = fit.overflow;
   // Only the last pinned cell draws the hairline: drop it from the checkbox while the number
@@ -184,7 +184,7 @@ export function OrdersTable({ orders, orgId, onRowClick }: Props) {
         isIssuing={action.isPending}
       />
       <div className="flex justify-end">
-        <ColumnsMenu columns={listColumns} fit={fit} choices={choices} onChange={setChoice} onReset={reset} />
+        <ColumnsMenu columns={listColumns} fit={fit} choices={choices} onChange={setChoice} onReset={reset} canReset={canReset} />
       </div>
       <Card>
         <CardContent className="p-0 overflow-x-auto">

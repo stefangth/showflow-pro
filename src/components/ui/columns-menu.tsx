@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Columns3 } from "lucide-react";
 
@@ -16,16 +16,18 @@ export interface ColumnsMenuProps {
   choices: ColumnChoices;
   onChange: (id: string, on: boolean) => void;
   onReset: () => void;
+  /** Something is saved for this list, stale ids included. Defaults to "any live choice". */
+  canReset?: boolean;
 }
 
 /** The checkbox list both the toolbar button and the header chip open. */
-function ColumnsList({ columns, fit, choices, onChange, onReset }: ColumnsMenuProps) {
+function ColumnsList({ columns, fit, choices, onChange, onReset, canReset }: ColumnsMenuProps) {
   const { t } = useTranslation("common");
   const baseId = useId();
   const shown = new Set(fit.shown);
   const hiddenToFit = new Set(fit.hiddenToFit);
   const folded = new Set(fit.folded);
-  const touched = Object.keys(choices).length > 0;
+  const touched = canReset ?? Object.keys(choices).length > 0;
 
   return (
     <div className="flex flex-col gap-1">
@@ -108,20 +110,23 @@ export function ColumnsMenu(props: ColumnsMenuProps) {
  */
 export function HiddenColumnsChip(props: ColumnsMenuProps) {
   const { t } = useTranslation("common");
+  const [open, setOpen] = useState(false);
   const hidden = props.fit.hiddenToFit;
-  if (hidden.length === 0) return null;
+  // Ticking the last hidden column empties the chip. Stay mounted (but invisible) while the
+  // menu is open, so it does not close under the person's pointer and drop focus.
+  if (hidden.length === 0 && !open) return null;
   const names = hidden
     .map((id) => props.columns.find((c) => c.id === id)?.label)
     .filter((label): label is string => Boolean(label))
     .join(", ");
   const count = hidden.length;
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
           aria-label={t("columns.chipLabel", { count, names })}
-          className="inline-flex h-5 items-center whitespace-nowrap rounded-pill bg-well-tint px-2 text-xs font-medium normal-case tracking-normal text-muted-foreground hover:bg-hover-tint hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={cn(count === 0 && "invisible", "inline-flex h-5 items-center whitespace-nowrap rounded-pill bg-well-tint px-2 text-xs font-medium normal-case tracking-normal text-muted-foreground hover:bg-hover-tint hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}
         >
           {t("columns.chip", { count })}
         </button>

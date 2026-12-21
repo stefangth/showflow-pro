@@ -45,6 +45,8 @@ export function useListColumns(
   choices: ColumnChoices;
   setChoice: (id: string, on: boolean) => void;
   reset: () => void;
+  /** Anything is saved for this list, ids of columns that are gone included. */
+  canReset: boolean;
 } {
   const key = listColumnsStorageKey(listKey);
   const [ref, width] = useElementWidth<HTMLDivElement>();
@@ -70,5 +72,5 @@ export function useListColumns(
     writeStored(key, null);
   };
 
-  return { ref, fit, choices, setChoice, reset };
+  return { ref, fit, choices, setChoice, reset, canReset: Object.keys(stored).length > 0 };
 }

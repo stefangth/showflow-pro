@@ -115,8 +115,8 @@ export function ArtistBookingsView() {
       })),
     [columnHeaders],
   );
-  const { ref: measureList, fit, choices, setChoice, reset } = useListColumns('bookings-artist', listColumns, 32);
-  const columnsMenu = { columns: listColumns, fit, choices, onChange: setChoice, onReset: reset };
+  const { ref: measureList, fit, choices, setChoice, reset, canReset } = useListColumns('bookings-artist', listColumns, 32);
+  const columnsMenu = { columns: listColumns, fit, choices, onChange: setChoice, onReset: reset, canReset };
   const shownColumns = new Set(fit.shown);
   const firstColId = listColumns[0]?.id;
   const pin = (colId: string) => fit.overflow && colId === firstColId;
@@ -278,11 +278,10 @@ export function ArtistBookingsView() {
                         {headerLabel}
                       </TableHead>
                     ))}
-                    {fit.hiddenToFit.length > 0 && (
-                      <TableHead className="w-0 text-right">
-                        <HiddenColumnsChip {...columnsMenu} />
-                      </TableHead>
-                    )}
+                    {/* Always there, so the chip's menu stays open when its last column comes back. */}
+                    <TableHead className="w-0 px-2 text-right">
+                      <HiddenColumnsChip {...columnsMenu} />
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -382,13 +381,13 @@ export function ArtistBookingsView() {
                         onClick={() => setActiveShowDateId(d.id)}
                       >
                         {orderedColumns.filter(c => c.visible && shownColumns.has(c.columnId)).map(c => cellFor(c.columnId))}
-                        {fit.hiddenToFit.length > 0 && <TableCell />}
+                        <TableCell className="px-2" />
                       </TableRow>
                     );
                   })}
                   {filtered.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={fit.shown.length + (fit.hiddenToFit.length > 0 ? 1 : 0) || 5} className="text-center text-muted-foreground py-12">
+                      <TableCell colSpan={fit.shown.length + 1} className="text-center text-muted-foreground py-12">
                         {t('artist.emptyState')}
                       </TableCell>
                     </TableRow>

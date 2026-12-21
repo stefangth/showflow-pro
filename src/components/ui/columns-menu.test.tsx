@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import i18n from "@/i18n";
@@ -73,8 +74,20 @@ describe("ColumnsMenu", () => {
     expect(p.onChange).toHaveBeenCalledWith("slots", false);
   });
 
+  it("Reset is enabled by canReset even when no live choice is left", () => {
+    render(<ColumnsMenu {...props(WIDE, { canReset: true })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Columns" }));
+    expect(screen.getByRole("button", { name: "Reset" })).not.toBeDisabled();
+  });
+
+  it("Reset is disabled with nothing saved", () => {
+    render(<ColumnsMenu {...props(WIDE, { canReset: false })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Columns" }));
+    expect(screen.getByRole("button", { name: "Reset" })).toBeDisabled();
+  });
+
   it("reset calls onReset", async () => {
-    const p = props(NARROW, { choices: { cat: true } });
+    const p = props(NARROW, { choices: { cat: true }, canReset: true });
     render(<ColumnsMenu {...p} />);
     fireEvent.click(screen.getByRole("button", { name: /Columns/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Reset" }));
@@ -105,6 +118,39 @@ describe("HiddenColumnsChip", () => {
     render(<HiddenColumnsChip {...props(NARROW)} />);
     fireEvent.click(screen.getByRole("button", { name: /hidden to fit/ }));
     expect(await screen.findByText("Show columns")).toBeInTheDocument();
+  });
+});
+
+describe("HiddenColumnsChip while open", () => {
+  /** Ticking a hidden column brings it back, so nothing is hidden any more. */
+  function Harness() {
+    const [fit, setFit] = useState<FitResult>({ ...NARROW, hiddenToFit: ["cat"], folded: [] });
+    return (
+      <HiddenColumnsChip
+        columns={COLUMNS}
+        fit={fit}
+        choices={{}}
+        onChange={() => setFit(WIDE)}
+        onReset={() => {}}
+      />
+    );
+  }
+
+  it("ticking the last hidden column keeps the menu open", () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: /hidden to fit/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Category" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Category" })).toBeChecked();
+  });
+
+  it("goes away once the menu closes with nothing hidden", () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: /hidden to fit/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Category" }));
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /hidden to fit/ })).not.toBeInTheDocument();
   });
 });
 

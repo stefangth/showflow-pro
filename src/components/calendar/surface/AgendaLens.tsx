@@ -136,8 +136,8 @@ export function AgendaLens({ entries, onOpenEntry, onAction, actionGates, runOfS
     ],
     [t]
   );
-  const { ref: measureList, fit, choices, setChoice, reset } = useListColumns('dates-agenda', listColumns, FIXED_WIDTH);
-  const columnsMenu = { columns: listColumns, fit, choices, onChange: setChoice, onReset: reset };
+  const { ref: measureList, fit, choices, setChoice, reset, canReset } = useListColumns('dates-agenda', listColumns, FIXED_WIDTH);
+  const columnsMenu = { columns: listColumns, fit, choices, onChange: setChoice, onReset: reset, canReset };
   const visible = (id: string) => isMobile || fit.shown.includes(id);
   const overflow = !isMobile && fit.overflow;
 

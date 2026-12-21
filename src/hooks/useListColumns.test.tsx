@@ -19,6 +19,7 @@ const KEY = listColumnsStorageKey("test");
 describe("useListColumns", () => {
   beforeEach(() => {
     mockWidth = 0;
+    window.localStorage.clear();
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -66,6 +67,20 @@ describe("useListColumns", () => {
     window.localStorage.setItem(KEY, '{"gone":true}');
     const { result } = renderHook(() => useListColumns("test", COLUMNS, 150));
     expect(result.current.choices).toEqual({});
+  });
+
+  it("stale ids still let Reset clear them", () => {
+    window.localStorage.setItem(KEY, '{"gone":true}');
+    const { result } = renderHook(() => useListColumns("test", COLUMNS, 150));
+    expect(result.current.canReset).toBe(true);
+    act(() => result.current.reset());
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+    expect(result.current.canReset).toBe(false);
+  });
+
+  it("nothing stored means nothing to reset", () => {
+    const { result } = renderHook(() => useListColumns("test", COLUMNS, 150));
+    expect(result.current.canReset).toBe(false);
   });
 
   it("width 0 hides nothing", () => {

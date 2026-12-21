@@ -166,4 +166,14 @@ describe("ArtistBookingsView columns", () => {
     }
     expect(screen.getByText("15/01/2026").closest("td")?.className).not.toContain("sticky");
   });
+
+  it("ticking the last hidden column from the header chip keeps its menu open", async () => {
+    widthMock.value = 600; // venue alone steps aside (folded)
+    renderWithProviders(<ArtistBookingsView />);
+    await screen.findByText("15/01/2026");
+    fireEvent.click(screen.getByRole("button", { name: /hidden to fit/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Venue" }));
+    expect(screen.getByRole("columnheader", { name: "Venue" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
 });

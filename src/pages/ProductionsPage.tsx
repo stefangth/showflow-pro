@@ -101,8 +101,8 @@ export default function ProductionsPage() {
       })),
     [columnHeaders, firstColId],
   );
-  const { ref: measureList, fit, choices, setChoice, reset } = useListColumns("productions", listColumns, FIXED_WIDTH);
-  const columnsMenu = { columns: listColumns, fit, choices, onChange: setChoice, onReset: reset };
+  const { ref: measureList, fit, choices, setChoice, reset, canReset } = useListColumns("productions", listColumns, FIXED_WIDTH);
+  const columnsMenu = { columns: listColumns, fit, choices, onChange: setChoice, onReset: reset, canReset };
   const shownColumns = new Set(fit.shown);
   const foldedColumns = fit.folded;
 
