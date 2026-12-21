@@ -446,7 +446,13 @@
     "firstMoment_other": "You are on at {{time}} in {{title}}, and {{count}} more times.",
     "onlyMyRows": "Only my rows",
     "allRows": "All rows",
-    "reconnecting": "Reconnecting"
+    "reconnecting": "Reconnecting",
+    "you": "You",
+    "cardCell": "{{label}}: {{value}}",
+    "bandLabel": "Now and up next",
+    "leftNow": "left · Now",
+    "overNow": "over · Now",
+    "yourNext": "Your next:"
   },
   "timer": {
     "label": "Speaker timer",

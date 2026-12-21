@@ -77,6 +77,8 @@ import { SaveVersionDialog } from '@/components/runOfShow/history/SaveVersionDia
 import { FollowStatePill } from '@/components/runOfShow/follow/FollowStatePill';
 import { ArtistFirstMomentLine, ArtistNextMomentLine } from '@/components/runOfShow/follow/ArtistMomentLine';
 import { FollowPageHeader, FollowRows, FollowStickyFooter } from '@/components/runOfShow/follow/FollowLive';
+import { FollowCardRows, FollowCards } from '@/components/runOfShow/follow/FollowCards';
+import { PhoneFollowBand } from '@/components/runOfShow/follow/PhoneFollowBand';
 import { toLiveRow } from '@/components/runOfShow/follow/followTiming';
 import { useFollowScroll } from '@/components/runOfShow/follow/useFollowScroll';
 import { useRowAway } from '@/components/runOfShow/live/useRowAway';
@@ -274,6 +276,9 @@ export default function RunOfShowPage() {
   const moments = useMemo(() => (myArtistId ? myMoments(view.rows, myArtistId) : []), [view.rows, myArtistId]);
   const mineIds = useMemo(() => new Set(moments.map((m) => m.rowId)), [moments]);
   const [onlyMine, setOnlyMine] = useState(false);
+  // A booked artist on a phone reads the sheet as cards, with the dark Now and Up next band on top
+  // while live (UX audit item 5).
+  const phoneCards = isMobile && !!myArtistId;
   const [historyOpenRaw, setHistoryOpen] = useState(false);
   const historyOpen = historyOpenRaw && canEdit && !!sheet && !actuals.active;
   // The selection is an id: the entry is read from the current list, so hasAfter follows a
@@ -445,7 +450,21 @@ export default function RunOfShowPage() {
     </>
   ) : undefined;
   const canGoLive = canEdit && !!sheet && !running && !liveQuery.isLoading && !liveQuery.isError;
-  const followBand = followView ? (
+  const phoneBand =
+    phoneCards && followView ? (
+      <PhoneFollowBand
+        live={followView}
+        rows={view.rows}
+        liveRows={liveRows}
+        myArtistId={myArtistId}
+        offsetMs={followQuery.offsetMs}
+        venueZone={venueZone}
+        context={[showTitle, date.venue].filter(Boolean).join(' · ')}
+        plannedEndMs={livePlannedEndMs(followView, plannedMinutes, liveRows)}
+        onOpenTimer={sheet ? () => openRunOfShowTimer(date.id, sheet.id) : undefined}
+      />
+    ) : undefined;
+  const followBand = followView && !phoneCards ? (
     <div className="space-y-3">
     <FollowPageHeader
       live={followView}
@@ -533,6 +552,22 @@ export default function RunOfShowPage() {
         notesKey={notesColumn?.key ?? null}
         currentRef={currentRef}
       />
+    ) : phoneCards ? (
+      followView ? (
+        <FollowCardRows
+          live={followView}
+          view={view}
+          liveRows={liveRows}
+          columns={columns}
+          offsetMs={followQuery.offsetMs}
+          rowRef={followScroll.rowRef}
+          mineIds={mineIds}
+          myArtistId={myArtistId}
+          notesKey={notesColumn?.key ?? null}
+        />
+      ) : (
+        <FollowCards view={readView} columns={columns} mineIds={mineIds} myArtistId={myArtistId} notesKey={notesColumn?.key ?? null} />
+      )
     ) : followView ? (
       <FollowRows
         live={followView}
@@ -560,13 +595,13 @@ export default function RunOfShowPage() {
     // No padding of its own: AppLayout's <main> pads every page, and a second p-6 doubled the gap.
     <div ref={pageRef} className="min-w-0 space-y-4">
       <RunOfShowHeader
-        stickyToolbar={!liveBand}
+        stickyToolbar={!liveBand && !phoneBand}
         toolbarRef={setToolbarEl}
         // Under the title and above the toolbar, the same seam as every other page.
         // Folded once the sheet has rows: the work comes first. Its button says Guide, as the
         // live bar already has a Resume.
         mini={<PageMini page="runOfShow" foldedByDefault={hasRows || sheetQuery.isLoading} cta="guide" />}
-        hidePlanStrip={actuals.active || !!liveBand}
+        hidePlanStrip={actuals.active || !!liveBand || !!phoneBand}
         onEditSchedule={canEditSchedule ? openSchedule : undefined}
         showTitle={showTitle}
         dateIso={date.date}
@@ -672,6 +707,7 @@ export default function RunOfShowPage() {
         }
       />
       {liveBand}
+      {phoneBand}
       {/* Mounted only while open, so the page does not load the dialog's catalog reads. */}
       {canEditSchedule && scheduleFocus !== null && (
         <ShowDateFormDialog
