@@ -41,7 +41,7 @@ describe("FollowHeader", () => {
     expect(title.className).not.toContain("sr-only");
     expect(byText("2:14 left")).toBeInTheDocument();
     expect(byText("2:14").className).toContain("tabular-nums");
-    const pace = byText("1:20 behind").closest("[class*='bg-']")!;
+    const pace = byText("1:20 behind plan").closest("[class*='bg-']")!;
     expect(pace.className).toContain(TONES.waiting.bg);
     expect(screen.getByRole("button", { name: "Open timer" })).toBeInTheDocument();
   });
@@ -56,7 +56,7 @@ describe("FollowHeader", () => {
   it("page: shows the Live pill, the pace and the end time at the caption size", () => {
     setup({ variant: "page" });
     expect(screen.getByText("Live")).toBeInTheDocument();
-    expect(byText("1:20 behind")).toBeInTheDocument();
+    expect(byText("1:20 behind plan")).toBeInTheDocument();
     const ends = byText("Ends about 21:46");
     expect(ends.className).toContain("text-caption");
     expect(byText("21:46").className).toContain("tabular-nums");

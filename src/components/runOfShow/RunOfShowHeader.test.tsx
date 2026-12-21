@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
@@ -90,5 +90,60 @@ describe("RunOfShowHeader", () => {
     render({ actions: <button type="button">Extra</button> });
     expect(screen.getByRole("button", { name: "Extra" })).toBeInTheDocument();
     expect(screen.queryByTestId("run-of-show-toolbar-view")).toBeNull();
+  });
+  describe("sticky toolbar", () => {
+    /** Puts the line above the toolbar at `top` and tells the page it scrolled. */
+    function scrollTo(top: number) {
+      const sentinel = screen.getByTestId("run-of-show-toolbar-band").previousElementSibling as HTMLElement;
+      sentinel.getBoundingClientRect = () => ({ top, bottom: top }) as DOMRect;
+      act(() => {
+        document.dispatchEvent(new Event("scroll"));
+      });
+    }
+    const sticky = {
+      stickyToolbar: true,
+      anchor: "19:30",
+      plannedMinutes: 90,
+      sessions: [1, 2] as (1 | 2 | 3)[],
+      viewControls: <button type="button">Plan</button>,
+      actions: (
+        <>
+          <span data-fold-hide="">
+            <button type="button">Replace</button>
+          </span>
+          <button type="button">Share</button>
+        </>
+      ),
+    };
+
+    it("sticks to the top of the page, and folds nothing in while it sits under the title", () => {
+      render(sticky);
+      const band = screen.getByTestId("run-of-show-toolbar-band");
+      expect(band.className).toContain("sticky");
+      scrollTo(200);
+      expect(band).not.toHaveAttribute("data-stuck");
+      expect(screen.queryByTestId("run-of-show-toolbar-folded")).toBeNull();
+      expect(screen.getByRole("button", { name: "Plan" })).toBeInTheDocument();
+    });
+
+    it("once stuck, folds in the title, date, venue and plan, and keeps the actions", () => {
+      render(sticky);
+      scrollTo(-40);
+      const band = screen.getByTestId("run-of-show-toolbar-band");
+      expect(band).toHaveAttribute("data-stuck", "true");
+      const folded = screen.getByTestId("run-of-show-toolbar-folded");
+      expect(folded).toHaveTextContent("Gala Night");
+      expect(folded).toHaveTextContent("Main Hall");
+      expect(screen.getByTestId("plan-strip-folded")).toHaveTextContent("19:30 start");
+      expect(screen.getByTestId("plan-strip-folded")).toHaveTextContent("1:30:00 planned");
+      expect(screen.getByTestId("plan-strip-folded")).toHaveTextContent("21:00 end");
+      expect(screen.queryByRole("button", { name: "Plan" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
+    });
+
+    it("stays put without stickyToolbar (the live bar is the stuck band)", () => {
+      render({ ...sticky, stickyToolbar: false });
+      expect(screen.getByTestId("run-of-show-toolbar-band").className).not.toContain("sticky");
+    });
   });
 });

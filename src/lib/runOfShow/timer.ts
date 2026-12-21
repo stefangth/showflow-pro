@@ -6,6 +6,7 @@ import {
   isRunning,
   itemRemainingSeconds,
   neighbourRowId,
+  livePlannedEndMs,
   plannedEndMs,
   projectedEndMs,
   running,
@@ -134,8 +135,10 @@ export function timerFace(input: {
   const current = state.currentRowId ? rows.find((r) => r.id === state.currentRowId) : undefined;
   const remaining = itemRemainingSeconds(state, rows, nowMs);
   const nextId = current ? neighbourRowId(rows, current.id, 'next', NO_PLAYED) : null;
-  const plannedStart = state.plannedStartAt ? Date.parse(state.plannedStartAt) : input.plannedStartMs;
-  const pace = running(projectedEndMs(state, rows, nowMs), plannedEndMs(plannedStart, input.plannedMinutes, rows));
+  const plannedEnd = state.plannedStartAt
+    ? livePlannedEndMs(state, input.plannedMinutes, rows)
+    : plannedEndMs(input.plannedStartMs, input.plannedMinutes, rows);
+  const pace = running(projectedEndMs(state, rows, nowMs), plannedEnd);
 
   let phase: TimerPhase = 'running';
   if (isRunning(state) && state.state === 'paused') phase = 'paused';

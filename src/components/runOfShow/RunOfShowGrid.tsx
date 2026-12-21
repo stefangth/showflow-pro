@@ -48,6 +48,7 @@ import { ColumnResizeHandle } from "./ColumnResizeHandle";
 import { GridRow } from "./GridRow";
 import { GRID_WIDTH, HANDLE_PX, PIN_CELL, PIN_EDGE } from "./gridLayout";
 import { pinnedLefts } from "@/lib/runOfShow/pinnedColumns";
+import { PinnedScroll } from "./PinnedScroll";
 import { navKeys, nextCell, type CellKey } from "./gridKeyboard";
 import { sameOrder, takeDragOrder } from "./dragOrder";
 import { LibraryPanel, type LibraryAnchor } from "./library/LibraryPanel";
@@ -504,30 +505,29 @@ export function RunOfShowGrid({
 
   return (
     <div className="min-w-0">
-      <div
-        role="grid"
-        aria-label={t("grid.label")}
-        onKeyDown={onKeyDown}
-        className="min-w-max"
-      >
-        {header}
-        <Reorder.Group
-          as="div"
-          axis="y"
-          role="rowgroup"
-          values={order}
-          onPointerDownCapture={() => {
-            dragRef.current = null;
-          }}
-          onReorder={(ids) => {
-            dragRef.current = ids;
-            setDragOrder(ids);
-          }}
-        >
-          {ordered.map(({ row, index }) => (
-            <GridRow key={row.id} {...rowProps(row, index)} />
-          ))}
-        </Reorder.Group>
+      {/* The labels stick under the page's stuck band; the rows scroll sideways under them. */}
+      <div role="grid" aria-label={t("grid.label")} onKeyDown={onKeyDown}>
+        <PinnedScroll header={header}>
+          <div className="min-w-max">
+            <Reorder.Group
+              as="div"
+              axis="y"
+              role="rowgroup"
+              values={order}
+              onPointerDownCapture={() => {
+                dragRef.current = null;
+              }}
+              onReorder={(ids) => {
+                dragRef.current = ids;
+                setDragOrder(ids);
+              }}
+            >
+              {ordered.map(({ row, index }) => (
+                <GridRow key={row.id} {...rowProps(row, index)} />
+              ))}
+            </Reorder.Group>
+          </div>
+        </PinnedScroll>
       </div>
       {count === 0 && (
         <p className="m-0 px-2 py-4 text-control text-muted-foreground">

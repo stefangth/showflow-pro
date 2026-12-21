@@ -98,7 +98,7 @@ describe("CallerPhone", () => {
   it("shows how the show is running and the projected end", () => {
     setup();
     expect(screen.getByText("Running")).toBeInTheDocument();
-    expect(byText("1:20 behind")).toBeInTheDocument();
+    expect(byText("1:20 behind plan")).toBeInTheDocument();
     expect(screen.getByText("Projected end")).toBeInTheDocument();
     expect(byText("21:46:20")).toBeInTheDocument();
   });

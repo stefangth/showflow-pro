@@ -52,4 +52,33 @@ describe("useRailDismissed", () => {
     act(() => a.current[2]());
     expect(b.current[0]).toBe(false);
   });
+  describe("folded by default", () => {
+    const key = "showflow.mini.runOfShow.hidden.org-1";
+
+    it("starts folded with no flag, and opening it sticks even while the default stays folded", () => {
+      const { result } = renderHook(() => useRailDismissed("mini.runOfShow", "org-1", { defaultDismissed: true }));
+      expect(result.current[0]).toBe(true);
+      act(() => result.current[2]());
+      expect(result.current[0]).toBe(false);
+      expect(localStorage.getItem(key)).toBe("false");
+      act(() => result.current[1]());
+      expect(result.current[0]).toBe(true);
+      expect(localStorage.getItem(key)).toBe("true");
+    });
+
+    it("follows the default until the viewer picks", () => {
+      const { result, rerender } = renderHook(({ folded }) => useRailDismissed("mini.runOfShow", "org-1", { defaultDismissed: folded }), {
+        initialProps: { folded: false },
+      });
+      expect(result.current[0]).toBe(false);
+      rerender({ folded: true });
+      expect(result.current[0]).toBe(true);
+    });
+
+    it("keeps a hide from before, whatever the default", () => {
+      localStorage.setItem(key, "true");
+      const { result } = renderHook(() => useRailDismissed("mini.runOfShow", "org-1", { defaultDismissed: false }));
+      expect(result.current[0]).toBe(true);
+    });
+  });
 });

@@ -146,6 +146,28 @@ export function plannedEndMs(
 }
 
 /**
+ * True for a run with no slot of its own, such as a rehearsal on a day that is not the show's
+ * day: the server then stamps planned_start_at with the same now() as show_started_at.
+ */
+export function isUnscheduledRun(s: Pick<RunOfShowLiveState, 'plannedStartAt' | 'showStartedAt'>): boolean {
+  if (!s.plannedStartAt || !s.showStartedAt) return false;
+  return Date.parse(s.plannedStartAt) === Date.parse(s.showStartedAt);
+}
+
+/**
+ * The planned end the live views read pace against. A run with no slot of its own paces by
+ * the planned row lengths: the date's planned length belongs to the show's own slot.
+ */
+export function livePlannedEndMs(
+  s: Pick<RunOfShowLiveState, 'plannedStartAt' | 'showStartedAt'>,
+  plannedMinutes: number | null,
+  rows: LiveRow[],
+): number | null {
+  const start = s.plannedStartAt ? Date.parse(s.plannedStartAt) : null;
+  return plannedEndMs(start, isUnscheduledRun(s) ? null : plannedMinutes, rows);
+}
+
+/**
  * When the show ends if every remaining row runs to plan. Null when nothing is live or no row
  * is current (what is left is then unknown here).
  */

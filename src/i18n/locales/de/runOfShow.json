@@ -61,7 +61,12 @@
     "noPlanToCompare": "kein Plan zum Vergleich",
     "addStart": "Beginn hinzufügen",
     "addLength": "Länge hinzufügen",
-    "needsStart": "Braucht eine Startzeit"
+    "needsStart": "Braucht eine Startzeit",
+    "folded": {
+      "start": "Beginn {{time}}",
+      "length": "{{duration}} geplant",
+      "end": "Ende {{time}}"
+    }
   },
   "total": {
     "over": "{{duration}} über Plan",
@@ -123,7 +128,11 @@
     "choose": "{{Artists}} auswählen",
     "search": "{{Artists}} suchen",
     "noMatch": "Kein Treffer",
-    "linkedState": "Verknüpft"
+    "linkedState": "Verknüpft",
+    "more": "+{{count}}",
+    "allTitle": "{{count}} {{artists}}",
+    "allLabel": "{{count}} {{artists}}: {{names}}",
+    "notBookedName": "{{name}}, an diesem Termin nicht gebucht"
   },
   "editor": {
     "back": "Zurück zu den Terminen",
@@ -422,6 +431,8 @@
     },
     "venueTime": "Zeit in {{city}}",
     "yourTime": "{{time}} bei dir",
+    "lastRow": "letzte Zeile",
+    "rehearsalPace": "Probe, Tempo nach geplanten Längen",
     "leftOfShort": "übrig von {{duration}}",
     "leftShort": "{{duration}} übrig",
     "overShort": "{{duration}} drüber",

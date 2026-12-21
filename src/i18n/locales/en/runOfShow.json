@@ -61,7 +61,12 @@
     "noPlanToCompare": "no plan to compare",
     "addStart": "Add start",
     "addLength": "Add length",
-    "needsStart": "Needs a start time"
+    "needsStart": "Needs a start time",
+    "folded": {
+      "start": "{{time}} start",
+      "length": "{{duration}} planned",
+      "end": "{{time}} end"
+    }
   },
   "total": {
     "over": "{{duration}} over plan",
@@ -123,7 +128,11 @@
     "choose": "Choose {{artists}}",
     "search": "Search {{artists}}",
     "noMatch": "No match",
-    "linkedState": "Linked"
+    "linkedState": "Linked",
+    "more": "+{{count}}",
+    "allTitle": "{{count}} {{artists}}",
+    "allLabel": "{{count}} {{artists}}: {{names}}",
+    "notBookedName": "{{name}}, not booked on this date"
   },
   "editor": {
     "back": "Back to dates",
@@ -370,8 +379,8 @@
     "noCurrent": "No row is current",
     "upNext": "Up next: {{title}}, {{duration}}",
     "running": {
-      "behind": "{{duration}} behind",
-      "ahead": "{{duration}} ahead",
+      "behind": "{{duration}} behind plan",
+      "ahead": "{{duration}} ahead of plan",
       "on": "On time"
     },
     "back": "Back",
@@ -413,6 +422,8 @@
     },
     "venueTime": "{{city}} time",
     "yourTime": "{{time}} your time",
+    "lastRow": "last row",
+    "rehearsalPace": "Rehearsal, paced by planned lengths",
     "leftOfShort": "left of {{duration}}",
     "leftShort": "{{duration}} left",
     "overShort": "{{duration}} over",

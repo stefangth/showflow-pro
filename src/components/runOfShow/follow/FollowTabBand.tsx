@@ -6,7 +6,7 @@ import { useServerNow } from '@/hooks/useRunOfShowLive';
 import type { DisplayColumn } from '@/lib/runOfShow/columns';
 import {
   followWindow,
-  plannedEndMs,
+  livePlannedEndMs,
   type LiveRow,
   type RunOfShowLiveState,
 } from '@/lib/runOfShow/live';
@@ -52,7 +52,7 @@ export function FollowTabBand({
 }) {
   const { t } = useTranslation('runOfShow');
   const nowMs = useServerNow(offsetMs, 1000);
-  const plannedEnd = plannedEndMs(live.plannedStartAt ? Date.parse(live.plannedStartAt) : null, plannedMinutes, liveRows);
+  const plannedEnd = livePlannedEndMs(live, plannedMinutes, liveRows);
   const windowIds = new Set(followWindow(liveRows, live.currentRowId));
   const windowRows = rows.filter((r) => windowIds.has(r.id));
   const follow = { ...followRowProps(live, liveRows, nowMs), currentStyle: 'highlight' as const };

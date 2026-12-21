@@ -17,7 +17,7 @@ export function WithMetric({
 }: {
   text: string;
   value: string | number | ReadonlyArray<string | number>;
-  size?: 'inline' | 'body';
+  size?: 'inline' | 'body' | 'plan';
   className?: string;
 }) {
   const values = Array.isArray(value) ? value : [value];

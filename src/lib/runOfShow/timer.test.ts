@@ -26,7 +26,7 @@ const live: RunOfShowLiveState = {
   currentStartedAt: iso('20:01:00'),
   pausedAt: null,
   pausedSeconds: 0,
-  showStartedAt: iso('19:30:00'),
+  showStartedAt: iso('19:30:04.5'),
   plannedStartAt: iso('19:30:00'),
   endedAt: null,
   callerUserId: null,
@@ -152,6 +152,12 @@ describe('timerFace', () => {
     expect(f.pace?.state).toBe('ahead');
     // no planned length: 19:30 + 3480 s of timed rows = 20:28 -> behind
     expect(face().pace?.state).toBe('behind');
+  });
+
+  it('paces a run with no slot of its own by the row lengths, not the planned length', () => {
+    // A rehearsal: the server stamps the planned start with the same now() as the start.
+    const rehearsal = { ...live, showStartedAt: iso('19:30:00'), plannedStartAt: iso('19:30:00') };
+    expect(face({ plannedMinutes: 90, state: rehearsal }).pace?.state).toBe('behind');
   });
 });
 
