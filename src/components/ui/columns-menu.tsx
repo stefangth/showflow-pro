@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Columns3 } from "lucide-react";
 
@@ -58,7 +58,7 @@ function ColumnsList({ columns, fit, choices, onChange, onReset, canReset }: Col
               {first ? (
                 <span className="text-xs text-muted-foreground">{t("columns.alwaysShown")}</span>
               ) : isFolded ? (
-                <StatusPill tone="waiting">{t("columns.underFirst")}</StatusPill>
+                <StatusPill tone="neutral">{t("columns.underFirst")}</StatusPill>
               ) : hiddenToFit.has(column.id) ? (
                 <StatusPill tone="neutral">{t("columns.hiddenToFit")}</StatusPill>
               ) : null}
@@ -91,7 +91,7 @@ export function ColumnsMenu(props: ColumnsMenuProps) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="secondary" size="sm">
+        <Button variant="secondary" size="sm" data-columns-menu-trigger="">
           <Columns3 aria-hidden />
           {t("columns.button")}
           {count > 0 && <CountChip>{t("columns.hiddenCount", { count })}</CountChip>}
@@ -104,6 +104,15 @@ export function ColumnsMenu(props: ColumnsMenuProps) {
   );
 }
 
+/** The toolbar Columns button of the list `from` sits in: the nearest one up the tree. */
+function nearestColumnsButton(from: HTMLElement | null): HTMLElement | null {
+  for (let node = from?.parentElement ?? null; node; node = node.parentElement) {
+    const trigger = node.querySelector<HTMLElement>("[data-columns-menu-trigger]");
+    if (trigger) return trigger;
+  }
+  return null;
+}
+
 /**
  * The chip at the end of a list's header, "+2 columns", shown only while columns are hidden
  * to fit. Its accessible name says which ones. Opens the same list as `ColumnsMenu`.
@@ -111,7 +120,23 @@ export function ColumnsMenu(props: ColumnsMenuProps) {
 export function HiddenColumnsChip(props: ColumnsMenuProps) {
   const { t } = useTranslation("common");
   const [open, setOpen] = useState(false);
+  const chipRef = useRef<HTMLButtonElement>(null);
+  const focusOnClose = useRef<HTMLElement | null>(null);
   const hidden = props.fit.hiddenToFit;
+  // When the chip is about to go away, focus would return to it and then drop to the page. Send
+  // it to this list's toolbar Columns button instead: the nearest one up the tree, found while
+  // the chip is still mounted.
+  const onOpenChange = (next: boolean) => {
+    focusOnClose.current = !next && hidden.length === 0 ? nearestColumnsButton(chipRef.current) : null;
+    setOpen(next);
+  };
+  const onCloseAutoFocus = (event: Event) => {
+    const target = focusOnClose.current;
+    focusOnClose.current = null;
+    if (!target?.isConnected) return;
+    event.preventDefault();
+    target.focus();
+  };
   // Ticking the last hidden column empties the chip. Stay mounted (but invisible) while the
   // menu is open, so it does not close under the person's pointer and drop focus.
   if (hidden.length === 0 && !open) return null;
@@ -121,9 +146,10 @@ export function HiddenColumnsChip(props: ColumnsMenuProps) {
     .join(", ");
   const count = hidden.length;
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <button
+          ref={chipRef}
           type="button"
           aria-label={t("columns.chipLabel", { count, names })}
           className={cn(count === 0 && "invisible", "inline-flex h-5 items-center whitespace-nowrap rounded-pill bg-well-tint px-2 text-xs font-medium normal-case tracking-normal text-muted-foreground hover:bg-hover-tint hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}
@@ -131,7 +157,7 @@ export function HiddenColumnsChip(props: ColumnsMenuProps) {
           {t("columns.chip", { count })}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-72 p-2">
+      <PopoverContent align="end" className="w-72 p-2" onCloseAutoFocus={onCloseAutoFocus}>
         <ColumnsList {...props} />
       </PopoverContent>
     </Popover>

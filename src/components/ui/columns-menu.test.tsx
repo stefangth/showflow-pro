@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import i18n from "@/i18n";
 import type { FitResult, ListColumn } from "@/lib/listColumns/fitColumns";
 import { ColumnsMenu, HiddenColumnsChip } from "./columns-menu";
+import { TONES } from "./tones";
 
 const COLUMNS: ListColumn[] = [
   { id: "first", label: "Name", minWidth: 180 },
@@ -48,6 +49,14 @@ describe("ColumnsMenu", () => {
     expect(within(dialog).getByRole("checkbox", { name: "Sub-program" })).toBePartiallyChecked();
     expect(within(dialog).getByRole("checkbox", { name: "Category" })).not.toBeChecked();
     expect(within(dialog).getByText("Saved for you on this device")).toBeInTheDocument();
+  });
+
+  it("marks a folded column in the neutral tone: amber means waiting on a person", async () => {
+    render(<ColumnsMenu {...props(NARROW)} />);
+    fireEvent.click(screen.getByRole("button", { name: /Columns/ }));
+    const pill = within(await screen.findByTestId("column-row-sub")).getByText("Under the name");
+    expect(pill.className).toContain(TONES.neutral.bg);
+    expect(pill.className).not.toContain(TONES.waiting.bg);
   });
 
   it("ticking calls onChange", async () => {
@@ -142,6 +151,28 @@ describe("HiddenColumnsChip while open", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Category" }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Category" })).toBeChecked();
+  });
+
+  it("hands focus to the toolbar Columns button when it closes and goes away", async () => {
+    function ListHarness() {
+      const [fit, setFit] = useState<FitResult>({ ...NARROW, hiddenToFit: ["cat"], folded: [] });
+      const p = { columns: COLUMNS, fit, choices: {}, onChange: () => setFit(WIDE), onReset: () => {} };
+      return (
+        <div>
+          <ColumnsMenu {...p} />
+          <div role="table">
+            <HiddenColumnsChip {...p} />
+          </div>
+        </div>
+      );
+    }
+    render(<ListHarness />);
+    fireEvent.click(screen.getByRole("button", { name: /hidden to fit/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Category" }));
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(screen.queryByRole("button", { name: /hidden to fit/ })).not.toBeInTheDocument();
+    // Radix moves focus on close in the next task.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Columns" })));
   });
 
   it("goes away once the menu closes with nothing hidden", () => {
