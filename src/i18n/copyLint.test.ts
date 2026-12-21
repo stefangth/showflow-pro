@@ -6,7 +6,7 @@ import { STAGES } from '@/lib/help/stages';
 import { GLOSSARY } from '@/lib/help/glossary';
 import { MINIS, PAGE_KEYS } from '@/lib/minis';
 import { MINI_CHROME } from '@/components/minis/miniChrome';
-import { CUE_LABELS, SEASON_HANDOVER } from '@/lib/demo/scenes';
+import { CUE_LABELS, SEASON_HANDOVER, SPORT_CUE_LABELS, SPORT_SEASON } from '@/lib/demo/scenes';
 import type { Lang } from './config';
 
 const DASH = /[—–]/; // em dash, en dash
@@ -46,6 +46,8 @@ const enContent = [
   ...Object.values(MINI_CHROME).map((c) => c.en),
   ...SEASON_HANDOVER.flatMap((s) => [s.title.en, s.say.en]),
   ...Object.values(CUE_LABELS).map((l) => l.en),
+  ...SPORT_SEASON.flatMap((s) => [s.title.en, s.say.en]),
+  ...Object.values(SPORT_CUE_LABELS).map((l) => l.en),
 ];
 const deContent = [
   ...strings(resources.de),
@@ -57,6 +59,8 @@ const deContent = [
   ...Object.values(MINI_CHROME).map((c) => c.de),
   ...SEASON_HANDOVER.flatMap((s) => [s.title.de, s.say.de]),
   ...Object.values(CUE_LABELS).map((l) => l.de),
+  ...SPORT_SEASON.flatMap((s) => [s.title.de, s.say.de]),
+  ...Object.values(SPORT_CUE_LABELS).map((l) => l.de),
 ];
 
 describe('copy lint', () => {

@@ -16,7 +16,8 @@ import {
   type DemoHighlightDetail,
   type DemoShowSendDetail,
 } from "@/lib/demo/events";
-import { SEASON_HANDOVER, type Scene } from "@/lib/demo/scenes";
+import { scriptFor, type Scene } from "@/lib/demo/scenes";
+import { useOrgKind } from "@/hooks/useOrgKind";
 
 /** Persist the "demo bar hidden" flag so hide/show survives a page reload —
  *  mirroring how EditorContext persists its editor-mode flag. Keyed PER ORG so hiding
@@ -99,6 +100,8 @@ export function DemoProvider({ children, navigate }: { children: ReactNode; navi
   const { currentOrg, setViewAsRole, viewAsRole } = useAuth();
   const demo = isDemoOrg(currentOrg);
   const orgId = currentOrg?.id ?? null;
+  // Sport demos get the sport season, so the rail reads in sport words too.
+  const scenes = scriptFor(useOrgKind());
   // Lazy-init from this org's localStorage flag so a hidden bar stays hidden across
   // reloads. Unlike EditorContext's mode flag, this is not access-gated, so the
   // initializer is safe: there is no "identity not yet loaded" first render to miss.
@@ -252,8 +255,8 @@ export function DemoProvider({ children, navigate }: { children: ReactNode; navi
   const seededOn = demoState?.seeded_on ?? null;
   const prospectLabel = demoState?.prospect_label ?? null;
   const currentScene = useMemo(
-    () => SEASON_HANDOVER.find((s) => s.id === demoState?.current_scene_id) ?? SEASON_HANDOVER[0],
-    [demoState?.current_scene_id],
+    () => scenes.find((s) => s.id === demoState?.current_scene_id) ?? scenes[0],
+    [scenes, demoState?.current_scene_id],
   );
 
   const reset = useCallback(() => {
@@ -285,7 +288,7 @@ export function DemoProvider({ children, navigate }: { children: ReactNode; navi
   const goToScene = useCallback(
     (id: string) => {
       if (!currentOrg) return;
-      const scene = SEASON_HANDOVER.find((s) => s.id === id);
+      const scene = scenes.find((s) => s.id === id);
       if (!scene) return;
       updateDemoState.mutate({ orgId: currentOrg.id, patch: { current_scene_id: id } });
       // relay: the persona and the page change in the shared app window, also when
@@ -299,7 +302,7 @@ export function DemoProvider({ children, navigate }: { children: ReactNode; navi
           : { type: "clearHighlight" },
       );
     },
-    [currentOrg, updateDemoState, relay],
+    [currentOrg, scenes, updateDemoState, relay],
   );
 
   const setProspectLabel = useCallback(
@@ -331,7 +334,7 @@ export function DemoProvider({ children, navigate }: { children: ReactNode; navi
       setBarHidden(false);
       writeBarHidden(orgId, false);
     }, [orgId]),
-    scenes: SEASON_HANDOVER,
+    scenes,
     currentScene,
     simNow,
     seededOn,

@@ -114,3 +114,43 @@ describe('demo highlight spots', () => {
     expect(anchorProps('nav.bell', [])).not.toHaveProperty('data-demo-ids');
   });
 });
+
+describe('scriptFor (sport demo)', () => {
+  it('returns the theatre script for production and staffing', async () => {
+    const { scriptFor } = await import('./scenes');
+    expect(scriptFor('production')).toBe(SEASON_HANDOVER);
+    expect(scriptFor('staffing')).toBe(SEASON_HANDOVER);
+  });
+
+  it('keeps the same beats: ids, routes, personas, cues and spots', async () => {
+    const { scriptFor } = await import('./scenes');
+    const pick = (s: (typeof SEASON_HANDOVER)[number]) => [s.id, s.route, s.persona, s.cues, s.spot, s.estMin];
+    expect(scriptFor('sport').map(pick)).toEqual(SEASON_HANDOVER.map(pick));
+  });
+
+  it('names the seeded sport people and the guest roster', async () => {
+    const { scriptFor } = await import('./scenes');
+    const holds = scriptFor('sport').find((s) => s.id === 'holds-expire')!;
+    expect(holds.say.en).toContain('Aaliyah was asked last night.');
+    expect(holds.say.en).toContain('one click opens these games up to the guest roster.');
+    expect(holds.say.de).toContain('Ben wurde gestern Abend gefragt.');
+    expect(holds.say.de).toContain('Ein Klick holt den Gastkader mit dazu.');
+  });
+
+  it('says no theatre word', async () => {
+    const { scriptFor } = await import('./scenes');
+    for (const s of scriptFor('sport')) {
+      for (const text of [s.title.en, s.title.de, s.say.en, s.say.de]) {
+        expect(text).not.toMatch(/\bartists?\b|Cast 2|Engagementvertrag|Yasmin/i);
+      }
+    }
+  });
+
+  it('labels the cues in sport words', async () => {
+    const { cueLabel } = await import('./scenes');
+    expect(cueLabel('artist_accepts_offer', 'en', 'sport')).toBe('Contractor accepts');
+    expect(cueLabel('artist_accepts_offer', 'de', 'sport')).toBe('Auftragnehmer sagt zu');
+    expect(cueLabel('issue_hire_order', 'de', 'sport')).toBe('Vertrag ausstellen');
+    expect(cueLabel('issue_hire_order', 'de')).toBe('Engagementvertrag ausstellen');
+  });
+});
