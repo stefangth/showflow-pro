@@ -32,9 +32,19 @@ function readStoredGrouping(): AgendaGrouping {
   }
 }
 
-/** The row action (130) and the {{show}} and venue column (220), which never hides and is
- *  not in the Columns menu. */
-const FIXED_WIDTH = 130 + 220;
+/**
+ * What a desktop row needs besides the menu's columns, in pixels: the row's padding (14 each
+ * side) and border, the {{show}} and venue column (min-w-52 plus its gap), which never hides and
+ * is not in the menu, and the action cell. Each menu column's `minWidth` below is its rendered
+ * width plus the 14px gap after it, so the sum is exactly the row's width.
+ */
+const ROW_CHROME = 28 + 2;
+const SHOW_COLUMN = 208 + 14;
+/** One action width for the header and every row: room for the row action, or for the row
+ *  action beside the run of show button when that is on. */
+const ACTION_WIDTH = { plain: 132, withRunOfShow: 288 } as const;
+const ACTION_CLASS = { plain: 'w-[132px]', withRunOfShow: 'w-72' } as const;
+const ACTION_CLASS_MD = { plain: 'md:w-[132px]', withRunOfShow: 'md:w-72' } as const;
 
 export type AgendaAction = 'generate' | 'confirm' | 'open';
 
@@ -127,16 +137,21 @@ export function AgendaLens({ entries, onOpenEntry, onAction, actionGates, runOfS
   // Columns step aside to fit the list's own width: the fill meter first, then the time.
   // Below md the rows stack, so the stacked layout keeps everything and there is no menu.
   const isMobile = useIsMobile();
+  const actionKind = runOfShow ? 'withRunOfShow' : 'plain';
   const listColumns = useMemo<ListColumn[]>(
     () => [
-      { id: 'date', label: t('calendar.agenda.columns.date'), minWidth: 84 },
-      { id: 'time', label: t('calendar.agenda.columns.time'), minWidth: 70, autoHide: 2 },
-      { id: 'fill', label: t('calendar.agenda.columns.fill'), minWidth: 150, autoHide: 1 },
-      { id: 'status', label: t('calendar.agenda.columns.status'), minWidth: 100 },
+      { id: 'date', label: t('calendar.agenda.columns.date'), minWidth: 62 + 14 },
+      { id: 'time', label: t('calendar.agenda.columns.time'), minWidth: 84 + 14, autoHide: 2 },
+      { id: 'fill', label: t('calendar.agenda.columns.fill'), minWidth: 150 + 14, autoHide: 1 },
+      { id: 'status', label: t('calendar.agenda.columns.status'), minWidth: 96 + 14 },
     ],
     [t]
   );
-  const { ref: measureList, fit, choices, setChoice, reset, canReset } = useListColumns('dates-agenda', listColumns, FIXED_WIDTH);
+  const { ref: measureList, fit, choices, setChoice, reset, canReset } = useListColumns(
+    'dates-agenda',
+    listColumns,
+    ROW_CHROME + SHOW_COLUMN + ACTION_WIDTH[actionKind]
+  );
   const columnsMenu = { columns: listColumns, fit, choices, onChange: setChoice, onReset: reset, canReset };
   const visible = (id: string) => isMobile || fit.shown.includes(id);
   const overflow = !isMobile && fit.overflow;
@@ -161,10 +176,10 @@ export function AgendaLens({ entries, onOpenEntry, onAction, actionGates, runOfS
         {t('calendar.agenda.columns.date')}
       </div>
       {visible('time') && <div className="w-[84px] shrink-0">{t('calendar.agenda.columns.time')}</div>}
-      <div className="min-w-0 flex-1">{t('calendar.agenda.columns.show')}</div>
+      <div className="min-w-52 flex-1">{t('calendar.agenda.columns.show')}</div>
       {visible('fill') && <div className="w-[150px] shrink-0">{t('calendar.agenda.columns.fill')}</div>}
       {visible('status') && <div className="w-24 shrink-0">{t('calendar.agenda.columns.status')}</div>}
-      <div className="flex w-[132px] shrink-0 justify-end">
+      <div className={cn('flex shrink-0 justify-end', ACTION_CLASS[actionKind])}>
         <HiddenColumnsChip {...columnsMenu} />
       </div>
     </div>
@@ -269,7 +284,7 @@ export function AgendaLens({ entries, onOpenEntry, onAction, actionGates, runOfS
                           )}
                         </div>
                       )}
-                      <div className="w-full min-w-0 md:flex-1">
+                      <div className="w-full min-w-0 md:min-w-52 md:flex-1">
                         <p className="truncate text-control font-semibold text-foreground">{row.entry.program}</p>
                         <p className="truncate text-xs text-muted-foreground">
                           {[row.entry.venue, row.entry.city].filter(Boolean).join(' · ')}
@@ -296,9 +311,10 @@ export function AgendaLens({ entries, onOpenEntry, onAction, actionGates, runOfS
                       )}
                       <div
                         className={cn(
-                          'flex w-full justify-start md:w-[132px] md:shrink-0 md:justify-end',
-                          // Room for the run of show button beside the row action.
-                          showRunOfShow && 'items-center gap-2 md:w-auto'
+                          'flex w-full justify-start md:shrink-0 md:justify-end',
+                          ACTION_CLASS_MD[actionKind],
+                          // The run of show button sits beside the row action.
+                          showRunOfShow && 'items-center gap-2'
                         )}
                       >
                         {runOfShow && showRunOfShow && (

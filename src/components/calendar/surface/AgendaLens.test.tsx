@@ -353,15 +353,16 @@ describe('AgendaLens columns', () => {
   });
 
   it('drops the fill meter first on a narrow list and says so in the header chip', () => {
-    widthMock.value = 640;
+    // Every column plus padding, the {{show}} column and the action needs 832px.
+    widthMock.value = 760;
     render(<AgendaLens entries={[entry()]} onOpenEntry={vi.fn()} onAction={vi.fn()} />);
     expect(screen.queryByTestId('fill-meter')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /hidden to fit: Fill/ })).toHaveTextContent('+1 column');
     expect(screen.getByText('19:00')).toBeInTheDocument();
   });
 
-  it('then drops the time at 560', () => {
-    widthMock.value = 560;
+  it('then drops the time at 600', () => {
+    widthMock.value = 600;
     render(<AgendaLens entries={[entry()]} onOpenEntry={vi.fn()} onAction={vi.fn()} />);
     expect(screen.queryByTestId('fill-meter')).not.toBeInTheDocument();
     expect(screen.queryByText('19:00')).not.toBeInTheDocument();
@@ -390,5 +391,48 @@ describe('AgendaLens columns', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Status' }));
     expect(screen.queryAllByTestId(/^agenda-status-/)).toHaveLength(0);
   });
-});
 
+  it('drops nothing at 832, the exact width it needs', () => {
+    widthMock.value = 832;
+    render(<AgendaLens entries={[entry()]} onOpenEntry={vi.fn()} onAction={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: /hidden to fit/ })).not.toBeInTheDocument();
+  });
+
+  it('keeps the {{show}} column at its own minimum width', () => {
+    widthMock.value = 1000;
+    render(<AgendaLens entries={[entry()]} onOpenEntry={vi.fn()} onAction={vi.fn()} />);
+    expect(screen.getByText('Cirque Noir').parentElement?.className).toContain('md:min-w-52');
+  });
+
+  it('gives the header and every row the same action width, run of show button or not', () => {
+    widthMock.value = 1400;
+    const withRos = entry({ id: 'pd-1' });
+    const withoutRos = entry({ id: 'pd-2', date: new Date(2026, 7, 12), status: 'cancelled' });
+    render(
+      <AgendaLens
+        entries={[withRos, withoutRos]}
+        onOpenEntry={vi.fn()}
+        onAction={vi.fn()}
+        runOfShow={rosCtx({ 'pd-1': 3 })}
+      />
+    );
+    // With run of show on, the action cell is wide enough for both buttons on every row.
+    const headerAction = screen.getByTestId('agenda-header').lastElementChild;
+    expect(headerAction?.className).toContain('w-72');
+    for (const id of ['pd-1', 'pd-2']) {
+      const action = screen.getByTestId(`agenda-row-${id}`).lastElementChild;
+      expect(action?.className).toContain('md:w-72');
+      expect(action?.className).not.toContain('md:w-auto');
+    }
+  });
+
+  it('pins the date with the row hover while the list scrolls', () => {
+    widthMock.value = 500;
+    render(<AgendaLens entries={[entry()]} onOpenEntry={vi.fn()} onAction={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Columns/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Fill' }));
+    const dateCell = screen.getByTestId('agenda-row-pd-1').firstElementChild;
+    expect(dateCell?.className).toContain('sticky');
+    expect(dateCell?.className).toContain('group-hover/row:before:bg-hover-tint');
+  });
+});
