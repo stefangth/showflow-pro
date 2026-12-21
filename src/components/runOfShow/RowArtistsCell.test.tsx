@@ -89,4 +89,15 @@ describe("RowArtistsCell", () => {
       await screen.findByText(/booked on this date yet/),
     ).toBeInTheDocument();
   });
+
+  it("an empty cell shows nothing but an add pill that comes up on row hover or focus", async () => {
+    renderCell({ artists: [] });
+    const add = screen.getByRole("button", { name: /^Add / });
+    expect(add).toHaveTextContent("Add");
+    expect(add.className).toContain("opacity-0");
+    expect(add.className).toContain("group-hover:opacity-100");
+    expect(add.className).toContain("group-focus-within:opacity-100");
+    fireEvent.click(add);
+    expect(await screen.findByRole("option", { name: "Ada" })).toBeInTheDocument();
+  });
 });

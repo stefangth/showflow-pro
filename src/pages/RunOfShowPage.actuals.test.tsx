@@ -150,11 +150,11 @@ describe("RunOfShowPage actual vs plan", () => {
     expect(useRunOfShowActuals).toHaveBeenLastCalledWith(expect.objectContaining({ sheetId: "s1", enabled: true }));
     expect(screen.getByRole("tab", { name: "Plan" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Summary" })).not.toBeInTheDocument();
-    expect(screen.getByText(/^Planned start$/i)).toBeInTheDocument();
+    expect(screen.getByTestId("plan-card")).toBeInTheDocument();
     fireEvent.click(switchActual()!);
     expect(screen.getByRole("region", { name: "Summary" })).toBeInTheDocument();
     // The plan strip steps aside: the summary carries the planned times.
-    expect(screen.queryByText(/^Planned start$/i)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("plan-card")).not.toBeInTheDocument();
     expect(screen.getByRole("table")).toBeInTheDocument();
     expect(screen.queryByTestId("grid")).not.toBeInTheDocument();
     expect(screen.queryByTestId("read-table")).not.toBeInTheDocument();

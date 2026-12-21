@@ -66,6 +66,14 @@
       "start": "Beginn {{time}}",
       "length": "{{duration}} geplant",
       "end": "Ende {{time}}"
+    },
+    "card": {
+      "label": "Planung",
+      "range": "{{start}} bis {{end}}",
+      "timedRows_one": "<m>{{count}}</m> Zeile mit Zeit",
+      "timedRows_other": "<m>{{count}}</m> Zeilen mit Zeit",
+      "onPill": "Im Plan, die Zeilen gehen auf",
+      "rowsTotal": "{{duration}} in den Zeilen"
     }
   },
   "total": {
@@ -120,7 +128,14 @@
     "hiddenCount_other": "{{count}} ausgeblendet",
     "show": "{{column}} einblenden",
     "liveNotes": "Beim Calling zeigen",
-    "liveNotesStop": "Beim Calling nicht mehr zeigen"
+    "liveNotesStop": "Beim Calling nicht mehr zeigen",
+    "drag": {
+      "grab": "Spalte {{column}} verschieben",
+      "pickedUp": "{{column}} aufgenommen. Verschiebe sie mit den Pfeiltasten links und rechts, leg sie mit der Leertaste ab, Escape bricht ab.",
+      "moved": "{{column}} an Position {{position}} von {{total}}.",
+      "dropped": "{{column}} an Position {{position}} von {{total}} abgelegt.",
+      "cancelled": "Verschieben von {{column}} abgebrochen."
+    }
   },
   "artists": {
     "noLongerBooked": "An diesem Termin nicht gebucht",
@@ -132,7 +147,9 @@
     "more": "+{{count}}",
     "allTitle": "{{count}} {{artists}}",
     "allLabel": "{{count}} {{artists}}: {{names}}",
-    "notBookedName": "{{name}}, an diesem Termin nicht gebucht"
+    "notBookedName": "{{name}}, an diesem Termin nicht gebucht",
+    "add": "Hinzufügen",
+    "addLabel": "{{Artists}} hinzufügen"
   },
   "editor": {
     "back": "Zurück zu den Terminen",
@@ -149,7 +166,8 @@
     "sessions": "Sessions",
     "backArtist": "Zurück zur Verfügbarkeit",
     "backHome": "Zurück zu Heute",
-    "artistsCannotRead": "Gebuchte {{Artists}} können diesen Plan nicht lesen. Ein Admin kann das in den Einstellungen ändern."
+    "artistsCannotRead": "Gebuchte {{Artists}} können diesen Plan nicht lesen. Ein Admin kann das in den Einstellungen ändern.",
+    "guide": "Anleitung"
   },
   "library": {
     "open": "Aus der Bibliothek",
@@ -208,7 +226,9 @@
     "leaveOutOfTiming": "Aus der Zeitrechnung nehmen",
     "countInTiming": "In der Zeitrechnung zählen",
     "notTimed": "Nicht gezählt",
-    "fromLibrary": "Aus der Bibliothek"
+    "fromLibrary": "Aus der Bibliothek",
+    "sectionSpan": "{{start}} bis {{end}} · {{duration}}",
+    "noteLabel": "Notiz"
   },
   "templates": {
     "panelTitle": "Diesen {{runOfShow}} starten",
@@ -639,5 +659,9 @@
     "label": "Abschnitte nach Länge",
     "jump": "Zu {{title}} springen",
     "untitled": "Vor dem ersten Abschnitt"
+  },
+  "focus": {
+    "label": "Fokus",
+    "all": "Alle"
   }
 }

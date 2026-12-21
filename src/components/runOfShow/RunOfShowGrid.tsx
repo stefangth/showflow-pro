@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Reorder } from "framer-motion";
 import { useTranslation } from "react-i18next";
-import { Plus } from "lucide-react";
+import { GripVertical, Plus } from "lucide-react";
 import { useFeature } from "@/hooks/useEntitlements";
 import { Button } from "@/components/ui/button";
 import { Eyebrow } from "@/components/ui/eyebrow";
@@ -42,6 +42,8 @@ import {
 } from "@/lib/runOfShow/columns";
 import type { RowLiveStatus } from "@/lib/runOfShow/live";
 import type { RunOfShowViewRow } from "@/lib/runOfShow/viewModel";
+import { dropSteps, focusOrder, isMovableColumn, rowMatchesFocus } from "@/lib/runOfShow/columnFocus";
+import { longestItemSeconds, sectionSpans } from "@/lib/runOfShow/sections";
 import { cn } from "@/lib/utils";
 import { ColumnMenu, ColumnsMenu } from "./ColumnMenu";
 import { ColumnResizeHandle } from "./ColumnResizeHandle";
@@ -55,6 +57,8 @@ import { LibraryPanel, type LibraryAnchor } from "./library/LibraryPanel";
 import { SaveSegmentDialog } from "./library/SaveSegmentDialog";
 import { SelectionBar } from "./library/SelectionBar";
 import { useRowSelection } from "./library/useRowSelection";
+import { useColumnDrag } from "./useColumnDrag";
+import { DropLine } from "./DropLine";
 
 const NO_BOOKED: BookedArtist[] = [];
 
@@ -88,6 +92,12 @@ type Props = {
     /** Follow ref for the current row, so the page can keep it in view. */
     currentRef?: (el: HTMLElement | null) => void;
   };
+  /**
+   * The Focus pick: a department column key, or "artists". On screen only: the column moves
+   * right after Title and is washed, and rows with nothing in it fade. Null shows the grid as
+   * it is stored.
+   */
+  focusKey?: string | null;
 };
 
 /**
@@ -106,6 +116,7 @@ export function RunOfShowGrid({
   booked = NO_BOOKED,
   defaultItemSeconds = RUN_OF_SHOW_LIMITS.defaultItemSeconds,
   live,
+  focusKey = null,
 }: Props) {
   const { t } = useTranslation("runOfShow");
   // A column being dragged shows its live width until the saved width arrives (or the save fails).
@@ -138,8 +149,24 @@ export function RunOfShowGrid({
         ? { ...c, width: resizing.width }
         : c,
     );
-  const nav = navKeys(cols);
-  const pinned = pinnedLefts(cols, HANDLE_PX);
+  // A dropped column shows in its new place until the moves are saved (or one fails).
+  const [colOverride, setColOverride] = useState<string[] | null>(null);
+  const rank = (key: string) => {
+    const i = colOverride ? colOverride.indexOf(key) : -1;
+    return i < 0 ? Number.MAX_SAFE_INTEGER : i;
+  };
+  const arranged = colOverride
+    ? [...cols].sort((a, b) => rank(a.key) - rank(b.key))
+    : cols;
+  const focus = arranged.some(
+    (c) => c.key === focusKey && (c.kind === "cell" || c.kind === "artists"),
+  )
+    ? focusKey
+    : null;
+  // The display order: the focused column right after Title.
+  const shown = focusOrder(arranged, focus);
+  const nav = navKeys(shown);
+  const pinned = pinnedLefts(shown, HANDLE_PX);
   const pinnedEdge = [...pinned.keys()].pop() ?? null;
   const titleLabel = all.find((c) => c.kind === "title")?.label ?? labels.title;
   const hiddenCols = all.filter((c) => !c.visible);
@@ -147,6 +174,16 @@ export function RunOfShowGrid({
   const columnsAtLimit = columns.length >= RUN_OF_SHOW_LIMITS.columns;
   const rows = view.rows;
   const count = rows.length;
+  // Section headers carry their spine swatch and span; length bars scale to the longest item.
+  const spans = sectionSpans(rows);
+  const sections = new Map(
+    spans.flatMap((span, index) => (span.id === null ? [] : [[span.id, { span, index }] as const])),
+  );
+  const longest = longestItemSeconds(rows);
+  // Notes line up under the Title column.
+  const titleAt = shown.findIndex((c) => c.kind === "title");
+  const noteIndent =
+    titleAt < 0 ? 0 : shown.slice(0, titleAt).reduce((sum, c) => sum + c.width, 0);
   const atLimit = count >= RUN_OF_SHOW_LIMITS.rows;
 
   // Last item duration per row, so item to section and back keeps it. Session only.
@@ -191,6 +228,31 @@ export function RunOfShowGrid({
       );
     }
   };
+  const headerRef = useRef<HTMLDivElement>(null);
+  const dropColumn = async (key: string, beforeKey: string | null) => {
+    const order = arranged.map((c) => c.key);
+    const steps = dropSteps(order, key, beforeKey);
+    if (steps === 0) return;
+    const rest = order.filter((k) => k !== key);
+    const at = beforeKey === null ? rest.length : rest.indexOf(beforeKey);
+    setColOverride([...rest.slice(0, at), key, ...rest.slice(at)]);
+    // The same one-step move as the column menu's Move left and Move right, once per column
+    // passed: each step touches this key only, so another editor's column is never lost.
+    try {
+      for (let i = 0; i < Math.abs(steps); i++) {
+        await moveColumn.mutateAsync({ sheetId: sheet.id, key, dir: steps < 0 ? -1 : 1 });
+      }
+    } catch {
+      // The mutation toasts the failure; the refetched order stands.
+    } finally {
+      setColOverride(null);
+    }
+  };
+  const columnDrag = useColumnDrag({
+    cols: shown,
+    headerRef,
+    onDrop: (key, beforeKey) => void dropColumn(key, beforeKey),
+  });
   const atDisplayEnd = (key: string, dir: -1 | 1) =>
     moveKey(all, key, dir).every((k, i) => k === all[i].key);
 
@@ -363,6 +425,7 @@ export function RunOfShowGrid({
 
   const header = (
     <div
+      ref={headerRef}
       role="row"
       className="pin-wash-well flex min-w-max border-b border-border bg-well-tint"
     >
@@ -371,19 +434,48 @@ export function RunOfShowGrid({
         className={cn(GRID_WIDTH.handle, "shrink-0", pinned.size > 0 && PIN_CELL)}
         style={pinned.size > 0 ? { left: 0 } : undefined}
       />
-      {cols.map((c) => (
+      {shown.map((c) => {
+        const mark = columnDrag.marks.get(c.key);
+        const lifted = mark === "lifted";
+        const accent = lifted || c.key === focus;
+        return (
         <div
           key={c.key}
           role="columnheader"
+          data-col-header={c.key}
           data-pinned={pinned.has(c.key) ? "true" : undefined}
+          data-focus={c.key === focus ? "true" : undefined}
+          data-drag={mark}
           className={cn(
-            "group/col relative flex shrink-0 items-center px-2 py-2",
+            "group/col relative flex shrink-0 items-center gap-1 px-2 py-2",
             pinned.has(c.key) && PIN_CELL,
             c.key === pinnedEdge && PIN_EDGE,
+            c.key === focus && "bg-accent-tint",
+            lifted && "z-30 bg-card shadow-elev3 ring-1 ring-inset ring-accent-400",
           )}
-          style={{ width: c.width, left: pinned.get(c.key) }}
+          style={{
+            width: c.width,
+            left: pinned.get(c.key),
+            transform: lifted && columnDrag.liftOffset !== 0 ? `translateX(${columnDrag.liftOffset}px)` : undefined,
+          }}
         >
-          <Eyebrow className="min-w-0 truncate">{c.label}</Eyebrow>
+          <DropLine mark={mark} />
+          {isMovableColumn(c) && (
+            <button
+              type="button"
+              data-column-grab=""
+              {...columnDrag.grabberProps(c.key)}
+              className={cn(
+                "-ml-1 flex shrink-0 cursor-grab touch-none rounded-chip p-0.5 text-[var(--text-faint)] hover:bg-hover-tint hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                lifted && "cursor-grabbing text-accent-text",
+              )}
+            >
+              <GripVertical aria-hidden="true" className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <Eyebrow tone={accent ? "accent" : "neutral"} className="min-w-0 truncate">
+            {c.label}
+          </Eyebrow>
           {/* The menu arrow shows on hover or focus, over the label's right edge, so a label
               at its default width is never cut short by it. Always shown on touch. */}
           <div
@@ -451,7 +543,8 @@ export function RunOfShowGrid({
             }}
           />
         </div>
-      ))}
+        );
+      })}
       <div
         role="columnheader"
         className={cn(GRID_WIDTH.menu, "ml-auto shrink-0")}
@@ -477,7 +570,18 @@ export function RunOfShowGrid({
     row,
     index,
     count,
-    columns: cols,
+    columns: shown,
+    focusKey: focus,
+    // Only item rows hold column content; sections stay as landmarks. The live row never fades.
+    faded:
+      focus !== null &&
+      row.kind !== "section" &&
+      !rowMatchesFocus(row, focus) &&
+      live?.statuses.get(row.id) !== "current",
+    columnMarks: columnDrag.marks,
+    section: sections.get(row.id),
+    longestSeconds: longest,
+    noteIndent,
     nav,
     bandLabel: titleLabel,
     booked,
@@ -506,6 +610,9 @@ export function RunOfShowGrid({
   return (
     <div className="min-w-0">
       {/* The labels stick under the page's stuck band; the rows scroll sideways under them. */}
+      <div aria-live="polite" className="sr-only">
+        {columnDrag.announcement}
+      </div>
       <div role="grid" aria-label={t("grid.label")} onKeyDown={onKeyDown}>
         <PinnedScroll header={header}>
           <div className="min-w-max">

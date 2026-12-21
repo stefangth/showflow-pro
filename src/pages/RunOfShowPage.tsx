@@ -56,11 +56,13 @@ import { ShowDateFormDialog } from '@/components/shows/ShowDateFormDialog';
 import { useCan } from '@/hooks/useCapabilities';
 import { usePageBreadcrumb } from '@/components/layout/pageBreadcrumb';
 import { RunOfShowGrid } from '@/components/runOfShow/RunOfShowGrid';
-import { CopySourcePicker } from '@/components/runOfShow/CopySourcePicker';
 import { ReplaceFromDateDialog } from '@/components/runOfShow/ReplaceFromDateDialog';
 import { ReplaceFromTemplateDialog } from '@/components/runOfShow/ReplaceFromTemplateDialog';
 import { StartFromPanel } from '@/components/runOfShow/StartFromPanel';
 import { PageMini } from '@/components/minis/PageMini';
+import { usePageMiniFolded } from '@/components/minis/usePageMiniFolded';
+import { useColumnFocus } from '@/components/runOfShow/useColumnFocus';
+import { sectionSpans } from '@/lib/runOfShow/sections';
 import { RunOfShowReadTable } from '@/components/runOfShow/RunOfShowReadTable';
 import { GoLiveButton } from '@/components/runOfShow/live/GoLiveButton';
 import { useViewerZone, useWorkspaceZone } from '@/hooks/useWorkspaceZone';
@@ -213,6 +215,16 @@ export default function RunOfShowPage() {
   const running = live && (live.state === 'live' || live.state === 'paused') ? live : null;
   const isCaller = !!running && running.callerUserId === meUserId;
   const presence = useLiveCallerPresence(sheet?.id ?? null, canEdit ? running : null, meUserId);
+  // The grid's Focus pick, per person per sheet. A view only: the stored column order stays.
+  const [focusKey, setFocusKey] = useColumnFocus(meUserId, sheet?.id ?? null);
+  const spans = useMemo(() => sectionSpans(view.rows), [view.rows]);
+  // The guide folds away once the sheet has rows; the header's Guide button brings it back.
+  const guideMini = usePageMiniFolded('runOfShow', hasRows || sheetQuery.isLoading);
+  const jumpToSection = useCallback((sectionId: string) => {
+    document
+      .querySelector<HTMLElement>(`[data-row-id="${CSS.escape(sectionId)}"]`)
+      ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, []);
 
   // True once this user called during the current run; a new run starts it over.
   const [callerRunId, setCallerRunId] = useState<string | null>(null);
@@ -551,6 +563,7 @@ export default function RunOfShowPage() {
         offsetMs={offsetMs}
         notesKey={notesColumn?.key ?? null}
         currentRef={currentRef}
+        focusKey={focusKey}
       />
     ) : phoneCards ? (
       followView ? (
@@ -591,16 +604,37 @@ export default function RunOfShowPage() {
     );
   }
 
+  // The editor grid is on screen (not a preview, Actual vs plan, or a reader's view).
+  const editorGridShown = bodyScrolls;
+  // Focus offers the people column and each visible department column, by their names.
+  const focusOptions = columns
+    .filter((c) => c.kind === 'artists' || c.kind === 'cell')
+    .map((c) => ({ key: c.key, label: c.label }));
+
   return (
     // No padding of its own: AppLayout's <main> pads every page, and a second p-6 doubled the gap.
     <div ref={pageRef} className="min-w-0 space-y-4">
       <RunOfShowHeader
         stickyToolbar={!liveBand && !phoneBand}
         toolbarRef={setToolbarEl}
-        // Under the title and above the toolbar, the same seam as every other page.
-        // Folded once the sheet has rows: the work comes first. Its button says Guide, as the
-        // live bar already has a Resume.
-        mini={<PageMini page="runOfShow" foldedByDefault={hasRows || sheetQuery.isLoading} cta="guide" />}
+        // Under the header row, the same seam as every other page. Folded once the sheet has
+        // rows: the work comes first, and the header's Guide button opens it again.
+        mini={<PageMini page="runOfShow" foldedByDefault={hasRows || sheetQuery.isLoading} cta="guide" foldedView="none" />}
+        guide={
+          guideMini.available
+            ? {
+                open: !guideMini.folded,
+                onToggle: () => (guideMini.folded ? guideMini.unfold() : guideMini.fold()),
+              }
+            : undefined
+        }
+        spans={spans}
+        onJump={editorGridShown ? jumpToSection : undefined}
+        focus={
+          editorGridShown && focusOptions.length > 0
+            ? { value: focusOptions.some((o) => o.key === focusKey) ? focusKey : null, options: focusOptions, onChange: setFocusKey }
+            : undefined
+        }
         hidePlanStrip={actuals.active || !!liveBand || !!phoneBand}
         onEditSchedule={canEditSchedule ? openSchedule : undefined}
         showTitle={showTitle}
@@ -621,13 +655,14 @@ export default function RunOfShowPage() {
             ? t('copy.copiedFrom', { dateLabel: formatDateWithWeekday(copiedFrom.data.date) })
             : undefined
         }
-        note={
+        access={
           sheet
             ? canEdit
-              ? settings.artistAccess
-                ? t('editor.artistsCanRead')
-                : t('editor.artistsCannotRead')
-              : t('editor.readOnly')
+              ? {
+                  text: settings.artistAccess ? t('editor.artistsCanRead') : t('editor.artistsCannotRead'),
+                  readable: settings.artistAccess,
+                }
+              : { text: t('editor.readOnly'), readable: true }
             : undefined
         }
         callerLabel={actuals.callerLabel ?? undefined}
@@ -637,15 +672,6 @@ export default function RunOfShowPage() {
             actuals.exportControl ?? undefined
           ) : canEdit && sheet ? (
             <>
-              {!previewing && !running && hasRows && (replaceSources.data?.length ?? 0) > 0 && (
-                <span data-fold-hide="" className="contents">
-                  <CopySourcePicker
-                    sources={replaceSources.data ?? []}
-                    onPick={setReplaceSource}
-                    label={t('copy.replaceFrom')}
-                  />
-                </span>
-              )}
               <ShareRunOfShowButton
                 sheet={sheet}
                 dateIso={date.date}
@@ -690,6 +716,8 @@ export default function RunOfShowPage() {
                   totalSeconds={view.totalSeconds}
                   columnCount={sheet.columns.length}
                   live={!!running}
+                  replaceSources={replaceSources.data ?? []}
+                  onReplaceFrom={setReplaceSource}
                 />
               )}
               {!previewing && canGoLive && (

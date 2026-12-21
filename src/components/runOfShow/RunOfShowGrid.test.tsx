@@ -50,12 +50,12 @@ const ROWS = [
   row({ id: "r3", title: "", duration_seconds: 120 }),
 ];
 
-function view(rows = ROWS) {
+function view(rows = ROWS, anchor: string | null = null) {
   return buildRunOfShowView({
     rows,
-    artistNames: [],
+    artistNames: [{ artist_id: "a1", name: "Ada" }],
     bookedArtistIds: null,
-    anchor: null,
+    anchor,
     plannedMinutes: null,
   });
 }
@@ -71,6 +71,8 @@ function renderGrid(
     liveNotes?: string | null;
     /** Mounts the auth context (the library panel reads the active org). */
     orgId?: string;
+    focusKey?: string | null;
+    anchor?: string | null;
   } = {},
 ) {
   fake = createFakeSupabase({
@@ -90,9 +92,10 @@ function renderGrid(
   const grid = (columns: RunOfShowSheet["columns"]) => (
     <RunOfShowGrid
       sheet={s}
-      view={view(opts.rows)}
+      view={view(opts.rows, opts.anchor ?? null)}
       columns={columns}
       live={opts.live}
+      focusKey={opts.focusKey}
     />
   );
   const result = renderWithProviders(
@@ -931,7 +934,8 @@ describe("RunOfShowGrid live row states", () => {
     const duet = gridRow(4);
     expect(within(duet).getByRole("button", { name: "Title, row 4" }).className).toContain("text-body");
     expect(exact(duet, "2:15 left")).toBeInTheDocument();
-    expect(within(gridRow(7)).getByRole("button", { name: "Title, row 7" }).className).not.toContain("text-body");
+    expect(within(duet).getByRole("button", { name: "Title, row 4" }).className).toContain("font-semibold");
+    expect(within(gridRow(7)).getByRole("button", { name: "Title, row 7" }).className).not.toContain("font-semibold");
     unmount();
     renderGrid({ rows: LIVE_ROWS, live: { ...LIVE, remaining: -12 } });
     expect(exact(gridRow(4), "0:12 over").className).toContain(TONES.risk.fg);
@@ -1078,5 +1082,150 @@ describe("RunOfShowGrid picking rows for a segment", () => {
     const panel = await screen.findByRole("dialog");
     expect(within(panel).getByText("Library")).toBeInTheDocument();
     expect(await within(panel).findByText("No segments yet")).toBeInTheDocument();
+  });
+});
+
+describe("RunOfShowGrid scan", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const COLS: RunOfShowSheet["columns"] = [
+    { key: "audio", label: "Audio", width: 160, visible: true },
+    { key: "video", label: "Video", width: 160, visible: true },
+  ];
+  const SCAN_ROWS = [
+    row({ id: "s0", kind: "section", title: "Pregame", duration_seconds: null }),
+    row({ id: "a", title: "Doors", duration_seconds: 900, cells: { audio: "Playlist" } }),
+    row({ id: "b", title: "Anthem", duration_seconds: 180, cells: { video: "Flag" }, artistIds: ["a1"] }),
+    row({ id: "n", kind: "note", title: "Timeouts on the board", duration_seconds: null }),
+    row({ id: "s1", kind: "section", title: "Game", duration_seconds: null }),
+    row({ id: "c", title: "First half", duration_seconds: 2400 }),
+  ];
+  const headerLabels = () =>
+    screen.getAllByRole("columnheader").map((h) => h.textContent).filter(Boolean);
+  const gridRow = (n: number) => screen.getAllByRole("row")[n];
+
+  it("heads each section with its spine swatch and its span", () => {
+    renderGrid({ rows: SCAN_ROWS, columns: COLS, anchor: "19:30" });
+    const pregame = gridRow(1);
+    expect(pregame.querySelector("[data-section-swatch]")?.className).toContain("bg-accent-300");
+    expect(pregame.querySelector("[data-section-span]")).toHaveTextContent("19:30 to 19:48 · 18:00");
+    expect(gridRow(5).querySelector("[data-section-swatch]")?.className).toContain("bg-accent-500");
+    expect(gridRow(5).querySelector("[data-section-span]")).toHaveTextContent("19:48 to 20:28 · 40:00");
+  });
+
+  it("puts a note under the Title column with a note mark", () => {
+    renderGrid({ rows: SCAN_ROWS, columns: COLS });
+    const note = gridRow(4);
+    expect(within(note).getByRole("img", { name: "Note" })).toBeInTheDocument();
+    // Time 80 + Length 96 before Title.
+    expect((note.querySelector("[role=img]")?.parentElement as HTMLElement).style.paddingLeft).toBe("176px");
+  });
+
+  it("draws a length bar against the longest item, at least 6 percent wide", () => {
+    renderGrid({ rows: SCAN_ROWS, columns: COLS });
+    const bar = (n: number) =>
+      (gridRow(n).querySelector("[data-length-bar] > span") as HTMLElement).style.width;
+    expect(bar(2)).toBe("37.5%");
+    expect(bar(3)).toBe("7.5%");
+    expect(bar(6)).toBe("100%");
+  });
+
+  it("sets time and title in the foreground and department cells muted", () => {
+    renderGrid({ rows: SCAN_ROWS, columns: COLS });
+    const doors = gridRow(2);
+    expect(within(doors).getByRole("button", { name: "Title, row 2" }).className).toContain("font-medium");
+    expect(within(doors).getByText("0:00").className).toContain("font-semibold");
+    expect(within(doors).getByRole("button", { name: "Audio, row 2" }).className).toContain("text-muted-foreground");
+  });
+
+  it("Focus moves the column after Title on screen only, washes it and fades empty rows", () => {
+    renderGrid({ rows: SCAN_ROWS, columns: COLS, focusKey: "video" });
+    expect(headerLabels()).toEqual(["Time", "Length", "Title", "Video", "Artists", "Audio"]);
+    const head = screen.getAllByRole("columnheader").find((h) => h.textContent === "Video")!;
+    expect(head).toHaveAttribute("data-focus", "true");
+    expect(head.className).toContain("bg-accent-tint");
+    expect(gridRow(2).className).toContain("opacity-[0.55]");
+    expect(gridRow(3).className).not.toContain("opacity-[0.55]");
+    // Sections stay as landmarks; faded rows stay editable.
+    expect(gridRow(1).className).not.toContain("opacity-[0.55]");
+    expect(within(gridRow(2)).getByRole("button", { name: "Title, row 2" })).toBeEnabled();
+    expect(within(gridRow(3)).getByRole("button", { name: "Video, row 3" }).className).toContain("text-foreground");
+    expect(call("rpc:move_run_of_show_column")).toHaveLength(0);
+  });
+
+  it("Artists focus keeps rows with linked people", () => {
+    renderGrid({ rows: SCAN_ROWS, columns: COLS, focusKey: "artists" });
+    expect(gridRow(3).className).not.toContain("opacity-[0.55]");
+    expect(gridRow(6).className).toContain("opacity-[0.55]");
+  });
+
+  it("a focus on a column that is gone shows the grid as stored", () => {
+    renderGrid({ rows: SCAN_ROWS, columns: COLS, focusKey: "gone" });
+    expect(headerLabels()).toEqual(["Time", "Length", "Title", "Artists", "Audio", "Video"]);
+    expect(gridRow(2).className).not.toContain("opacity-[0.55]");
+  });
+
+  it("gives every movable column a grabber, and Time, Length and Title none", () => {
+    renderGrid({ rows: SCAN_ROWS, columns: COLS });
+    for (const name of ["Artists", "Audio", "Video"]) {
+      expect(screen.getByRole("button", { name: `Move column ${name}` })).toBeInTheDocument();
+    }
+    for (const name of ["Time", "Length", "Title"]) {
+      expect(screen.queryByRole("button", { name: `Move column ${name}` })).toBeNull();
+    }
+  });
+
+  it("moves a column with the keyboard through the column menu's one-step move", async () => {
+    renderGrid({ rows: SCAN_ROWS, columns: COLS });
+    const grab = screen.getByRole("button", { name: "Move column Video" });
+    fireEvent.keyDown(grab, { key: " " });
+    expect(grab).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText(/Video picked up/)).toBeInTheDocument();
+    fireEvent.keyDown(grab, { key: "ArrowLeft" });
+    expect(screen.getByText("Video at position 5 of 6.")).toBeInTheDocument();
+    const audioHead = screen.getAllByRole("columnheader").find((h) => h.textContent === "Audio")!;
+    expect(audioHead.querySelector("[data-drop-line]")).not.toBeNull();
+    fireEvent.keyDown(grab, { key: "ArrowLeft" });
+    // Never in front of Time, Length and Title.
+    fireEvent.keyDown(grab, { key: "ArrowLeft" });
+    fireEvent.keyDown(grab, { key: "ArrowLeft" });
+    fireEvent.keyDown(grab, { key: "Enter" });
+    expect(screen.getByText("Video dropped at position 4 of 6.")).toBeInTheDocument();
+    await waitFor(() => expect(call("rpc:move_run_of_show_column")).toHaveLength(2));
+    for (const c of call("rpc:move_run_of_show_column")) {
+      expect(c.args[0]).toEqual({ p_sheet: "s1", p_key: "video", p_dir: -1 });
+    }
+  });
+
+  it("Escape puts a picked up column back without saving", () => {
+    renderGrid({ rows: SCAN_ROWS, columns: COLS });
+    const grab = screen.getByRole("button", { name: "Move column Artists" });
+    fireEvent.keyDown(grab, { key: "Enter" });
+    fireEvent.keyDown(grab, { key: "ArrowRight" });
+    fireEvent.keyDown(grab, { key: "Escape" });
+    expect(screen.getByText("Moving Artists cancelled.")).toBeInTheDocument();
+    expect(grab).toHaveAttribute("aria-pressed", "false");
+    expect(call("rpc:move_run_of_show_column")).toHaveLength(0);
+  });
+
+  it("under a focus the live row keeps its wash, Now chip and progress line", () => {
+    renderGrid({
+      rows: SCAN_ROWS,
+      columns: COLS,
+      focusKey: "video",
+      live: {
+        statuses: new Map<string, RowLiveStatus>([["a", "current"], ["b", "next"]]),
+        progress: 0.25,
+        actual: new Map(),
+        remaining: 600,
+      },
+    });
+    const doors = gridRow(2);
+    expect(doors.className).not.toContain("opacity-[0.55]");
+    expect(doors.className).toContain("bg-accent-tint");
+    expect(within(doors).getByText("Now")).toBeInTheDocument();
+    expect((doors.querySelector("[data-live-fill]") as HTMLElement).style.width).toBe("25%");
+    // The live row shows its time left in place of the length bar.
+    expect(doors.querySelector("[data-length-bar]")).toBeNull();
   });
 });
