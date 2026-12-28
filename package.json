@@ -84,7 +84,7 @@
     "react-router-dom": "^6.30.4",
     "recharts": "^3.10.1",
     "remark-gfm": "^4.0.1",
-    "signature_pad": "^5.1.9",
+    "signature_pad": "^5.1.10",
     "sonner": "^1.7.4",
     "tailwind-merge": "^3.6.0",
     "tailwindcss-animate": "^1.0.7",
